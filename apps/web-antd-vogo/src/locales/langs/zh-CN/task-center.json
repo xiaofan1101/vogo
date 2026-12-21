@@ -18,7 +18,12 @@
     "runningExecutions": "执行中",
     "successRate": "今日成功率",
     "title": "任务概览",
-    "todayExecutions": "今日执行"
+    "todayExecutions": "今日执行",
+    "trend": "今日执行趋势",
+    "recent": "今日最近异常",
+    "ranking": "今日异常任务前五",
+    "rateHint": "成功 ÷（成功 + 失败 + 超时）",
+    "oldest": "等待最久"
   },
   "configuration": {
     "block": "默认阻塞策略",
@@ -33,7 +38,9 @@
     "saved": "Task Agent 配置已保存",
     "settings": "远程配置（JSON）",
     "settingsHint": "Server 按 revision 通过 config 长连接下发。顶层仅支持 diagnosticIntervalSeconds（5–3600）、diagnosticRetentionDays（1–365，仅由 Server 使用）、handlers、http 和 runtime；maxConcurrency 请使用上方字段配置，Agent 仍会校验二进制内置的安全上限。",
-    "title": "Task Agent 配置"
+    "title": "Task Agent 配置",
+    "nodes": "查看节点",
+    "noNodes": "暂无节点"
   },
   "jobs": {
     "addDependency": "添加父任务依赖",
@@ -88,7 +95,7 @@
     "title": "任务管理",
     "trigger": "立即执行",
     "triggerConfirm": "确定立即执行任务“{name}”吗？",
-    "triggerParams": "触发参数（JSON）",
+    "triggerParams": "触发参数（JSON，仅用于审计，不会传给脚本或 HTTP 请求）",
     "triggered": "已创建执行记录 {id}",
     "script": "内置脚本",
     "scriptPlaceholder": "选择运行环境里 Agent 提供的内置脚本",
@@ -107,7 +114,18 @@
     "addHeader": "添加请求头",
     "removeHeader": "删除",
     "httpBody": "请求体",
-    "secretReenter": "改了运行环境、脚本、脚本参数或请求地址的主机，已保存的加密值不会再用，请重新填写"
+    "secretReenter": "改了运行环境、脚本、脚本参数或请求地址的主机，已保存的加密值不会再用，请重新填写",
+    "enableToTrigger": "启用后可执行",
+    "neverTriggered": "尚未触发",
+    "lastExecutionStatus": "最近执行状态",
+    "lastSuccessAt": "最近成功时间",
+    "matchAgents": "检查匹配节点",
+    "matchedAgents": "匹配 {count} 台在线 Agent",
+    "scheduleIssueAt": "未触发的计划时间",
+    "scheduleIssue": "未触发原因",
+    "waitCompletion": "等待上次执行结束",
+    "fixedDelayHint": "上次执行结束后，再等待指定的秒数。",
+    "fixedIntervalHint": "从保存已启用的任务或下次启用时起算，各次按固定间隔触发。"
   },
   "editor": {
     "alert": "可靠性与依赖",
@@ -136,7 +154,7 @@
     "progress": "进度",
     "pollingFallback": "轮询降级",
     "retry": "重试",
-    "retryConfirm": "确定基于本次执行创建重试吗？",
+    "retryConfirm": "使用当前任务配置重试这次执行吗？",
     "retryCreated": "已创建重试执行 {id}",
     "result": "执行结果",
     "shards": "分片明细",
@@ -150,7 +168,14 @@
     "startedRange": "开始时间范围",
     "title": "执行记录",
     "triggerType": "触发方式",
-    "waitingLogs": "等待日志输出"
+    "waitingLogs": "等待日志输出",
+    "queuedMs": "排队耗时",
+    "retryOf": "重试来源",
+    "errorsOnly": "仅错误",
+    "followLogs": "自动滚动",
+    "reused": "已返回已有执行记录 {id}",
+    "detailFailed": "执行详情加载失败",
+    "logsFailed": "执行日志加载失败"
   },
   "alertRules": {
     "add": "新增规则",
@@ -183,7 +208,7 @@
     "execution": "执行 ID",
     "job": "任务",
     "receiver": "接收人",
-    "retry": "重试",
+    "retry": "重新投递",
     "retryConfirm": "确定重新投递这条失败告警吗？",
     "retryCount": "重试次数",
     "retryQueued": "失败告警已重新排队",
@@ -264,7 +289,9 @@
     "sent": "已发送",
     "skipped": "已跳过",
     "succeeded": "成功",
-    "timed_out": "超时"
+    "timed_out": "超时",
+    "active": "执行中",
+    "abnormal": "失败或超时"
   },
   "validation": {
     "agentSelectorLimit": "Agent 标签选择器最多 {pairs} 个键值对，键不能为空且不超过 {keyBytes} 字节，值不超过 {valueBytes} 字节",
@@ -294,5 +321,12 @@
     "secretValue": "请填写加密参数 {name} 的值",
     "secretLimit": "加密参数最多 {max} 个",
     "httpUrl": "请填写请求地址"
+  },
+  "issue": {
+    "deferred": "本轮预算已用完，等待下轮",
+    "misfire": "错过计划，按策略跳过",
+    "quota": "超出配额，已跳过",
+    "unavailable": "任务或环境不可用，已停用",
+    "error": "调度失败"
   }
 }

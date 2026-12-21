@@ -190,3 +190,34 @@ func TestClaimUsesSharedClaimableDefinitionPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+func TestJobAgentPreviewMatchesClaimableNodesPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		env, err := insertTaskEnvironmentTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		for _, age := range []time.Duration{0, time.Hour * 48} {
+			if _, err = insertTaskAgentTx(ctx, tx, env, []string{"http"}, time.Now().Add(-age)); err != nil {
+				return err
+			}
+		}
+		input := jobmodel.AgentMatchInput{EnvironmentId: env, HandlerType: "http"}
+		count, err := Default().MatchAgents(ctx, input)
+		if err != nil {
+			return err
+		}
+		if count != 1 {
+			t.Fatalf("期望 1 台在线节点，实际 %d", count)
+		}
+		input.AgentSelector = map[string]string{"region": "no-match"}
+		count, err = Default().MatchAgents(ctx, input)
+		if err != nil {
+			return err
+		}
+		if count != 0 {
+			t.Fatalf("没有匹配标签的节点，实际 %d", count)
+		}
+		return nil
+	})
+}

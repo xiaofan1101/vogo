@@ -17,6 +17,7 @@ function block(code: string, overrides: Partial<BlockItem>): BlockItem {
 function site(name: string, primaryColor: string): SiteConfig {
   return {
     adminEntryEnabled: false,
+    developerPortal: false,
     copyrightOwner: name,
     domain: '',
     favicon: '',

@@ -1,6 +1,7 @@
 {
   "cron.clean_login_log_failed": "Giriş günlükleri temizlenemedi: {error}",
   "cron.clean_member_login_log_failed": "Üye giriş günlükleri temizlenemedi: {error}",
+  "cron.clean_open_api_log_failed": "Açık API çağrı günlükleri temizlenemedi: {error}",
   "cron.clean_oper_log_failed": "İşlem günlükleri temizlenemedi: {error}",
   "cron.clean_sms_log_failed": "SMS gönderim günlükleri temizlenemedi: {error}",
   "cron.confirm_only_unknown": "Yalnızca sonucu bilinmeyen yürütmeler onaylanabilir.",
@@ -45,6 +46,8 @@
   "cron.seed.member_deleted_release_remark": "30 gün veya daha önce silinmiş üyelerin hesap adlarını, iletişim telefonlarını, giriş telefon numaralarını ve üçüncü taraf hesaplarını serbest bırakır, böylece yeniden kayıt için kullanılabilirler; üye kayıtları korunur ve özgün değerler başkası tarafından alınmadıysa geri dönüşüm kutusundan yine geri yüklenebilir",
   "cron.seed.monitor_alert_evaluate": "Sistem alarmı değerlendirme",
   "cron.seed.monitor_alert_evaluate_remark": "Telemetri ve ana makine kurallarını değerlendirir ve alarm yaşam döngüsünü ilerletir.",
+  "cron.seed.open_api_token_expiry_notify": "API belirteci bitiş hatırlatması",
+  "cron.seed.open_api_token_expiry_notify_remark": "API belirtecinin süresi dolmadan 30 ve 7 gün önce hatırlatma gönderir: geliştirici uygulamalarında geliştiriciye, kendi uygulamalarda ilgili kişi e-postasına",
   "cron.seed.ops_retention_cleanup": "Operasyon geçmişi temizleme",
   "cron.seed.ops_retention_cleanup_remark": "Süresi dolmuş telemetriyi, izleme örneklerini, son durumdaki kuyruk öğelerini, sistem görevi günlüklerini, çevrimdışı örnekleri, dışa aktarma dosyalarını, süresi dolmuş kiracı veri dışa aktarma dosyalarını ve saklama sayısını aşan yapılandırma yayın kayıtlarını temizler.",
   "cron.seed.orphan_integrity_scan": "Veri bütünlüğü taraması",

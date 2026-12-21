@@ -6,7 +6,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/consts"
 	"vogo/internal/library/token"
+	"vogo/internal/model"
 )
 
 func TestManagedAPITokenSecretAndRotation(t *testing.T) {
@@ -60,34 +65,71 @@ func utilitySecret(t *testing.T, ctx context.Context) []byte {
 	return secret
 }
 
-func TestManagedAPIAccessDefaultsToDeny(t *testing.T) {
+func TestTokenStateReflectsStatusAndExpiry(t *testing.T) {
 	now := time.Now()
-	base := managedAPIGate{Registered: true, EndpointActive: true, Mode: "token", TokenActive: true, RoleAllowed: true}
-	if !base.allows(now) {
-		t.Fatal("explicitly authorized request denied")
-	}
-	for _, mutate := range []func(*managedAPIGate){
-		func(g *managedAPIGate) { g.Registered = false },
-		func(g *managedAPIGate) { g.EndpointActive = false },
-		func(g *managedAPIGate) { g.Mode = "unknown" },
-		func(g *managedAPIGate) { g.TokenActive = false },
-		func(g *managedAPIGate) { g.RoleAllowed = false },
-		func(g *managedAPIGate) { expired := now.Add(-time.Second); g.ExpiresAt = &expired },
+	for _, tc := range []struct {
+		status  int
+		expires *gtime.Time
+		want    string
+	}{
+		{1, nil, "active"},
+		{2, nil, "disabled"},
+		{1, gtime.NewFromTime(now.Add(-time.Second)), "expired"},
+		{1, gtime.NewFromTime(now.Add(24 * time.Hour)), "expiring"},
+		{1, gtime.NewFromTime(now.Add(40 * 24 * time.Hour)), "active"},
 	} {
-		candidate := base
-		mutate(&candidate)
-		if candidate.allows(now) {
-			t.Fatal("incomplete authorization accepted")
+		if got := TokenState(tc.status, tc.expires, now); got != tc.want {
+			t.Errorf("TokenState(%d, %v) = %s, want %s", tc.status, tc.expires, got, tc.want)
 		}
 	}
-	base.Mode = "public"
-	base.TokenActive = false
-	base.RoleAllowed = false
-	if !base.allows(now) {
-		t.Fatal("explicit public registration should not require a token")
+}
+
+func TestAppAllowsIPMatchesAddressesAndNetworks(t *testing.T) {
+	if !appAllowsIP(nil, "203.0.113.9") {
+		t.Fatal("an empty allowlist must allow every source")
 	}
-	base.EndpointActive = false
-	if base.allows(now) {
-		t.Fatal("public mode bypassed a disabled registration")
+	entries := []string{"203.0.113.0/24", "2001:db8::/32", "198.51.100.7"}
+	for ip, want := range map[string]bool{"203.0.113.9": true, "2001:db8::1": true, "198.51.100.7": true, "198.51.100.8": false, "": false, "not-an-ip": false} {
+		if got := appAllowsIP(entries, ip); got != want {
+			t.Errorf("appAllowsIP(%q) = %t, want %t", ip, got, want)
+		}
+	}
+	if appAllowsIP([]string{"bad entry"}, "203.0.113.9") {
+		t.Fatal("an unparsable stored allowlist must deny")
+	}
+}
+
+func TestNormalizeAppGrantValidatesLimits(t *testing.T) {
+	grant, err := normalizeAppGrant(model.OpenAPIAppGrant{ApiCodes: []string{OpenAPIJobTrigger, " ", OpenAPIJobTrigger}, IpAllowlist: []string{"203.0.113.0/24", "203.0.113.0/24"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(grant.ApiCodes) != 1 || len(grant.IpAllowlist) != 1 || grant.RateLimitPerMinute != AppRateLimitMax {
+		t.Fatalf("grant not normalized: %+v", grant)
+	}
+	for name, bad := range map[string]model.OpenAPIAppGrant{
+		"unknown API":           {ApiCodes: []string{"openapi:unknown"}},
+		"rate above the limit":  {RateLimitPerMinute: AppRateLimitMax + 1},
+		"negative quota":        {DailyQuota: -1},
+		"quota above the limit": {DailyQuota: AppDailyQuotaMax + 1},
+		"required but empty":    {IpAllowlistRequired: true},
+		"bad allowlist entry":   {IpAllowlist: []string{"999.1.1.1"}},
+	} {
+		if _, err := normalizeAppGrant(bad); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}
+
+func TestDenialsKeepTheirReasonBehindAPlainPermissionError(t *testing.T) {
+	err := denied(ReasonIPNotAllowed)
+	if ReasonOf(err) != ReasonIPNotAllowed || gerror.Code(err).Code() != consts.CodeNoPermission {
+		t.Fatalf("denial lost its reason or code: %v", err)
+	}
+	if code := gerror.Code(limited(ReasonRateLimited)).Code(); code != consts.CodeTooManyRequests {
+		t.Fatalf("rate limit must answer 429, got %d", code)
+	}
+	if ReasonOf(WithScopeMismatch(managedAPIInvalid("openapi.scope_required"))) != ReasonScopeMismatch || ReasonOf(WithScopeMismatch(err)) != ReasonIPNotAllowed {
+		t.Fatal("scope mismatch must not override an existing reason")
 	}
 }

@@ -1,6 +1,7 @@
 {
   "cron.clean_login_log_failed": "Gagal membersihkan log masuk: {error}",
   "cron.clean_member_login_log_failed": "Gagal membersihkan log masuk anggota: {error}",
+  "cron.clean_open_api_log_failed": "Gagal membersihkan log panggilan API terbuka: {error}",
   "cron.clean_oper_log_failed": "Gagal membersihkan log operasi: {error}",
   "cron.clean_sms_log_failed": "Gagal membersihkan log pengiriman SMS: {error}",
   "cron.confirm_only_unknown": "Hanya eksekusi dengan hasil tidak diketahui yang dapat dikonfirmasi.",
@@ -45,6 +46,8 @@
   "cron.seed.member_deleted_release_remark": "Melepaskan nama akun, nomor telepon kontak, nomor ponsel masuk, dan akun pihak ketiga milik anggota yang dihapus 30 hari lalu atau lebih agar dapat dipakai untuk mendaftar lagi; catatan anggota tetap disimpan dan masih dapat dipulihkan dari tempat sampah jika nilai aslinya belum dipakai orang lain",
   "cron.seed.monitor_alert_evaluate": "Evaluasi peringatan sistem",
   "cron.seed.monitor_alert_evaluate_remark": "Mengevaluasi aturan telemetri dan host serta memajukan siklus hidup peringatan.",
+  "cron.seed.open_api_token_expiry_notify": "Pengingat kedaluwarsa token API",
+  "cron.seed.open_api_token_expiry_notify_remark": "Mengirim pengingat 30 dan 7 hari sebelum token API kedaluwarsa: ke pengembang untuk aplikasi pengembang, ke email penanggung jawab untuk aplikasi sendiri",
   "cron.seed.ops_retention_cleanup": "Pembersihan riwayat operasional",
   "cron.seed.ops_retention_cleanup_remark": "Membersihkan telemetri kedaluwarsa, sampel pemantauan, item antrean yang selesai, log tugas sistem, instans offline, file ekspor, ekspor data tenant yang kedaluwarsa, dan rilis konfigurasi yang melebihi jumlah retensi.",
   "cron.seed.orphan_integrity_scan": "Pemindaian integritas data",

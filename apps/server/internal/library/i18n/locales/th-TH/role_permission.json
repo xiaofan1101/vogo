@@ -1,5 +1,4 @@
 {
-  "role_permission.api_not_grantable": "API แบบเปิดนี้อยู่นอกขอบเขตที่ให้สิทธิ์ได้ของผู้เช่าปัจจุบัน",
   "role_permission.conflict": "การตั้งค่าบทบาทหรือแค็ตตาล็อกสิทธิ์มีการอัปเดตแล้ว กรุณาโหลดใหม่แล้วรวมการแก้ไขของคุณ ฉบับร่างปัจจุบันยังถูกเก็บไว้",
   "role_permission.data_scope_invalid": "ขอบเขตข้อมูลไม่ถูกต้อง",
   "role_permission.data_scope_required": "กรุณาเลือกขอบเขตข้อมูล",

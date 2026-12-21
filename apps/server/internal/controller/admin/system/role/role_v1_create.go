@@ -14,7 +14,7 @@ func (c *ControllerV1) Create(ctx context.Context, req *v1.CreateReq) (*v1.Creat
 	if verifyErr != nil {
 		return nil, verifyErr
 	}
-	if req.MenuIds == nil || req.DeptIds == nil || req.FieldPermissions == nil || req.APIPermissions == nil {
+	if req.MenuIds == nil || req.DeptIds == nil || req.FieldPermissions == nil {
 		return nil, inputerror.New(consts.CodeParamMissing, "validation.role_permissions_incomplete")
 	}
 	if req.CatalogVersion == "" {

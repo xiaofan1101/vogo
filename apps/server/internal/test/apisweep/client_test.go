@@ -101,7 +101,9 @@ func (c *client) call(op *operation, who identity, req request, requestID string
 	for name, value := range req.header {
 		httpReq.Header.Set(name, value)
 	}
-	if strings.HasPrefix(op.Path, apiPrefix+"/admin/") || strings.HasPrefix(op.Path, apiPrefix+"/member/") {
+	// 后台、会员和开发者中心的接口带浏览器会话：Cookie、同源 Origin，写请求带 CSRF 证明。
+	if strings.HasPrefix(op.Path, apiPrefix+"/admin/") || strings.HasPrefix(op.Path, apiPrefix+"/member/") ||
+		strings.HasPrefix(op.Path, apiPrefix+"/developer/") {
 		if httpReq.Header.Get("Origin") == "" {
 			httpReq.Header.Set("Origin", httpReq.URL.Scheme+"://"+httpReq.Host)
 		}

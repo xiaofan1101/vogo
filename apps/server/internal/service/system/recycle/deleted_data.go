@@ -505,7 +505,7 @@ func deletedDataMutationFields(resource recyclecatalog.DeletedDataResource) []st
 	case "admin_user":
 		fields = append(fields, "post_ids")
 	case "admin_role":
-		fields = append(fields, "code", "is_builtin", "data_scope", "field_permissions", "api_permissions", "valid_from", "valid_until")
+		fields = append(fields, "code", "is_builtin", "data_scope", "field_permissions", "valid_from", "valid_until")
 	case "admin_menu":
 		fields = append(fields, "auth_code", "path", "name")
 	case "tenant_member_menu":
@@ -540,13 +540,7 @@ func prepareDeletedDataRestorationTx(ctx context.Context, tx gdb.TX, resource re
 		if systemaccess.HasFieldPermissionWildcard(permissions) {
 			return inputerror.Invalid("recycle.wildcard_field_permission_forbidden")
 		}
-		var apiPermissions []string
-		if !row["api_permissions"].IsNil() {
-			if err := json.Unmarshal([]byte(row["api_permissions"].String()), &apiPermissions); err != nil {
-				return inputerror.Invalid("recycle.role_open_api_permissions_invalid")
-			}
-		}
-		if err := systemguard.ValidateRoleRestoreGrantsTx(ctx, tx, permissions, apiPermissions); err != nil {
+		if err := systemguard.ValidateRoleRestoreGrantsTx(ctx, tx, permissions); err != nil {
 			return err
 		}
 		// 身份源映射在角色删除后仍保留，恢复角色会让映射重新把它授给命中的所有账号。

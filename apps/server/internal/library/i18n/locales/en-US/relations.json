@@ -51,6 +51,8 @@
   "relations.tables.job_log_chunk": "job execution logs",
   "relations.tables.monitor_alert_delivery": "alert deliveries",
   "relations.tables.monitor_alert_incident": "alert incidents",
+  "relations.tables.open_api_app": "apps",
+  "relations.tables.open_api_token": "API tokens",
   "relations.tables.other": "other records",
   "relations.tables.sms_send_log": "SMS send records",
   "relations.tables.sys_attachment_chunk_part": "upload chunks",

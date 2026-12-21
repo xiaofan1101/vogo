@@ -7,7 +7,6 @@
   "features": "Funktionsberechtigungen",
   "data": "Datenbereich",
   "fields": "Feldberechtigungen",
-  "api": "API-Berechtigungen",
   "back": "Zurück",
   "close": "Schließen",
   "save": "Speichern",
@@ -17,7 +16,7 @@
   "discard": "Änderungen verwerfen",
   "noChanges": "Keine ungespeicherten Änderungen",
   "unsavedChanges": "Zu speichernde Änderungen",
-  "takesEffect": "Alle vier Berechtigungsarten werden gemeinsam gespeichert; ab der nächsten Anfrage gilt die neue Autorisierung",
+  "takesEffect": "Alle Berechtigungen werden gemeinsam gespeichert und ab der nächsten Anfrage geprüft.",
   "functionMenus": "Menüverzeichnis",
   "chooseFunctionPage": "Menüseite auswählen",
   "toggleFunctionMenu": "{name} aus- oder einklappen",
@@ -46,19 +45,8 @@
   "disabledMenu": "Menü deaktiviert",
   "notOwned": "Übersteigt Ihre Berechtigungen",
   "noResults": "Keine Treffer",
-  "openServices": "Offene Dienste",
-  "credentialAndRole": "Anmeldedaten und Rolle gelten gemeinsam",
-  "credentialRule": "Erstellen Sie in der API-Verwaltung ein Token und binden Sie diese Rolle daran. Die API muss registriert, gruppiert und aktiviert sein; der Aufrufumfang bleibt zusätzlich auf den Ressourcenbereich des Tokens beschränkt.",
-  "apiDescription": "Aufrufberechtigungen externer Anwendungen nach Dienst verwalten",
-  "allowedCalls": "Erlaubte Aufrufe",
-  "findAPIs": "API-Name, Pfad oder Berechtigungscode suchen",
-  "allowCall": "Aufruf erlauben",
   "granted": "Autorisiert",
   "notGranted": "Nicht autorisiert",
-  "details": "Details anzeigen",
-  "permissionCode": "Berechtigungscode",
-  "apiRevocation": "Wird die Rolle deaktiviert, gelöscht, läuft sie ab oder wird eine Berechtigung entzogen, werden auch weitere Aufrufe mit bereits gebundenen Anmeldedaten abgelehnt.",
-  "externalBoundary": "Hier werden nur APIs verwaltet, die ausdrücklich für externe Anwendungen veröffentlicht sind; Schnittstellen des Verwaltungs-Frontends werden weiterhin über Funktionsberechtigungen gesteuert.",
   "businessResources": "Geschäftsressourcen",
   "findResource": "Modul, Ressource oder Feld suchen",
   "fieldDescription": "Sichtbarkeit von Feldern und zulässige fachliche Änderungen konfigurieren",
@@ -133,8 +121,7 @@
     "basic": "Rollendaten und Gültigkeitszeitraum verwalten.",
     "features": "Wählen Sie links eine Seite in der Menühierarchie aus und konfigurieren Sie rechts Zugriff und Aktionsberechtigungen dieser Seite.",
     "data": "Legen Sie fest, auf welche Datensätze diese Rolle zugreifen kann. Der Datenbereich ändert keine Funktions- oder Feldberechtigungen.",
-    "fields": "Legen Sie pro Ressource fest, welche Informationen sichtbar und welche bearbeitbar sind. Funktionsberechtigungen und Datenbereich gelten gleichzeitig.",
-    "api": "Verwaltet nur APIs, die von externen Anwendungen aufgerufen werden. Schnittstellen der Verwaltungsseiten werden über Funktionsberechtigungen gesteuert."
+    "fields": "Legen Sie pro Ressource fest, welche Informationen sichtbar und welche bearbeitbar sind. Funktionsberechtigungen und Datenbereich gelten gleichzeitig."
   },
   "basicFields": {
     "name": "Rollenname",
@@ -145,20 +132,6 @@
     "validFrom": "Gültig ab",
     "validUntil": "Gültig bis",
     "dataScope": "Basis-Datenbereich"
-  },
-  "services": {
-    "all": "Alle Dienste",
-    "job": "Aufgabendienst"
-  },
-  "kinds": {
-    "execute": "Ausführen"
-  },
-  "credentials": {
-    "job": "Token zur Aufgabenauslösung (Bearer)",
-    "api": "Einheitliches API-Token"
-  },
-  "apiPurpose": {
-    "trigger": "Die gebundene Aufgabe aufrufen; Status-, Idempotenz- und Aufgabenbereichsbeschränkungen gelten."
   },
   "set": {
     "hidden": "Ausblenden",

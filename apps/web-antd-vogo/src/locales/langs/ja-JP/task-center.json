@@ -18,7 +18,12 @@
     "runningExecutions": "実行中",
     "successRate": "本日の成功率",
     "title": "タスク概要",
-    "todayExecutions": "本日の実行数"
+    "todayExecutions": "本日の実行数",
+    "trend": "今日の時間別実行数",
+    "recent": "今日の直近の異常",
+    "ranking": "今日の異常件数上位5ジョブ",
+    "rateHint": "成功 ÷（成功 + 失敗 + タイムアウト）",
+    "oldest": "最長待機"
   },
   "configuration": {
     "block": "デフォルトのブロック戦略",
@@ -33,7 +38,9 @@
     "saved": "Task Agent 設定を保存しました",
     "settings": "リモート設定（JSON）",
     "settingsHint": "Server は revision に基づいて config の常時接続経由で配信します。トップレベルでサポートされるのは diagnosticIntervalSeconds（5～3600）、diagnosticRetentionDays（1～365、Server のみが使用）、handlers、http、runtime のみです。maxConcurrency は上のフィールドで設定してください。Agent はバイナリに組み込まれた安全上限も引き続き検証します。",
-    "title": "Task Agent 設定"
+    "title": "Task Agent 設定",
+    "nodes": "ノード表示",
+    "noNodes": "ノードがありません"
   },
   "jobs": {
     "addDependency": "親タスクの依存関係を追加",
@@ -88,7 +95,7 @@
     "title": "タスク管理",
     "trigger": "今すぐ実行",
     "triggerConfirm": "タスク「{name}」を今すぐ実行してもよろしいですか?",
-    "triggerParams": "トリガーパラメーター（JSON）",
+    "triggerParams": "起動パラメーター（監査専用の JSON。スクリプトや HTTP リクエストには送信されません）",
     "triggered": "実行記録 {id} を作成しました",
     "script": "組み込みスクリプト",
     "scriptPlaceholder": "この実行環境の Agent が提供する組み込みスクリプトを選択",
@@ -107,7 +114,18 @@
     "addHeader": "ヘッダーを追加",
     "removeHeader": "削除",
     "httpBody": "ボディ",
-    "secretReenter": "実行環境、スクリプト、スクリプトのパラメータ、またはリクエスト先のホストを変更したため、保存済みの暗号化値は使われません。再入力してください"
+    "secretReenter": "実行環境、スクリプト、スクリプトのパラメータ、またはリクエスト先のホストを変更したため、保存済みの暗号化値は使われません。再入力してください",
+    "enableToTrigger": "有効にすると実行できます",
+    "neverTriggered": "未トリガー",
+    "lastExecutionStatus": "直近の実行状態",
+    "lastSuccessAt": "最終成功日時",
+    "matchAgents": "一致するノードを確認",
+    "matchedAgents": "一致するオンライン Agent は {count} 台",
+    "scheduleIssueAt": "未実行の予定時刻",
+    "scheduleIssue": "未起動の理由",
+    "waitCompletion": "前回の実行の終了待ち",
+    "fixedDelayHint": "前回の実行が終了してから指定した秒数だけ待機します。",
+    "fixedIntervalHint": "有効なタスクの保存時、または次に有効にした時から一定間隔で実行します。"
   },
   "editor": {
     "alert": "信頼性と依存関係",
@@ -136,7 +154,7 @@
     "progress": "進捗",
     "pollingFallback": "ポーリングにフォールバック",
     "retry": "再試行",
-    "retryConfirm": "今回の実行に基づいて再試行を作成してもよろしいですか?",
+    "retryConfirm": "現在のタスク設定で再試行しますか？",
     "retryCreated": "再試行の実行 {id} を作成しました",
     "result": "実行結果",
     "shards": "シャードの詳細",
@@ -150,7 +168,14 @@
     "startedRange": "開始日時の範囲",
     "title": "実行履歴",
     "triggerType": "トリガー方式",
-    "waitingLogs": "ログの出力を待っています"
+    "waitingLogs": "ログの出力を待っています",
+    "queuedMs": "待機時間",
+    "retryOf": "再試行元",
+    "errorsOnly": "エラーのみ",
+    "followLogs": "自動スクロール",
+    "reused": "既存の実行記録 {id} を取得しました",
+    "detailFailed": "実行の詳細を読み込めません",
+    "logsFailed": "実行ログを読み込めません"
   },
   "alertRules": {
     "add": "ルールを追加",
@@ -183,7 +208,7 @@
     "execution": "実行 ID",
     "job": "タスク",
     "receiver": "受信者",
-    "retry": "再試行",
+    "retry": "再配信",
     "retryConfirm": "この失敗したアラートを再配信してもよろしいですか?",
     "retryCount": "再試行回数",
     "retryQueued": "失敗したアラートを再度キューに入れました",
@@ -264,7 +289,9 @@
     "sent": "送信済み",
     "skipped": "スキップ済み",
     "succeeded": "成功",
-    "timed_out": "タイムアウト"
+    "timed_out": "タイムアウト",
+    "active": "処理中",
+    "abnormal": "失敗またはタイムアウト"
   },
   "validation": {
     "agentSelectorLimit": "Agent ラベルセレクターのキーと値のペアは最大 {pairs} 個です。キーは空にできず {keyBytes} バイト以内、値は {valueBytes} バイト以内にしてください",
@@ -294,5 +321,12 @@
     "secretValue": "暗号化パラメータ {name} の値を入力してください",
     "secretLimit": "暗号化パラメータは最大 {max} 個です",
     "httpUrl": "リクエスト URL を入力してください"
+  },
+  "issue": {
+    "deferred": "処理上限のため次回に延期",
+    "misfire": "予定時刻超過のためポリシーに従いスキップ",
+    "quota": "クォータ超過でスキップ",
+    "unavailable": "タスクまたは環境が利用できないため無効化",
+    "error": "スケジュール失敗"
   }
 }

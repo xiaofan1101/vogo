@@ -26,4 +26,5 @@ type PortalSiteConfigRes struct {
 	DefaultHomePath        string `json:"defaultHomePath"`
 	RememberAccountEnabled bool   `json:"rememberAccountEnabled"`
 	Template               string `json:"template" dc:"官网模板：clean / gradient / midnight"`
+	DeveloperPortal        bool   `json:"developerPortal" dc:"是否开启开发者中心"`
 }

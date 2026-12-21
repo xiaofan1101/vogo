@@ -11,6 +11,15 @@ import { getInclusiveFilterRange } from '#/utils/list-filters';
 
 import ExecutionsPage from '../index.vue';
 
+const route = vi.hoisted(() => ({
+  path: '/task-center/executions',
+  fullPath: '/task-center/executions',
+  query: {} as Record<string, string>,
+}));
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
 const api = vi.hoisted(() => ({ executions: vi.fn(), options: vi.fn() }));
 vi.mock('#/locales', async () => {
   const locales = await import('@vben/locales');
@@ -88,9 +97,92 @@ afterEach(() => {
   i18n.global.setLocaleMessage('zh-CN', {});
   i18n.global.setLocaleMessage('en-US', {});
   vi.clearAllMocks();
+  route.query = {};
+  history.replaceState(null, '');
 });
 
 describe('task execution list', () => {
+  it('restores the applied status and page after following a retry link', async () => {
+    history.replaceState(
+      {
+        'taskList:executions': {
+          filters: {
+            filters: { status: 'failed', executionId: '', jobId: '901' },
+            startedRange: pickedRange,
+          },
+          current: 3,
+          pageSize: 10,
+        },
+      },
+      '',
+    );
+    await mountExecutions();
+    const [startedFrom, startedTo] = getInclusiveFilterRange(pickedRange)!;
+    expect(api.executions).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'failed',
+        jobId: '901',
+        page: 3,
+        pageSize: 10,
+        startedFrom,
+        startedTo,
+      }),
+    );
+    expect(api.executions).toHaveBeenCalledTimes(1);
+  });
+  it('does not mark unsuccessful completions as successful', async () => {
+    api.executions.mockResolvedValueOnce({
+      items: ['failed', 'cancelled', 'timed_out'].map((status) => ({
+        id: status,
+        progress: 100,
+        status,
+        triggerType: 'manual',
+        jobName: status,
+        successShards: 0,
+        failedShards: 1,
+        totalShards: 1,
+      })),
+      total: 3,
+    });
+    await mountExecutions();
+    expect(document.querySelectorAll('.ant-table-row')).toHaveLength(3);
+    expect(document.querySelector('.ant-progress-status-success')).toBeNull();
+  });
+
+  it('leaves progress and shard totals blank when the source fields are hidden', async () => {
+    api.executions.mockResolvedValueOnce({
+      items: [
+        {
+          id: '19',
+          jobName: 'restricted',
+          status: 'failed',
+          triggerType: 'manual',
+          successShards: 1,
+          totalShards: 2,
+        },
+      ],
+      total: 1,
+    });
+    await mountExecutions();
+    const row = document.querySelector('.ant-table-row')!;
+    expect(row.textContent).toContain('restricted');
+    expect(row.textContent).not.toMatch(/NaN|%|1 \/ 2/);
+  });
+
+  it('preserves the overview creation window and exact execution ID', async () => {
+    route.query = {
+      createdFrom: '2026-12-01T00:00:00+08:00',
+      createdTo: '2026-12-02T00:00:00+08:00',
+      status: 'timed_out',
+      executionId: '9223372036854775806',
+    };
+    await mountExecutions();
+    expect(api.executions).toHaveBeenCalledWith(
+      expect.objectContaining({ ...route.query, page: 1 }),
+    );
+    expect(api.executions).toHaveBeenCalledTimes(1);
+  });
+
   it('relabels table headers when the interface language changes', async () => {
     i18n.global.setLocaleMessage('zh-CN', {
       'task-center': { executions: { job: '任务', triggerType: '触发方式' } },

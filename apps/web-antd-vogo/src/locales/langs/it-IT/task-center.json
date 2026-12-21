@@ -18,7 +18,12 @@
     "runningExecutions": "In esecuzione",
     "successRate": "Tasso di successo di oggi",
     "title": "Panoramica attività",
-    "todayExecutions": "Esecuzioni di oggi"
+    "todayExecutions": "Esecuzioni di oggi",
+    "trend": "Esecuzioni di oggi per ora",
+    "recent": "Ultimi problemi di oggi",
+    "ranking": "5 attività con più problemi oggi",
+    "rateHint": "Successi ÷ (successi + errori + timeout)",
+    "oldest": "Attesa più lunga"
   },
   "configuration": {
     "block": "Strategia di blocco predefinita",
@@ -33,7 +38,9 @@
     "saved": "Configurazione Task Agent salvata",
     "settings": "Configurazione remota (JSON)",
     "settingsHint": "Il Server la distribuisce per revision tramite la connessione persistente config. Al primo livello sono supportati solo diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, usato solo dal Server), handlers, http e runtime; maxConcurrency va configurato con il campo qui sopra e l'Agent verifica comunque i limiti di sicurezza integrati nel binario.",
-    "title": "Configurazione Task Agent"
+    "title": "Configurazione Task Agent",
+    "nodes": "Vedi nodi",
+    "noNodes": "Nessun nodo"
   },
   "jobs": {
     "addDependency": "Aggiungi dipendenza da attività padre",
@@ -88,7 +95,7 @@
     "title": "Attività",
     "trigger": "Esegui ora",
     "triggerConfirm": "Eseguire ora l'attività \"{name}\"?",
-    "triggerParams": "Parametri di avvio (JSON)",
+    "triggerParams": "Parametri di avvio (JSON solo per audit, non inviati a script o richieste HTTP)",
     "triggered": "Creata l'esecuzione {id}",
     "script": "Script integrato",
     "scriptPlaceholder": "Scegli uno script integrato fornito dagli agent di questo ambiente",
@@ -107,7 +114,18 @@
     "addHeader": "Aggiungi intestazione",
     "removeHeader": "Rimuovi",
     "httpBody": "Corpo",
-    "secretReenter": "Ambiente, script, parametri dello script o host sono cambiati: i valori cifrati salvati non saranno riutilizzati, reinseriscili"
+    "secretReenter": "Ambiente, script, parametri dello script o host sono cambiati: i valori cifrati salvati non saranno riutilizzati, reinseriscili",
+    "enableToTrigger": "Attiva questa attività per eseguirla",
+    "neverTriggered": "Mai attivata",
+    "lastExecutionStatus": "Ultima esecuzione",
+    "lastSuccessAt": "Ultimo successo",
+    "matchAgents": "Verifica agenti compatibili",
+    "matchedAgents": "Agenti online compatibili · {count}",
+    "scheduleIssueAt": "Orario pianificato mancato",
+    "scheduleIssue": "Motivo della mancata esecuzione",
+    "waitCompletion": "In attesa della fine dell’esecuzione precedente",
+    "fixedDelayHint": "Il ritardo inizia al termine dell’esecuzione precedente.",
+    "fixedIntervalHint": "Gli intervalli iniziano al salvataggio di un’attività attiva o alla sua successiva attivazione."
   },
   "editor": {
     "alert": "Affidabilità e dipendenze",
@@ -136,7 +154,7 @@
     "progress": "Avanzamento",
     "pollingFallback": "Ripiego sul polling",
     "retry": "Riprova",
-    "retryConfirm": "Creare un nuovo tentativo a partire da questa esecuzione?",
+    "retryConfirm": "Riprovare con la configurazione attuale dell’attività?",
     "retryCreated": "Creata l'esecuzione di riprova {id}",
     "result": "Esito dell'esecuzione",
     "shards": "Dettaglio degli shard",
@@ -150,7 +168,14 @@
     "startedRange": "Intervallo della data di inizio",
     "title": "Esecuzioni",
     "triggerType": "Modalità di avvio",
-    "waitingLogs": "In attesa di output dei log"
+    "waitingLogs": "In attesa di output dei log",
+    "queuedMs": "Tempo in coda",
+    "retryOf": "Nuovo tentativo di",
+    "errorsOnly": "Solo errori",
+    "followLogs": "Scorrimento automatico",
+    "reused": "Recuperata l’esecuzione esistente {id}",
+    "detailFailed": "Impossibile caricare i dettagli dell’esecuzione",
+    "logsFailed": "Impossibile caricare i log di esecuzione"
   },
   "alertRules": {
     "add": "Nuova regola",
@@ -183,7 +208,7 @@
     "execution": "ID esecuzione",
     "job": "Attività",
     "receiver": "Destinatario",
-    "retry": "Riprova",
+    "retry": "Invia di nuovo",
     "retryConfirm": "Consegnare di nuovo questo avviso non riuscito?",
     "retryCount": "Numero di tentativi",
     "retryQueued": "Avviso non riuscito rimesso in coda",
@@ -264,7 +289,9 @@
     "sent": "Inviato",
     "skipped": "Saltato",
     "succeeded": "Riuscito",
-    "timed_out": "Timeout"
+    "timed_out": "Timeout",
+    "active": "In corso",
+    "abnormal": "Errore o timeout"
   },
   "validation": {
     "agentSelectorLimit": "Il selettore di etichette Agent ammette al massimo {pairs} coppie chiave-valore; le chiavi non possono essere vuote né superare {keyBytes} byte e i valori non possono superare {valueBytes} byte",
@@ -294,5 +321,12 @@
     "secretValue": "Inserisci un valore per il parametro cifrato {name}",
     "secretLimit": "Al massimo {max} parametri cifrati",
     "httpUrl": "Inserisci l’URL della richiesta"
+  },
+  "issue": {
+    "deferred": "Limite raggiunto, rinviata al prossimo ciclo",
+    "misfire": "Orario mancato, ignorato come da regola",
+    "quota": "Ignorata per quota esaurita",
+    "unavailable": "Disattivata perché attività o ambiente non disponibile",
+    "error": "Pianificazione non riuscita"
   }
 }

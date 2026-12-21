@@ -359,5 +359,16 @@
   "config.outbound_origins_invalid": "Укажите по одному внутреннему адресу в строке, начинающемуся с http:// или https://, без пути.",
   "config.outbound_cidrs_invalid": "Укажите по одному внутреннему диапазону в строке, например 10.0.0.0/8.",
   "config.items.security.mfa.requireMember.name": "Участники · Требовать MFA",
-  "config.items.security.mfa.requireMember.remark": "Сначала включите двухфакторную аутентификацию. (TOTP)"
+  "config.items.security.mfa.requireMember.remark": "Сначала включите двухфакторную аутентификацию. (TOTP)",
+  "config.groups.openApi": "Открытый API",
+  "config.items.openApi.developerPortal.enabled.name": "Включить центр разработчиков",
+  "config.items.openApi.developerPortal.enabled.remark": "Если включено, на сайте появляется центр разработчиков: сторонние разработчики могут читать документацию API, подавать заявки на приложения и выпускать токены. Если выключено, вход пропадает, а выпущенные токены продолжают работать",
+  "config.items.openApi.developerToken.maxDays.name": "Максимальный срок действия токенов разработчика (дни)",
+  "config.items.openApi.developerToken.maxDays.remark": "При выпуске токена разработчик обязан указать срок действия — не более этого числа дней (1–3650)",
+  "config.items.audit.openApiCallLog.retentionDays.name": "Срок хранения журнала вызовов открытого API (дни)",
+  "config.items.audit.openApiCallLog.retentionDays.remark": "Записи каждого вызова открытого API; по умолчанию 30 дней, сократить нельзя",
+  "config.items.audit.openApiUsage.retentionDays.name": "Срок хранения статистики открытого API (дни)",
+  "config.items.audit.openApiUsage.retentionDays.remark": "Число вызовов по приложениям, API и дням; по умолчанию 400 дней",
+  "config.items.legal.developerAgreement.name": "Соглашение разработчика",
+  "config.items.legal.developerAgreement.remark": "Соглашение, которое участники принимают перед тем, как стать разработчиками; показывается на /legal/developer. Формат Markdown, доступны заполнители {{systemName}} и {{serviceEmail}}. После изменения разработчики должны принять его снова, чтобы выпускать токены. Текст по умолчанию — общий шаблон; перед запуском согласуйте его с юристами."
 }

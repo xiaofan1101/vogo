@@ -18,7 +18,12 @@
     "runningExecutions": "Yürütülüyor",
     "successRate": "Bugünkü başarı oranı",
     "title": "Görev özeti",
-    "todayExecutions": "Bugünkü yürütmeler"
+    "todayExecutions": "Bugünkü yürütmeler",
+    "trend": "Bugün saatlik çalıştırmalar",
+    "recent": "Bugünkü son sorunlar",
+    "ranking": "Bugün en fazla sorun yaşanan 5 görev",
+    "rateHint": "Başarılı ÷ (başarılı + başarısız + zaman aşımı)",
+    "oldest": "En uzun bekleme"
   },
   "configuration": {
     "block": "Varsayılan engelleme stratejisi",
@@ -33,7 +38,9 @@
     "saved": "Task Agent yapılandırması kaydedildi",
     "settings": "Uzak yapılandırma (JSON)",
     "settingsHint": "Server, revision'a göre config uzun bağlantısı üzerinden dağıtır. Üst düzeyde yalnızca diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, yalnızca Server kullanır), handlers, http ve runtime desteklenir; maxConcurrency için yukarıdaki alanı kullanın, Agent yine de ikili dosyaya gömülü güvenlik üst sınırlarını doğrular.",
-    "title": "Task Agent yapılandırması"
+    "title": "Task Agent yapılandırması",
+    "nodes": "Düğümler",
+    "noNodes": "Henüz düğüm yok"
   },
   "jobs": {
     "addDependency": "Üst görev bağımlılığı ekle",
@@ -88,7 +95,7 @@
     "title": "Görev yönetimi",
     "trigger": "Şimdi çalıştır",
     "triggerConfirm": "“{name}” görevi şimdi çalıştırılsın mı?",
-    "triggerParams": "Tetikleme parametreleri (JSON)",
+    "triggerParams": "Tetikleme parametreleri (yalnızca denetim için JSON, betiklere veya HTTP isteklerine gönderilmez)",
     "triggered": "{id} yürütme kaydı oluşturuldu",
     "script": "Yerleşik betik",
     "scriptPlaceholder": "Bu ortamdaki Agent'ların sağladığı yerleşik betiği seçin",
@@ -107,7 +114,18 @@
     "addHeader": "Başlık ekle",
     "removeHeader": "Kaldır",
     "httpBody": "Gövde",
-    "secretReenter": "Ortam, betik, betik parametreleri veya sunucu değişti; kayıtlı şifreli değerler yeniden kullanılmaz, lütfen tekrar girin"
+    "secretReenter": "Ortam, betik, betik parametreleri veya sunucu değişti; kayıtlı şifreli değerler yeniden kullanılmaz, lütfen tekrar girin",
+    "enableToTrigger": "Çalıştırmak için görevi etkinleştirin",
+    "neverTriggered": "Henüz tetiklenmedi",
+    "lastExecutionStatus": "Son çalıştırma",
+    "lastSuccessAt": "Son başarı",
+    "matchAgents": "Eşleşen aracıları denetle",
+    "matchedAgents": "Eşleşen çevrimiçi aracılar · {count}",
+    "scheduleIssueAt": "Kaçırılan planlı zaman",
+    "scheduleIssue": "Çalışmama nedeni",
+    "waitCompletion": "Önceki çalışmanın bitmesi bekleniyor",
+    "fixedDelayHint": "Gecikme önceki çalışma bittiğinde başlar.",
+    "fixedIntervalHint": "Aralıklar, etkin görevi kaydettiğinizde veya görevi daha sonra etkinleştirdiğinizde başlar."
   },
   "editor": {
     "alert": "Güvenilirlik ve bağımlılıklar",
@@ -136,7 +154,7 @@
     "progress": "İlerleme",
     "pollingFallback": "Yoklamaya geri dönüldü",
     "retry": "Yeniden dene",
-    "retryConfirm": "Bu yürütmeye dayanarak yeniden deneme oluşturulsun mu?",
+    "retryConfirm": "Geçerli görev ayarlarıyla yeniden denensin mi?",
     "retryCreated": "{id} yeniden deneme yürütmesi oluşturuldu",
     "result": "Yürütme sonucu",
     "shards": "Parça ayrıntıları",
@@ -150,7 +168,14 @@
     "startedRange": "Başlangıç zamanı aralığı",
     "title": "Yürütme kayıtları",
     "triggerType": "Tetikleme yöntemi",
-    "waitingLogs": "Günlük çıktısı bekleniyor"
+    "waitingLogs": "Günlük çıktısı bekleniyor",
+    "queuedMs": "Kuyruk süresi",
+    "retryOf": "Yeniden denenen işlem",
+    "errorsOnly": "Yalnızca hatalar",
+    "followLogs": "Otomatik kaydırma",
+    "reused": "Mevcut {id} çalıştırması döndürüldü",
+    "detailFailed": "Çalışma ayrıntıları yüklenemedi",
+    "logsFailed": "Çalışma günlükleri yüklenemedi"
   },
   "alertRules": {
     "add": "Kural ekle",
@@ -183,7 +208,7 @@
     "execution": "Yürütme kimliği",
     "job": "Görev",
     "receiver": "Alıcı",
-    "retry": "Yeniden dene",
+    "retry": "Yeniden gönder",
     "retryConfirm": "Bu başarısız alarm yeniden teslim edilsin mi?",
     "retryCount": "Yeniden deneme sayısı",
     "retryQueued": "Başarısız alarm yeniden kuyruğa alındı",
@@ -264,7 +289,9 @@
     "sent": "Gönderildi",
     "skipped": "Atlandı",
     "succeeded": "Başarılı",
-    "timed_out": "Zaman aşımı"
+    "timed_out": "Zaman aşımı",
+    "active": "Devam ediyor",
+    "abnormal": "Başarısız veya zaman aşımı"
   },
   "validation": {
     "agentSelectorLimit": "Agent etiket seçicisi en fazla {pairs} anahtar-değer çifti içerebilir; anahtarlar boş olamaz ve {keyBytes} baytı, değerler {valueBytes} baytı aşamaz",
@@ -294,5 +321,12 @@
     "secretValue": "{name} şifreli parametresi için bir değer girin",
     "secretLimit": "En fazla {max} şifreli parametre",
     "httpUrl": "İstek URL'sini girin"
+  },
+  "issue": {
+    "deferred": "Sınır aşıldı, sonraki döngüye ertelendi",
+    "misfire": "Kaçırılan zaman ilkeye göre atlandı",
+    "quota": "Kota aşıldığı için atlandı",
+    "unavailable": "Görev veya ortam kullanılamadığı için devre dışı",
+    "error": "Planlama başarısız"
   }
 }

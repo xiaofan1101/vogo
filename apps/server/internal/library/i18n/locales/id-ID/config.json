@@ -359,5 +359,16 @@
   "config.outbound_origins_invalid": "Masukkan satu alamat internal per baris yang diawali http:// atau https://, tanpa jalur.",
   "config.outbound_cidrs_invalid": "Masukkan satu rentang internal per baris, misalnya 10.0.0.0/8.",
   "config.items.security.mfa.requireMember.name": "Daftar anggota · Wajibkan MFA",
-  "config.items.security.mfa.requireMember.remark": "Aktifkan autentikasi dua faktor terlebih dahulu. (TOTP)"
+  "config.items.security.mfa.requireMember.remark": "Aktifkan autentikasi dua faktor terlebih dahulu. (TOTP)",
+  "config.groups.openApi": "API terbuka",
+  "config.items.openApi.developerPortal.enabled.name": "Aktifkan pusat pengembang",
+  "config.items.openApi.developerPortal.enabled.remark": "Jika aktif, situs menampilkan pusat pengembang tempat pengembang pihak ketiga dapat membaca dokumentasi API, mengajukan aplikasi, dan menerbitkan token. Jika nonaktif, akses hilang; token yang sudah terbit tetap berfungsi",
+  "config.items.openApi.developerToken.maxDays.name": "Masa berlaku maksimum token pengembang (hari)",
+  "config.items.openApi.developerToken.maxDays.remark": "Pengembang wajib menetapkan kedaluwarsa saat menerbitkan token, maksimal sejumlah hari ini (1–3650)",
+  "config.items.audit.openApiCallLog.retentionDays.name": "Masa simpan log panggilan API terbuka (hari)",
+  "config.items.audit.openApiCallLog.retentionDays.remark": "Catatan setiap panggilan API terbuka; bawaan 30 hari dan tidak dapat diperpendek",
+  "config.items.audit.openApiUsage.retentionDays.name": "Masa simpan statistik penggunaan API terbuka (hari)",
+  "config.items.audit.openApiUsage.retentionDays.remark": "Jumlah panggilan per aplikasi, API, dan hari; bawaan 400 hari",
+  "config.items.legal.developerAgreement.name": "Perjanjian pengembang",
+  "config.items.legal.developerAgreement.remark": "Perjanjian yang disetujui anggota sebelum menjadi pengembang, ditampilkan di /legal/developer. Format Markdown; placeholder {{systemName}} dan {{serviceEmail}} tersedia. Setelah diubah, pengembang harus menyetujuinya lagi sebelum menerbitkan token. Teks bawaan adalah templat umum; mintalah tim hukum meninjaunya sebelum digunakan."
 }

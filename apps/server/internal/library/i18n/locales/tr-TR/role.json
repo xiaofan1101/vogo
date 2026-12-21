@@ -1,5 +1,4 @@
 {
-  "role.api_permissions_too_many": "En fazla 100 açık API yetkisi ayarlayabilirsiniz; her biri en fazla 64 karakter olabilir.",
   "role.builtin_admin_manage_only": "Yönetici hesaplarını veya yönetici rollerini yalnızca yerleşik yöneticiler yönetebilir.",
   "role.builtin_code_change_denied": "Yerleşik sistem rollerinin kodu değiştirilemez.",
   "role.builtin_code_create_denied": "Yerleşik sistem rolü kodları elle oluşturulamaz.",

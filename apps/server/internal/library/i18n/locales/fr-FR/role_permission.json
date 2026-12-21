@@ -1,5 +1,4 @@
 {
-  "role_permission.api_not_grantable": "L'API ouverte ne peut pas être accordée dans ce locataire.",
   "role_permission.conflict": "Les paramètres du rôle ou le catalogue des autorisations ont changé. Rechargez la page et fusionnez vos modifications ; votre brouillon a été conservé.",
   "role_permission.data_scope_invalid": "Le périmètre des données est invalide.",
   "role_permission.data_scope_required": "Sélectionnez un périmètre des données.",

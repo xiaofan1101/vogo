@@ -653,3 +653,199 @@ textarea {
   margin: 0 0 28px;
   color: var(--text-muted);
 }
+
+/* 开发者中心 */
+.developer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.developer-nav a {
+  padding: 10px 14px;
+  color: var(--text-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.developer-nav a.active {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+}
+
+.developer-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  padding: 0;
+  margin: 0 0 28px;
+  list-style-position: inside;
+}
+
+.developer-steps li {
+  padding: 14px 16px;
+  line-height: 1.6;
+  background: var(--surface-muted);
+  border-radius: 8px;
+}
+
+.developer-heading,
+.developer-section h2 {
+  margin: 28px 0 12px;
+  font-size: 20px;
+}
+
+.developer-gate {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.developer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.developer-toolbar h2 {
+  margin: 0;
+}
+
+.developer-form {
+  padding: 20px;
+  margin-bottom: 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.developer-form textarea,
+.developer-form select,
+.developer-secret textarea {
+  width: 100%;
+  padding: 9px 11px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.developer-field-wide {
+  grid-column: 1 / -1;
+}
+
+.developer-form fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.developer-form legend {
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.developer-api-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+}
+
+.developer-api-picker label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.developer-api-picker span {
+  display: grid;
+  gap: 2px;
+}
+
+.developer-api-picker small,
+.developer-muted {
+  color: var(--text-muted);
+}
+
+.developer-consent {
+  display: flex !important;
+  grid-column: 1 / -1;
+  gap: 8px;
+  align-items: center;
+}
+
+/* 复选框不用表单输入框的宽度和高度。 */
+.form-grid input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+}
+
+.developer-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px 24px;
+  padding: 20px;
+  margin: 0 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.developer-facts dt {
+  color: var(--text-muted);
+}
+
+.developer-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.developer-secret {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  margin-bottom: 16px;
+  background: var(--brand-soft);
+  border-radius: 8px;
+}
+
+.developer-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.developer-back {
+  display: inline-block;
+  margin-bottom: 20px;
+}
+
+.developer-apps .table-row {
+  color: inherit;
+  text-decoration: none;
+}
+
+.developer-tokens .table-row {
+  grid-template-columns: 1.4fr 2fr 0.8fr 1.3fr 1.3fr 1.6fr;
+  min-width: 900px;
+}
+
+.developer-logs .table-row {
+  grid-template-columns: 1.3fr 1.5fr 0.8fr 1.4fr 1fr;
+}
+
+.developer-metrics {
+  margin-bottom: 8px;
+}

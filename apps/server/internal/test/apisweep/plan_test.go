@@ -102,7 +102,7 @@ func (e *env) identitiesFor(op *operation) []identity {
 		return []identity{e.tenantAn}
 	case strings.HasPrefix(path, "/admin/"):
 		return []identity{e.tenant, e.platform}
-	case strings.HasPrefix(path, "/member/"):
+	case strings.HasPrefix(path, "/member/") || strings.HasPrefix(path, "/developer/"):
 		return []identity{e.member, e.tenantAn}
 	}
 	return []identity{e.tenantAn, e.anon}

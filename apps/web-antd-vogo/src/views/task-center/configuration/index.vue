@@ -3,6 +3,7 @@ import type { JobCenterApi } from '#/api/job-center';
 import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
 import { computed, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { message } from 'ant-design-vue';
 
@@ -29,7 +30,10 @@ import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
+import { useTaskListReturn } from '../list-return';
+
 defineOptions({ name: 'JobCenterConfiguration' });
+const router = useRouter();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('taskConfiguration', extraFilterFields.value),
@@ -89,7 +93,7 @@ const columns = computed(() => [
   { dataIndex: 'revision', title: $t('task-center.configuration.revision'), width: 190 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
   ...createAuditColumns(),
-  createActionColumn(1),
+  createActionColumn(2),
 ]);
 const {
   clearSelection: clearBatchSelection,
@@ -129,12 +133,13 @@ async function changeStatus(record: JobCenterApi.TaskAgentConfiguration, checked
   message.success($t('operations.common.operationSuccess'));
 }
 
-const { applied, refresh, search } = useListQuery({
+const { apply, applied, refresh, search } = useListQuery({
   filters: () => ({ filters, extraFilters }),
   load: loadConfigurations,
   pagination,
   clearSelection: clearBatchSelection,
 });
+const listReturn = useTaskListReturn('configuration', applied, pagination, apply);
 
 function tableChange(page: { current: number; pageSize: number }) {
   pagination.current = page.current;
@@ -142,6 +147,10 @@ function tableChange(page: { current: number; pageSize: number }) {
   loadConfigurations();
 }
 
+function openNodes(environmentId: string) {
+  listReturn.remember();
+  void router.push({ path: '/agent-manager/nodes', query: { environmentId, agentType: 'task' } });
+}
 function editConfiguration(item: JobCenterApi.TaskAgentConfiguration) {
   editing.value = item;
   Object.assign(form, {
@@ -183,6 +192,10 @@ async function saveConfiguration() {
 }
 
 onMounted(async () => {
+  listReturn.restore((saved) => {
+    Object.assign(filters, saved.filters);
+    Object.assign(extraFilters, saved.extraFilters);
+  });
   await Promise.all([loadEnvironments(), loadConfigurations()]);
 });
 function reset() {
@@ -265,9 +278,16 @@ useFieldAccess('agent-manager:configuration');
           :items="[
             {
               key: 'editConfiguration',
-              label: $t('task-center.configuration.edit'),
+              label: $t('agent-manager.common.edit'),
               access: 'job-center:configuration:manage',
               run: () => editConfiguration(record),
+            },
+            {
+              key: 'nodes',
+              label: $t('task-center.configuration.nodes'),
+              access: 'agent-manager:node:list',
+              visible: Boolean(record.environmentId),
+              run: () => openNodes(record.environmentId),
             },
           ]"
         />

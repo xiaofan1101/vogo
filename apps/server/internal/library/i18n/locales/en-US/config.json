@@ -359,5 +359,16 @@
   "config.outbound_origins_invalid": "Enter one internal address per line starting with http:// or https://, without a path.",
   "config.outbound_cidrs_invalid": "Enter one internal range per line, for example 10.0.0.0/8.",
   "config.items.security.mfa.requireMember.name": "Require two-factor verification for members",
-  "config.items.security.mfa.requireMember.remark": "Applies to every sign-in method for this tenant. Individual requirements remain in effect when this switch is off."
+  "config.items.security.mfa.requireMember.remark": "Applies to every sign-in method for this tenant. Individual requirements remain in effect when this switch is off.",
+  "config.groups.openApi": "Open API",
+  "config.items.openApi.developerPortal.enabled.name": "Enable developer center",
+  "config.items.openApi.developerPortal.enabled.remark": "When enabled, the portal shows the developer center where third-party developers can read API docs, apply for apps and issue tokens. When disabled, the entry disappears; issued tokens keep working",
+  "config.items.openApi.developerToken.maxDays.name": "Maximum developer token lifetime (days)",
+  "config.items.openApi.developerToken.maxDays.remark": "Developers must set an expiry when issuing tokens, at most this many days (1–3650)",
+  "config.items.audit.openApiCallLog.retentionDays.name": "Open API call log retention (days)",
+  "config.items.audit.openApiCallLog.retentionDays.remark": "Records of each open API call; 30 days by default and cannot be shortened",
+  "config.items.audit.openApiUsage.retentionDays.name": "Open API usage statistics retention (days)",
+  "config.items.audit.openApiUsage.retentionDays.remark": "Call counts per app, API and day; 400 days by default",
+  "config.items.legal.developerAgreement.name": "Developer agreement",
+  "config.items.legal.developerAgreement.remark": "The agreement members accept before becoming developers, shown at /legal/developer. Markdown; placeholders {{systemName}} and {{serviceEmail}} are available. After a change, developers must accept it again before issuing tokens. The default text is a generic template; have it reviewed by legal before going live."
 }

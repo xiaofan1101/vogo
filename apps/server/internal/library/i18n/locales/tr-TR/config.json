@@ -359,5 +359,16 @@
   "config.outbound_origins_invalid": "Her satıra http:// veya https:// ile başlayan bir iç ağ adresi yazın; yol içeremez.",
   "config.outbound_cidrs_invalid": "Her satıra bir iç ağ aralığı yazın, örneğin 10.0.0.0/8.",
   "config.items.security.mfa.requireMember.name": "Üyeler · MFA zorunlu",
-  "config.items.security.mfa.requireMember.remark": "Önce iki faktörlü kimlik doğrulamayı açın. (TOTP)"
+  "config.items.security.mfa.requireMember.remark": "Önce iki faktörlü kimlik doğrulamayı açın. (TOTP)",
+  "config.groups.openApi": "Açık API",
+  "config.items.openApi.developerPortal.enabled.name": "Geliştirici merkezini aç",
+  "config.items.openApi.developerPortal.enabled.remark": "Açıldığında sitede geliştirici merkezi görünür; üçüncü taraf geliştiriciler API belgelerini okuyabilir, uygulama başvurusu yapabilir ve belirteç verebilir. Kapatıldığında giriş kaybolur; verilen belirteçler çalışmaya devam eder",
+  "config.items.openApi.developerToken.maxDays.name": "Geliştirici belirteci en uzun geçerlilik (gün)",
+  "config.items.openApi.developerToken.maxDays.remark": "Geliştiriciler belirteç verirken bitiş tarihi belirlemek zorundadır; en fazla bu kadar gün (1–3650)",
+  "config.items.audit.openApiCallLog.retentionDays.name": "Açık API çağrı günlüğü saklama süresi (gün)",
+  "config.items.audit.openApiCallLog.retentionDays.remark": "Her açık API çağrısının kaydı; varsayılan 30 gün, kısaltılamaz",
+  "config.items.audit.openApiUsage.retentionDays.name": "Açık API kullanım istatistiği saklama süresi (gün)",
+  "config.items.audit.openApiUsage.retentionDays.remark": "Uygulama, API ve gün başına çağrı sayısı; varsayılan 400 gün",
+  "config.items.legal.developerAgreement.name": "Geliştirici sözleşmesi",
+  "config.items.legal.developerAgreement.remark": "Üyelerin geliştirici olmadan önce kabul ettiği sözleşme; /legal/developer adresinde gösterilir. Markdown biçimindedir; {{systemName}} ve {{serviceEmail}} yer tutucuları kullanılabilir. Değişiklikten sonra geliştiriciler belirteç vermeden önce yeniden kabul etmelidir. Varsayılan metin genel bir şablondur; yayına almadan önce hukuk birimine inceletin."
 }

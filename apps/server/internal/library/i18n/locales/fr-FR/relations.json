@@ -51,6 +51,8 @@
   "relations.tables.job_log_chunk": "journaux d'exécution de tâche",
   "relations.tables.monitor_alert_delivery": "envois de notifications d'alerte",
   "relations.tables.monitor_alert_incident": "incidents d'alerte",
+  "relations.tables.open_api_app": "applications",
+  "relations.tables.open_api_token": "jetons d'API",
   "relations.tables.other": "autres données",
   "relations.tables.sms_send_log": "historique d'envoi des SMS",
   "relations.tables.sys_attachment_chunk_part": "parties de téléversement fragmenté",

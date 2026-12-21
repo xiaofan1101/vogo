@@ -140,7 +140,7 @@ var anonymousLimits = map[Class]Limits{
 	ClassCallback: {PerIP: 3000},
 }
 
-// 开放接口按凭据和 IP 桶计数。一个 Token 通常由同一服务的全部实例共用，每分钟 3000 次（每秒 50 次）。
+// 开放接口按凭据和 IP 桶计数。一个 Token 通常由同一服务的全部实例共用，额度见 tokenCredentialPerMinute。
 // Token 是秘密凭据，只有持有者能用它计数，维持按凭据计数。
 //
 // publicKey 任何人都能拿到（公开接口的地址里就有），只按凭据总数计数时，几个 IP 各按单 IP 上限刷同一个 publicKey 就能占满凭据额度，
@@ -159,9 +159,13 @@ const (
 	publicCredentialSources = 50
 )
 
+// tokenCredentialPerMinute 是开放接口每个 Token、每个来源 IP 的外层固定额度：等于按应用每分钟额度的上限 6000
+// （2026-12-21 定），外层额度更小时应用额度设到上限也用不上。按应用的额度在门禁查到应用之后判断。
+const tokenCredentialPerMinute = 6000
+
 var openLimits = map[Class]map[CredentialKind]Limits{
 	ClassOpenAPI: {
-		CredentialToken: {PerCredential: 3000, PerIP: 3000},
+		CredentialToken: {PerCredential: tokenCredentialPerMinute, PerIP: tokenCredentialPerMinute},
 		CredentialPublic: {
 			PerCredential: publicCredentialPerIP * publicCredentialSources, PerCredentialIP: publicCredentialPerIP,
 			PerCredentialNetwork: publicCredentialPerIP * clientip.NetworkBucketIPShares, PerIP: 600,

@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getAPIBindingOptionsApi, getAPITokensApi, getManagedAPIsApi } from '.';
+import { getAPIAppsApi, getAPIBindingOptionsApi, getManagedAPIsApi } from '.';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('#/api/request', () => ({ requestClient: { get: mocks.get } }));
 
 const lists = [
   ['apis', () => getManagedAPIsApi()],
-  ['tokens', () => getAPITokensApi({ keyword: '', page: 1, pageSize: 20 })],
-  ['options', () => getAPIBindingOptionsApi('role')],
+  ['apps', () => getAPIAppsApi({ keyword: '', page: 1, pageSize: 20 })],
+  ['options', () => getAPIBindingOptionsApi('developer')],
 ] as const;
 
 describe('aPI management list transport', () => {

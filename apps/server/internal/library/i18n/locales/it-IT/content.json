@@ -33,7 +33,7 @@
   "content.keyword_too_long": "La parola chiave di ricerca non può superare 100 caratteri.",
   "content.legal_kind_invalid": "Il tipo di accordo non è valido.",
   "content.legal_kind_required": "Selezionare il tipo di accordo.",
-  "content.legal_kind_terms_or_privacy": "Il tipo di accordo deve essere terms o privacy.",
+  "content.legal_kind_terms_or_privacy": "Il tipo di accordo deve essere terms, privacy o developer.",
   "content.portal_site_not_found": "Il sito del portale non esiste.",
   "content.section_content_too_long": "Il corpo non può superare 1000 caratteri.",
   "content.section_extra_too_many": "Le impostazioni aggiuntive della sezione non possono superare 20 voci.",

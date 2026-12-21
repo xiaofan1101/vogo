@@ -359,5 +359,16 @@
   "config.outbound_origins_invalid": "Geben Sie eine interne Adresse pro Zeile ein, die mit http:// oder https:// beginnt, ohne Pfad.",
   "config.outbound_cidrs_invalid": "Geben Sie einen internen IP-Bereich pro Zeile ein, z. B. 10.0.0.0/8.",
   "config.items.security.mfa.requireMember.name": "Mitglieder · MFA verlangen",
-  "config.items.security.mfa.requireMember.remark": "Bitte aktivieren Sie zuerst die Zwei-Faktor-Authentifizierung. (TOTP)"
+  "config.items.security.mfa.requireMember.remark": "Bitte aktivieren Sie zuerst die Zwei-Faktor-Authentifizierung. (TOTP)",
+  "config.groups.openApi": "Open API",
+  "config.items.openApi.developerPortal.enabled.name": "Entwicklerzentrum aktivieren",
+  "config.items.openApi.developerPortal.enabled.remark": "Wenn aktiviert, zeigt das Portal das Entwicklerzentrum: Externe Entwickler können API-Dokumente lesen, Apps beantragen und Tokens ausstellen. Deaktiviert verschwindet der Einstieg; ausgestellte Tokens funktionieren weiter",
+  "config.items.openApi.developerToken.maxDays.name": "Maximale Gültigkeit von Entwickler-Tokens (Tage)",
+  "config.items.openApi.developerToken.maxDays.remark": "Entwickler müssen beim Ausstellen ein Ablaufdatum setzen, höchstens so viele Tage (1–3650)",
+  "config.items.audit.openApiCallLog.retentionDays.name": "Aufbewahrung der Open-API-Aufrufprotokolle (Tage)",
+  "config.items.audit.openApiCallLog.retentionDays.remark": "Datensätze jedes Open-API-Aufrufs; standardmäßig 30 Tage, nicht verkürzbar",
+  "config.items.audit.openApiUsage.retentionDays.name": "Aufbewahrung der Open-API-Nutzungsstatistik (Tage)",
+  "config.items.audit.openApiUsage.retentionDays.remark": "Aufrufzahlen je App, API und Tag; standardmäßig 400 Tage",
+  "config.items.legal.developerAgreement.name": "Entwicklervereinbarung",
+  "config.items.legal.developerAgreement.remark": "Die Vereinbarung, die Mitglieder akzeptieren, bevor sie Entwickler werden; angezeigt unter /legal/developer. Markdown, Platzhalter {{systemName}} und {{serviceEmail}} verfügbar. Nach einer Änderung müssen Entwickler erneut zustimmen, bevor sie Tokens ausstellen. Der Standardtext ist eine allgemeine Vorlage; lassen Sie ihn vor dem Livegang juristisch prüfen."
 }

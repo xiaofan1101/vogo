@@ -1,5 +1,4 @@
 {
-  "role_permission.api_not_grantable": "The open API cannot be granted in this tenant.",
   "role_permission.conflict": "The role settings or permission catalog have changed. Reload and merge your changes; your draft has been kept.",
   "role_permission.data_scope_invalid": "The data scope is invalid.",
   "role_permission.data_scope_required": "Choose a data scope.",

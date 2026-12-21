@@ -1,5 +1,4 @@
 {
-  "role.api_permissions_too_many": "오픈 API 권한은 최대 100개이며, 각 항목은 64자를 초과할 수 없습니다.",
   "role.builtin_admin_manage_only": "기본 제공 관리자만 관리자 계정이나 관리자 역할을 관리할 수 있습니다.",
   "role.builtin_code_change_denied": "시스템 기본 제공 역할 코드는 수정할 수 없습니다.",
   "role.builtin_code_create_denied": "시스템 기본 제공 역할 코드는 직접 만들 수 없습니다.",

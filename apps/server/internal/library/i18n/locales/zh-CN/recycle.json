@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "数据类型无效",
   "recycle.resource_required": "请选择数据类型",
   "recycle.role_field_permissions_invalid": "原角色字段权限无效",
-  "recycle.role_open_api_permissions_invalid": "原角色开放 API 权限无效",
   "recycle.tenant_unavailable": "当前租户不可用",
   "recycle.unique_conflict": "业务标识或关联关系已被占用，无法恢复；请先处理冲突",
   "recycle.wildcard_field_permission_forbidden": "通配字段权限仅允许平台超级管理员角色"

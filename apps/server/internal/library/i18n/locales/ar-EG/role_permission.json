@@ -1,5 +1,4 @@
 {
-  "role_permission.api_not_grantable": "واجهة API المفتوحة خارج نطاق التفويض المتاح للمستأجر الحالي",
   "role_permission.conflict": "تم تحديث إعدادات الدور أو دليل الصلاحيات، يرجى إعادة التحميل ثم دمج التعديلات؛ وقد تم الاحتفاظ بالمسودة الحالية",
   "role_permission.data_scope_invalid": "نطاق البيانات غير صالح",
   "role_permission.data_scope_required": "يرجى اختيار نطاق البيانات",

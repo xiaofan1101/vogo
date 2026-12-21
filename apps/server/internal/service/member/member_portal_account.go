@@ -354,3 +354,20 @@ func (s *MemberService) PortalMenus(ctx context.Context, auth model.MemberPortal
 	})
 	return items, err
 }
+
+// PortalDeveloperCaller 复核会员会话，返回开发者中心要用的会员身份（邮箱和是否已验证）。
+func (s *MemberService) PortalDeveloperCaller(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.OpenAPIDeveloperCaller, error) {
+	if !s.matchPortalMemberSession(ctx, auth.TenantId, auth.MemberId, auth.SessionId, auth.SessionVersion) {
+		return nil, memberSessionExpiredError()
+	}
+	var out *model.OpenAPIDeveloperCaller
+	err := tenancy.WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		member, err := validatePortalMemberTx(ctx, tx, auth, false)
+		if err != nil {
+			return err
+		}
+		out = &model.OpenAPIDeveloperCaller{TenantId: auth.TenantId, MemberId: member.Id, Email: member.Email, EmailVerified: member.EmailVerifiedAt != nil && member.Email != ""}
+		return nil
+	})
+	return out, err
+}

@@ -13,6 +13,12 @@ const api = vi.hoisted(() => ({
   environments: vi.fn(),
   nodes: vi.fn(),
 }));
+const route = vi.hoisted(() => ({
+  query: {} as Record<string, string>,
+  path: '/agent-manager/nodes',
+  fullPath: '/agent-manager/nodes',
+}));
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock('#/api/agent-manager', () => ({
   approveAgentNodeApi: vi.fn(),
   deleteAgentNodeApi: vi.fn(),
@@ -40,6 +46,7 @@ afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
   vi.clearAllMocks();
+  route.query = {};
 });
 
 async function flush() {
@@ -97,6 +104,16 @@ function rowButton(label: string) {
 }
 
 describe('agent nodes page', () => {
+  it('limits the initial task configuration lookup to its environment', async () => {
+    route.query = { environmentId: '9000000000313000001', agentType: 'task' };
+    api.environments.mockResolvedValue({ items: [] });
+    api.connections.mockResolvedValue({ items: [] });
+    api.nodes.mockResolvedValue({ items: [], total: 0 });
+    await mountPage();
+    expect(api.nodes).toHaveBeenCalledTimes(1);
+    expect(api.nodes).toHaveBeenCalledWith(expect.objectContaining(route.query));
+    expect(document.body.textContent).toContain('task-center.configuration.noNodes');
+  });
   it('shows the configuration revision each Agent last acknowledged', async () => {
     api.environments.mockResolvedValue({ items: [] });
     api.connections.mockResolvedValue({ items: [] });

@@ -42,6 +42,7 @@ export interface NavItem {
 
 export interface NavInput {
   adminEntry: boolean;
+  developerPortal: boolean;
   hasArticles: boolean;
   hasDocs: boolean;
   memberMenus: MemberMenuItem[];
@@ -110,6 +111,9 @@ export function navItems(input: NavInput): NavItem[] {
   }
   if (input.hasArticles) items.push({ key: 'news', label: copy.navNews, to: '/news' });
   if (input.hasDocs) items.push({ key: 'docs', label: copy.navDocs, to: '/docs' });
+  if (input.developerPortal) {
+    items.push({ key: 'developers', label: copy.navDevelopers, to: '/developers' });
+  }
   for (const menu of input.memberMenus) {
     items.push({
       external: menu.external,

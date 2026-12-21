@@ -46,7 +46,7 @@ var writePermissions = []struct {
 	{"/admin/notice/create", "/admin/notice/update", []string{"system:notice:add"}, []string{"system:notice:edit"}},
 	{"/admin/notification-center/templates/create", "/admin/notification-center/templates/update", []string{"notification:template:manage"}, []string{"notification:template:manage"}},
 	{"/admin/open-api/apis/create", "/admin/open-api/apis/update", []string{"open-api:api:manage"}, []string{"open-api:api:manage"}},
-	{"/admin/open-api/tokens/create", "/admin/open-api/tokens/update", []string{"open-api:token:manage"}, []string{"open-api:token:manage"}},
+	{"/admin/open-api/apps/create", "/admin/open-api/apps/update", []string{"open-api:app:manage"}, []string{"open-api:app:manage"}},
 	{"/admin/platform/agent-manager/environments/create", "/admin/platform/agent-manager/environments/update", []string{"agent-manager:environment:manage"}, []string{"agent-manager:environment:manage"}},
 	{"/admin/platform/commerce/contract/create", "/admin/platform/commerce/contract/update", []string{"tenant:commerce:contract"}, []string{"tenant:commerce:contract"}},
 	{"/admin/platform/gen/create", "/admin/platform/gen/update", []string{"dev:gen:edit"}, []string{"dev:gen:edit"}},

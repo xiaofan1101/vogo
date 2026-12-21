@@ -37,9 +37,6 @@
   "menu.seed.APIManagement": "API 管理",
   "menu.seed.APIPublish": "公開 API を公開",
   "menu.seed.APIRegistry": "API 登録",
-  "menu.seed.APITokenList": "API Token を照会",
-  "menu.seed.APITokenManage": "API Token を管理",
-  "menu.seed.APITokens": "API トークン",
   "menu.seed.AgentCertificateAuthorityManage": "mTLS CA を管理",
   "menu.seed.AgentConfiguration": "ノード設定",
   "menu.seed.AgentConfigurationList": "Agent 設定を表示",
@@ -511,5 +508,11 @@
   "menu.seed.IpBlocklistView": "グローバル IP ブロックリスト 表示",
   "menu.seed.IpBlocklistEdit": "グローバル IP ブロックリスト 編集",
   "menu.seed.AdminLoginAlerts": "異常ログイン (管理ユーザー) 表示",
-  "menu.seed.MemberLoginAlerts": "異常ログイン (会員) 表示"
+  "menu.seed.MemberLoginAlerts": "異常ログイン (会員) 表示",
+  "menu.seed.APIApps": "アプリ",
+  "menu.seed.APICallLogs": "呼び出しログ",
+  "menu.seed.APIAppList": "アプリの参照",
+  "menu.seed.APIAppManage": "アプリの管理",
+  "menu.seed.APIAppReview": "アプリの審査",
+  "menu.seed.APICallLogList": "呼び出しログの参照"
 }

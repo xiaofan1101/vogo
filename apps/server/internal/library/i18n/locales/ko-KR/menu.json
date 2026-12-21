@@ -37,9 +37,6 @@
   "menu.seed.APIManagement": "API 관리",
   "menu.seed.APIPublish": "공개 API 게시",
   "menu.seed.APIRegistry": "API 등록",
-  "menu.seed.APITokenList": "API 토큰 조회",
-  "menu.seed.APITokenManage": "API 토큰 관리",
-  "menu.seed.APITokens": "API 토큰",
   "menu.seed.AgentCertificateAuthorityManage": "mTLS CA 관리",
   "menu.seed.AgentConfiguration": "노드 설정",
   "menu.seed.AgentConfigurationList": "Agent 설정 조회",
@@ -511,5 +508,11 @@
   "menu.seed.IpBlocklistView": "전역 IP 차단 목록 조회",
   "menu.seed.IpBlocklistEdit": "전역 IP 차단 목록 수정",
   "menu.seed.AdminLoginAlerts": "이상 로그인 (관리자) 조회",
-  "menu.seed.MemberLoginAlerts": "이상 로그인 (회원) 조회"
+  "menu.seed.MemberLoginAlerts": "이상 로그인 (회원) 조회",
+  "menu.seed.APIApps": "앱",
+  "menu.seed.APICallLogs": "호출 로그",
+  "menu.seed.APIAppList": "앱 조회",
+  "menu.seed.APIAppManage": "앱 관리",
+  "menu.seed.APIAppReview": "앱 심사",
+  "menu.seed.APICallLogList": "호출 로그 조회"
 }

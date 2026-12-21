@@ -1,6 +1,7 @@
 {
   "cron.clean_login_log_failed": "清理登录日志失败：{error}",
   "cron.clean_member_login_log_failed": "清理会员登录日志失败：{error}",
+  "cron.clean_open_api_log_failed": "清理开放接口调用日志失败：{error}",
   "cron.clean_oper_log_failed": "清理操作日志失败：{error}",
   "cron.clean_sms_log_failed": "清理短信发送日志失败：{error}",
   "cron.confirm_only_unknown": "只能确认结果未知的执行",
@@ -45,6 +46,8 @@
   "cron.seed.member_deleted_release_remark": "释放删除满 30 天的会员的账号名、联系电话、登录手机号和第三方账号，可以重新注册；会员记录保留，原值没被别人用上时仍可在回收站恢复",
   "cron.seed.monitor_alert_evaluate": "系统告警评估",
   "cron.seed.monitor_alert_evaluate_remark": "评估遥测与宿主机规则并推进告警生命周期",
+  "cron.seed.open_api_token_expiry_notify": "API Token 到期提醒",
+  "cron.seed.open_api_token_expiry_notify_remark": "API Token 到期前 30 天、7 天各发一封邮件提醒；开发者应用发给开发者，自有应用发给负责人邮箱",
   "cron.seed.ops_retention_cleanup": "运维历史数据清理",
   "cron.seed.ops_retention_cleanup_remark": "清理到期遥测、监控样本、终态队列、系统任务日志、离线实例、导出文件、到期的租户数据导出文件，以及超出保留数的配置发布记录",
   "cron.seed.orphan_integrity_scan": "数据完整性巡检",

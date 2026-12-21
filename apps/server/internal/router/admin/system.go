@@ -3,6 +3,9 @@ package admin
 import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
+	systemapps "vogo/internal/controller/admin/system/apps"
+	systemapptokens "vogo/internal/controller/admin/system/apptokens"
+	systemcalllogs "vogo/internal/controller/admin/system/calllogs"
 	systemchanges "vogo/internal/controller/admin/system/changes"
 	systemchannels "vogo/internal/controller/admin/system/channels"
 	systemconfig "vogo/internal/controller/admin/system/config"
@@ -30,7 +33,6 @@ import (
 	systemstorageconfig "vogo/internal/controller/admin/system/storageconfig"
 	systemstoragemigration "vogo/internal/controller/admin/system/storagemigration"
 	systemtemplates "vogo/internal/controller/admin/system/templates"
-	systemtokens "vogo/internal/controller/admin/system/tokens"
 	systemuser "vogo/internal/controller/admin/system/user"
 	"vogo/internal/middleware"
 )
@@ -46,7 +48,9 @@ func systemRoutes(group *ghttp.RouterGroup) {
 
 	group.Group("/open-api", func(group *ghttp.RouterGroup) {
 		group.Bind(systemopenapi.NewV1())
-		group.Bind(systemtokens.NewV1())
+		group.Bind(systemapps.NewV1())
+		group.Bind(systemapptokens.NewV1())
+		group.Bind(systemcalllogs.NewV1())
 	})
 
 	group.Group("/reference", func(group *ghttp.RouterGroup) {

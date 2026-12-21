@@ -2,6 +2,7 @@
 import type { AlertChannel, AlertDeliveryStatus, JobCenterApi } from '#/api/job-center';
 
 import { computed, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { useAccess } from '@vben/access';
 
@@ -28,6 +29,7 @@ import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
+import { useTaskListReturn } from '../list-return';
 import { alertChannelLabel, alertChannelOptions, statusColor, statusText } from '../shared';
 
 defineOptions({ name: 'TaskAlertEventsPanel' });
@@ -108,6 +110,8 @@ async function loadAllRules() {
   rules.value = items;
 }
 
+const router = useRouter();
+const canListExecutions = computed(() => hasAccessByCodes(['job-center:execution:list']));
 const canBatch = computed(() => hasAccessByCodes(['job-center:alert:manage']));
 const {
   clearSelection: clearBatchSelection,
@@ -151,12 +155,13 @@ async function loadData() {
   }
 }
 
-const { applied, beginRequest, refresh, search } = useListQuery({
+const { apply, applied, beginRequest, refresh, search } = useListQuery({
   clearSelection: clearBatchSelection,
   filters: () => filters,
   load: loadData,
   pagination,
 });
+const listReturn = useTaskListReturn('alerts', applied, pagination, apply);
 
 function reset() {
   filters.channel = undefined;
@@ -197,7 +202,12 @@ function cancel(record: JobCenterApi.AlertEvent) {
   });
 }
 
+function viewExecution(executionId: string) {
+  listReturn.remember();
+  void router.push({ path: '/task-center/executions', query: { executionId } });
+}
 onMounted(async () => {
+  listReturn.restore((saved) => Object.assign(filters, saved));
   try {
     await Promise.all([loadAllRules(), loadData()]);
   } catch {
@@ -305,7 +315,19 @@ onMounted(async () => {
       @change="tableChange"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'status'">
+        <template
+          v-if="
+            column.dataIndex === 'executionId' &&
+            canListExecutions &&
+            record.executionId &&
+            record.executionId !== '0'
+          "
+        >
+          <a-button type="link" class="!px-0" @click="viewExecution(record.executionId)">{{
+            record.executionId
+          }}</a-button>
+        </template>
+        <template v-else-if="column.dataIndex === 'status'">
           <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
         </template>
         <template v-else-if="column.dataIndex === 'channel'">

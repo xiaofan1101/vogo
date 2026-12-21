@@ -7582,9 +7582,23 @@
       },
       "vogo.api.admin.jobcenter.execution.v1.GetListReq": {
         "properties": {
+          "createdFrom": {
+            "description": "创建时间下界，包含",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "description": "创建时间上界，不包含",
+            "maxLength": 40,
+            "type": "string"
+          },
           "exactTotal": {
             "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
+          },
+          "executionId": {
+            "minimum": 1,
+            "type": "string"
           },
           "jobId": {
             "type": "string"
@@ -7611,6 +7625,7 @@
             "type": "string"
           },
           "status": {
+            "description": "active 为分发中、运行中和取消中，abnormal 为失败和超时",
             "enum": [
               "queued",
               "dispatching",
@@ -7620,7 +7635,9 @@
               "timed_out",
               "cancelling",
               "cancelled",
-              "skipped"
+              "skipped",
+              "active",
+              "abnormal"
             ],
             "type": "string"
           },
@@ -7678,6 +7695,13 @@
             },
             "type": "array"
           },
+          "canRetry": {
+            "description": "是否可按当前任务定义重试",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string"
+          },
           "durationMs": {
             "format": "int64",
             "type": "integer"
@@ -7708,8 +7732,16 @@
           "jobName": {
             "type": "string"
           },
+          "parentExecutionId": {
+            "type": "string"
+          },
           "progress": {
             "format": "int32",
+            "type": "integer"
+          },
+          "queuedMs": {
+            "description": "从创建到首次开始，未开始时计算到结束或当前时间，单位毫秒",
+            "format": "int64",
             "type": "integer"
           },
           "result": {
@@ -7739,10 +7771,6 @@
             "format": "int32",
             "type": "integer"
           },
-          "triggerParams": {
-            "additionalProperties": true,
-            "type": "object"
-          },
           "triggerType": {
             "type": "string"
           }
@@ -7751,6 +7779,13 @@
       },
       "vogo.api.admin.jobcenter.execution.v1.Item": {
         "properties": {
+          "canRetry": {
+            "description": "是否可按当前任务定义重试",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string"
+          },
           "durationMs": {
             "format": "int64",
             "type": "integer"
@@ -7781,8 +7816,16 @@
           "jobName": {
             "type": "string"
           },
+          "parentExecutionId": {
+            "type": "string"
+          },
           "progress": {
             "format": "int32",
+            "type": "integer"
+          },
+          "queuedMs": {
+            "description": "从创建到首次开始，未开始时计算到结束或当前时间，单位毫秒",
+            "format": "int64",
             "type": "integer"
           },
           "scheduledAt": {
@@ -7916,6 +7959,10 @@
         "properties": {
           "executionId": {
             "type": "string"
+          },
+          "reused": {
+            "description": "同一请求已创建执行，本次返回已有记录",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -8468,6 +8515,12 @@
             "format": "int32",
             "type": "integer"
           },
+          "lastExecutionStatus": {
+            "type": "string"
+          },
+          "lastSuccessAt": {
+            "type": "string"
+          },
           "lastTriggeredAt": {
             "type": "string"
           },
@@ -8478,6 +8531,14 @@
             "type": "string"
           },
           "routeStrategy": {
+            "type": "string"
+          },
+          "scheduleIssue": {
+            "description": "最近未解决的调度问题：deferred、misfire、quota、unavailable 或 error，仅有执行查看权限时可见",
+            "type": "string"
+          },
+          "scheduleIssueAt": {
+            "description": "未触发的计划时间",
             "type": "string"
           },
           "status": {
@@ -8497,6 +8558,56 @@
           },
           "updatedByName": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.jobcenter.job.v1.MatchAgentsReq": {
+        "properties": {
+          "agentSelector": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxLength": 20,
+            "type": "object"
+          },
+          "environmentId": {
+            "type": "string"
+          },
+          "handlerType": {
+            "enum": [
+              "http",
+              "python",
+              "go"
+            ],
+            "type": "string"
+          },
+          "paramNames": {
+            "description": "仅脚本参数名，包含加密参数名，不接收参数值",
+            "items": {
+              "maxLength": 64,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "script": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "environmentId",
+          "handlerType"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.jobcenter.job.v1.MatchAgentsRes": {
+        "properties": {
+          "matched": {
+            "description": "符合环境、心跳、能力、标签和脚本要求的节点数，不考虑瞬时空闲槽位",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -8524,6 +8635,34 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/vogo.api.admin.jobcenter.job.v1.Option"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.jobcenter.job.v1.PreviewCronReq": {
+        "properties": {
+          "cronExpression": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "timezone": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "cronExpression"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.jobcenter.job.v1.PreviewCronRes": {
+        "properties": {
+          "times": {
+            "description": "按任务时区展示，含 UTC 偏移",
+            "items": {
+              "type": "string"
             },
             "type": "array"
           }
@@ -8590,6 +8729,10 @@
         "properties": {
           "executionId": {
             "type": "string"
+          },
+          "reused": {
+            "description": "同一请求已创建执行，本次返回已有记录",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -8861,6 +9004,40 @@
         },
         "type": "object"
       },
+      "vogo.api.admin.jobcenter.overview.v1.ExecutionBucket": {
+        "properties": {
+          "abnormal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.jobcenter.overview.v1.FailureRank": {
+        "properties": {
+          "failures": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "jobName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "vogo.api.admin.jobcenter.overview.v1.OverviewReq": {
         "properties": {},
         "type": "object"
@@ -8875,11 +9052,22 @@
             "format": "int32",
             "type": "integer"
           },
+          "failureRanking": {
+            "description": "今日失败和超时合计前五，仅有执行记录查看权限时返回",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.jobcenter.overview.v1.FailureRank"
+            },
+            "type": "array"
+          },
           "jobCount": {
             "format": "int32",
             "type": "integer"
           },
           "onlineAgentCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "queuedExecutionCount": {
             "format": "int32",
             "type": "integer"
           },
@@ -8895,9 +9083,28 @@
             "format": "int32",
             "type": "integer"
           },
+          "todayFrom": {
+            "description": "系统时区当日创建时间起点，含",
+            "type": "string"
+          },
           "todaySuccessCount": {
             "format": "int32",
             "type": "integer"
+          },
+          "todayTimedOutCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "todayTo": {
+            "description": "系统时区次日创建时间起点，不含",
+            "type": "string"
+          },
+          "trend": {
+            "description": "今日每小时创建的执行数、失败和超时合计",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.jobcenter.overview.v1.ExecutionBucket"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -16004,37 +16211,888 @@
         },
         "type": "object"
       },
-      "vogo.api.admin.system.OpenAPIPermission": {
+      "vogo.api.admin.system.apps.v1.CreateReq": {
         "properties": {
-          "code": {
+          "apiCodes": {
+            "items": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "contactEmail": {
+            "format": "email",
+            "maxLength": 160,
             "type": "string"
           },
-          "credential": {
+          "dailyQuota": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "maxLength": 500,
             "type": "string"
           },
-          "enabled": {
+          "ipAllowlist": {
+            "items": {
+              "maxLength": 64,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "ipAllowlistRequired": {
             "type": "boolean"
           },
-          "kind": {
+          "jobId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
             "type": "string"
           },
-          "method": {
+          "rateLimitPerMinute": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "remark": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.CreateRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.DeleteReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.DeleteRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.DeveloperInfo": {
+        "properties": {
+          "contactEmail": {
+            "type": "string"
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "memberActive": {
+            "type": "boolean"
+          },
+          "memberId": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "website": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.GetListReq": {
+        "properties": {
+          "keyword": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "ownerType": {
+            "enum": [
+              "tenant",
+              "developer"
+            ],
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "active",
+              "disabled",
+              "rejected",
+              "requested"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.GetListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.system.apps.v1.Item"
+            },
+            "type": "array"
+          },
+          "pendingCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.GetOneReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.GetOneRes": {
+        "properties": {
+          "activeTokens": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "apiCodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "contactEmail": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "dailyQuota": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "developer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/vogo.api.admin.system.apps.v1.DeveloperInfo"
+              }
+            ],
+            "nullable": true
+          },
+          "developerId": {
+            "type": "string"
+          },
+          "developerName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ipAllowlist": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ipAllowlistRequired": {
+            "type": "boolean"
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "lastUsedAt": {
             "type": "string"
           },
           "name": {
             "type": "string"
           },
+          "ownerType": {
+            "type": "string"
+          },
+          "pendingApiCodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "pendingAt": {
+            "type": "string"
+          },
+          "pendingReason": {
+            "type": "string"
+          },
+          "rateLimitPerMinute": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "reviewRemark": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.Item": {
+        "properties": {
+          "activeTokens": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "apiCodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "contactEmail": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "dailyQuota": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "developerId": {
+            "type": "string"
+          },
+          "developerName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ipAllowlist": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ipAllowlistRequired": {
+            "type": "boolean"
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownerType": {
+            "type": "string"
+          },
+          "pendingApiCodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "pendingAt": {
+            "type": "string"
+          },
+          "pendingReason": {
+            "type": "string"
+          },
+          "rateLimitPerMinute": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "reviewRemark": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.ReviewReq": {
+        "properties": {
+          "apiCodes": {
+            "items": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "approve": {
+            "type": "boolean"
+          },
+          "dailyQuota": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ipAllowlist": {
+            "items": {
+              "maxLength": 64,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "ipAllowlistRequired": {
+            "type": "boolean"
+          },
+          "jobId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rateLimitPerMinute": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reviewRemark": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.ReviewRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.StatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.StatusRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.UpdateReq": {
+        "properties": {
+          "apiCodes": {
+            "items": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "contactEmail": {
+            "format": "email",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "dailyQuota": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ipAllowlist": {
+            "items": {
+              "maxLength": 64,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "ipAllowlistRequired": {
+            "type": "boolean"
+          },
+          "jobId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "rateLimitPerMinute": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "remark": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.apps.v1.UpdateRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.admin.system.apptokens.v1.CreateReq": {
+        "properties": {
+          "appId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expiresAt": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "remark": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "appId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.apptokens.v1.CreateRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.apptokens.v1.DeleteReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.apptokens.v1.DeleteRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.admin.system.apptokens.v1.GetListReq": {
+        "properties": {
+          "appId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "appId"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.apptokens.v1.GetListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.system.apptokens.v1.Item"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.apptokens.v1.Item": {
+        "properties": {
+          "appId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "issuedByMember": {
+            "type": "boolean"
+          },
+          "lastUsedAt": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "tokenKey": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.apptokens.v1.RotateReq": {
+        "properties": {
+          "expiresAt": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "grace": {
+            "enum": [
+              "none",
+              "1h",
+              "24h",
+              "7d",
+              "30d"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "grace",
+          "id"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.apptokens.v1.RotateRes": {
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.calllogs.v1.GetListReq": {
+        "properties": {
+          "apiCode": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "appId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "clientIp": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "exactTotal": {
+            "type": "boolean"
+          },
+          "from": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "ok",
+              "denied",
+              "limited",
+              "error"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "traceId": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.calllogs.v1.GetListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.system.calllogs.v1.Item"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalCapped": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.calllogs.v1.Item": {
+        "properties": {
+          "apiCode": {
+            "type": "string"
+          },
+          "appId": {
+            "type": "string"
+          },
+          "appName": {
+            "type": "string"
+          },
+          "clientIp": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "durationMs": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "httpStatus": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
           "path": {
             "type": "string"
           },
-          "registered": {
-            "type": "boolean"
-          },
-          "service": {
+          "reason": {
             "type": "string"
           },
-          "serviceName": {
+          "result": {
             "type": "string"
+          },
+          "tokenKey": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "userAgent": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.calllogs.v1.UsageItem": {
+        "properties": {
+          "apiCode": {
+            "type": "string"
+          },
+          "appId": {
+            "type": "string"
+          },
+          "avgDurationMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "denied": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "limited": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ok": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "statDate": {
+            "type": "string"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.calllogs.v1.UsageReq": {
+        "properties": {
+          "appId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.calllogs.v1.UsageRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.system.calllogs.v1.UsageItem"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -20967,6 +22025,9 @@
             "maxLength": 128,
             "type": "string"
           },
+          "developerVisible": {
+            "type": "boolean"
+          },
           "jobId": {
             "format": "int64",
             "minimum": 0,
@@ -21029,6 +22090,26 @@
         "properties": {},
         "type": "object"
       },
+      "vogo.api.admin.system.openapi.v1.DocReq": {
+        "properties": {
+          "code": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.openapi.v1.DocRes": {
+        "properties": {
+          "markdown": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "vogo.api.admin.system.openapi.v1.GetListReq": {
         "properties": {},
         "type": "object"
@@ -21063,7 +22144,7 @@
           },
           "kind": {
             "enum": [
-              "role",
+              "developer",
               "job"
             ],
             "type": "string"
@@ -21096,6 +22177,9 @@
           "credential": {
             "type": "string"
           },
+          "developerVisible": {
+            "type": "boolean"
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -21103,6 +22187,9 @@
             "type": "string"
           },
           "jobId": {
+            "type": "string"
+          },
+          "jobName": {
             "type": "string"
           },
           "kind": {
@@ -21157,6 +22244,9 @@
           "code": {
             "maxLength": 128,
             "type": "string"
+          },
+          "developerVisible": {
+            "type": "boolean"
           },
           "id": {
             "format": "int64",
@@ -21761,14 +22851,6 @@
       },
       "vogo.api.admin.system.role.v1.CreateReq": {
         "properties": {
-          "apiPermissions": {
-            "items": {
-              "maxLength": 64,
-              "type": "string"
-            },
-            "maxItems": 100,
-            "type": "array"
-          },
           "catalogVersion": {
             "maxLength": 64,
             "type": "string"
@@ -22029,12 +23111,6 @@
       },
       "vogo.api.admin.system.role.v1.Item": {
         "properties": {
-          "apiPermissions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "code": {
             "type": "string"
           },
@@ -22319,14 +23395,6 @@
       },
       "vogo.api.admin.system.role.v1.UpdateReq": {
         "properties": {
-          "apiPermissions": {
-            "items": {
-              "maxLength": 64,
-              "type": "string"
-            },
-            "maxItems": 100,
-            "type": "array"
-          },
           "catalogVersion": {
             "maxLength": 64,
             "type": "string"
@@ -22440,12 +23508,6 @@
       },
       "vogo.api.admin.system.role.v1.WorkspaceRes": {
         "properties": {
-          "apis": {
-            "items": {
-              "$ref": "#/components/schemas/vogo.api.admin.system.OpenAPIPermission"
-            },
-            "type": "array"
-          },
           "canGrantAllData": {
             "type": "boolean"
           },
@@ -23184,229 +24246,6 @@
       },
       "vogo.api.admin.system.templates.v1.UpdateRes": {
         "properties": {},
-        "type": "object"
-      },
-      "vogo.api.admin.system.tokens.v1.CreateReq": {
-        "properties": {
-          "expiresAt": {
-            "maxLength": 40,
-            "type": "string"
-          },
-          "jobId": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "name": {
-            "maxLength": 100,
-            "type": "string"
-          },
-          "remark": {
-            "maxLength": 500,
-            "type": "string"
-          },
-          "roleId": {
-            "format": "int64",
-            "minimum": 1,
-            "type": "integer"
-          },
-          "status": {
-            "enum": [
-              1,
-              2
-            ],
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "name",
-          "roleId",
-          "status"
-        ],
-        "type": "object"
-      },
-      "vogo.api.admin.system.tokens.v1.CreateRes": {
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "token": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "vogo.api.admin.system.tokens.v1.DeleteReq": {
-        "properties": {
-          "ids": {
-            "items": {
-              "format": "int64",
-              "type": "integer"
-            },
-            "maxItems": 100,
-            "type": "array"
-          }
-        },
-        "required": [
-          "ids"
-        ],
-        "type": "object"
-      },
-      "vogo.api.admin.system.tokens.v1.DeleteRes": {
-        "properties": {},
-        "type": "object"
-      },
-      "vogo.api.admin.system.tokens.v1.GetListReq": {
-        "properties": {
-          "keyword": {
-            "maxLength": 100,
-            "type": "string"
-          },
-          "page": {
-            "default": 1,
-            "format": "int32",
-            "minimum": 1,
-            "type": "integer"
-          },
-          "pageSize": {
-            "default": 20,
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "vogo.api.admin.system.tokens.v1.GetListRes": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/vogo.api.admin.system.tokens.v1.Item"
-            },
-            "type": "array"
-          },
-          "total": {
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "vogo.api.admin.system.tokens.v1.Item": {
-        "properties": {
-          "createdAt": {
-            "type": "string"
-          },
-          "expiresAt": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "jobId": {
-            "type": "string"
-          },
-          "lastUsedAt": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "remark": {
-            "type": "string"
-          },
-          "roleId": {
-            "type": "string"
-          },
-          "roleName": {
-            "type": "string"
-          },
-          "status": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "tokenKey": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "vogo.api.admin.system.tokens.v1.RotateReq": {
-        "properties": {
-          "id": {
-            "format": "int64",
-            "minimum": 1,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "vogo.api.admin.system.tokens.v1.RotateRes": {
-        "properties": {
-          "token": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "vogo.api.admin.system.tokens.v1.UpdateReq": {
-        "properties": {
-          "expiresAt": {
-            "maxLength": 40,
-            "type": "string"
-          },
-          "id": {
-            "format": "int64",
-            "minimum": 1,
-            "type": "integer"
-          },
-          "jobId": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "name": {
-            "maxLength": 100,
-            "type": "string"
-          },
-          "remark": {
-            "maxLength": 500,
-            "type": "string"
-          },
-          "roleId": {
-            "format": "int64",
-            "minimum": 1,
-            "type": "integer"
-          },
-          "status": {
-            "enum": [
-              1,
-              2
-            ],
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "roleId",
-          "status"
-        ],
-        "type": "object"
-      },
-      "vogo.api.admin.system.tokens.v1.UpdateRes": {
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "token": {
-            "type": "string"
-          }
-        },
         "type": "object"
       },
       "vogo.api.admin.system.user.v1.AvatarUploadReq": {
@@ -27370,10 +28209,11 @@
             "type": "string"
           },
           "kind": {
-            "description": "terms 为用户协议，privacy 为隐私政策",
+            "description": "terms 为用户协议，privacy 为隐私政策，developer 为开发者协议",
             "enum": [
               "terms",
-              "privacy"
+              "privacy",
+              "developer"
             ],
             "type": "string"
           },
@@ -27455,6 +28295,10 @@
           "defaultHomePath": {
             "type": "string"
           },
+          "developerPortal": {
+            "description": "是否开启开发者中心",
+            "type": "boolean"
+          },
           "domain": {
             "type": "string"
           },
@@ -27497,6 +28341,774 @@
           },
           "tenantId": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.AppCreateReq": {
+        "properties": {
+          "apiCodes": {
+            "items": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.AppCreateRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.AppDeleteReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.AppDeleteRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.AppItem": {
+        "properties": {
+          "activeTokens": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "apiCodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "dailyQuota": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ipAllowlist": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ipAllowlistRequired": {
+            "type": "boolean"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pendingApiCodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "pendingAt": {
+            "type": "string"
+          },
+          "pendingReason": {
+            "type": "string"
+          },
+          "rateLimitPerMinute": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reviewRemark": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.AppReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.AppRequestReq": {
+        "properties": {
+          "apiCodes": {
+            "items": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.AppRequestRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.AppRes": {
+        "properties": {
+          "activeTokens": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "apiCodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "dailyQuota": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ipAllowlist": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ipAllowlistRequired": {
+            "type": "boolean"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pendingApiCodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "pendingAt": {
+            "type": "string"
+          },
+          "pendingReason": {
+            "type": "string"
+          },
+          "rateLimitPerMinute": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reviewRemark": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.AppUpdateReq": {
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ipAllowlist": {
+            "items": {
+              "maxLength": 64,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.AppUpdateRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.AppsReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.AppsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.api.developer.v1.AppItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.DocItem": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "serviceName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.DocReq": {
+        "properties": {
+          "code": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "host": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "tenantId": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.DocRes": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "markdown": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "serviceName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.DocsReq": {
+        "properties": {
+          "host": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "tenantId": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.DocsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.api.developer.v1.DocItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.LogItem": {
+        "properties": {
+          "apiCode": {
+            "type": "string"
+          },
+          "appId": {
+            "type": "string"
+          },
+          "appName": {
+            "type": "string"
+          },
+          "clientIp": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "durationMs": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "httpStatus": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          },
+          "tokenKey": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.LogsReq": {
+        "properties": {
+          "appId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "from": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "type": "integer"
+          },
+          "result": {
+            "enum": [
+              "ok",
+              "denied",
+              "limited",
+              "error"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.LogsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.api.developer.v1.LogItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalCapped": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.ProfileReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.ProfileRes": {
+        "properties": {
+          "agreementVersion": {
+            "type": "string"
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "currentAgreementVersion": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "emailVerified": {
+            "type": "boolean"
+          },
+          "exists": {
+            "type": "boolean"
+          },
+          "maxTokenDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "website": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.ProfileSaveReq": {
+        "properties": {
+          "agreed": {
+            "type": "boolean"
+          },
+          "agreementVersion": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "contactName": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "displayName": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "website": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "displayName"
+        ],
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.ProfileSaveRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.TokenCreateReq": {
+        "properties": {
+          "appId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expiresAt": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "remark": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "appId",
+          "expiresAt",
+          "name"
+        ],
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.TokenCreateRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.TokenDeleteReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.TokenDeleteRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.TokenItem": {
+        "properties": {
+          "appId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "tokenKey": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.TokenRotateReq": {
+        "properties": {
+          "expiresAt": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "grace": {
+            "enum": [
+              "none",
+              "1h",
+              "24h",
+              "7d",
+              "30d"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expiresAt",
+          "grace",
+          "id"
+        ],
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.TokenRotateRes": {
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.TokensReq": {
+        "properties": {
+          "appId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "appId"
+        ],
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.TokensRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.api.developer.v1.TokenItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.UsageItem": {
+        "properties": {
+          "apiCode": {
+            "type": "string"
+          },
+          "appId": {
+            "type": "string"
+          },
+          "avgDurationMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "denied": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "limited": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ok": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "statDate": {
+            "type": "string"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.UsageReq": {
+        "properties": {
+          "appId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appId",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "vogo.api.api.developer.v1.UsageRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.api.developer.v1.UsageItem"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -48785,6 +50397,35 @@
           },
           {
             "in": "query",
+            "name": "executionId",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "description": "创建时间下界，包含",
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "description": "创建时间上界，不包含",
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "jobId",
             "required": false,
             "schema": {
@@ -48796,6 +50437,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "description": "active 为分发中、运行中和取消中，abnormal 为失败和超时",
               "enum": [
                 "queued",
                 "dispatching",
@@ -48805,7 +50447,9 @@
                 "timed_out",
                 "cancelling",
                 "cancelled",
-                "skipped"
+                "skipped",
+                "active",
+                "abnormal"
               ],
               "type": "string"
             }
@@ -50113,6 +51757,108 @@
         "x-response-type": "GetOneRes"
       }
     },
+    "/api/v1/admin/job-center/jobs/match-agents": {
+      "post": {
+        "operationId": "jobcenter.job.MatchAgents",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.jobcenter.job.v1.MatchAgentsReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.jobcenter.job.v1.MatchAgentsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "按任务配置统计可匹配的在线 Agent",
+        "tags": [
+          "任务中心"
+        ],
+        "x-permission": "job-center:job:add,job-center:job:edit",
+        "x-request-type": "MatchAgentsReq",
+        "x-response-type": "MatchAgentsRes"
+      }
+    },
     "/api/v1/admin/job-center/jobs/options": {
       "get": {
         "operationId": "jobcenter.job.Options",
@@ -50192,6 +51938,107 @@
         "x-permission": "job-center:job:list,job-center:execution:list,job-center:alert:list",
         "x-request-type": "OptionsReq",
         "x-response-type": "OptionsRes"
+      }
+    },
+    "/api/v1/admin/job-center/jobs/preview-cron": {
+      "get": {
+        "operationId": "jobcenter.job.PreviewCron",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cronExpression",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "timezone",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.jobcenter.job.v1.PreviewCronRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "预览任务 Cron 的下五次触发时间",
+        "tags": [
+          "任务中心"
+        ],
+        "x-permission": "job-center:job:add,job-center:job:edit",
+        "x-request-type": "PreviewCronReq",
+        "x-response-type": "PreviewCronRes"
       }
     },
     "/api/v1/admin/job-center/jobs/status": {
@@ -63755,6 +65602,98 @@
         "x-response-type": "DeleteRes"
       }
     },
+    "/api/v1/admin/open-api/apis/doc": {
+      "get": {
+        "operationId": "system.openapi.Doc",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.openapi.v1.DocRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "开放接口的接口文档（按界面语言选中文或英文）",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:api:list",
+        "x-request-type": "DocReq",
+        "x-response-type": "DocRes"
+      }
+    },
     "/api/v1/admin/open-api/apis/update": {
       "post": {
         "operationId": "system.openapi.Update",
@@ -63857,6 +65796,1338 @@
         "x-response-type": "UpdateRes"
       }
     },
+    "/api/v1/admin/open-api/app-tokens": {
+      "get": {
+        "operationId": "system.apptokens.GetList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "appId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.apptokens.v1.GetListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "查询一个应用的 API Token；不返回摘要或明文",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:app:list",
+        "x-request-type": "GetListReq",
+        "x-response-type": "GetListRes"
+      }
+    },
+    "/api/v1/admin/open-api/app-tokens/create": {
+      "post": {
+        "operationId": "system.apptokens.Create",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.system.apptokens.v1.CreateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.apptokens.v1.CreateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "给自有应用签发 Token；明文仅返回一次",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:app:manage",
+        "x-request-type": "CreateReq",
+        "x-response-type": "CreateRes"
+      }
+    },
+    "/api/v1/admin/open-api/app-tokens/delete": {
+      "post": {
+        "operationId": "system.apptokens.Delete",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.system.apptokens.v1.DeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.apptokens.v1.DeleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "撤销并删除 API Token",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:app:manage",
+        "x-request-type": "DeleteReq",
+        "x-response-type": "DeleteRes"
+      }
+    },
+    "/api/v1/admin/open-api/app-tokens/rotate": {
+      "post": {
+        "operationId": "system.apptokens.Rotate",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.system.apptokens.v1.RotateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.apptokens.v1.RotateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "轮换自有应用的 Token；旧 Token 在过渡期后失效，新 Token 仅返回一次",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:app:manage",
+        "x-request-type": "RotateReq",
+        "x-response-type": "RotateRes"
+      }
+    },
+    "/api/v1/admin/open-api/apps": {
+      "get": {
+        "operationId": "system.apps.GetList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pending",
+                "active",
+                "disabled",
+                "rejected",
+                "requested"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ownerType",
+            "required": false,
+            "schema": {
+              "enum": [
+                "tenant",
+                "developer"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.apps.v1.GetListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "分页查询本租户的应用",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:app:list",
+        "x-request-type": "GetListReq",
+        "x-response-type": "GetListRes"
+      }
+    },
+    "/api/v1/admin/open-api/apps/create": {
+      "post": {
+        "operationId": "system.apps.Create",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.system.apps.v1.CreateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.apps.v1.CreateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "新建自有应用",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:app:manage",
+        "x-request-type": "CreateReq",
+        "x-response-type": "CreateRes"
+      }
+    },
+    "/api/v1/admin/open-api/apps/delete": {
+      "post": {
+        "operationId": "system.apps.Delete",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.system.apps.v1.DeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.apps.v1.DeleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "删除应用并撤销它的全部 Token",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:app:manage",
+        "x-request-type": "DeleteReq",
+        "x-response-type": "DeleteRes"
+      }
+    },
+    "/api/v1/admin/open-api/apps/detail": {
+      "get": {
+        "operationId": "system.apps.GetOne",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.apps.v1.GetOneRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "应用详情；开发者应用带开发者资料",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:app:list",
+        "x-request-type": "GetOneReq",
+        "x-response-type": "GetOneRes"
+      }
+    },
+    "/api/v1/admin/open-api/apps/review": {
+      "post": {
+        "operationId": "system.apps.Review",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.system.apps.v1.ReviewReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.apps.v1.ReviewRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "审批开发者的应用申请或授权申请",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:app:review",
+        "x-request-type": "ReviewReq",
+        "x-response-type": "ReviewRes"
+      }
+    },
+    "/api/v1/admin/open-api/apps/status": {
+      "post": {
+        "operationId": "system.apps.Status",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.system.apps.v1.StatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.apps.v1.StatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "启用或停用应用",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:app:manage",
+        "x-request-type": "StatusReq",
+        "x-response-type": "StatusRes"
+      }
+    },
+    "/api/v1/admin/open-api/apps/update": {
+      "post": {
+        "operationId": "system.apps.Update",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.system.apps.v1.UpdateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.apps.v1.UpdateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "修改应用的名称、说明、授权和限制",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:app:manage",
+        "x-request-type": "UpdateReq",
+        "x-response-type": "UpdateRes"
+      }
+    },
+    "/api/v1/admin/open-api/call-logs": {
+      "get": {
+        "operationId": "system.calllogs.GetList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "appId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "apiCode",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "result",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ok",
+                "denied",
+                "limited",
+                "error"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "clientIp",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "traceId",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.calllogs.v1.GetListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "分页查询开放接口调用日志；总数按大表列表规则封顶",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:log:list",
+        "x-request-type": "GetListReq",
+        "x-response-type": "GetListRes"
+      }
+    },
     "/api/v1/admin/open-api/options": {
       "get": {
         "operationId": "system.openapi.Options",
@@ -63867,7 +67138,7 @@
             "required": true,
             "schema": {
               "enum": [
-                "role",
+                "developer",
                 "job"
               ],
               "type": "string"
@@ -63952,46 +67223,42 @@
             "adminSession": []
           }
         ],
-        "summary": "搜索本租户可绑定的角色和业务范围，每次最多 100 项",
+        "summary": "搜索本租户的开发者和可绑定的任务，每次最多 100 项",
         "tags": [
           "API 管理"
         ],
-        "x-permission": "open-api:api:manage,open-api:token:manage",
+        "x-permission": "open-api:api:manage,open-api:app:manage,open-api:app:review",
         "x-request-type": "OptionsReq",
         "x-response-type": "OptionsRes"
       }
     },
-    "/api/v1/admin/open-api/tokens": {
+    "/api/v1/admin/open-api/usage": {
       "get": {
-        "operationId": "system.tokens.GetList",
+        "operationId": "system.calllogs.Usage",
         "parameters": [
           {
             "in": "query",
-            "name": "page",
+            "name": "appId",
             "required": false,
             "schema": {
-              "default": 1,
-              "format": "int32",
-              "minimum": 1,
+              "format": "int64",
+              "minimum": 0,
               "type": "integer"
             }
           },
           {
             "in": "query",
-            "name": "pageSize",
-            "required": false,
+            "name": "from",
+            "required": true,
             "schema": {
-              "default": 20,
-              "format": "int32",
-              "type": "integer"
+              "type": "string"
             }
           },
           {
             "in": "query",
-            "name": "keyword",
-            "required": false,
+            "name": "to",
+            "required": true,
             "schema": {
-              "maxLength": 100,
               "type": "string"
             }
           }
@@ -64008,7 +67275,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/vogo.api.admin.system.tokens.v1.GetListRes"
+                          "$ref": "#/components/schemas/vogo.api.admin.system.calllogs.v1.UsageRes"
                         }
                       },
                       "type": "object"
@@ -64065,421 +67332,13 @@
             "adminSession": []
           }
         ],
-        "summary": "分页查询 API Token；不返回摘要或明文",
+        "summary": "按天（UTC）查询开放接口用量统计",
         "tags": [
           "API 管理"
         ],
-        "x-permission": "open-api:token:list",
-        "x-request-type": "GetListReq",
-        "x-response-type": "GetListRes"
-      }
-    },
-    "/api/v1/admin/open-api/tokens/create": {
-      "post": {
-        "operationId": "system.tokens.Create",
-        "parameters": [
-          {
-            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/vogo.api.admin.system.tokens.v1.CreateReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/vogo.api.admin.system.tokens.v1.CreateRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "来源或 CSRF 校验失败，或权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "adminSession": []
-          }
-        ],
-        "summary": "新增统一 Token；创建时明文仅返回一次",
-        "tags": [
-          "API 管理"
-        ],
-        "x-permission": "open-api:token:manage",
-        "x-request-type": "CreateReq",
-        "x-response-type": "CreateRes"
-      }
-    },
-    "/api/v1/admin/open-api/tokens/delete": {
-      "post": {
-        "operationId": "system.tokens.Delete",
-        "parameters": [
-          {
-            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/vogo.api.admin.system.tokens.v1.DeleteReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/vogo.api.admin.system.tokens.v1.DeleteRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "来源或 CSRF 校验失败，或权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "adminSession": []
-          }
-        ],
-        "summary": "撤销并删除 API Token",
-        "tags": [
-          "API 管理"
-        ],
-        "x-permission": "open-api:token:manage",
-        "x-request-type": "DeleteReq",
-        "x-response-type": "DeleteRes"
-      }
-    },
-    "/api/v1/admin/open-api/tokens/rotate": {
-      "post": {
-        "operationId": "system.tokens.Rotate",
-        "parameters": [
-          {
-            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/vogo.api.admin.system.tokens.v1.RotateReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/vogo.api.admin.system.tokens.v1.RotateRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "来源或 CSRF 校验失败，或权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "adminSession": []
-          }
-        ],
-        "summary": "轮换 Token；旧凭证立即失效，新凭证仅返回一次",
-        "tags": [
-          "API 管理"
-        ],
-        "x-permission": "open-api:token:manage",
-        "x-request-type": "RotateReq",
-        "x-response-type": "RotateRes"
-      }
-    },
-    "/api/v1/admin/open-api/tokens/update": {
-      "post": {
-        "operationId": "system.tokens.Update",
-        "parameters": [
-          {
-            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/vogo.api.admin.system.tokens.v1.UpdateReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/vogo.api.admin.system.tokens.v1.UpdateRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "来源或 CSRF 校验失败，或权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "adminSession": []
-          }
-        ],
-        "summary": "修改统一 Token；创建时明文仅返回一次",
-        "tags": [
-          "API 管理"
-        ],
-        "x-permission": "open-api:token:manage",
-        "x-request-type": "UpdateReq",
-        "x-response-type": "UpdateRes"
+        "x-permission": "open-api:log:list,open-api:app:list",
+        "x-request-type": "UsageReq",
+        "x-response-type": "UsageRes"
       }
     },
     "/api/v1/admin/oper-log/list": {
@@ -82235,6 +85094,1498 @@
         "x-response-type": "PortalHomeRes"
       }
     },
+    "/api/v1/developer/apps": {
+      "get": {
+        "operationId": "api.developer.Apps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.AppsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "memberSession": []
+          }
+        ],
+        "summary": "开发者自己的应用",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AppsReq",
+        "x-response-type": "AppsRes"
+      }
+    },
+    "/api/v1/developer/apps/create": {
+      "post": {
+        "operationId": "api.developer.AppCreate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.api.developer.v1.AppCreateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.AppCreateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "memberSession": []
+          }
+        ],
+        "summary": "创建应用并申请接口，等待审批",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AppCreateReq",
+        "x-response-type": "AppCreateRes"
+      }
+    },
+    "/api/v1/developer/apps/delete": {
+      "post": {
+        "operationId": "api.developer.AppDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.api.developer.v1.AppDeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.AppDeleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "memberSession": []
+          }
+        ],
+        "summary": "删除自己的应用并撤销它的 Token",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AppDeleteReq",
+        "x-response-type": "AppDeleteRes"
+      }
+    },
+    "/api/v1/developer/apps/detail": {
+      "get": {
+        "operationId": "api.developer.App",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.AppRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "memberSession": []
+          }
+        ],
+        "summary": "开发者自己的一个应用",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AppReq",
+        "x-response-type": "AppRes"
+      }
+    },
+    "/api/v1/developer/apps/logs": {
+      "get": {
+        "operationId": "api.developer.Logs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "appId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "result",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ok",
+                "denied",
+                "limited",
+                "error"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.LogsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "memberSession": []
+          }
+        ],
+        "summary": "自己应用的调用日志；总数封顶",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "LogsReq",
+        "x-response-type": "LogsRes"
+      }
+    },
+    "/api/v1/developer/apps/request": {
+      "post": {
+        "operationId": "api.developer.AppRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.api.developer.v1.AppRequestReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.AppRequestRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "memberSession": []
+          }
+        ],
+        "summary": "为应用申请接口；已驳回的应用重新提交",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AppRequestReq",
+        "x-response-type": "AppRequestRes"
+      }
+    },
+    "/api/v1/developer/apps/tokens": {
+      "get": {
+        "operationId": "api.developer.Tokens",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "appId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.TokensRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "memberSession": []
+          }
+        ],
+        "summary": "自己一个应用的 Token",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "TokensReq",
+        "x-response-type": "TokensRes"
+      }
+    },
+    "/api/v1/developer/apps/tokens/create": {
+      "post": {
+        "operationId": "api.developer.TokenCreate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.api.developer.v1.TokenCreateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.TokenCreateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "memberSession": []
+          }
+        ],
+        "summary": "给自己已启用的应用签发 Token；明文仅返回一次",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "TokenCreateReq",
+        "x-response-type": "TokenCreateRes"
+      }
+    },
+    "/api/v1/developer/apps/tokens/delete": {
+      "post": {
+        "operationId": "api.developer.TokenDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.api.developer.v1.TokenDeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.TokenDeleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "memberSession": []
+          }
+        ],
+        "summary": "撤销自己应用的一把 Token",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "TokenDeleteReq",
+        "x-response-type": "TokenDeleteRes"
+      }
+    },
+    "/api/v1/developer/apps/tokens/rotate": {
+      "post": {
+        "operationId": "api.developer.TokenRotate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.api.developer.v1.TokenRotateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.TokenRotateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "memberSession": []
+          }
+        ],
+        "summary": "轮换自己应用的 Token；新 Token 仅返回一次",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "TokenRotateReq",
+        "x-response-type": "TokenRotateRes"
+      }
+    },
+    "/api/v1/developer/apps/update": {
+      "post": {
+        "operationId": "api.developer.AppUpdate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.api.developer.v1.AppUpdateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.AppUpdateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "memberSession": []
+          }
+        ],
+        "summary": "修改应用的名称、说明和 IP 白名单",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AppUpdateReq",
+        "x-response-type": "AppUpdateRes"
+      }
+    },
+    "/api/v1/developer/apps/usage": {
+      "get": {
+        "operationId": "api.developer.Usage",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "appId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.UsageRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "memberSession": []
+          }
+        ],
+        "summary": "自己一个应用按天（UTC）的用量统计",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "UsageReq",
+        "x-response-type": "UsageRes"
+      }
+    },
+    "/api/v1/developer/docs": {
+      "get": {
+        "operationId": "api.developer.Docs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tenantId",
+            "required": false,
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "host",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.DocsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "开发者中心的接口文档目录；不用登录",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "DocsReq",
+        "x-response-type": "DocsRes"
+      }
+    },
+    "/api/v1/developer/docs/detail": {
+      "get": {
+        "operationId": "api.developer.Doc",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tenantId",
+            "required": false,
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "host",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.DocRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "开发者中心的一个接口文档；不用登录",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "DocReq",
+        "x-response-type": "DocRes"
+      }
+    },
+    "/api/v1/developer/profile": {
+      "get": {
+        "operationId": "api.developer.Profile",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.ProfileRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "memberSession": []
+          }
+        ],
+        "summary": "开发者资料和成为开发者需要的信息",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "ProfileReq",
+        "x-response-type": "ProfileRes"
+      }
+    },
+    "/api/v1/developer/profile/save": {
+      "post": {
+        "operationId": "api.developer.ProfileSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.api.developer.v1.ProfileSaveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.api.developer.v1.ProfileSaveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "memberSession": []
+          }
+        ],
+        "summary": "填写或修改开发者资料并同意开发者协议",
+        "tags": [
+          "开发者中心"
+        ],
+        "x-permission": "public",
+        "x-request-type": "ProfileSaveReq",
+        "x-response-type": "ProfileSaveRes"
+      }
+    },
     "/api/v1/docs/detail": {
       "get": {
         "operationId": "api.docs.GetOne",
@@ -88235,10 +92586,11 @@
             "name": "kind",
             "required": true,
             "schema": {
-              "description": "terms 为用户协议，privacy 为隐私政策",
+              "description": "terms 为用户协议，privacy 为隐私政策，developer 为开发者协议",
               "enum": [
                 "terms",
-                "privacy"
+                "privacy",
+                "developer"
               ],
               "type": "string"
             }

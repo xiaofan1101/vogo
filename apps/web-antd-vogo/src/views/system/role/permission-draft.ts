@@ -12,9 +12,8 @@ export interface PermissionDraft {
   dataScope: number;
   deptIds: string[];
   fieldPermissions: string[];
-  apiPermissions: string[];
 }
-export type PermissionSection = 'api' | 'basic' | 'data' | 'features' | 'fields';
+export type PermissionSection = 'basic' | 'data' | 'features' | 'fields';
 export interface PermissionChange {
   section: PermissionSection;
   key: string;
@@ -37,7 +36,6 @@ export function draftFromWorkspace(workspace: RoleApi.Workspace): PermissionDraf
     dataScope: role.dataScope,
     deptIds: [...(role.deptIds || [])],
     fieldPermissions: [...(role.fieldPermissions || [])],
-    apiPermissions: [...(role.apiPermissions || [])],
   };
 }
 
@@ -193,15 +191,6 @@ export function permissionChanges(
         b[key] || 'default',
       );
     }
-  for (const api of workspace.apis) {
-    add(
-      'api',
-      api.code,
-      api.name,
-      String(before.apiPermissions.includes(api.code)),
-      String(after.apiPermissions.includes(api.code)),
-    );
-  }
   return changes;
 }
 
@@ -212,7 +201,7 @@ export function revertPermissionChange(
   workspace: RoleApi.Workspace,
 ) {
   const result: PermissionDraft = JSON.parse(JSON.stringify(draft));
-  const restore = (key: 'apiPermissions' | 'deptIds' | 'menuIds') => {
+  const restore = (key: 'deptIds' | 'menuIds') => {
     const ids = result[key].filter((id) => id !== change.key);
     result[key] = baseline[key].includes(change.key) ? [...ids, change.key] : ids;
   };
@@ -224,7 +213,6 @@ export function revertPermissionChange(
       workspace.menus,
       baseline.menuIds,
     );
-  else if (change.section === 'api') restore('apiPermissions');
   else if (change.section === 'fields') {
     const prefix = `${change.key}:`;
     result.fieldPermissions = [

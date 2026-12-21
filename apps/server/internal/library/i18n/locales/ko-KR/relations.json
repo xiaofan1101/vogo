@@ -51,6 +51,8 @@
   "relations.tables.job_log_chunk": "작업 실행 로그",
   "relations.tables.monitor_alert_delivery": "경보 알림 기록",
   "relations.tables.monitor_alert_incident": "경보 이벤트",
+  "relations.tables.open_api_app": "앱",
+  "relations.tables.open_api_token": "API Token",
   "relations.tables.other": "기타 데이터",
   "relations.tables.sms_send_log": "SMS 발송 기록",
   "relations.tables.sys_attachment_chunk_part": "분할 업로드 청크",

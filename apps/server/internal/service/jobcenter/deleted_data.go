@@ -92,7 +92,7 @@ func restoreJobDefinitionTx(ctx context.Context, tx gdb.TX, record gdb.Record) e
 	if _, err := root.Data(do.JobDefinition{Version: gdb.Raw("version + 1")}).Update(); err != nil {
 		return err
 	}
-	_, err = root.Data("next_trigger_at", gdb.Raw("NULL")).Update()
+	_, err = root.Data("next_trigger_at", gdb.Raw("NULL"), "schedule_issue", "", "schedule_issue_at", gdb.Raw("NULL")).Update()
 	return err
 }
 

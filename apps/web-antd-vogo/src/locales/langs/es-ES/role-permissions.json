@@ -7,7 +7,6 @@
   "features": "Permisos funcionales",
   "data": "Permisos de datos",
   "fields": "Permisos de campo",
-  "api": "Permisos de API",
   "back": "Atrás",
   "close": "Cerrar",
   "save": "Guardar",
@@ -17,7 +16,7 @@
   "discard": "Descartar cambios",
   "noChanges": "No hay cambios sin guardar",
   "unsavedChanges": "Cambios sin guardar",
-  "takesEffect": "Todos los permisos se guardan juntos y se comprueban en la siguiente solicitud.",
+  "takesEffect": "Todos los permisos se guardan juntos y se aplican en la siguiente solicitud.",
   "functionMenus": "Directorio de menús",
   "chooseFunctionPage": "Elija una página del menú",
   "toggleFunctionMenu": "Expandir o contraer {name}",
@@ -46,19 +45,8 @@
   "disabledMenu": "Menú desactivado",
   "notOwned": "Fuera de sus permisos",
   "noResults": "No hay coincidencias",
-  "openServices": "Servicios abiertos",
-  "credentialAndRole": "Se aplican tanto la credencial como el rol",
-  "credentialRule": "Cree un token en Gestión de API y vincule este rol. Las API deben estar registradas, agrupadas y activadas. También se aplican los ámbitos de recursos del token.",
-  "apiDescription": "Gestione los permisos de integración por servicio.",
-  "allowedCalls": "Endpoints permitidos",
-  "findAPIs": "Buscar endpoint, ruta o código de permiso",
-  "allowCall": "Permitir llamadas",
   "granted": "Concedido",
   "notGranted": "No concedido",
-  "details": "Detalles",
-  "permissionCode": "Código de permiso",
-  "apiRevocation": "Desactivar, eliminar o dejar caducar un rol, o revocar un permiso, rechaza las llamadas posteriores con la credencial.",
-  "externalBoundary": "Aquí solo se incluyen los endpoints de integración publicados. Los endpoints de la interfaz de administración usan permisos funcionales.",
   "businessResources": "Recursos de negocio",
   "findResource": "Buscar recurso o campo",
   "fieldDescription": "Configure la visibilidad y las ediciones de negocio permitidas.",
@@ -133,8 +121,7 @@
     "basic": "Gestione los datos y la validez del rol.",
     "features": "Seleccione una página en la jerarquía de menús y configure su acceso y sus acciones a la derecha.",
     "data": "Configure los registros accesibles; los permisos funcionales y de campo siguen aplicándose.",
-    "fields": "Defina la visibilidad y el acceso de edición de los campos junto con los permisos funcionales y de datos.",
-    "api": "Gestione las integraciones externas. Los endpoints de la interfaz de administración usan permisos funcionales."
+    "fields": "Defina la visibilidad y el acceso de edición de los campos junto con los permisos funcionales y de datos."
   },
   "basicFields": {
     "name": "Nombre del rol",
@@ -145,20 +132,6 @@
     "validFrom": "Válido desde",
     "validUntil": "Válido hasta",
     "dataScope": "Ámbito base"
-  },
-  "services": {
-    "all": "Todos los servicios",
-    "job": "Servicio de tareas"
-  },
-  "kinds": {
-    "execute": "Ejecutar"
-  },
-  "credentials": {
-    "job": "Token de activación de tareas (Bearer)",
-    "api": "Token de API unificado"
-  },
-  "apiPurpose": {
-    "trigger": "Activar la tarea vinculada con las comprobaciones existentes de estado, idempotencia y ámbito."
   },
   "set": {
     "hidden": "Ocultar",

@@ -51,6 +51,8 @@
   "relations.tables.job_log_chunk": "Ausführungsprotokolle von Aufgaben",
   "relations.tables.monitor_alert_delivery": "Zustellungen von Alarmbenachrichtigungen",
   "relations.tables.monitor_alert_incident": "Alarmvorfälle",
+  "relations.tables.open_api_app": "Apps",
+  "relations.tables.open_api_token": "API-Tokens",
   "relations.tables.other": "Sonstige Daten",
   "relations.tables.sms_send_log": "SMS-Versanddatensätze",
   "relations.tables.sys_attachment_chunk_part": "Upload-Teilstücke",

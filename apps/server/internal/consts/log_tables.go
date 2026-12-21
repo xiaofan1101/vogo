@@ -5,7 +5,7 @@ package consts
 // 保留天数不能调到默认值以下。
 var LogTables = []string{
 	// 日志
-	"sys_log", "sys_login_log", "tenant_member_login_log", "sys_cron_log", "sms_send_log", "job_log_chunk",
+	"sys_log", "sys_login_log", "tenant_member_login_log", "sys_cron_log", "sms_send_log", "job_log_chunk", "open_api_call_log",
 	// 按日志对待的记录：任务执行记录及其分片和尝试、任务告警事件、监控告警投递、通知投递、流程事件、配置变更记录、
 	// 会员身份事件、身份源同步记录及明细、监控告警事件
 	"job_execution", "job_execution_shard", "job_execution_attempt", "job_alert_event", "monitor_alert_delivery",

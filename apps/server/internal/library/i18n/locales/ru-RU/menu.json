@@ -37,9 +37,6 @@
   "menu.seed.APIManagement": "Управление API",
   "menu.seed.APIPublish": "Публикация открытых API",
   "menu.seed.APIRegistry": "Реестр API",
-  "menu.seed.APITokenList": "Просмотр токенов API",
-  "menu.seed.APITokenManage": "Управление токенами API",
-  "menu.seed.APITokens": "Токены API",
   "menu.seed.AgentCertificateAuthorityManage": "Управление центрами сертификации mTLS",
   "menu.seed.AgentConfiguration": "Настройка узлов",
   "menu.seed.AgentConfigurationList": "Просмотр конфигурации Agent",
@@ -511,5 +508,11 @@
   "menu.seed.IpBlocklistView": "Просмотр Глобальный чёрный список IP-адресов",
   "menu.seed.IpBlocklistEdit": "Изменение Глобальный чёрный список IP-адресов",
   "menu.seed.AdminLoginAlerts": "Просмотр Необычные входы (Администраторы)",
-  "menu.seed.MemberLoginAlerts": "Просмотр Необычные входы (Участники)"
+  "menu.seed.MemberLoginAlerts": "Просмотр Необычные входы (Участники)",
+  "menu.seed.APIApps": "Приложения",
+  "menu.seed.APICallLogs": "Журнал вызовов",
+  "menu.seed.APIAppList": "Просмотр приложений",
+  "menu.seed.APIAppManage": "Управление приложениями",
+  "menu.seed.APIAppReview": "Проверка приложений",
+  "menu.seed.APICallLogList": "Просмотр журнала вызовов"
 }

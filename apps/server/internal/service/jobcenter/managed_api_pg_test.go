@@ -25,7 +25,7 @@ func TestManagedAPIJobTriggerIsIdempotentAndRechecksRevocationPostgres(t *testin
 	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
 		t.Skip("requires PostgreSQL integration database")
 	}
-	actor, role, job, environment := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
+	actor, job, environment := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 	code := fmt.Sprintf("managed-job-%d", job)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: actor})
 	params := map[string]any{"url": "https://example.invalid"}
@@ -41,7 +41,6 @@ func TestManagedAPIJobTriggerIsIdempotentAndRechecksRevocationPostgres(t *testin
 		}{
 			{dao.AdminUser.Table(), do.AdminUser{Id: actor, TenantId: consts.DefaultTenantId, Username: code, Password: "unusable", Status: 1}},
 			{dao.AdminUserRole.Table(), do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: actor, RoleId: super.Int64()}},
-			{dao.AdminRole.Table(), do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: code, Code: code, Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIJobTrigger})}},
 			{dao.AgentRuntimeEnvironment.Table(), do.AgentRuntimeEnvironment{Id: environment, TenantId: consts.DefaultTenantId, Code: code, Name: code, Status: "enabled"}},
 			{dao.AgentConfiguration.Table(), do.AgentConfiguration{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: environment, AgentType: "task", RouteStrategy: "round_robin", BlockStrategy: "serial", MaxConcurrency: 1, Status: "enabled"}},
 			{dao.JobDefinition.Table(), do.JobDefinition{Id: job, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: environment, Code: code, Name: code, HandlerType: "http", HandlerParams: gjson.New(params), ScheduleType: "none", RouteStrategy: "inherit", BlockStrategy: "inherit", ShardCount: 1, MaxConcurrency: 1, Status: "enabled", ApiTriggerEnabled: true}},
@@ -64,7 +63,11 @@ func TestManagedAPIJobTriggerIsIdempotentAndRechecksRevocationPostgres(t *testin
 		if err != nil {
 			return err
 		}
-		tokenID, token, err := systemopenapi.New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: code, RoleId: role, Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: job}})
+		appID, err := systemopenapi.New().CreateApp(ctx, model.OpenAPIAppCreateInput{Name: code, OpenAPIAppGrant: model.OpenAPIAppGrant{ApiCodes: []string{systemopenapi.OpenAPIJobTrigger}, OpenAPIScope: model.OpenAPIScope{JobId: job}}})
+		if err != nil {
+			return err
+		}
+		tokenID, token, err := systemopenapi.New().CreateAppToken(ctx, model.OpenAPITokenCreateInput{Name: code, AppId: appID})
 		if err != nil {
 			return err
 		}
@@ -89,7 +92,7 @@ func TestManagedAPIJobTriggerIsIdempotentAndRechecksRevocationPostgres(t *testin
 		if first.ExecutionId == 0 || first.ExecutionId != second.ExecutionId {
 			return errors.New("managed trigger lost business idempotency")
 		}
-		if _, err := systemopenapi.New().RotateToken(ctx, tokenID); err != nil {
+		if _, err := systemopenapi.New().RotateAppToken(ctx, model.OpenAPITokenRotateInput{Id: tokenID, Grace: "none"}); err != nil {
 			return err
 		}
 		if _, err := Default().TriggerAPI(ctx, identity, "after-rotation", nil); err == nil {

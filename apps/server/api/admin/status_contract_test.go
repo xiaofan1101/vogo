@@ -26,6 +26,8 @@ import (
 	monitorcronv1 "vogo/api/admin/monitor/cron/v1"
 	monitoronlinev1 "vogo/api/admin/monitor/online/v1"
 	smstemplatev1 "vogo/api/admin/sms/template/v1"
+	systemappsv1 "vogo/api/admin/system/apps/v1"
+	systemapptokensv1 "vogo/api/admin/system/apptokens/v1"
 	systemdeptv1 "vogo/api/admin/system/dept/v1"
 	systemdictdatav1 "vogo/api/admin/system/dictdata/v1"
 	systemdicttypev1 "vogo/api/admin/system/dicttype/v1"
@@ -37,7 +39,6 @@ import (
 	systempostv1 "vogo/api/admin/system/post/v1"
 	systemqueuev1 "vogo/api/admin/system/queue/v1"
 	systemrolev1 "vogo/api/admin/system/role/v1"
-	systemtokensv1 "vogo/api/admin/system/tokens/v1"
 	systemuserv1 "vogo/api/admin/system/user/v1"
 	tenantpackagesv1 "vogo/api/admin/tenant/packages/v1"
 
@@ -128,7 +129,8 @@ func TestTableDeleteRequestsAreBatchNative(t *testing.T) {
 		jobcenterjobv1.DeleteReq{},
 		monitoralertrulev1.DeleteReq{},
 		systemopenapiv1.DeleteReq{},
-		systemtokensv1.DeleteReq{},
+		systemappsv1.DeleteReq{},
+		systemapptokensv1.DeleteReq{},
 	}
 
 	for _, req := range tests {
@@ -168,7 +170,9 @@ func TestBatchActionSelectionLimits(t *testing.T) {
 			systemdeptv1.DeleteReq{Ids: ids},
 			systemexporttaskv1.CancelReq{Ids: ids, PendingOnly: true},
 			systemopenapiv1.DeleteReq{Ids: ids},
-			systemtokensv1.DeleteReq{Ids: ids},
+			systemappsv1.DeleteReq{Ids: ids},
+			systemappsv1.StatusReq{Ids: ids, Status: "active"},
+			systemapptokensv1.DeleteReq{Ids: ids},
 			monitoronlinev1.KickReq{UserIds: ids},
 		} {
 			err := g.Validator().Data(req).Run(ctx)

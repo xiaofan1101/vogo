@@ -464,6 +464,7 @@ func TestHighCostAdminRoutesAreClassifiedByCostAndFrequency(t *testing.T) {
 
 // readOnlyCostlyPOSTs 是高成本只读类里允许的 POST：只渲染模板、模拟编码或计算影响范围，不写数据、不对外发送。
 var readOnlyCostlyPOSTs = map[string]bool{
+	"POST /api/v1/admin/job-center/jobs/match-agents":          true,
 	"POST /api/v1/admin/export-task/preview":                   true,
 	"POST /api/v1/admin/notification-center/templates/preview": true,
 	"POST /api/v1/admin/notification-center/channels/simulate": true,

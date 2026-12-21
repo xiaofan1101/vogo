@@ -37,6 +37,7 @@ export function useLayout() {
     nav: computed(() =>
       navItems({
         adminEntry: Boolean(site.state.site?.adminEntryEnabled),
+        developerPortal: Boolean(site.state.site?.developerPortal),
         hasArticles: site.state.articles.length > 0,
         hasDocs: site.state.hasDocs,
         memberMenus: member.state.menus as MemberMenuItem[],

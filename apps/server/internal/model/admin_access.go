@@ -23,7 +23,6 @@ type RoleItem struct {
 	DataScope        int
 	DeptIds          []string
 	FieldPermissions []string
-	APIPermissions   []string
 	ValidFrom        *gtime.Time
 	ValidUntil       *gtime.Time
 	Status           int
@@ -44,7 +43,6 @@ type RoleCreateInput struct {
 	DataScope        int
 	DeptIds          []int64
 	FieldPermissions []string
-	APIPermissions   []string
 	ValidFrom        *gtime.Time
 	ValidUntil       *gtime.Time
 	Status           int

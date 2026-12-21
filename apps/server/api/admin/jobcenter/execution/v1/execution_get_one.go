@@ -11,8 +11,7 @@ type GetOneReq struct {
 
 type GetOneRes struct {
 	Item
-	TriggerParams map[string]any `json:"triggerParams"`
-	Result        map[string]any `json:"result"`
-	Shards        []ShardItem    `json:"shards"`
-	Attempts      []AttemptItem  `json:"attempts" dc:"每个分片最近 3 次尝试，按分片、尝试序号升序；全部尝试通过分片尝试接口分页读取"`
+	Result   map[string]any `json:"result"`
+	Shards   []ShardItem    `json:"shards"`
+	Attempts []AttemptItem  `json:"attempts" dc:"每个分片最近 3 次尝试，按分片、尝试序号升序；全部尝试通过分片尝试接口分页读取"`
 }

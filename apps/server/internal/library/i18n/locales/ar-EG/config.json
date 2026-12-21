@@ -359,5 +359,16 @@
   "config.outbound_origins_invalid": "اكتب عنوانًا داخليًا واحدًا في كل سطر يبدأ بـ http:// أو https://، دون مسار",
   "config.outbound_cidrs_invalid": "اكتب نطاق شبكة داخليًا واحدًا في كل سطر، مثل 10.0.0.0/8",
   "config.items.security.mfa.requireMember.name": "قائمة الأعضاء · فرض التحقق بخطوتين",
-  "config.items.security.mfa.requireMember.remark": "يرجى تفعيل المصادقة الثنائية أولًا (TOTP)"
+  "config.items.security.mfa.requireMember.remark": "يرجى تفعيل المصادقة الثنائية أولًا (TOTP)",
+  "config.groups.openApi": "واجهة API المفتوحة",
+  "config.items.openApi.developerPortal.enabled.name": "تفعيل مركز المطورين",
+  "config.items.openApi.developerPortal.enabled.remark": "عند التفعيل يعرض الموقع مركز المطورين، حيث يمكن للمطورين الخارجيين قراءة مستندات API وطلب التطبيقات وإصدار الرموز. وعند الإيقاف يختفي المدخل وتستمر الرموز الصادرة في العمل",
+  "config.items.openApi.developerToken.maxDays.name": "أقصى مدة صلاحية لرموز المطورين (بالأيام)",
+  "config.items.openApi.developerToken.maxDays.remark": "يجب على المطورين تحديد تاريخ انتهاء عند إصدار الرموز، بحد أقصى هذا العدد من الأيام (1–3650)",
+  "config.items.audit.openApiCallLog.retentionDays.name": "مدة الاحتفاظ بسجلات استدعاء API المفتوحة (أيام)",
+  "config.items.audit.openApiCallLog.retentionDays.remark": "سجل كل استدعاء لواجهة API المفتوحة؛ 30 يومًا افتراضيًا ولا يمكن تقصيرها",
+  "config.items.audit.openApiUsage.retentionDays.name": "مدة الاحتفاظ بإحصاءات استخدام API المفتوحة (أيام)",
+  "config.items.audit.openApiUsage.retentionDays.remark": "عدد الاستدعاءات لكل تطبيق وواجهة ويوم؛ 400 يوم افتراضيًا",
+  "config.items.legal.developerAgreement.name": "اتفاقية المطور",
+  "config.items.legal.developerAgreement.remark": "الاتفاقية التي يوافق عليها الأعضاء قبل أن يصبحوا مطورين، وتُعرض في /legal/developer. بصيغة Markdown ويمكن استخدام العنصرين النائبين {{systemName}} و{{serviceEmail}}. بعد التعديل يجب على المطورين الموافقة مجددًا قبل إصدار الرموز. النص الافتراضي قالب عام، فاعرضه على القسم القانوني قبل الإطلاق."
 }

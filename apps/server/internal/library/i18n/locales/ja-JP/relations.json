@@ -51,6 +51,8 @@
   "relations.tables.job_log_chunk": "タスクの実行ログ",
   "relations.tables.monitor_alert_delivery": "アラート通知記録",
   "relations.tables.monitor_alert_incident": "アラートイベント",
+  "relations.tables.open_api_app": "アプリ",
+  "relations.tables.open_api_token": "API Token",
   "relations.tables.other": "その他のデータ",
   "relations.tables.sms_send_log": "SMS 送信履歴",
   "relations.tables.sys_attachment_chunk_part": "分割アップロードのチャンク",

@@ -51,6 +51,8 @@
   "relations.tables.job_log_chunk": "log eksekusi tugas",
   "relations.tables.monitor_alert_delivery": "pengiriman peringatan",
   "relations.tables.monitor_alert_incident": "insiden peringatan",
+  "relations.tables.open_api_app": "aplikasi",
+  "relations.tables.open_api_token": "token API",
   "relations.tables.other": "data lainnya",
   "relations.tables.sms_send_log": "riwayat pengiriman SMS",
   "relations.tables.sys_attachment_chunk_part": "bagian unggahan",

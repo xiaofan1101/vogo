@@ -24,7 +24,7 @@ TABLES = {
  'tenant':'tenant','tenant:backup':'tenant_backup_record','tenant:contract':'tenant_contract','tenant:invoice':'tenant_invoice','tenant:order':'tenant_order','tenant:package':'tenant_package','tenant:payment':'tenant_payment','tenant:refund':'tenant_refund','tenant:renew-record':'tenant_renewal_record',
 }
 ASSOCIATIONS = {'admin_role_menu':'system:role','admin_role_dept':'system:role','admin_user_role':'system:user','admin_user_data_scope':'system:user','tenant_member_group_menu':'member:group','job_dependency':'job-center:job','admin_notice_recipient':'system:notice','tenant_member_notice_recipient':'member:notice'}
-INTERNAL = {'log_forward_target','log_forward_cursor','sys_storage_config','sys_storage_migration','sys_config','sys_config_change','admin_employee','admin_employee_department','platform_member_oauth_app','platform_member_oauth_app_tenant','platform_member_oauth_grant','tenant_member_oauth_provider','tenant_member_identity','tenant_member_oauth_flow','tenant_member_identity_event','tenant_member_oauth_revoke_task','tenant_member_qr_session','tenant_member_phone_identity','tenant_member_sms_challenge','tenant_member_operation_grant','admin_identity_source','admin_external_identity','admin_identity_org_unit','admin_identity_mapping','admin_identity_role_grant','admin_identity_sync_run','admin_identity_sync_item','admin_identity_ticket','flow_definition','flow_version','flow_definition_role','flow_instance','flow_task','flow_event','flow_delegation','notification_channel','notification_message_template','notification_delivery','open_api_access_locator','open_api_registration','open_api_token','server_node','agent_identity_locator','auth_session_version','sys_attachment_delete_queue','sys_attachment_chunk_upload','sys_attachment_chunk_part','diagnostic_capture','diagnostic_capture_chunk','tenant_provision','tenant_member_restore','tenant_restore','tenant_maintenance','platform_maintenance'}
+INTERNAL = {'log_forward_target','log_forward_cursor','sys_storage_config','sys_storage_migration','sys_config','sys_config_change','admin_employee','admin_employee_department','platform_member_oauth_app','platform_member_oauth_app_tenant','platform_member_oauth_grant','tenant_member_oauth_provider','tenant_member_identity','tenant_member_oauth_flow','tenant_member_identity_event','tenant_member_oauth_revoke_task','tenant_member_qr_session','tenant_member_phone_identity','tenant_member_sms_challenge','tenant_member_operation_grant','admin_identity_source','admin_external_identity','admin_identity_org_unit','admin_identity_mapping','admin_identity_role_grant','admin_identity_sync_run','admin_identity_sync_item','admin_identity_ticket','flow_definition','flow_version','flow_definition_role','flow_instance','flow_task','flow_event','flow_delegation','notification_channel','notification_message_template','notification_delivery','open_api_access_locator','open_api_registration','open_api_token','open_api_app','open_api_developer','open_api_call_log','open_api_usage_daily','server_node','agent_identity_locator','auth_session_version','sys_attachment_delete_queue','sys_attachment_chunk_upload','sys_attachment_chunk_part','diagnostic_capture','diagnostic_capture_chunk','tenant_provision','tenant_member_restore','tenant_restore','tenant_maintenance','platform_maintenance'}
 READONLY_TABLES = {'sys_cron_log','sys_log','sys_login_log','monitor_host_sample','monitor_request_bucket','monitor_alert_delivery','tenant_member_login_log','tenant_member_points_log','tenant_member_balance_log','tenant_member_checkin','agent_diagnostic_sample','job_execution','job_execution_shard','job_execution_attempt','job_log_chunk','job_alert_event','tenant_payment','sms_send_log','tenant_renewal_record'}
 # Modules emitted by the code generator (internal/service/devtool) are registered by the generator itself:
 # resource code -> table and business-facing names. Their list-filter entry uses the resource code as its key.
@@ -48,8 +48,8 @@ OVERRIDES = {
 # These are dedicated authority/protocol tools, not ordinary data fields.
 EXCLUDED_PREFIXES = ['/admin/oper-log/modules','/admin/dept/members','/admin/dept/member-primary','/admin/dept/member-associate','/admin/role/members/','/admin/reference/options','/admin/dict-data/options','/admin/config/settings','/admin/attachment/usage','/admin/attachment/references','/admin/attachment/chunk/','/admin/storage-config/','/admin/cron/handlers','/admin/cron/preview','/admin/cron/log/confirm','/admin/member/oauth/','/admin/member/sms-login/','/admin/identity-source/','/admin/flow-center/','/admin/notification-center/','/admin/open-api/','/admin/role/workspace','/admin/role/scope-preview','/admin/platform/backup/download','/admin/platform/backup/export','/admin/platform/backup/restore','/admin/auth/','/admin/user/info','/admin/user/change-password','/admin/user/preferences','/admin/menu/all','/admin/deleted-data/','/admin/system/migration','/admin/migration/','/admin/queue/','/admin/storage/','/admin/monitor/overview','/admin/monitor/server','/admin/online/','/admin/dashboard/']
 EXCLUDED_PREFIXES += ['/admin/platform/tenant/admins','/admin/platform/tenant/admin-password/','/admin/platform/tenant/provision/','/admin/platform/tenant/purged/','/admin/lock-screen/','/admin/platform/agent-manager/gateway-certificate','/admin/platform/commerce/payment/config','/admin/platform/commerce/payment/channel-list','/admin/monitor/alert-rules/test-channel']
-STRUCTURAL = {'canReorder','id','ids','tenantId','page','pageSize','total','totalCapped','confirmRequired','confirmed','items','item','children','records','record','detail','data','success','message','resource','resources','targetTenantId','revision','version','catalogVersion','expectedVersion','keepSecret','keepReceivers','activation','arch','os','validityMinutes','replace','reset','removeMissing','deleteBatchId','deleteParentId','isBuiltin','isPlatformSuperAdmin','hasChildren','parentId','pid','treePath','level','enabledActions','searchableFields','effectiveStatus','validityState','editable','tenantBaseline'}
-AUTHORITY = {'identitySourceId','localLoginEnabled','fieldPermissions','apiPermissions','menuIds','roleIds','deptScopeIds','deptIds','dataScope','apiRoleId','apiRoleName','mustChangePassword','lockedUntil','isLocked','mfaEnabled'}
+STRUCTURAL = {'canReorder','reused','id','ids','tenantId','page','pageSize','total','totalCapped','confirmRequired','confirmed','items','item','children','records','record','detail','data','success','message','resource','resources','targetTenantId','revision','version','catalogVersion','expectedVersion','keepSecret','keepReceivers','activation','arch','os','validityMinutes','replace','reset','removeMissing','deleteBatchId','deleteParentId','isBuiltin','isPlatformSuperAdmin','hasChildren','parentId','pid','treePath','level','enabledActions','searchableFields','effectiveStatus','validityState','editable','tenantBaseline'}
+AUTHORITY = {'identitySourceId','localLoginEnabled','fieldPermissions','menuIds','roleIds','deptScopeIds','deptIds','dataScope','mustChangePassword','lockedUntil','isLocked','mfaEnabled'}
 SECRET = {'password','passwordHash','secretHash','token','accessToken','refreshToken','privateKey','privateKeyCiphertext','apiTokenHash','sessionVersion','clientSecret','secretKey','apiKey','secret','accessKeySecret','sealedPrivateKey','privateKeyPem','apiV3Key','appAuthToken','callbackSecret','alipayPublicKey','platformPublicKey','clientKey','clientCert'}
 AUDIT = {'createdAt','updatedAt','deletedAt','createdBy','updatedBy','deletedBy','createdByName','updatedByName','deletedByName'}
 # Transport parameters are not business field writes/queries.
@@ -263,6 +263,10 @@ for path, methods in SPEC['paths'].items():
      inputs[prop]=add_field(owner,prop,writable=True)
     continue
    if prop in STRUCTURAL or prop in CONTROL:continue
+   if key=='POST /admin/job-center/jobs/match-agents':
+    field='handlerParams' if prop in {'paramNames','script'} else prop
+    queries[prop]=add_field(owner,field)
+    continue
    if method=='get' or path.endswith(('/list','/search','/options')):
     field={'createdFrom':'createdAt','createdTo':'createdAt','beginTime':'createdAt','endTime':'createdAt','lockedState':'lockedUntil','roleId':'roleIds','deptScopeId':'deptScopeIds'}.get(prop,prop)
     if owner=='security:login-log' and prop in ('beginTime','endTime'):field='loginTime'
@@ -271,6 +275,7 @@ for path, methods in SPEC['paths'].items():
     bound=re.fullmatch(r'(.+?)(From|To)',field)
     if field==prop and bound and snake(prop) not in columns and snake(bound[1]) in columns:field=bound[1]
     # The operation-log module filter narrows the title column (module - action); the target filter matches target ids.
+    if key=='GET /admin/job-center/executions' and prop in {'startedFrom','startedTo'}:field='startedAt'
     if key=='GET /admin/oper-log/list' and prop=='module':field='title'
     if key=='GET /admin/oper-log/list' and prop=='target':field='targetIds'
     queries[prop]=add_field(owner,field)
@@ -356,6 +361,16 @@ for owner,info in RESOURCES.items():
   if key in {'snapshot','diff','configuration','itemsSnapshot','beforeData','afterData','contentSnapshot'}:
    source_owner='job-center:job' if owner.startswith('job-center:') else owner
    sources += [source_owner+'.'+f['code'] for f in RESOURCES[source_owner]['fields'] if f['output'] and not f['fixedReason'] and f['code']!=key and f['code'] not in {'snapshot','diff','beforeData','afterData'}]
+  if owner=='job-center:job':
+   if key=='lastExecutionStatus':sources+=['job-center:execution.status','job-center:execution.createdAt']
+   if key=='scheduleIssue':sources+=['job-center:job.status','job-center:job.triggerType']
+   if key=='scheduleIssueAt':sources+=['job-center:job.scheduleIssue','job-center:job.nextTriggerAt']
+   if key=='lastSuccessAt':sources+=['job-center:execution.status','job-center:execution.finishedAt']
+   if key=='matched':sources+=['agent-manager:node.status','job-center:job.agentSelector','job-center:job.handlerType']
+   if key=='times':sources+=['job-center:job.cronExpression','job-center:job.timezone']
+  if owner=='job-center:execution':
+   if key=='queuedMs':sources+=['job-center:execution.createdAt','job-center:execution.startedAt','job-center:execution.finishedAt']
+   if key=='canRetry':sources+=['job-center:execution.status','job-center:job.handlerType']
   if owner.startswith('job-center:') and key in {'handlerParams','params','payload'} and owner!='job-center:job':sources.append('job-center:job.handlerParams')
   if key in {'createdByName','updatedByName','deletedByName'}:sources += ['system:user.realName','system:user.username']
   if owner=='system:attachment' and key=='uploader':sources += ['system:user.realName','system:user.username']
@@ -400,7 +415,11 @@ for aliases in physical.values():
 # Aggregate projections expose their source columns only when those columns are
 # visible. Totals without a hidden grouping value retain normal row-scope rules.
 AGGREGATES={
- 'GET /admin/job-center/overview':('job-center:job',{'enabledJobCount':'job-center:job.status','runningExecutionCount':'job-center:execution.status','todayExecutionCount':'job-center:execution.createdAt','todaySuccessCount':'job-center:execution.status','todayFailedCount':'job-center:execution.status','onlineAgentCount':'agent-manager:node.status'}),
+ 'GET /admin/job-center/overview':('job-center:job',{'enabledJobCount':'job-center:job.status','runningExecutionCount':'job-center:execution.status','todayExecutionCount':'job-center:execution.createdAt','todaySuccessCount':'job-center:execution.status','todayFailedCount':'job-center:execution.status',
+   'todayTimedOutCount':'job-center:execution.status','queuedExecutionCount':'job-center:execution.status',
+   'failureRanking':'job-center:execution.status','failureRanking[].jobName':'job-center:execution.jobName',
+   'failureRanking[].jobId':'job-center:execution.jobId','trend':'job-center:execution.createdAt',
+   'trend[].abnormal':'job-center:execution.status','onlineAgentCount':'agent-manager:node.status'}),
  'GET /admin/dashboard/stats':('system:user',{'registerTrend':'system:user.createdAt','activeTrend':'security:login-log.loginTime','overview.todayLoginCount':'security:login-log.loginTime'}),
  'GET /admin/monitor/overview':('monitor:request',{'summary.errorRate':'monitor:request.errorCount','summary.p95Ms':'monitor:request.p95Ms','summary.slowCount':'monitor:request.slowCount','summary.activeMemberCount':'member:login-log.createdAt','summary.firingAlertCount':'monitor:alert-incident.status'}),
 }

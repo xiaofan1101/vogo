@@ -48,4 +48,6 @@ type JobDefinition struct {
 	UpdatedAt            *gtime.Time //
 	DeletedAt            *gtime.Time //
 	DeleteBatchId        any         // 所属主记录删除批次；独立删除为空
+	ScheduleIssue        any         // 尚未解决的自动调度问题：延期、错过计划、配额不足、不可用或调度失败
+	ScheduleIssueAt      *gtime.Time // 未触发的计划时间，成功调度或重设计划时清空
 }

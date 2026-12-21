@@ -59,7 +59,6 @@ const preview = {
 
 async function openDataTab(current: Partial<RoleApi.Item> = {}) {
   mocks.get.mockResolvedValue({
-    apis: [],
     canGrantAllData: true,
     catalogVersion: 'catalog-v1',
     departments: [

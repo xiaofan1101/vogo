@@ -7,7 +7,6 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/consts"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -20,16 +19,14 @@ func TestRestoreReissuesManagedAPILocatorsDisabledPostgres(t *testing.T) {
 	useLocalBackupDirectory(t)
 	ctx := platformAdminContext()
 	tenantID := newPackagedTenant(t, ctx, "oapi")
-	role, err := g.DB().GetValue(ctx, "SELECT id FROM shared.admin_role WHERE tenant_id=$1 AND code=$2", tenantID, consts.RoleCodeTenantAdmin)
-	if err != nil || role.Int64() == 0 {
-		t.Fatalf("the packaged tenant needs its admin role (err=%v)", err)
-	}
-	registration, token := snowflake.GenID(), snowflake.GenID()
+	registration, token, app := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 	oldPublic, oldToken := fmt.Sprintf("oldpub%d", registration), fmt.Sprintf("oldtok%d", token)
 	execTenantSQL(t, ctx, tenantID, `INSERT INTO open_api_registration (id, tenant_id, code, name, status, auth_mode, public_key) VALUES ($1, $2, 'openapi:job:trigger', '触发任务', 1, 'public', $3)`,
 		registration, tenantID, oldPublic)
-	execTenantSQL(t, ctx, tenantID, `INSERT INTO open_api_token (id, tenant_id, name, token_key, secret_hash, role_id, status) VALUES ($1, $2, '备份令牌', $3, $4, $5, 1)`,
-		token, tenantID, oldToken, strings.Repeat("a", 64), role.Int64())
+	execTenantSQL(t, ctx, tenantID, `INSERT INTO open_api_app (id, tenant_id, name, owner_type, status, api_codes) VALUES ($1, $2, '备份应用', 'tenant', 'active', '["openapi:job:trigger"]')`,
+		app, tenantID)
+	execTenantSQL(t, ctx, tenantID, `INSERT INTO open_api_token (id, tenant_id, app_id, name, token_key, secret_hash, status) VALUES ($1, $2, $3, '备份令牌', $4, $5, 1)`,
+		token, tenantID, app, oldToken, strings.Repeat("a", 64))
 	for _, locator := range []struct {
 		key, kind string
 		record    int64

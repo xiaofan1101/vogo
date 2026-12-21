@@ -51,6 +51,8 @@
   "relations.tables.job_log_chunk": "nhật ký thực thi tác vụ",
   "relations.tables.monitor_alert_delivery": "bản ghi gửi cảnh báo",
   "relations.tables.monitor_alert_incident": "sự cố cảnh báo",
+  "relations.tables.open_api_app": "ứng dụng",
+  "relations.tables.open_api_token": "token API",
   "relations.tables.other": "dữ liệu khác",
   "relations.tables.sms_send_log": "bản ghi gửi SMS",
   "relations.tables.sys_attachment_chunk_part": "khối tải lên phân đoạn",

@@ -10,7 +10,14 @@ import { getCurrentTimezone } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
-import { createJobApi, getJobDetailApi, updateJobApi } from '#/api/job-center';
+import {
+  createJobApi,
+  getJobDetailApi,
+  matchJobAgentsApi,
+  previewJobCronApi,
+  updateJobApi,
+} from '#/api/job-center';
+import CronExpressionInput from '#/components/cron-expression-input.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
@@ -219,6 +226,148 @@ watch(open, (value) => {
   if (value) loadDetail();
 });
 
+function readAgentSelector() {
+  let agentSelector: Record<string, string>;
+  try {
+    const parsed = JSON.parse(agentSelectorText.value || '{}');
+    if (
+      !parsed ||
+      Array.isArray(parsed) ||
+      typeof parsed !== 'object' ||
+      Object.values(parsed).some((value) => typeof value !== 'string')
+    ) {
+      throw new Error('agent selector must map labels to strings');
+    }
+    agentSelector = parsed;
+  } catch {
+    message.warning($t('task-center.validation.agentSelector'));
+    activeTab.value = 'execution';
+    return;
+  }
+  if (!agentSelectorWithinLimits(agentSelector)) {
+    message.warning(
+      $t('task-center.validation.agentSelectorLimit', {
+        keyBytes: MAX_AGENT_LABEL_KEY_BYTES,
+        pairs: MAX_JOB_AGENT_SELECTOR_PAIRS,
+        valueBytes: MAX_AGENT_LABEL_VALUE_BYTES,
+      }),
+    );
+    activeTab.value = 'execution';
+    return;
+  }
+  return agentSelector;
+}
+
+// 固定间隔以实际保存或启用时刻为起点，预览只显示相对时间。
+const intervalOffsets = computed(() => {
+  const { triggerType, intervalSeconds } = formState.value;
+  if (
+    triggerType !== 'fixed_interval' ||
+    !intervalSeconds ||
+    !Number.isSafeInteger(intervalSeconds) ||
+    intervalSeconds < MIN_SCHEDULE_INTERVAL_SECONDS
+  )
+    return [];
+  return Array.from({ length: 5 }, (_, index) => intervalSeconds * (index + 1));
+});
+const previewTimes = ref<string[]>([]);
+const previewing = ref(false);
+const matching = ref(false);
+const matched = ref<number>();
+let previewSeq = 0;
+let matchSeq = 0;
+watch(
+  () => [
+    open.value,
+    formState.value.triggerType,
+    formState.value.cronExpression,
+    formState.value.timezone,
+  ],
+  () => {
+    previewSeq++;
+    previewTimes.value = [];
+    previewing.value = false;
+  },
+  { flush: 'sync' },
+);
+
+async function previewCron(expression = formState.value.cronExpression) {
+  if (!expression?.trim()) {
+    message.warning($t('task-center.validation.cron'));
+    return;
+  }
+  const seq = ++previewSeq;
+  previewing.value = true;
+  previewTimes.value = [];
+  try {
+    const data = await previewJobCronApi(expression.trim(), formState.value.timezone);
+    if (seq === previewSeq) previewTimes.value = data.times;
+  } catch {
+    // HTTP 客户端已经显示调度器的校验错误。
+  } finally {
+    if (seq === previewSeq) previewing.value = false;
+  }
+}
+
+// 匹配只需要参数名。不把明文、加密值、HTTP 地址或请求头发往预览接口。
+const scriptMatch = computed(() => {
+  if (!scriptHandlerSelected.value) return {};
+  const handler = handlerConfigRef.value?.collect();
+  if (!handler || 'error' in handler)
+    return { error: handler?.error ?? $t('task-center.validation.script') };
+  return {
+    script: String(handler.handlerParams.script),
+    paramNames: [
+      ...Object.keys(handler.handlerParams.params ?? {}),
+      ...handler.secretParams.map((p) => p.name),
+    ],
+  };
+});
+watch(
+  [
+    open,
+    () => formState.value.environmentId,
+    () => formState.value.handlerType,
+    agentSelectorText,
+    scriptMatch,
+  ],
+  () => {
+    matchSeq++;
+    matched.value = undefined;
+    matching.value = false;
+  },
+);
+
+async function matchAgents() {
+  const agentSelector = readAgentSelector();
+  if (!agentSelector) return;
+  if (!formState.value.environmentId) {
+    message.warning($t('task-center.validation.environment'));
+    return;
+  }
+  const script = scriptMatch.value;
+  if ('error' in script) {
+    message.warning(script.error);
+    return;
+  }
+  const seq = ++matchSeq;
+  matched.value = undefined;
+  matching.value = true;
+  try {
+    const data = await matchJobAgentsApi({
+      environmentId: formState.value.environmentId,
+      handlerType: formState.value.handlerType,
+      agentSelector,
+      ...script,
+    });
+    if (seq === matchSeq) matched.value = data.matched;
+  } catch {
+    // HTTP 客户端已显示错误，不能把请求失败当成零匹配。
+  } finally {
+    if (seq === matchSeq) matching.value = false;
+  }
+}
+
 async function submit() {
   if (
     !(await validateEditorForm(formRef.value, () => {
@@ -252,34 +401,8 @@ async function submit() {
       activeTab.value = 'execution';
       return;
     }
-    let agentSelector: Record<string, string>;
-    try {
-      const parsed = JSON.parse(agentSelectorText.value || '{}');
-      if (
-        !parsed ||
-        Array.isArray(parsed) ||
-        typeof parsed !== 'object' ||
-        Object.values(parsed).some((value) => typeof value !== 'string')
-      ) {
-        throw new Error('agent selector must map labels to strings');
-      }
-      agentSelector = parsed;
-    } catch {
-      message.warning($t('task-center.validation.agentSelector'));
-      activeTab.value = 'execution';
-      return;
-    }
-    if (!agentSelectorWithinLimits(agentSelector)) {
-      message.warning(
-        $t('task-center.validation.agentSelectorLimit', {
-          keyBytes: MAX_AGENT_LABEL_KEY_BYTES,
-          pairs: MAX_JOB_AGENT_SELECTOR_PAIRS,
-          valueBytes: MAX_AGENT_LABEL_VALUE_BYTES,
-        }),
-      );
-      activeTab.value = 'execution';
-      return;
-    }
+    const agentSelector = readAgentSelector();
+    if (!agentSelector) return;
     if (dependencies.value.length > MAX_JOB_DEPENDENCIES) {
       message.warning(
         $t('task-center.validation.dependenciesLimit', { max: MAX_JOB_DEPENDENCIES }),
@@ -396,14 +519,35 @@ async function submit() {
                 :label="$t('task-center.jobs.cronExpression')"
                 data-field="cronExpression"
               >
-                <a-input
+                <CronExpressionInput
                   v-model:value="formState.cronExpression"
                   :maxlength="MAX_JOB_CRON_LENGTH"
                   placeholder="0 */5 * * * *"
+                  @apply="previewCron"
                 />
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  <a-button :loading="previewing" size="small" @click="previewCron()">{{
+                    $t('system.texts.nextRuns')
+                  }}</a-button>
+                  <a-tag v-if="previewTimes.length && formState.timezone">{{
+                    formState.timezone
+                  }}</a-tag>
+                  <span
+                    v-for="time in previewTimes"
+                    :key="time"
+                    dir="ltr"
+                    class="text-muted-foreground text-xs tabular-nums"
+                    >{{ time.replace('T', ' ') }}</span
+                  >
+                </div>
               </a-form-item>
               <a-form-item
                 v-if="['fixed_delay', 'fixed_interval'].includes(formState.triggerType)"
+                :extra="
+                  formState.triggerType === 'fixed_delay'
+                    ? $t('task-center.jobs.fixedDelayHint')
+                    : $t('task-center.jobs.fixedIntervalHint')
+                "
                 :label="$t('task-center.jobs.intervalSeconds')"
                 data-field="intervalSeconds"
               >
@@ -412,6 +556,16 @@ async function submit() {
                   :min="MIN_SCHEDULE_INTERVAL_SECONDS"
                   class="w-full"
                 />
+                <div v-if="intervalOffsets.length" class="mt-2 flex flex-wrap items-center gap-2">
+                  <span>{{ $t('system.texts.nextRuns') }}</span>
+                  <span
+                    v-for="seconds in intervalOffsets"
+                    :key="seconds"
+                    dir="ltr"
+                    class="text-muted-foreground text-xs tabular-nums"
+                    >+{{ seconds }} s</span
+                  >
+                </div>
               </a-form-item>
               <a-form-item :label="$t('task-center.jobs.timezone')" data-field="timezone">
                 <a-input v-model:value="formState.timezone" :maxlength="MAX_JOB_TIMEZONE_LENGTH" />
@@ -475,6 +629,18 @@ async function submit() {
                 <div class="text-xs text-muted-foreground">
                   {{ $t('task-center.jobs.agentSelectorHint') }}
                 </div>
+                <a-space class="mt-2" wrap>
+                  <a-button
+                    size="small"
+                    :loading="matching"
+                    data-test="match-agents"
+                    @click="matchAgents"
+                    >{{ $t('task-center.jobs.matchAgents') }}</a-button
+                  >
+                  <a-tag v-if="matched !== undefined" :color="matched ? 'green' : 'orange'">{{
+                    $t('task-center.jobs.matchedAgents', { count: matched })
+                  }}</a-tag>
+                </a-space>
               </a-form-item>
               <a-form-item :label="$t('task-center.jobs.routeStrategy')" data-field="routeStrategy">
                 <a-select

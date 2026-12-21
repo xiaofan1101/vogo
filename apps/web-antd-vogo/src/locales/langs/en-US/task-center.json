@@ -18,7 +18,12 @@
     "runningExecutions": "Running",
     "successRate": "Today's success rate",
     "title": "Overview",
-    "todayExecutions": "Today's executions"
+    "todayExecutions": "Today's executions",
+    "trend": "Executions by hour today",
+    "recent": "Recent issues today",
+    "ranking": "Top 5 jobs with issues today",
+    "rateHint": "Succeeded ÷ (succeeded + failed + timed out)",
+    "oldest": "Longest wait"
   },
   "configuration": {
     "block": "Default Block Strategy",
@@ -33,7 +38,9 @@
     "saved": "Task Agent configuration saved",
     "settings": "Remote Settings (JSON)",
     "settingsHint": "Delivered by revision over the config channel. Top-level keys are limited to diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, Server-only), handlers, http, and runtime. Configure maxConcurrency above; the Agent still enforces its packaged safety limits.",
-    "title": "Task Agent Configuration"
+    "title": "Task Agent Configuration",
+    "nodes": "View nodes",
+    "noNodes": "No nodes yet"
   },
   "jobs": {
     "addDependency": "Add parent dependency",
@@ -88,7 +95,7 @@
     "title": "Jobs",
     "trigger": "Run now",
     "triggerConfirm": "Run job “{name}” now?",
-    "triggerParams": "Trigger parameters (JSON)",
+    "triggerParams": "Trigger parameters (JSON for audit only, never sent to scripts or HTTP requests)",
     "triggered": "Execution {id} created",
     "script": "Built-in script",
     "scriptPlaceholder": "Choose a built-in script provided by the agents in this environment",
@@ -107,7 +114,18 @@
     "addHeader": "Add header",
     "removeHeader": "Remove",
     "httpBody": "Body",
-    "secretReenter": "The runtime environment, script, script parameters or request host changed; saved encrypted values will not be reused, so enter them again"
+    "secretReenter": "The runtime environment, script, script parameters or request host changed; saved encrypted values will not be reused, so enter them again",
+    "enableToTrigger": "Enable this job to run it",
+    "neverTriggered": "Never triggered",
+    "lastExecutionStatus": "Last execution",
+    "lastSuccessAt": "Last success",
+    "matchAgents": "Check matching agents",
+    "matchedAgents": "Matching online agents · {count}",
+    "scheduleIssueAt": "Missed scheduled time",
+    "scheduleIssue": "Why it did not run",
+    "waitCompletion": "Waiting for the previous run",
+    "fixedDelayHint": "The delay starts when the previous run ends.",
+    "fixedIntervalHint": "Intervals start when you save an enabled job or enable it later."
   },
   "editor": {
     "alert": "Reliability and dependencies",
@@ -136,7 +154,7 @@
     "progress": "Progress",
     "pollingFallback": "Polling fallback",
     "retry": "Retry",
-    "retryConfirm": "Create a retry from this execution?",
+    "retryConfirm": "Retry this execution with the current job settings?",
     "retryCreated": "Retry execution {id} created",
     "result": "Execution result",
     "shards": "Shards",
@@ -150,7 +168,14 @@
     "startedRange": "Start time range",
     "title": "Executions",
     "triggerType": "Trigger type",
-    "waitingLogs": "Waiting for logs"
+    "waitingLogs": "Waiting for logs",
+    "queuedMs": "Queue time",
+    "retryOf": "Retry of",
+    "errorsOnly": "Errors only",
+    "followLogs": "Auto-scroll",
+    "reused": "Existing execution {id} returned",
+    "detailFailed": "Could not load execution details",
+    "logsFailed": "Could not load execution logs"
   },
   "alertRules": {
     "add": "New rule",
@@ -183,7 +208,7 @@
     "execution": "Execution ID",
     "job": "Job",
     "receiver": "Receiver",
-    "retry": "Retry",
+    "retry": "Redeliver",
     "retryConfirm": "Requeue this failed alert delivery?",
     "retryCount": "Retry count",
     "retryQueued": "Failed alert delivery requeued",
@@ -264,7 +289,9 @@
     "sent": "Sent",
     "skipped": "Skipped",
     "succeeded": "Succeeded",
-    "timed_out": "Timed out"
+    "timed_out": "Timed out",
+    "active": "In progress",
+    "abnormal": "Failed or timed out"
   },
   "validation": {
     "agentSelectorLimit": "The Agent selector allows at most {pairs} pairs; keys must be non-empty and at most {keyBytes} bytes, values at most {valueBytes} bytes",
@@ -294,5 +321,12 @@
     "secretValue": "Enter a value for the encrypted parameter {name}",
     "secretLimit": "At most {max} encrypted parameters",
     "httpUrl": "Enter the request URL"
+  },
+  "issue": {
+    "deferred": "Deferred to the next cycle",
+    "misfire": "Missed schedule skipped by policy",
+    "quota": "Skipped due to quota",
+    "unavailable": "Disabled because job or environment is unavailable",
+    "error": "Scheduling failed"
   }
 }

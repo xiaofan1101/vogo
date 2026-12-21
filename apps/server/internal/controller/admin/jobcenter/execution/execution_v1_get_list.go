@@ -11,6 +11,7 @@ import (
 func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (*v1.GetListRes, error) {
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	data, err := c.jobCenterSvc.ExecutionList(ctx, jobmodel.ExecutionListInput{PageInput: jobmodel.PageInput{Page: req.Page, PageSize: req.PageSize},
+		ExecutionId: req.ExecutionId, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo,
 		JobId: req.JobId, Status: req.Status, TriggerType: req.TriggerType, StartedFrom: req.StartedFrom, StartedTo: req.StartedTo})
 	if err != nil {
 		return nil, err

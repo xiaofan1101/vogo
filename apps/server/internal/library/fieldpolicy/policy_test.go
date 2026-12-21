@@ -341,3 +341,29 @@ func TestMonitorOverviewHostsFollowTheHostTrendFieldRestrictions(t *testing.T) {
 		t.Fatalf("overview hosts disclosed or over-filtered host fields: %s", result)
 	}
 }
+
+func TestJobExecutionProjectionsRespectHiddenFields(t *testing.T) {
+	hidden := New([]string{"job-center:job.scheduleIssue:hidden"})
+	if hidden.CanView("job-center:job", "scheduleIssueAt") {
+		t.Fatal("隐藏调度问题时不能暴露未触发的计划时间")
+	}
+	policy := New([]string{"job-center:execution.status:hidden", "job-center:execution.startedAt:hidden"})
+	route := Catalog.Routes["GET /admin/job-center/overview"]
+	value, err := Redact(policy, route, map[string]any{"queuedExecutionCount": 5, "todayTimedOutCount": 2, "failureRanking": []string{"private"}, "todayExecutionCount": 10, "trend": []map[string]int{{"total": 2, "abnormal": 2}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	overview := value.(map[string]any)
+	if overview["queuedExecutionCount"] != nil || overview["todayTimedOutCount"] != nil || overview["failureRanking"] != nil || overview["todayExecutionCount"] == nil || overview["trend"].([]any)[0].(map[string]any)["abnormal"] != nil {
+		t.Fatalf("概览字段过滤错误: %v", overview)
+	}
+	if policy.CanView("job-center:job", "lastExecutionStatus") || policy.CanView("job-center:job", "lastSuccessAt") || policy.CanView("job-center:execution", "queuedMs") {
+		t.Fatal("投影字段绕过来源字段权限")
+	}
+	for _, key := range []string{"startedFrom", "startedTo"} {
+		ref := Catalog.Routes["GET /admin/job-center/executions"].Queries[key]
+		if ref == "" || policy.Visible(ref) {
+			t.Fatalf("%s 绕过了开始时间权限", key)
+		}
+	}
+}

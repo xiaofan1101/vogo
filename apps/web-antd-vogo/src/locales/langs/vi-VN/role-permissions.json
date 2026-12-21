@@ -7,7 +7,6 @@
   "features": "Quyền chức năng",
   "data": "Quyền dữ liệu",
   "fields": "Quyền trường",
-  "api": "Quyền API",
   "back": "Quay lại",
   "close": "Đóng",
   "save": "Lưu",
@@ -17,7 +16,7 @@
   "discard": "Bỏ thay đổi",
   "noChanges": "Không có thay đổi chưa lưu",
   "unsavedChanges": "Thay đổi chờ lưu",
-  "takesEffect": "Lưu đồng thời bốn loại quyền, yêu cầu tiếp theo sẽ dùng quyền mới nhất",
+  "takesEffect": "Ba loại quyền được lưu cùng lúc và áp dụng từ yêu cầu tiếp theo.",
   "functionMenus": "Thư mục menu",
   "chooseFunctionPage": "Chọn trang menu",
   "toggleFunctionMenu": "Mở rộng hoặc thu gọn {name}",
@@ -46,19 +45,8 @@
   "disabledMenu": "Menu đã tắt",
   "notOwned": "Vượt quá quyền của bạn",
   "noResults": "Không có kết quả phù hợp",
-  "openServices": "Dịch vụ mở",
-  "credentialAndRole": "Thông tin xác thực và vai trò cùng có hiệu lực",
-  "credentialRule": "Tạo token trong Quản lý API và gắn với vai trò này; API phải đã được đăng ký, phân nhóm và bật, phạm vi gọi vẫn bị giới hạn bởi phạm vi nghiệp vụ của token.",
-  "apiDescription": "Quản lý quyền gọi API của ứng dụng bên ngoài theo dịch vụ",
-  "allowedCalls": "API được phép gọi",
-  "findAPIs": "Tìm tên API, đường dẫn hoặc mã quyền",
-  "allowCall": "Cho phép gọi",
   "granted": "Đã cấp quyền",
   "notGranted": "Chưa cấp quyền",
-  "details": "Xem chi tiết",
-  "permissionCode": "Mã quyền",
-  "apiRevocation": "Khi vai trò bị tắt, bị xóa, hết hạn hoặc bị thu hồi quyền, các lệnh gọi tiếp theo bằng thông tin xác thực đã gắn cũng sẽ bị từ chối.",
-  "externalBoundary": "Chỉ quản lý các API được phát hành rõ ràng cho ứng dụng bên ngoài; API dùng cho giao diện quản trị vẫn do quyền chức năng quản lý.",
   "businessResources": "Tài nguyên nghiệp vụ",
   "findResource": "Tìm mô-đun, tài nguyên hoặc trường",
   "fieldDescription": "Cấu hình khả năng hiển thị của trường và quyền sửa đổi nghiệp vụ hợp lệ",
@@ -133,8 +121,7 @@
     "basic": "Quản lý thông tin và thời hạn hiệu lực của vai trò.",
     "features": "Bên trái chọn trang theo cấp menu, bên phải cấu hình quyền truy cập và quyền thao tác của trang hiện tại.",
     "data": "Cấu hình những bản ghi mà vai trò này có thể truy cập. Phạm vi dữ liệu không thay đổi quyền chức năng hay quyền trường.",
-    "fields": "Thiết lập theo tài nguyên những thông tin nào được xem, những thông tin nào được sửa. Quyền chức năng và phạm vi dữ liệu cùng có hiệu lực.",
-    "api": "Chỉ quản lý các API dành cho ứng dụng bên ngoài gọi. API mà trang quản trị sử dụng thuộc quyền chức năng."
+    "fields": "Thiết lập theo tài nguyên những thông tin nào được xem, những thông tin nào được sửa. Quyền chức năng và phạm vi dữ liệu cùng có hiệu lực."
   },
   "basicFields": {
     "name": "Tên vai trò",
@@ -145,20 +132,6 @@
     "validFrom": "Thời gian có hiệu lực",
     "validUntil": "Thời gian hết hiệu lực",
     "dataScope": "Phạm vi dữ liệu cơ bản"
-  },
-  "services": {
-    "all": "Tất cả dịch vụ",
-    "job": "Dịch vụ tác vụ"
-  },
-  "kinds": {
-    "execute": "Thực thi"
-  },
-  "credentials": {
-    "job": "Thông tin xác thực kích hoạt tác vụ (Bearer)",
-    "api": "Token API hợp nhất"
-  },
-  "apiPurpose": {
-    "trigger": "Gọi tác vụ được gắn, tuân theo các giới hạn về trạng thái, tính lũy đẳng và phạm vi tác vụ."
   },
   "set": {
     "hidden": "Đặt thành ẩn",

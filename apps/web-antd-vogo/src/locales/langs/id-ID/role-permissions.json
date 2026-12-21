@@ -7,7 +7,6 @@
   "features": "Izin fungsi",
   "data": "Izin data",
   "fields": "Izin kolom",
-  "api": "Izin API",
   "back": "Kembali",
   "close": "Tutup",
   "save": "Simpan",
@@ -17,7 +16,7 @@
   "discard": "Buang perubahan",
   "noChanges": "Tidak ada perubahan yang belum disimpan",
   "unsavedChanges": "Perubahan yang belum disimpan",
-  "takesEffect": "Keempat jenis izin disimpan bersama, dan permintaan berikutnya menggunakan otorisasi terbaru",
+  "takesEffect": "Ketiga jenis izin disimpan bersama dan berlaku pada permintaan berikutnya.",
   "functionMenus": "Direktori menu",
   "chooseFunctionPage": "Pilih halaman menu",
   "toggleFunctionMenu": "Bentangkan atau ciutkan {name}",
@@ -46,19 +45,8 @@
   "disabledMenu": "Menu dinonaktifkan",
   "notOwned": "Melebihi izin Anda",
   "noResults": "Tidak ada hasil yang cocok",
-  "openServices": "Layanan terbuka",
-  "credentialAndRole": "Kredensial dan peran berlaku bersama",
-  "credentialRule": "Buat token di Manajemen API dan ikat ke peran ini; API harus sudah didaftarkan, dikelompokkan, dan diaktifkan, dan cakupan pemanggilan tetap dibatasi oleh cakupan bisnis token.",
-  "apiDescription": "Kelola izin pemanggilan API aplikasi eksternal per layanan",
-  "allowedCalls": "Diizinkan dipanggil",
-  "findAPIs": "Cari nama API, path, atau kode izin",
-  "allowCall": "Izinkan pemanggilan",
   "granted": "Diotorisasi",
   "notGranted": "Tidak diotorisasi",
-  "details": "Lihat detail",
-  "permissionCode": "Kode izin",
-  "apiRevocation": "Setelah peran dinonaktifkan, dihapus, kedaluwarsa, atau izinnya dicabut, pemanggilan berikutnya dari kredensial yang terikat juga akan ditolak.",
-  "externalBoundary": "Hanya mengelola API yang secara eksplisit diterbitkan untuk aplikasi eksternal; API frontend admin tetap dikelola oleh izin fungsi.",
   "businessResources": "Sumber daya bisnis",
   "findResource": "Cari modul, sumber daya, atau kolom",
   "fieldDescription": "Konfigurasikan visibilitas kolom dan kemampuan perubahan bisnis yang sah",
@@ -133,8 +121,7 @@
     "basic": "Kelola informasi peran dan masa berlakunya.",
     "features": "Pilih halaman berdasarkan hierarki menu di kiri, lalu konfigurasikan izin akses dan operasi halaman saat ini di kanan.",
     "data": "Konfigurasikan catatan mana yang dapat diakses peran ini. Cakupan data tidak mengubah izin fungsi atau kolom.",
-    "fields": "Atur per sumber daya informasi mana yang dapat dilihat dan mana yang dapat diubah. Izin fungsi dan cakupan data berlaku bersamaan.",
-    "api": "Hanya mengelola API yang dipanggil oleh aplikasi eksternal. API yang digunakan halaman manajemen admin dikelola oleh izin fungsi."
+    "fields": "Atur per sumber daya informasi mana yang dapat dilihat dan mana yang dapat diubah. Izin fungsi dan cakupan data berlaku bersamaan."
   },
   "basicFields": {
     "name": "Nama peran",
@@ -145,20 +132,6 @@
     "validFrom": "Waktu mulai berlaku",
     "validUntil": "Waktu berakhir",
     "dataScope": "Cakupan data dasar"
-  },
-  "services": {
-    "all": "Semua layanan",
-    "job": "Layanan tugas"
-  },
-  "kinds": {
-    "execute": "Jalankan"
-  },
-  "credentials": {
-    "job": "Kredensial pemicu tugas (Bearer)",
-    "api": "Token API terpadu"
-  },
-  "apiPurpose": {
-    "trigger": "Memanggil tugas yang terikat, dengan mematuhi batasan status, idempotensi, dan cakupan tugas."
   },
   "set": {
     "hidden": "Atur sebagai tersembunyi",

@@ -1,5 +1,4 @@
 {
-  "role_permission.api_not_grantable": "Открытый API нельзя предоставить в этом арендаторе.",
   "role_permission.conflict": "Настройки роли или каталог разрешений изменились. Перезагрузите данные и объедините изменения; ваш черновик сохранён.",
   "role_permission.data_scope_invalid": "Недопустимая область данных.",
   "role_permission.data_scope_required": "Выберите область данных.",

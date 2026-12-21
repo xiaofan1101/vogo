@@ -37,9 +37,6 @@
   "menu.seed.APIManagement": "إدارة API",
   "menu.seed.APIPublish": "نشر واجهات API العامة",
   "menu.seed.APIRegistry": "تسجيل واجهات API",
-  "menu.seed.APITokenList": "عرض رموز API المميزة",
-  "menu.seed.APITokenManage": "إدارة رموز API المميزة",
-  "menu.seed.APITokens": "رموز API المميزة",
   "menu.seed.AgentCertificateAuthorityManage": "إدارة جهات mTLS CA",
   "menu.seed.AgentConfiguration": "إعدادات العقد",
   "menu.seed.AgentConfigurationList": "عرض إعدادات Agent",
@@ -511,5 +508,11 @@
   "menu.seed.IpBlocklistView": "عرض قائمة IP المحظورة العامة",
   "menu.seed.IpBlocklistEdit": "تعديل قائمة IP المحظورة العامة",
   "menu.seed.AdminLoginAlerts": "عرض تسجيلات دخول غير معتادة (المسؤولون)",
-  "menu.seed.MemberLoginAlerts": "عرض تسجيلات دخول غير معتادة (الأعضاء)"
+  "menu.seed.MemberLoginAlerts": "عرض تسجيلات دخول غير معتادة (الأعضاء)",
+  "menu.seed.APIApps": "التطبيقات",
+  "menu.seed.APICallLogs": "سجلات الاستدعاء",
+  "menu.seed.APIAppList": "عرض التطبيقات",
+  "menu.seed.APIAppManage": "إدارة التطبيقات",
+  "menu.seed.APIAppReview": "مراجعة التطبيقات",
+  "menu.seed.APICallLogList": "عرض سجلات الاستدعاء"
 }

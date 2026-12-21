@@ -359,5 +359,16 @@
   "config.outbound_origins_invalid": "Introduzca una dirección de red interna por línea que empiece por http:// o https://, sin ruta.",
   "config.outbound_cidrs_invalid": "Introduzca un rango de red interna por línea, por ejemplo 10.0.0.0/8.",
   "config.items.security.mfa.requireMember.name": "Miembros · Exigir MFA",
-  "config.items.security.mfa.requireMember.remark": "Active primero la autenticación de dos factores. (TOTP)"
+  "config.items.security.mfa.requireMember.remark": "Active primero la autenticación de dos factores. (TOTP)",
+  "config.groups.openApi": "API abierta",
+  "config.items.openApi.developerPortal.enabled.name": "Activar centro de desarrolladores",
+  "config.items.openApi.developerPortal.enabled.remark": "Al activarlo, el portal muestra el centro de desarrolladores, donde desarrolladores externos pueden leer la documentación, solicitar aplicaciones y emitir tokens. Al desactivarlo desaparece el acceso; los tokens emitidos siguen funcionando",
+  "config.items.openApi.developerToken.maxDays.name": "Vigencia máxima de los tokens de desarrollador (días)",
+  "config.items.openApi.developerToken.maxDays.remark": "Los desarrolladores deben fijar una caducidad al emitir tokens, como máximo estos días (1–3650)",
+  "config.items.audit.openApiCallLog.retentionDays.name": "Retención de registros de llamadas de API abierta (días)",
+  "config.items.audit.openApiCallLog.retentionDays.remark": "Registro de cada llamada a la API abierta; 30 días por defecto, no se puede reducir",
+  "config.items.audit.openApiUsage.retentionDays.name": "Retención de estadísticas de uso de API abierta (días)",
+  "config.items.audit.openApiUsage.retentionDays.remark": "Número de llamadas por aplicación, API y día; 400 días por defecto",
+  "config.items.legal.developerAgreement.name": "Acuerdo de desarrollador",
+  "config.items.legal.developerAgreement.remark": "El acuerdo que aceptan los miembros antes de ser desarrolladores, en /legal/developer. Markdown; marcadores {{systemName}} y {{serviceEmail}} disponibles. Tras un cambio, los desarrolladores deben aceptarlo de nuevo para emitir tokens. El texto por defecto es una plantilla genérica; hágalo revisar por el área legal antes de publicar."
 }

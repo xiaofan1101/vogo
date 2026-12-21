@@ -191,3 +191,16 @@ func TestMisfireFarBehindJumpsToTheNextFutureTrigger(t *testing.T) {
 		}
 	}
 }
+
+func TestCronPreviewUsesSchedulerTimezoneAndMinimumInterval(t *testing.T) {
+	after := time.Date(2026, 12, 1, 0, 59, 59, 0, time.UTC)
+	spec := ScheduleSpec{Type: "cron", CronExpression: "0 0 9 * * *", Timezone: "Asia/Shanghai"}
+	times, err := previewCron(spec, after)
+	if err != nil || len(times) != 5 || times[0] != "2026-12-01T09:00:00+08:00" || times[4] != "2026-12-05T09:00:00+08:00" {
+		t.Fatalf("预览与调度时间不一致: %v %v", times, err)
+	}
+	spec.CronExpression = "*/5 * * * * *"
+	if _, err = previewCron(spec, after); err == nil {
+		t.Fatal("预览不应接受保存时会被拒绝的间隔")
+	}
+}

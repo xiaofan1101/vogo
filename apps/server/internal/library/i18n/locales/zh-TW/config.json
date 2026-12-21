@@ -359,5 +359,16 @@
   "config.outbound_origins_invalid": "內網位址每行寫一個 http:// 或 https:// 開頭的位址，不能帶路徑",
   "config.outbound_cidrs_invalid": "內網網段每行寫一個，例如 10.0.0.0/8",
   "config.items.security.mfa.requireMember.name": "會員列表 · 強制二次驗證",
-  "config.items.security.mfa.requireMember.remark": "請先開啟兩步驟驗證 (TOTP)"
+  "config.items.security.mfa.requireMember.remark": "請先開啟兩步驟驗證 (TOTP)",
+  "config.groups.openApi": "開放介面",
+  "config.items.openApi.developerPortal.enabled.name": "開放開發者中心",
+  "config.items.openApi.developerPortal.enabled.remark": "開啟後官網顯示「開發者中心」：第三方開發者可以看介面文件、申請應用和簽發 Token。關閉後入口消失，已簽發的 Token 照常能調用",
+  "config.items.openApi.developerToken.maxDays.name": "開發者 Token 最長有效期（天）",
+  "config.items.openApi.developerToken.maxDays.remark": "開發者簽發 Token 時必須設到期時間，最長為這裡的天數，可設 1–3650",
+  "config.items.audit.openApiCallLog.retentionDays.name": "開放介面調用日誌保留天數",
+  "config.items.audit.openApiCallLog.retentionDays.remark": "開放介面每次調用的記錄，預設 30 天，不能調短",
+  "config.items.audit.openApiUsage.retentionDays.name": "開放介面用量統計保留天數",
+  "config.items.audit.openApiUsage.retentionDays.remark": "按應用、介面、天匯總的調用次數，預設 400 天",
+  "config.items.legal.developerAgreement.name": "開發者協議",
+  "config.items.legal.developerAgreement.remark": "會員成為開發者前要同意的協議，顯示在 /legal/developer。Markdown 格式，可用佔位符 {{systemName}} 和 {{serviceEmail}}。修改後開發者要重新同意才能簽發 Token。預設文字是通用範本，上線前請由法務審核修改。"
 }

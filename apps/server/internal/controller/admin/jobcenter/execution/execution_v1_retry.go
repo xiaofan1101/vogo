@@ -13,5 +13,5 @@ func (c *ControllerV1) Retry(ctx context.Context, req *v1.RetryReq) (*v1.RetryRe
 	if err != nil {
 		return nil, err
 	}
-	return &v1.RetryRes{ExecutionId: data.ExecutionId}, nil
+	return &v1.RetryRes{ExecutionId: data.ExecutionId, Reused: data.Reused}, nil
 }

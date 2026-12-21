@@ -24,7 +24,6 @@ import (
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
-	systemopenapi "vogo/internal/service/system/openapi"
 	systemorg "vogo/internal/service/system/org"
 )
 
@@ -50,7 +49,7 @@ func optionalPermissionJSON(values []string) *gjson.Json {
 func LoadRolePermissionSnapshotTx(ctx context.Context, tx gdb.TX, tenantID string, id int64, lock bool) (*model.RolePermissionSnapshot, error) {
 	output := &model.RolePermissionSnapshot{MenuIds: []string{}}
 	query := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantID, Id: id}).
-		Fields("id,name,code,is_builtin,data_scope,field_permissions,api_permissions,valid_from,valid_until,status,sort,remark,updated_at")
+		Fields("id,name,code,is_builtin,data_scope,field_permissions,valid_from,valid_until,status,sort,remark,updated_at")
 	if lock {
 		query = query.LockUpdate()
 	}
@@ -65,9 +64,6 @@ func LoadRolePermissionSnapshotTx(ctx context.Context, tx gdb.TX, tenantID strin
 	}
 	if output.Role.FieldPermissions == nil {
 		output.Role.FieldPermissions = []string{}
-	}
-	if output.Role.APIPermissions == nil {
-		output.Role.APIPermissions = []string{}
 	}
 	ids, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Where(do.AdminRoleMenu{TenantId: tenantID, RoleId: id}).Fields("menu_id").Order("menu_id").Array()
 	if err != nil {
@@ -191,12 +187,7 @@ var roleReadActions = map[string]bool{
 }
 
 func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*model.RolePermissionWorkspace, error) {
-	output := &model.RolePermissionWorkspace{Menus: []model.RolePermissionMenu{}, Departments: []model.RolePermissionDept{}, Fields: systemaccess.LocalizeFieldResources(ctx, systemaccess.FieldPermissionCatalog().Resources), APIs: []model.OpenAPIPermission{}}
-	apis, apiErr := systemopenapi.ManagedRoleAPIsTx(ctx, tx, tenantID)
-	if apiErr != nil {
-		return nil, apiErr
-	}
-	output.APIs = apis
+	output := &model.RolePermissionWorkspace{Menus: []model.RolePermissionMenu{}, Departments: []model.RolePermissionDept{}, Fields: systemaccess.LocalizeFieldResources(ctx, systemaccess.FieldPermissionCatalog().Resources)}
 	var rows []entity.AdminMenu
 	if err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantID}).
 		Fields("id,pid,title,name,path,auth_code,type,status,sort").Order("sort,id").Limit(10000).Scan(&rows); err != nil {
@@ -237,17 +228,6 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 			}
 		}
 		output.Fields = visible
-		// 租户套餐里有对应的业务权限，才能把开放 API 授给角色。
-		apis := []model.OpenAPIPermission{}
-		for _, api := range output.APIs {
-			for _, menu := range output.Menus {
-				if menu.Assignable && menu.AuthCode == systemopenapi.OpenAPIBusinessPermissions[api.Code] {
-					apis = append(apis, api)
-					break
-				}
-			}
-		}
-		output.APIs = apis
 	}
 	scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
@@ -292,7 +272,7 @@ func (s *Service) PermissionWorkspace(ctx context.Context, id int64) (*model.Rol
 			return err
 		}
 		if id == 0 {
-			output.Snapshot = model.RolePermissionSnapshot{Role: model.RoleItem{Status: 1, DataScope: systemaccess.DataScopeSelf, DeptIds: []string{}, FieldPermissions: []string{}, APIPermissions: []string{}}, MenuIds: []string{}}
+			output.Snapshot = model.RolePermissionSnapshot{Role: model.RoleItem{Status: 1, DataScope: systemaccess.DataScopeSelf, DeptIds: []string{}, FieldPermissions: []string{}}, MenuIds: []string{}}
 			return nil
 		}
 		snapshot, err := LoadRolePermissionSnapshotTx(ctx, tx, bizctx.TenantID(ctx), id, true)
@@ -351,15 +331,6 @@ func validateWorkspaceGrants(catalog *model.RolePermissionWorkspace, before *mod
 		// 已有的规则可能由更大权限的管理员配置、不在操作人目录里，原样保留；只校验新增的规则。
 		if code != "*" && !allowedFields[code] && (before == nil || !slices.Contains(before.Role.FieldPermissions, code)) {
 			return systemaccess.FieldPermissionInputError("role_permission.field_not_grantable")
-		}
-	}
-	allowedAPIs := map[string]bool{}
-	for _, api := range catalog.APIs {
-		allowedAPIs[api.Code] = true
-	}
-	for _, code := range input.APIPermissions {
-		if !allowedAPIs[code] && (before == nil || !slices.Contains(before.Role.APIPermissions, code)) {
-			return systemaccess.FieldPermissionInputError("role_permission.api_not_grantable")
 		}
 	}
 	previous := map[string]bool{}

@@ -1,5 +1,4 @@
 {
-  "role_permission.api_not_grantable": "Die offene API kann in diesem Mandanten nicht freigegeben werden.",
   "role_permission.conflict": "Die Rolleneinstellungen oder der Berechtigungskatalog wurden geändert. Bitte laden Sie neu und führen Sie Ihre Änderungen zusammen; Ihr aktueller Entwurf wurde beibehalten.",
   "role_permission.data_scope_invalid": "Der Datenbereich ist ungültig.",
   "role_permission.data_scope_required": "Bitte wählen Sie einen Datenbereich aus.",

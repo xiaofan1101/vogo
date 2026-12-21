@@ -21,38 +21,40 @@ type OpenApiRegistrationDao struct {
 
 // OpenApiRegistrationColumns defines and stores column names for the table open_api_registration.
 type OpenApiRegistrationColumns struct {
-	Id        string //
-	TenantId  string //
-	Code      string //
-	Name      string //
-	NameEn    string //
-	Status    string //
-	AuthMode  string //
-	PublicKey string // 公开地址选择器，不是凭证；仅公开并启用时允许使用
-	JobId     string // 同租户任务权限引用；0 表示未配置，失效或失联拒绝执行
-	Remark    string //
-	CreatedBy string // 操作人弱引用；允许系统值 0 或人员删除后失联
-	UpdatedBy string // 最后操作人弱引用；允许系统值 0 或人员删除后失联
-	CreatedAt string //
-	UpdatedAt string //
+	Id               string //
+	TenantId         string //
+	Code             string //
+	Name             string //
+	NameEn           string //
+	Status           string //
+	AuthMode         string //
+	PublicKey        string // 公开地址选择器，不是凭证；仅公开并启用时允许使用
+	JobId            string // 同租户任务权限引用；0 表示未配置，失效或失联拒绝执行
+	DeveloperVisible string // 开发者可申请：出现在开发者门户的文档和申请清单里
+	Remark           string //
+	CreatedBy        string // 操作人弱引用；允许系统值 0 或人员删除后失联
+	UpdatedBy        string // 最后操作人弱引用；允许系统值 0 或人员删除后失联
+	CreatedAt        string //
+	UpdatedAt        string //
 }
 
 // openApiRegistrationColumns holds the columns for the table open_api_registration.
 var openApiRegistrationColumns = OpenApiRegistrationColumns{
-	Id:        "id",
-	TenantId:  "tenant_id",
-	Code:      "code",
-	Name:      "name",
-	NameEn:    "name_en",
-	Status:    "status",
-	AuthMode:  "auth_mode",
-	PublicKey: "public_key",
-	JobId:     "job_id",
-	Remark:    "remark",
-	CreatedBy: "created_by",
-	UpdatedBy: "updated_by",
-	CreatedAt: "created_at",
-	UpdatedAt: "updated_at",
+	Id:               "id",
+	TenantId:         "tenant_id",
+	Code:             "code",
+	Name:             "name",
+	NameEn:           "name_en",
+	Status:           "status",
+	AuthMode:         "auth_mode",
+	PublicKey:        "public_key",
+	JobId:            "job_id",
+	DeveloperVisible: "developer_visible",
+	Remark:           "remark",
+	CreatedBy:        "created_by",
+	UpdatedBy:        "updated_by",
+	CreatedAt:        "created_at",
+	UpdatedAt:        "updated_at",
 }
 
 // NewOpenApiRegistrationDao creates and returns a new DAO object for table data access.

@@ -37,9 +37,6 @@
   "menu.seed.APIManagement": "Gestione API",
   "menu.seed.APIPublish": "Pubblica API pubbliche",
   "menu.seed.APIRegistry": "Registro API",
-  "menu.seed.APITokenList": "Visualizza token API",
-  "menu.seed.APITokenManage": "Gestisci token API",
-  "menu.seed.APITokens": "Token API",
   "menu.seed.AgentCertificateAuthorityManage": "Gestisci CA mTLS",
   "menu.seed.AgentConfiguration": "Configurazione nodi",
   "menu.seed.AgentConfigurationList": "Visualizza configurazione Agent",
@@ -511,5 +508,11 @@
   "menu.seed.IpBlocklistView": "Visualizza Elenco globale di IP bloccati",
   "menu.seed.IpBlocklistEdit": "Modifica Elenco globale di IP bloccati",
   "menu.seed.AdminLoginAlerts": "Visualizza Accessi insoliti (Amministratori)",
-  "menu.seed.MemberLoginAlerts": "Visualizza Accessi insoliti (Membri)"
+  "menu.seed.MemberLoginAlerts": "Visualizza Accessi insoliti (Membri)",
+  "menu.seed.APIApps": "App",
+  "menu.seed.APICallLogs": "Log delle chiamate",
+  "menu.seed.APIAppList": "Visualizza app",
+  "menu.seed.APIAppManage": "Gestisci app",
+  "menu.seed.APIAppReview": "Revisiona app",
+  "menu.seed.APICallLogList": "Visualizza log delle chiamate"
 }

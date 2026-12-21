@@ -92,16 +92,18 @@ type TenantPublicConfigOutput struct {
 	// LoginCaptchaRequired 表示后台登录每次都要图形验证码，登录页一打开就显示验证码。
 	LoginCaptchaRequired bool
 	Template             string
-	LogoDark             string
-	Favicon              string
-	PrimaryColor         string
-	DefaultAppearance    string
-	LoginSlogan          string
-	LoginImage           string
-	CopyrightOwner       string
-	ICP                  string
-	ServicePhone         string
-	ServiceEmail         string
+	// DeveloperPortal 是租户是否开启了开发者中心（openApi.developerPortal.enabled）。
+	DeveloperPortal   bool
+	LogoDark          string
+	Favicon           string
+	PrimaryColor      string
+	DefaultAppearance string
+	LoginSlogan       string
+	LoginImage        string
+	CopyrightOwner    string
+	ICP               string
+	ServicePhone      string
+	ServiceEmail      string
 }
 
 type TenantCreateInput struct {

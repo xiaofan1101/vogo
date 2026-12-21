@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "Tipe data tidak valid.",
   "recycle.resource_required": "Pilih tipe data.",
   "recycle.role_field_permissions_invalid": "Izin bidang asli peran tidak valid.",
-  "recycle.role_open_api_permissions_invalid": "Izin API terbuka asli peran tidak valid.",
   "recycle.tenant_unavailable": "Tenant saat ini tidak tersedia.",
   "recycle.unique_conflict": "Pengenal bisnis atau relasi sudah digunakan, sehingga data tidak dapat dipulihkan. Selesaikan konflik terlebih dahulu.",
   "recycle.wildcard_field_permission_forbidden": "Izin bidang wildcard hanya diizinkan untuk peran super administrator platform."

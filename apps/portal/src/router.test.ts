@@ -28,6 +28,18 @@ describe('portal routes', () => {
     expect(router.resolve('/docs').name).toBe('docs');
   });
 
+  it('serves the developer center and its agreement', () => {
+    const router = createPortalRouter(createMemoryHistory());
+    expect(router.resolve('/developers').name).toBe('developers');
+    expect(router.resolve('/developers/docs/openapi:job:trigger').params.code).toBe(
+      'openapi:job:trigger',
+    );
+    expect(router.resolve('/developers/apps/42').params.id).toBe('42');
+    expect(router.resolve('/legal/developer').matched[0]?.props.default).toEqual({
+      kind: 'developer',
+    });
+  });
+
   it('serves the user agreement and privacy policy pages', () => {
     const router = createPortalRouter(createMemoryHistory());
     const terms = router.resolve('/legal/terms');

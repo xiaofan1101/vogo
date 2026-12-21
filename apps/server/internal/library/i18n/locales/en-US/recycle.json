@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "The data type is invalid.",
   "recycle.resource_required": "Choose a data type.",
   "recycle.role_field_permissions_invalid": "The original field permissions of the role are invalid.",
-  "recycle.role_open_api_permissions_invalid": "The original open API permissions of the role are invalid.",
   "recycle.tenant_unavailable": "The current tenant is unavailable.",
   "recycle.unique_conflict": "A business identifier or relationship is already in use, so the record cannot be restored. Resolve the conflict first.",
   "recycle.wildcard_field_permission_forbidden": "Wildcard field permissions are only allowed for the platform super administrator role."

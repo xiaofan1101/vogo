@@ -1,5 +1,4 @@
 {
-  "role.api_permissions_too_many": "È possibile impostare al massimo 100 autorizzazioni sulle API pubbliche, ciascuna di massimo 64 caratteri.",
   "role.builtin_admin_manage_only": "Solo gli amministratori integrati possono gestire gli account amministratore o i ruoli di amministratore.",
   "role.builtin_code_change_denied": "I codici dei ruoli di sistema integrati non possono essere modificati.",
   "role.builtin_code_create_denied": "I codici dei ruoli di sistema integrati non possono essere creati manualmente.",

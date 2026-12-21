@@ -7,7 +7,6 @@
   "features": "Functional permissions",
   "data": "Data permissions",
   "fields": "Field permissions",
-  "api": "API permissions",
   "back": "Back",
   "close": "Close",
   "save": "Save",
@@ -46,19 +45,8 @@
   "disabledMenu": "Menu disabled",
   "notOwned": "Beyond your permissions",
   "noResults": "No matches",
-  "openServices": "Open services",
-  "credentialAndRole": "Credential and role both apply",
-  "credentialRule": "Create a token in API management and bind this role. APIs must be registered, grouped and enabled. Token resource scopes also apply.",
-  "apiDescription": "Manage integration permissions by service.",
-  "allowedCalls": "Allowed endpoints",
-  "findAPIs": "Find endpoint, path or permission code",
-  "allowCall": "Allow calls",
   "granted": "Granted",
   "notGranted": "Not granted",
-  "details": "Details",
-  "permissionCode": "Permission code",
-  "apiRevocation": "Disabling, deleting or expiring a role, or revoking a permission, rejects subsequent credential calls.",
-  "externalBoundary": "Only published integration endpoints belong here. Admin frontend endpoints use functional permissions.",
   "businessResources": "Business resources",
   "findResource": "Find resource or field",
   "fieldDescription": "Configure visibility and permitted business edits.",
@@ -133,8 +121,7 @@
     "basic": "Manage role details and validity.",
     "features": "Select a page in the menu hierarchy, then configure its access and actions on the right.",
     "data": "Configure accessible records; functional and field permissions still apply.",
-    "fields": "Set field visibility and edit access alongside functional and data permissions.",
-    "api": "Manage external integrations. Admin frontend endpoints use functional permissions."
+    "fields": "Set field visibility and edit access alongside functional and data permissions."
   },
   "basicFields": {
     "name": "Role name",
@@ -145,20 +132,6 @@
     "validFrom": "Valid from",
     "validUntil": "Valid until",
     "dataScope": "Base scope"
-  },
-  "services": {
-    "all": "All services",
-    "job": "Job service"
-  },
-  "kinds": {
-    "execute": "Execute"
-  },
-  "credentials": {
-    "job": "Job trigger token (Bearer)",
-    "api": "Unified API token"
-  },
-  "apiPurpose": {
-    "trigger": "Trigger the bound job with existing state, idempotency and scope checks."
   },
   "set": {
     "hidden": "Set hidden",

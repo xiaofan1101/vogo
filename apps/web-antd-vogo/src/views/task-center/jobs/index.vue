@@ -36,6 +36,7 @@ import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
+import { useTaskListReturn } from '../list-return';
 import { isScriptHandler, statusColor, statusText } from '../shared';
 import AlertRuleDrawer from './alert-rule-drawer.vue';
 import JobEditorDrawer from './editor-drawer.vue';
@@ -59,6 +60,7 @@ const extraFilterFields = computed<ListFilterField[]>(() => [
 ]);
 
 const { hasAccessByCodes } = useAccess();
+const canListExecutions = computed(() => hasAccessByCodes(['job-center:execution:list']));
 const canManageScripts = computed(() => hasAccessByCodes(['job-center:job:script']));
 
 const loading = ref(false);
@@ -73,6 +75,7 @@ const triggerOpen = ref(false);
 const triggering = ref(false);
 const triggeringJob = ref<JobCenterApi.Job>();
 const triggerParamsText = ref('{}');
+let triggerRequest: undefined | { payload: string; id: string };
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const filters = reactive({
   environmentId: undefined as string | undefined,
@@ -88,6 +91,30 @@ const columns = computed(() => [
     title: $t('task-center.jobs.name'),
     width: LIST_WIDTH.name,
   },
+  ...(canListExecutions.value
+    ? [
+        {
+          dataIndex: 'lastExecutionStatus',
+          title: $t('task-center.jobs.lastExecutionStatus'),
+          width: 140,
+        },
+        {
+          dataIndex: 'scheduleIssue',
+          title: $t('task-center.jobs.scheduleIssue'),
+          width: 220,
+        },
+        {
+          dataIndex: 'scheduleIssueAt',
+          title: $t('task-center.jobs.scheduleIssueAt'),
+          width: LIST_WIDTH.dateTime,
+        },
+        {
+          dataIndex: 'lastSuccessAt',
+          title: $t('task-center.jobs.lastSuccessAt'),
+          width: LIST_WIDTH.dateTime,
+        },
+      ]
+    : []),
   { dataIndex: 'code', title: $t('task-center.jobs.code'), width: 190 },
   { dataIndex: 'environmentName', title: $t('task-center.jobs.environment'), width: 190 },
   { dataIndex: 'triggerType', title: $t('task-center.jobs.scheduleType'), width: 130 },
@@ -153,12 +180,13 @@ async function loadData() {
   }
 }
 
-const { sorting, applied, refresh, search } = useListQuery({
+const { sorting, apply, applied, refresh, search } = useListQuery({
   filters: () => ({ filters, extraFilters }),
   load: loadData,
   pagination,
   clearSelection: clearBatchSelection,
 });
+const listReturn = useTaskListReturn('jobs', applied, pagination, apply, sorting);
 
 function reset() {
   sorting.reset();
@@ -191,13 +219,15 @@ async function changeStatus(record: JobCenterApi.Job, enabled: boolean) {
 }
 
 function trigger(record: JobCenterApi.Job) {
+  if (record.status !== 'enabled' || triggering.value) return;
+  triggerRequest = undefined;
   triggeringJob.value = record;
   triggerParamsText.value = '{}';
   triggerOpen.value = true;
 }
 
 async function confirmTrigger() {
-  if (!triggeringJob.value) return;
+  if (triggering.value || triggeringJob.value?.status !== 'enabled') return;
   let params: Record<string, unknown>;
   try {
     const parsed = JSON.parse(triggerParamsText.value || '{}');
@@ -211,9 +241,18 @@ async function confirmTrigger() {
   }
   triggering.value = true;
   try {
-    const result = await triggerJobApi(triggeringJob.value.id, crypto.randomUUID(), params);
-    message.success($t('task-center.jobs.triggered', { id: result.executionId }));
+    const payload = JSON.stringify(params);
+    if (triggerRequest?.payload !== payload) triggerRequest = { payload, id: crypto.randomUUID() };
+    const result = await triggerJobApi(triggeringJob.value.id, triggerRequest.id, params);
+    message.success(
+      $t(result.reused ? 'task-center.executions.reused' : 'task-center.jobs.triggered', {
+        id: result.executionId,
+      }),
+    );
     triggerOpen.value = false;
+    await refresh();
+  } catch {
+    // 请求组件已经提示错误。应答丢失后可用原请求 ID 再次提交。
   } finally {
     triggering.value = false;
   }
@@ -234,8 +273,12 @@ function remove(record: JobCenterApi.Job) {
 }
 
 const apiRouter = useRouter();
+function openHistory(jobId: string) {
+  listReturn.remember();
+  void apiRouter.push({ path: '/task-center/executions', query: { jobId } });
+}
 function showApiCredential() {
-  void apiRouter.push('/api-management/tokens');
+  void apiRouter.push('/api-management/apps');
 }
 
 function scheduleText(record: JobCenterApi.Job) {
@@ -251,6 +294,10 @@ function isScriptJob(record: JobCenterApi.Job) {
 }
 
 onMounted(async () => {
+  listReturn.restore((saved) => {
+    Object.assign(filters, saved.filters);
+    Object.assign(extraFilters, saved.extraFilters);
+  });
   try {
     await Promise.all([loadEnvironments(), loadReferenceJobs(), loadData()]);
   } catch {
@@ -263,7 +310,7 @@ function moreActions(record: JobCenterApi.Job) {
   return [
     {
       key: 'list',
-      access: 'open-api:token:list',
+      access: 'open-api:app:list',
       label: $t('api-management.openManagement'),
       run: () => showApiCredential(),
       visible: Boolean(
@@ -383,7 +430,54 @@ function moreActions(record: JobCenterApi.Job) {
       @change="tableChange"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'triggerType'">
+        <template v-if="column.dataIndex === 'name' && canListExecutions">
+          <a-button
+            type="link"
+            class="max-w-full truncate !px-0"
+            :title="$t('task-center.executions.title')"
+            @click="openHistory(record.id)"
+            >{{ record.name }}</a-button
+          >
+        </template>
+        <template v-else-if="column.dataIndex === 'lastExecutionStatus'">
+          <a-tag
+            v-if="record.lastExecutionStatus"
+            :color="statusColor(record.lastExecutionStatus)"
+            >{{ statusText(record.lastExecutionStatus) }}</a-tag
+          >
+          <span v-else-if="record.lastExecutionStatus === '' && record.lastTriggeredAt === ''">
+            {{ $t('task-center.jobs.neverTriggered') }}
+          </span>
+          <span v-else>—</span>
+        </template>
+        <template v-else-if="column.dataIndex === 'scheduleIssue'">
+          <a-tag
+            v-if="record.scheduleIssue"
+            :color="record.scheduleIssue === 'deferred' ? 'blue' : 'orange'"
+            >{{ $t(`task-center.issue.${record.scheduleIssue}`) }}</a-tag
+          >
+          <span v-else-if="record.status === 'disabled'">{{ statusText('disabled') }}</span>
+          <span v-else-if="record.triggerType === 'none'">{{
+            $t('task-center.options.schedule.none')
+          }}</span>
+          <span
+            v-else-if="
+              record.triggerType === 'fixed_delay' &&
+              record.nextTriggerAt === '' &&
+              record.lastTriggeredAt
+            "
+            class="text-muted-foreground"
+            >{{ $t('task-center.jobs.waitCompletion') }}</span
+          >
+          <span v-else>—</span>
+        </template>
+        <template v-else-if="column.dataIndex === 'scheduleIssueAt'">
+          {{ formatDateTime(record.scheduleIssueAt) || '—' }}
+        </template>
+        <template v-else-if="column.dataIndex === 'lastSuccessAt'">
+          {{ formatDateTime(record.lastSuccessAt) || '—' }}
+        </template>
+        <template v-else-if="column.dataIndex === 'triggerType'">
           {{ $t(`task-center.options.schedule.${record.triggerType}`) }}
         </template>
         <template v-else-if="column.dataIndex === 'schedule'">
@@ -413,7 +507,10 @@ function moreActions(record: JobCenterApi.Job) {
               key: 'trigger',
               label: $t('task-center.jobs.trigger'),
               access: 'job-center:job:trigger',
-              visible: Boolean(!isScriptJob(record) || canManageScripts),
+              visible: Boolean(record.status && (!isScriptJob(record) || canManageScripts)),
+              disabled: record.status !== 'enabled',
+              title:
+                record.status === 'disabled' ? $t('task-center.jobs.enableToTrigger') : undefined,
               run: () => trigger(record),
             },
             {

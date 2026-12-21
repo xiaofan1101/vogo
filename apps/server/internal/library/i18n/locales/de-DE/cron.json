@@ -1,6 +1,7 @@
 {
   "cron.clean_login_log_failed": "Bereinigung der Anmeldeprotokolle fehlgeschlagen: {error}",
   "cron.clean_member_login_log_failed": "Bereinigung der Mitglieder-Anmeldeprotokolle fehlgeschlagen: {error}",
+  "cron.clean_open_api_log_failed": "Bereinigen der Open-API-Aufrufprotokolle fehlgeschlagen: {error}",
   "cron.clean_oper_log_failed": "Bereinigung der Vorgangsprotokolle fehlgeschlagen: {error}",
   "cron.clean_sms_log_failed": "Bereinigung der SMS-Versandprotokolle fehlgeschlagen: {error}",
   "cron.confirm_only_unknown": "Nur Ausführungen mit unbekanntem Ergebnis können bestätigt werden.",
@@ -45,6 +46,8 @@
   "cron.seed.member_deleted_release_remark": "Gibt Kontonamen, Kontakttelefonnummern, Anmelde-Mobilnummern und Drittanbieterkonten von Mitgliedern frei, die vor 30 oder mehr Tagen gelöscht wurden, damit sie für eine neue Registrierung genutzt werden können; die Mitgliedsdatensätze bleiben erhalten und können weiterhin aus dem Papierkorb wiederhergestellt werden, wenn die ursprünglichen Werte nicht vergeben sind",
   "cron.seed.monitor_alert_evaluate": "Auswertung der Systemalarme",
   "cron.seed.monitor_alert_evaluate_remark": "Wertet Telemetrie- und Host-Regeln aus und treibt den Lebenszyklus der Alarme voran.",
+  "cron.seed.open_api_token_expiry_notify": "Erinnerung an API-Token-Ablauf",
+  "cron.seed.open_api_token_expiry_notify_remark": "Sendet 30 und 7 Tage vor Ablauf eines API-Tokens eine Erinnerung: bei Entwickler-Apps an den Entwickler, bei eigenen Apps an die Kontakt-E-Mail",
   "cron.seed.ops_retention_cleanup": "Bereinigung historischer Betriebsdaten",
   "cron.seed.ops_retention_cleanup_remark": "Bereinigt abgelaufene Telemetrie, Überwachungsstichproben, abgeschlossene Warteschlangeneinträge, System-Aufgabenprotokolle, Offline-Instanzen, Exportdateien, abgelaufene Datenexportdateien der Mandanten sowie Konfigurationsveröffentlichungen, die über die Aufbewahrungsanzahl hinausgehen.",
   "cron.seed.orphan_integrity_scan": "Datenintegritätsprüfung",

@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "데이터 유형이 유효하지 않습니다.",
   "recycle.resource_required": "데이터 유형을 선택하세요.",
   "recycle.role_field_permissions_invalid": "원래 역할의 필드 권한이 유효하지 않습니다.",
-  "recycle.role_open_api_permissions_invalid": "원래 역할의 오픈 API 권한이 유효하지 않습니다.",
   "recycle.tenant_unavailable": "현재 테넌트를 사용할 수 없습니다.",
   "recycle.unique_conflict": "업무 식별자 또는 연결 관계가 이미 사용 중이어서 복원할 수 없습니다. 먼저 충돌을 해결하세요.",
   "recycle.wildcard_field_permission_forbidden": "와일드카드 필드 권한은 플랫폼 최고 관리자 역할만 가질 수 있습니다."

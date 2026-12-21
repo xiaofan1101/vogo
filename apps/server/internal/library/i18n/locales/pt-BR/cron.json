@@ -1,6 +1,7 @@
 {
   "cron.clean_login_log_failed": "Falha ao limpar os logs de login: {error}",
   "cron.clean_member_login_log_failed": "Falha ao limpar os logs de login de membros: {error}",
+  "cron.clean_open_api_log_failed": "Falha ao limpar os logs de chamadas da API aberta: {error}",
   "cron.clean_oper_log_failed": "Falha ao limpar os logs de operações: {error}",
   "cron.clean_sms_log_failed": "Falha ao limpar os logs de envio de SMS: {error}",
   "cron.confirm_only_unknown": "Só é possível confirmar execuções com resultado desconhecido.",
@@ -45,6 +46,8 @@
   "cron.seed.member_deleted_release_remark": "Libera os nomes de conta, telefones de contato, celulares de login e contas de terceiros de membros excluídos há 30 dias ou mais para que possam ser usados em um novo cadastro; os registros dos membros são mantidos e ainda podem ser restaurados pela Lixeira se os valores originais não estiverem em uso",
   "cron.seed.monitor_alert_evaluate": "Avaliação de alertas do sistema",
   "cron.seed.monitor_alert_evaluate_remark": "Avalia as regras de telemetria e de host e avança o ciclo de vida dos alertas.",
+  "cron.seed.open_api_token_expiry_notify": "Lembrete de expiração de tokens de API",
+  "cron.seed.open_api_token_expiry_notify_remark": "Envia um lembrete 30 e 7 dias antes de um token de API expirar: ao desenvolvedor para apps de desenvolvedor e ao e-mail de contato para apps próprios",
   "cron.seed.ops_retention_cleanup": "Limpeza do histórico de operações",
   "cron.seed.ops_retention_cleanup_remark": "Limpa telemetria expirada, amostras de monitoramento, itens de fila finalizados, logs de tarefas do sistema, instâncias offline, arquivos de exportação, exportações de dados de locatários expiradas e registros de publicação de configuração além da quantidade retida.",
   "cron.seed.orphan_integrity_scan": "Verificação de integridade de dados",

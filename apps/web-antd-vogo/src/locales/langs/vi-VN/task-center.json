@@ -18,7 +18,12 @@
     "runningExecutions": "Đang thực thi",
     "successRate": "Tỷ lệ thành công hôm nay",
     "title": "Tổng quan tác vụ",
-    "todayExecutions": "Lần thực thi hôm nay"
+    "todayExecutions": "Lần thực thi hôm nay",
+    "trend": "Lượt chạy theo giờ hôm nay",
+    "recent": "Sự cố gần đây trong ngày",
+    "ranking": "5 tác vụ gặp nhiều sự cố nhất hôm nay",
+    "rateHint": "Thành công ÷ (thành công + thất bại + hết thời gian)",
+    "oldest": "Chờ lâu nhất"
   },
   "configuration": {
     "block": "Chiến lược chặn mặc định",
@@ -33,7 +38,9 @@
     "saved": "Đã lưu cấu hình Task Agent",
     "settings": "Cấu hình từ xa (JSON)",
     "settingsHint": "Server cấp phát theo revision qua kết nối dài config. Cấp cao nhất chỉ hỗ trợ diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, chỉ Server dùng), handlers, http và runtime; maxConcurrency hãy cấu hình bằng trường ở trên, Agent vẫn kiểm tra giới hạn an toàn tích hợp trong tệp nhị phân.",
-    "title": "Cấu hình Task Agent"
+    "title": "Cấu hình Task Agent",
+    "nodes": "Xem nút",
+    "noNodes": "Chưa có nút"
   },
   "jobs": {
     "addDependency": "Thêm phụ thuộc tác vụ cha",
@@ -88,7 +95,7 @@
     "title": "Tác vụ",
     "trigger": "Thực thi ngay",
     "triggerConfirm": "Thực thi ngay tác vụ “{name}”?",
-    "triggerParams": "Tham số kích hoạt (JSON)",
+    "triggerParams": "Tham số kích hoạt (JSON chỉ dùng cho kiểm toán, không gửi đến tập lệnh hay yêu cầu HTTP)",
     "triggered": "Đã tạo bản ghi thực thi {id}",
     "script": "Script tích hợp",
     "scriptPlaceholder": "Chọn script tích hợp do Agent trong môi trường này cung cấp",
@@ -107,7 +114,18 @@
     "addHeader": "Thêm header",
     "removeHeader": "Xóa",
     "httpBody": "Nội dung",
-    "secretReenter": "Môi trường, script, tham số script hoặc máy chủ đã thay đổi, giá trị mã hóa đã lưu sẽ không được dùng lại, hãy nhập lại"
+    "secretReenter": "Môi trường, script, tham số script hoặc máy chủ đã thay đổi, giá trị mã hóa đã lưu sẽ không được dùng lại, hãy nhập lại",
+    "enableToTrigger": "Bật tác vụ để chạy",
+    "neverTriggered": "Chưa từng được kích hoạt",
+    "lastExecutionStatus": "Lần chạy gần nhất",
+    "lastSuccessAt": "Lần thành công gần nhất",
+    "matchAgents": "Kiểm tra Agent phù hợp",
+    "matchedAgents": "Agent trực tuyến phù hợp · {count}",
+    "scheduleIssueAt": "Thời điểm theo lịch đã bỏ lỡ",
+    "scheduleIssue": "Lý do chưa chạy",
+    "waitCompletion": "Chờ lần chạy trước kết thúc",
+    "fixedDelayHint": "Thời gian trễ bắt đầu khi lần chạy trước kết thúc.",
+    "fixedIntervalHint": "Khoảng thời gian được tính từ lúc lưu tác vụ đang bật hoặc khi bật tác vụ sau đó."
   },
   "editor": {
     "alert": "Độ tin cậy và phụ thuộc",
@@ -136,7 +154,7 @@
     "progress": "Tiến độ",
     "pollingFallback": "Hạ cấp sang thăm dò định kỳ",
     "retry": "Thử lại",
-    "retryConfirm": "Tạo lần thử lại dựa trên lần thực thi này?",
+    "retryConfirm": "Thử lại với cấu hình tác vụ hiện tại?",
     "retryCreated": "Đã tạo lần thực thi thử lại {id}",
     "result": "Kết quả thực thi",
     "shards": "Chi tiết phân mảnh",
@@ -150,7 +168,14 @@
     "startedRange": "Khoảng thời gian bắt đầu",
     "title": "Lần thực thi",
     "triggerType": "Cách kích hoạt",
-    "waitingLogs": "Đang chờ nhật ký đầu ra"
+    "waitingLogs": "Đang chờ nhật ký đầu ra",
+    "queuedMs": "Thời gian chờ",
+    "retryOf": "Chạy lại từ",
+    "errorsOnly": "Chỉ hiện lỗi",
+    "followLogs": "Tự động cuộn",
+    "reused": "Đã trả về lượt chạy hiện có {id}",
+    "detailFailed": "Không thể tải chi tiết thực thi",
+    "logsFailed": "Không thể tải nhật ký thực thi"
   },
   "alertRules": {
     "add": "Thêm quy tắc",
@@ -183,7 +208,7 @@
     "execution": "ID lần thực thi",
     "job": "Tác vụ",
     "receiver": "Người nhận",
-    "retry": "Thử lại",
+    "retry": "Gửi lại",
     "retryConfirm": "Gửi lại cảnh báo thất bại này?",
     "retryCount": "Số lần thử lại",
     "retryQueued": "Đã đưa cảnh báo thất bại vào lại hàng đợi",
@@ -264,7 +289,9 @@
     "sent": "Đã gửi",
     "skipped": "Đã bỏ qua",
     "succeeded": "Thành công",
-    "timed_out": "Hết thời gian"
+    "timed_out": "Hết thời gian",
+    "active": "Đang xử lý",
+    "abnormal": "Thất bại hoặc hết thời gian"
   },
   "validation": {
     "agentSelectorLimit": "Bộ chọn nhãn Agent tối đa {pairs} cặp khóa-giá trị, khóa không được trống và không quá {keyBytes} byte, giá trị không quá {valueBytes} byte",
@@ -294,5 +321,12 @@
     "secretValue": "Hãy nhập giá trị cho tham số mã hóa {name}",
     "secretLimit": "Tối đa {max} tham số mã hóa",
     "httpUrl": "Hãy nhập URL yêu cầu"
+  },
+  "issue": {
+    "deferred": "Đã đạt giới hạn, hoãn đến chu kỳ sau",
+    "misfire": "Bỏ qua lịch đã lỡ theo chính sách",
+    "quota": "Bỏ qua do vượt hạn mức",
+    "unavailable": "Đã tắt vì tác vụ hoặc môi trường không khả dụng",
+    "error": "Lập lịch thất bại"
   }
 }

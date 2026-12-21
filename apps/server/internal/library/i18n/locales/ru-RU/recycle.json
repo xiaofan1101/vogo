@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "Недопустимый тип данных.",
   "recycle.resource_required": "Выберите тип данных.",
   "recycle.role_field_permissions_invalid": "Исходные разрешения роли на поля недопустимы.",
-  "recycle.role_open_api_permissions_invalid": "Исходные разрешения роли на открытый API недопустимы.",
   "recycle.tenant_unavailable": "Текущий арендатор недоступен.",
   "recycle.unique_conflict": "Бизнес-идентификатор или связь уже используются, поэтому запись нельзя восстановить. Сначала устраните конфликт.",
   "recycle.wildcard_field_permission_forbidden": "Подстановочные разрешения на поля допускаются только для роли суперадминистратора платформы."

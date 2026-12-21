@@ -355,6 +355,7 @@ func (s *Service) applyPublicSystemConfig(ctx context.Context, result *model.Ten
 		result.LoginCaptchaRequired = systemconfig.AdminLoginCaptchaModeTx(ctx, tx, result.TenantId) == systemconfig.LoginCaptchaAlways
 		// 备份恢复等路径可能绕过写入校验，读取时把非法模板回退为默认模板。
 		result.Template = systemconfig.NormalizeSiteTemplate(s.configSvc.RuntimeStringForTenantTx(ctx, tx, result.TenantId, systemconfig.SiteTemplateKey, systemconfig.DefaultSiteTemplate))
+		result.DeveloperPortal = s.configSvc.RuntimeBoolForTenantTx(ctx, tx, result.TenantId, systemconfig.OpenAPIDeveloperPortalEnabledKey, false)
 		return nil
 	})
 }

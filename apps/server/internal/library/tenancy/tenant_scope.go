@@ -45,6 +45,10 @@ var tenantScopedTables = []string{
 
 	"open_api_registration",
 	"open_api_token",
+	"open_api_app",
+	"open_api_developer",
+	"open_api_call_log",
+	"open_api_usage_daily",
 	"notification_channel",
 	"notification_message_template",
 	"notification_delivery",

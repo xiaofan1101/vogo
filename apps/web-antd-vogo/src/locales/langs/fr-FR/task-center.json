@@ -18,7 +18,12 @@
     "runningExecutions": "En cours d'exécution",
     "successRate": "Taux de réussite du jour",
     "title": "Vue d'ensemble des tâches",
-    "todayExecutions": "Exécutions du jour"
+    "todayExecutions": "Exécutions du jour",
+    "trend": "Exécutions par heure aujourd’hui",
+    "recent": "Derniers incidents du jour",
+    "ranking": "5 tâches avec le plus d’incidents aujourd’hui",
+    "rateHint": "Succès ÷ (succès + échecs + délais dépassés)",
+    "oldest": "Attente la plus longue"
   },
   "configuration": {
     "block": "Stratégie de blocage par défaut",
@@ -33,7 +38,9 @@
     "saved": "Configuration Task Agent enregistrée",
     "settings": "Configuration distante (JSON)",
     "settingsHint": "Le Server la distribue par revision via la connexion longue config. Au premier niveau, seuls diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, utilisé uniquement par le Server), handlers, http et runtime sont pris en charge ; configurez maxConcurrency avec le champ ci-dessus. L'Agent continue d'appliquer les limites de sécurité intégrées à son binaire.",
-    "title": "Configuration Task Agent"
+    "title": "Configuration Task Agent",
+    "nodes": "Voir les nœuds",
+    "noNodes": "Aucun nœud"
   },
   "jobs": {
     "addDependency": "Ajouter une dépendance à une tâche parente",
@@ -88,7 +95,7 @@
     "title": "Tâches",
     "trigger": "Exécuter maintenant",
     "triggerConfirm": "Voulez-vous vraiment exécuter la tâche « {name} » maintenant ?",
-    "triggerParams": "Paramètres de déclenchement (JSON)",
+    "triggerParams": "Paramètres de déclenchement (JSON pour l’audit uniquement, non transmis aux scripts ni aux requêtes HTTP)",
     "triggered": "Exécution {id} créée",
     "script": "Script intégré",
     "scriptPlaceholder": "Choisir un script intégré fourni par les agents de cet environnement",
@@ -107,7 +114,18 @@
     "addHeader": "Ajouter un en-tête",
     "removeHeader": "Supprimer",
     "httpBody": "Corps",
-    "secretReenter": "L’environnement, le script, ses paramètres ou l’hôte ont changé : les valeurs chiffrées enregistrées ne seront pas réutilisées, saisissez-les à nouveau"
+    "secretReenter": "L’environnement, le script, ses paramètres ou l’hôte ont changé : les valeurs chiffrées enregistrées ne seront pas réutilisées, saisissez-les à nouveau",
+    "enableToTrigger": "Activez la tâche pour l’exécuter",
+    "neverTriggered": "Jamais déclenchée",
+    "lastExecutionStatus": "Dernière exécution",
+    "lastSuccessAt": "Dernier succès",
+    "matchAgents": "Vérifier les agents compatibles",
+    "matchedAgents": "Agents en ligne compatibles · {count}",
+    "scheduleIssueAt": "Heure planifiée manquée",
+    "scheduleIssue": "Motif de non-exécution",
+    "waitCompletion": "En attente de la fin de l’exécution précédente",
+    "fixedDelayHint": "Le délai commence à la fin de l’exécution précédente.",
+    "fixedIntervalHint": "Les intervalles commencent à l’enregistrement de la tâche active ou à son activation ultérieure."
   },
   "editor": {
     "alert": "Fiabilité et dépendances",
@@ -136,7 +154,7 @@
     "progress": "Progression",
     "pollingFallback": "Repli sur l'interrogation périodique",
     "retry": "Réessayer",
-    "retryConfirm": "Voulez-vous vraiment créer une nouvelle tentative à partir de cette exécution ?",
+    "retryConfirm": "Réessayer avec les paramètres actuels de la tâche ?",
     "retryCreated": "Nouvelle tentative {id} créée",
     "result": "Résultat de l'exécution",
     "shards": "Détail des fragments",
@@ -150,7 +168,14 @@
     "startedRange": "Période de début",
     "title": "Exécutions",
     "triggerType": "Mode de déclenchement",
-    "waitingLogs": "En attente de journaux"
+    "waitingLogs": "En attente de journaux",
+    "queuedMs": "Temps en file",
+    "retryOf": "Nouvelle tentative de",
+    "errorsOnly": "Erreurs uniquement",
+    "followLogs": "Défilement automatique",
+    "reused": "Exécution existante {id} récupérée",
+    "detailFailed": "Impossible de charger les détails de l’exécution",
+    "logsFailed": "Impossible de charger les journaux d’exécution"
   },
   "alertRules": {
     "add": "Ajouter une règle",
@@ -183,7 +208,7 @@
     "execution": "ID d'exécution",
     "job": "Tâche",
     "receiver": "Destinataire",
-    "retry": "Réessayer",
+    "retry": "Renvoyer",
     "retryConfirm": "Voulez-vous vraiment renvoyer cette alerte en échec ?",
     "retryCount": "Nombre de tentatives",
     "retryQueued": "Alerte en échec remise en file",
@@ -264,7 +289,9 @@
     "sent": "Envoyé",
     "skipped": "Ignoré",
     "succeeded": "Réussi",
-    "timed_out": "Délai dépassé"
+    "timed_out": "Délai dépassé",
+    "active": "En cours",
+    "abnormal": "Échec ou délai dépassé"
   },
   "validation": {
     "agentSelectorLimit": "Le sélecteur d'étiquettes Agent accepte au plus {pairs} paires clé-valeur ; les clés ne peuvent pas être vides et ne doivent pas dépasser {keyBytes} octets, les valeurs {valueBytes} octets",
@@ -294,5 +321,12 @@
     "secretValue": "Saisissez une valeur pour le paramètre chiffré {name}",
     "secretLimit": "Au plus {max} paramètres chiffrés",
     "httpUrl": "Saisissez l’URL de la requête"
+  },
+  "issue": {
+    "deferred": "Limite atteinte, report au cycle suivant",
+    "misfire": "Échéance manquée et ignorée selon la règle",
+    "quota": "Quota dépassé, exécution ignorée",
+    "unavailable": "Désactivé car la tâche ou l’environnement est indisponible",
+    "error": "Échec de la planification"
   }
 }

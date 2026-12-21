@@ -24,6 +24,8 @@ const LegalGroup = "legal"
 const (
 	LegalUserAgreementKey = "legal.userAgreement"
 	LegalPrivacyPolicyKey = "legal.privacyPolicy"
+	// LegalDeveloperAgreementKey 是开发者协议：会员成为开发者（填写开发者资料）前要同意的协议。
+	LegalDeveloperAgreementKey = "legal.developerAgreement"
 	// DefaultLegalVersion 是内置模板的发布时间，也是使用内置模板时的协议版本。修改 legal 目录下的模板正文时必须同步更新，
 	// 否则新模板会沿用旧版本号，会员同意的版本无法区分新旧内容。
 	DefaultLegalVersion = "2026-12-04T00:00:00Z"
@@ -40,6 +42,9 @@ var defaultUserAgreement string
 //go:embed legal/privacy-policy.md
 var defaultPrivacyPolicy string
 
+//go:embed legal/developer-agreement.md
+var defaultDeveloperAgreement string
+
 // LegalDocument 是租户当前生效的一份协议。正文保留占位符，展示前用 RenderLegalContent 替换；
 // 版本是正文所在记录的最后修改时间（UTC，RFC3339 秒级），使用内置模板时为 DefaultLegalVersion。
 type LegalDocument struct {
@@ -48,10 +53,11 @@ type LegalDocument struct {
 	Version string
 }
 
-// LegalDocuments 是租户当前生效的用户协议和隐私政策。
+// LegalDocuments 是租户当前生效的用户协议、隐私政策和开发者协议。
 type LegalDocuments struct {
-	UserAgreement LegalDocument
-	PrivacyPolicy LegalDocument
+	UserAgreement      LegalDocument
+	PrivacyPolicy      LegalDocument
+	DeveloperAgreement LegalDocument
 }
 
 type legalRow struct {
@@ -60,7 +66,7 @@ type legalRow struct {
 	UpdatedAt *gtime.Time `json:"updated_at"`
 }
 
-var legalKeys = []string{LegalUserAgreementKey, LegalPrivacyPolicyKey}
+var legalKeys = []string{LegalUserAgreementKey, LegalPrivacyPolicyKey, LegalDeveloperAgreementKey}
 
 // LegalDocumentsForTenant 在租户上下文中读取租户生效的用户协议和隐私政策。
 func (s *Service) LegalDocumentsForTenant(ctx context.Context, tenantId string) (LegalDocuments, error) {
@@ -89,8 +95,9 @@ func (s *Service) LegalDocumentsForTenantTx(ctx context.Context, tx gdb.TX, tena
 		}
 	}
 	return LegalDocuments{
-		UserAgreement: effectiveLegalDocument(LegalUserAgreementKey, own, platform),
-		PrivacyPolicy: effectiveLegalDocument(LegalPrivacyPolicyKey, own, platform),
+		UserAgreement:      effectiveLegalDocument(LegalUserAgreementKey, own, platform),
+		PrivacyPolicy:      effectiveLegalDocument(LegalPrivacyPolicyKey, own, platform),
+		DeveloperAgreement: effectiveLegalDocument(LegalDeveloperAgreementKey, own, platform),
 	}, nil
 }
 

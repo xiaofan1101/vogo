@@ -62,7 +62,7 @@ const (
 )
 
 // ConfigGroups 是系统配置页的分组顺序。
-var ConfigGroups = []string{"basic", "brand", "footer", LegalGroup, "auth", "security", "monitor", MailGroup, JobGroup, AgentGroup, "member", FlowGroup, CommerceGroup, "export", "upload", LockScreenGroup, "audit"}
+var ConfigGroups = []string{"basic", "brand", "footer", LegalGroup, "auth", "security", "monitor", MailGroup, JobGroup, AgentGroup, OpenAPIGroup, "member", FlowGroup, CommerceGroup, "export", "upload", LockScreenGroup, "audit"}
 
 // Definition 描述系统配置页维护的一项配置。名称、说明、分组标题和选项名称登记在翻译表 config.json（见 NameKey 等），
 // 按请求语言返回，测试检查每项配置都有。
@@ -163,7 +163,17 @@ const (
 	// MemberDeletedRetentionYearsKey 是删除的会员（本人注销或后台删除）保留的年数，满期后由后台任务清除个人数据。
 	MemberDeletedRetentionYearsKey = "member.deletedRetentionYears"
 	// 任务中心历史数据保留天数，由任务中心的清理任务按租户读取。
-	JobLogRetentionDaysKey       = "audit.jobLog.retentionDays"
+	JobLogRetentionDaysKey = "audit.jobLog.retentionDays"
+	// OpenAPIGroup 是开放接口分组：开发者门户开关和开发者 Token 的最长有效期。
+	OpenAPIGroup = "openApi"
+	// OpenAPIDeveloperPortalEnabledKey 是开发者门户开关，默认关闭；关闭时门户不显示开发者中心，开发者端接口一律拒绝。
+	OpenAPIDeveloperPortalEnabledKey = "openApi.developerPortal.enabled"
+	// OpenAPIDeveloperTokenMaxDaysKey 是开发者签发 Token 的最长有效期（天），默认和上限都是 3650 天（10 年，2026-12-21 定）。
+	OpenAPIDeveloperTokenMaxDaysKey = "openApi.developerToken.maxDays"
+	// OpenAPICallLogRetentionDaysKey 是开放接口调用日志的保留天数，默认值即下限 30 天。
+	OpenAPICallLogRetentionDaysKey = "audit.openApiCallLog.retentionDays"
+	// OpenAPIUsageRetentionDaysKey 是开放接口用量统计（每个应用每个接口每天一行）的保留天数，默认 400 天，能看一年以上的同比。
+	OpenAPIUsageRetentionDaysKey = "audit.openApiUsage.retentionDays"
 	JobExecutionRetentionDaysKey = "audit.jobExecution.retentionDays"
 	JobAlertRetentionDaysKey     = "audit.jobAlert.retentionDays"
 	// OperationLogModuleKey 是操作日志记录查看操作的模块（多选，选项见 OperationLogModules）。
@@ -192,6 +202,9 @@ var definitions = slices.Concat([]Definition{
 
 	{Key: LegalUserAgreementKey, Group: LegalGroup, Kind: KindMarkdown, Default: defaultUserAgreement, Required: true, Inherit: true},
 	{Key: LegalPrivacyPolicyKey, Group: LegalGroup, Kind: KindMarkdown, Default: defaultPrivacyPolicy, Required: true, Inherit: true},
+	{Key: LegalDeveloperAgreementKey, Group: LegalGroup, Kind: KindMarkdown, Default: defaultDeveloperAgreement, Required: true, Inherit: true},
+	{Key: OpenAPIDeveloperPortalEnabledKey, Group: OpenAPIGroup, Kind: KindBool, Default: "false"},
+	{Key: OpenAPIDeveloperTokenMaxDaysKey, Group: OpenAPIGroup, Kind: KindNumber, Default: "3650", Min: 1, Max: 3650},
 
 	{Key: "auth.accessTokenExpireMinutes", Group: "auth", Kind: KindNumber, Default: "120", Min: 5, Max: 1440, Inherit: true, TenantLimit: LimitAtMostPlatform},
 	{Key: "auth.singleSessionOnly", Group: "auth", Kind: KindBool, Default: "false", Inherit: true, TenantLimit: LimitAtLeastPlatform},
@@ -264,6 +277,8 @@ var definitions = slices.Concat([]Definition{
 	logRetention("audit.cronLog.retentionDays", 180),
 	logRetention("audit.memberLoginLog.retentionDays", 180),
 	logRetention("audit.smsSendLog.retentionDays", 180),
+	logRetention(OpenAPICallLogRetentionDaysKey, 30),
+	retention(OpenAPIUsageRetentionDaysKey, "400"),
 	logRetention("audit.queue.retentionDays", 30),
 	logRetention(JobLogRetentionDaysKey, 30),
 	logRetention(JobExecutionRetentionDaysKey, 90),

@@ -19,6 +19,7 @@ import { formatDuration, statusColor, statusText } from '../shared';
 defineOptions({ name: 'TaskExecutionDetailDrawer' });
 
 const props = defineProps<{ execution?: JobCenterApi.Execution }>();
+const emit = defineEmits<{ openExecution: [id: string] }>();
 const open = defineModel<boolean>('open', { default: false });
 
 // 详情和日志刷新的最小间隔。多个 Agent 并行写日志时推送很密，逐条刷新会很快耗尽账号的读请求额度；
@@ -36,6 +37,23 @@ const DETAIL_ATTEMPTS_PER_SHARD = 3;
 const SHARD_ATTEMPTS_PAGE_SIZE = 10;
 
 const logs = ref<JobCenterApi.ExecutionLog[]>([]);
+const keyword = ref('');
+const errorsOnly = ref(false);
+const followLogs = ref(true);
+const selectedShard = ref<number>();
+const filteredLogs = computed(() => {
+  const text = keyword.value.trim().toLowerCase();
+  if (!text && selectedShard.value === undefined && !errorsOnly.value) return logs.value;
+  return logs.value.filter(
+    (log) =>
+      (selectedShard.value === undefined || log.shardIndex === selectedShard.value) &&
+      (!errorsOnly.value || log.level === 'error' || log.stream === 'stderr') &&
+      (!text || log.content.toLowerCase().includes(text)),
+  );
+});
+watch(followLogs, (enabled) => {
+  if (enabled) void scrollToBottom();
+});
 const detail = ref<JobCenterApi.ExecutionDetail>();
 const cursor = ref<string>();
 const loading = ref(false);
@@ -43,7 +61,10 @@ const terminal = ref(false);
 const logsHasMore = ref(false);
 const logsTrimmed = ref(false);
 const streamMode = ref<'polling' | 'stream'>('stream');
-const errorMessage = ref('');
+const detailFailed = ref(false);
+const logsFailed = ref(false);
+const failedResult = ref<string>();
+const failedAttempts = ref<{ shardId: string; page: number; pageSize: number }>();
 const logContainer = ref<HTMLElement>();
 let timer: ReturnType<typeof setInterval> | undefined;
 let streamAbort: AbortController | undefined;
@@ -51,7 +72,8 @@ let retainedLogChars = 0;
 // 每次打开或切换执行递增；旧会话的响应和已排期的刷新都不再生效。
 let snapshotSession = 0;
 let snapshotInFlight = false;
-let snapshotQueued = false;
+type SnapshotPart = 'all' | 'detail' | 'logs';
+let queuedPart: SnapshotPart | undefined;
 let snapshotTimer: ReturnType<typeof setTimeout> | undefined;
 let lastSnapshotAt = 0;
 
@@ -80,6 +102,7 @@ async function openShardResult(shardId: string) {
   if (!executionId) return;
   const requestSeq = ++shardResultRequestSeq;
   const isCurrentRequest = () => requestSeq === shardResultRequestSeq;
+  failedResult.value = undefined;
   shardResult.value = undefined;
   shardResultOpen.value = true;
   shardResultLoading.value = true;
@@ -89,7 +112,7 @@ async function openShardResult(shardId: string) {
       shardResult.value = result;
     }
   } catch {
-    if (isCurrentRequest()) errorMessage.value = $t('task-center.common.loadFailed');
+    if (isCurrentRequest() && shardResultOpen.value) failedResult.value = shardId;
   } finally {
     if (isCurrentRequest()) shardResultLoading.value = false;
   }
@@ -128,6 +151,7 @@ async function loadShardAttempts(
   if (!executionId) return;
   const requestSeq = ++shardAttemptsRequestSeq;
   const isCurrentRequest = () => requestSeq === shardAttemptsRequestSeq;
+  failedAttempts.value = undefined;
   shardAttemptsLoading.value = true;
   try {
     const result = await getExecutionShardAttemptsApi(executionId, shardId, {
@@ -141,7 +165,7 @@ async function loadShardAttempts(
       shardAttemptsPagination.total = result.total;
     }
   } catch {
-    if (isCurrentRequest()) errorMessage.value = $t('task-center.common.loadFailed');
+    if (isCurrentRequest()) failedAttempts.value = { shardId, page, pageSize };
   } finally {
     if (isCurrentRequest()) shardAttemptsLoading.value = false;
   }
@@ -186,7 +210,7 @@ function stopPolling() {
 function resetSnapshotScheduler() {
   snapshotSession += 1;
   snapshotInFlight = false;
-  snapshotQueued = false;
+  queuedPart = undefined;
   lastSnapshotAt = 0;
   if (snapshotTimer) {
     clearTimeout(snapshotTimer);
@@ -196,7 +220,8 @@ function resetSnapshotScheduler() {
 
 async function scrollToBottom() {
   await nextTick();
-  if (logContainer.value) logContainer.value.scrollTop = logContainer.value.scrollHeight;
+  if (followLogs.value && logContainer.value)
+    logContainer.value.scrollTop = logContainer.value.scrollHeight;
 }
 
 function appendLogs(items: JobCenterApi.ExecutionLog[]) {
@@ -215,7 +240,7 @@ function appendLogs(items: JobCenterApi.ExecutionLog[]) {
 // 日志按游标增量读取：每次只取上次之后的新日志，一次刷新最多读 MAX_LOG_PAGES_PER_REFRESH 页。
 async function loadLogs(executionId: string, session: number) {
   loading.value = true;
-  errorMessage.value = '';
+  logsFailed.value = false;
   try {
     for (let page = 0; page < MAX_LOG_PAGES_PER_REFRESH; page += 1) {
       const result = await getExecutionLogsApi(executionId, cursor.value);
@@ -228,20 +253,21 @@ async function loadLogs(executionId: string, session: number) {
     }
     await scrollToBottom();
   } catch {
-    if (session === snapshotSession) errorMessage.value = $t('task-center.common.loadFailed');
+    if (session === snapshotSession) logsFailed.value = true;
   } finally {
     if (session === snapshotSession) loading.value = false;
   }
 }
 
 async function loadDetail(executionId: string, session: number) {
+  detailFailed.value = false;
   try {
     const result = await getExecutionDetailApi(executionId);
     if (session === snapshotSession && open.value && props.execution?.id === executionId) {
       detail.value = result;
     }
   } catch {
-    if (session === snapshotSession) errorMessage.value = $t('task-center.common.loadFailed');
+    if (session === snapshotSession) detailFailed.value = true;
   }
 }
 
@@ -250,25 +276,31 @@ async function runSnapshot() {
   if (!open.value || !executionId) return;
   const session = snapshotSession;
   snapshotInFlight = true;
-  snapshotQueued = false;
+  const part = queuedPart;
+  queuedPart = undefined;
   lastSnapshotAt = Date.now();
   try {
-    await Promise.all([loadDetail(executionId, session), loadLogs(executionId, session)]);
+    await Promise.all([
+      part !== 'logs' && loadDetail(executionId, session),
+      part !== 'detail' && loadLogs(executionId, session),
+    ]);
   } finally {
     if (session === snapshotSession) {
       snapshotInFlight = false;
-      if (snapshotQueued) requestSnapshot();
+      if (queuedPart) scheduleSnapshot(queuedPart);
     }
   }
 }
 
-/** 请求刷新详情和日志：在途时合并到结束后的下一次，两次刷新至少间隔 SNAPSHOT_MIN_INTERVAL_MS。 */
 function requestSnapshot() {
-  if (!open.value || !props.execution?.id || snapshotTimer) return;
-  if (snapshotInFlight) {
-    snapshotQueued = true;
-    return;
-  }
+  scheduleSnapshot('all');
+}
+
+// 分区重试共用推送的限流与会话保护。等待期间来了另一分区的刷新才合并成完整快照。
+function scheduleSnapshot(part: SnapshotPart) {
+  if (!open.value || !props.execution?.id) return;
+  queuedPart = queuedPart && queuedPart !== part ? 'all' : part;
+  if (snapshotInFlight || snapshotTimer) return;
   const wait = lastSnapshotAt + SNAPSHOT_MIN_INTERVAL_MS - Date.now();
   if (wait > 0) {
     snapshotTimer = setTimeout(() => {
@@ -311,6 +343,10 @@ watch(
     resetSnapshotScheduler();
     closeShardAttempts();
     logs.value = [];
+    errorsOnly.value = false;
+    keyword.value = '';
+    selectedShard.value = undefined;
+    followLogs.value = true;
     retainedLogChars = 0;
     detail.value = undefined;
     cursor.value = undefined;
@@ -319,7 +355,12 @@ watch(
     logsHasMore.value = false;
     logsTrimmed.value = false;
     streamMode.value = 'stream';
-    errorMessage.value = '';
+    detailFailed.value = false;
+    logsFailed.value = false;
+    shardResultRequestSeq++;
+    shardResultOpen.value = false;
+    failedResult.value = undefined;
+    failedAttempts.value = undefined;
     if (isOpen && props.execution?.id) {
       startStreaming();
     }
@@ -342,14 +383,34 @@ onUnmounted(() => {
         <a-descriptions-item :label="$t('task-center.common.status')">
           <a-tag :color="statusColor(execution.status)">{{ statusText(execution.status) }}</a-tag>
         </a-descriptions-item>
+        <a-descriptions-item :label="$t('task-center.alertEvents.execution')">
+          <a-typography-text :copyable="{ text: execution.id }" class="break-all">{{
+            execution.id
+          }}</a-typography-text>
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('task-center.executions.queuedMs')">
+          {{ formatDuration(execution.queuedMs) }}
+        </a-descriptions-item>
+        <a-descriptions-item
+          v-if="execution.triggerType === 'retry' && execution.parentExecutionId"
+          :label="$t('task-center.executions.retryOf')"
+          :span="2"
+        >
+          <a-button
+            class="!px-0"
+            type="link"
+            @click="emit('openExecution', execution.parentExecutionId)"
+            >{{ execution.parentExecutionId }}</a-button
+          >
+        </a-descriptions-item>
         <a-descriptions-item :label="$t('task-center.executions.startedAt')">
           {{ formatDateTime(execution.startedAt) || '-' }}
         </a-descriptions-item>
         <a-descriptions-item :label="$t('task-center.executions.duration')">
-          {{ formatDuration(execution.durationMs) }}
+          {{ execution.startedAt ? formatDuration(execution.durationMs) : '—' }}
         </a-descriptions-item>
         <a-descriptions-item :label="$t('task-center.executions.progress')">
-          {{ execution.successShards + execution.failedShards }} / {{ execution.totalShards }}
+          {{ Number.isFinite(execution.progress) ? `${execution.progress}%` : '—' }}
         </a-descriptions-item>
         <a-descriptions-item :label="$t('task-center.executions.triggerType')">
           {{ $t(`task-center.options.trigger.${execution.triggerType}`) }}
@@ -363,6 +424,19 @@ onUnmounted(() => {
         </a-descriptions-item>
       </a-descriptions>
 
+      <a-alert
+        v-if="detailFailed"
+        class="my-3"
+        :message="$t('task-center.executions.detailFailed')"
+        show-icon
+        type="error"
+      >
+        <template #action
+          ><a-button size="small" @click="scheduleSnapshot('detail')">{{
+            $t('common.refresh')
+          }}</a-button></template
+        >
+      </a-alert>
       <a-collapse v-if="detail" class="mt-4" ghost>
         <a-collapse-panel key="result" :header="$t('task-center.executions.result')">
           <pre v-if="formattedResult" class="m-0 whitespace-pre-wrap break-all" dir="ltr">{{
@@ -452,11 +526,9 @@ onUnmounted(() => {
         </a-collapse-panel>
       </a-collapse>
 
-      <a-alert v-if="errorMessage" class="my-4" :message="errorMessage" show-icon type="error" />
-
-      <div class="mt-4 flex items-center justify-between">
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
         <strong>{{ $t('task-center.executions.logs') }}</strong>
-        <a-space>
+        <a-space wrap>
           <a-tag :color="streamMode === 'stream' ? 'blue' : 'orange'">
             {{
               $t(
@@ -467,7 +539,7 @@ onUnmounted(() => {
             }}
           </a-tag>
           <a-tag v-if="terminal" color="default">{{ $t('task-center.executions.logEnded') }}</a-tag>
-          <a-button v-if="logsHasMore" size="small" @click="requestSnapshot">
+          <a-button v-if="logsHasMore" size="small" @click="scheduleSnapshot('logs')">
             {{ $t('task-center.executions.loadMoreLogs') }}
           </a-button>
           <a-button :loading="loading" size="small" @click="requestSnapshot">
@@ -476,21 +548,65 @@ onUnmounted(() => {
         </a-space>
       </div>
       <a-alert
+        v-if="logsFailed"
+        class="my-3"
+        :message="$t('task-center.executions.logsFailed')"
+        show-icon
+        type="error"
+      >
+        <template #action
+          ><a-button size="small" @click="scheduleSnapshot('logs')">{{
+            $t('common.refresh')
+          }}</a-button></template
+        >
+      </a-alert>
+      <a-alert
         v-if="logsTrimmed"
         class="mt-2"
         :message="$t('task-center.executions.logsTrimmed')"
         show-icon
         type="info"
       />
+      <a-space class="log-filters mt-3" wrap>
+        <a-input
+          v-model:value="keyword"
+          :placeholder="$t('common.search')"
+          allow-clear
+          style="width: 190px"
+        />
+        <a-select
+          v-model:value="selectedShard"
+          allow-clear
+          :placeholder="$t('task-center.executions.shard')"
+          :options="detail?.shards.map((s) => ({ label: `#${s.shardIndex}`, value: s.shardIndex }))"
+          style="min-width: 115px"
+        />
+        <a-checkbox v-model:checked="errorsOnly">{{
+          $t('task-center.executions.errorsOnly')
+        }}</a-checkbox>
+        <a-checkbox v-model:checked="followLogs">{{
+          $t('task-center.executions.followLogs')
+        }}</a-checkbox>
+        <span class="text-muted-foreground text-xs"
+          >{{ filteredLogs.length }} / {{ logs.length }}</span
+        >
+      </a-space>
       <div ref="logContainer" class="log-viewer mt-2" dir="ltr">
-        <template v-if="logs.length">
-          <div v-for="item in logs" :key="executionLogKey(item)" class="log-line">
+        <template v-if="filteredLogs.length">
+          <div v-for="item in filteredLogs" :key="executionLogKey(item)" class="log-line">
             <span class="log-time">{{ formatDateTime(item.loggedAt) }}</span>
             <span class="log-shard">[{{ item.shardIndex }}:{{ item.attemptNo }}]</span>
             <span :class="`log-${item.level}`">{{ item.content }}</span>
           </div>
         </template>
-        <a-empty v-else :description="$t('task-center.executions.waitingLogs')" />
+        <a-empty
+          v-else
+          :description="
+            logs.length || terminal
+              ? $t('task-center.common.empty')
+              : $t('task-center.executions.waitingLogs')
+          "
+        />
       </div>
     </template>
     <a-empty v-else :description="$t('task-center.common.empty')" />
@@ -500,7 +616,20 @@ onUnmounted(() => {
       :title="`${$t('task-center.executions.shardResult')} #${shardResult?.shardIndex ?? ''}`"
       width="min(800px, 94vw)"
     >
-      <a-spin :spinning="shardResultLoading">
+      <a-alert
+        v-if="failedResult"
+        class="my-3"
+        :message="$t('task-center.common.loadFailed')"
+        show-icon
+        type="error"
+      >
+        <template #action
+          ><a-button size="small" @click="openShardResult(failedResult)">{{
+            $t('common.refresh')
+          }}</a-button></template
+        >
+      </a-alert>
+      <a-spin v-else :spinning="shardResultLoading">
         <pre
           v-if="formattedShardResult"
           class="shard-result m-0 whitespace-pre-wrap break-all"
@@ -516,6 +645,27 @@ onUnmounted(() => {
       width="min(900px, 94vw)"
       @cancel="closeShardAttempts"
     >
+      <a-alert
+        v-if="failedAttempts"
+        class="my-3"
+        :message="$t('task-center.common.loadFailed')"
+        show-icon
+        type="error"
+      >
+        <template #action
+          ><a-button
+            size="small"
+            @click="
+              loadShardAttempts(
+                failedAttempts.shardId,
+                failedAttempts.page,
+                failedAttempts.pageSize,
+              )
+            "
+            >{{ $t('common.refresh') }}</a-button
+          ></template
+        >
+      </a-alert>
       <a-table
         :columns="attemptColumns"
         :data-source="shardAttempts"

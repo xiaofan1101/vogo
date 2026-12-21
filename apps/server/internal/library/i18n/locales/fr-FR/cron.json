@@ -1,6 +1,7 @@
 {
   "cron.clean_login_log_failed": "Échec du nettoyage des journaux de connexion : {error}",
   "cron.clean_member_login_log_failed": "Échec du nettoyage des journaux de connexion des membres : {error}",
+  "cron.clean_open_api_log_failed": "Échec du nettoyage des journaux d'appels d'API ouverte : {error}",
   "cron.clean_oper_log_failed": "Échec du nettoyage des journaux des opérations : {error}",
   "cron.clean_sms_log_failed": "Échec du nettoyage des journaux d'envoi de SMS : {error}",
   "cron.confirm_only_unknown": "Seules les exécutions dont le résultat est inconnu peuvent être confirmées.",
@@ -45,6 +46,8 @@
   "cron.seed.member_deleted_release_remark": "Libère les noms de compte, téléphones de contact, numéros de mobile de connexion et comptes tiers des membres supprimés depuis au moins 30 jours afin qu'ils puissent servir à une nouvelle inscription ; les fiches des membres sont conservées et restent restaurables depuis la corbeille si les valeurs d'origine ne sont pas prises",
   "cron.seed.monitor_alert_evaluate": "Évaluation des alertes système",
   "cron.seed.monitor_alert_evaluate_remark": "Évalue les règles de télémétrie et d'hôte, et fait progresser le cycle de vie des alertes.",
+  "cron.seed.open_api_token_expiry_notify": "Rappel d'expiration des jetons d'API",
+  "cron.seed.open_api_token_expiry_notify_remark": "Envoie un rappel 30 et 7 jours avant l'expiration d'un jeton d'API : au développeur pour ses applications, à l'e-mail de contact pour les applications internes",
   "cron.seed.ops_retention_cleanup": "Nettoyage de l'historique d'exploitation",
   "cron.seed.ops_retention_cleanup_remark": "Nettoie la télémétrie expirée, les échantillons de surveillance, les éléments de file d'attente terminés, les journaux des tâches système, les instances hors ligne, les fichiers d'exportation, les exportations de données de locataire expirées et les publications de configuration au-delà du nombre conservé.",
   "cron.seed.orphan_integrity_scan": "Contrôle de l'intégrité des données",

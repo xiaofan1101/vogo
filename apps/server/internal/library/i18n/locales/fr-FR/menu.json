@@ -37,9 +37,6 @@
   "menu.seed.APIManagement": "Gestion des API",
   "menu.seed.APIPublish": "Publier des API publiques",
   "menu.seed.APIRegistry": "Registre des API",
-  "menu.seed.APITokenList": "Consulter les jetons d'API",
-  "menu.seed.APITokenManage": "Gérer les jetons d'API",
-  "menu.seed.APITokens": "Jetons API",
   "menu.seed.AgentCertificateAuthorityManage": "Gérer les CA mTLS",
   "menu.seed.AgentConfiguration": "Configuration des nœuds",
   "menu.seed.AgentConfigurationList": "Consulter la configuration des Agents",
@@ -511,5 +508,11 @@
   "menu.seed.IpBlocklistView": "Consulter Liste de blocage IP globale",
   "menu.seed.IpBlocklistEdit": "Modifier Liste de blocage IP globale",
   "menu.seed.AdminLoginAlerts": "Consulter Connexions inhabituelles (Administrateurs)",
-  "menu.seed.MemberLoginAlerts": "Consulter Connexions inhabituelles (Membres)"
+  "menu.seed.MemberLoginAlerts": "Consulter Connexions inhabituelles (Membres)",
+  "menu.seed.APIApps": "Applications",
+  "menu.seed.APICallLogs": "Journaux d'appels",
+  "menu.seed.APIAppList": "Voir les applications",
+  "menu.seed.APIAppManage": "Gérer les applications",
+  "menu.seed.APIAppReview": "Valider les applications",
+  "menu.seed.APICallLogList": "Voir les journaux d'appels"
 }

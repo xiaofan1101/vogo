@@ -33,7 +33,7 @@
   "content.keyword_too_long": "Arama anahtar sözcüğü en fazla 100 karakter olabilir.",
   "content.legal_kind_invalid": "Sözleşme türü geçersiz.",
   "content.legal_kind_required": "Bir sözleşme türü seçin.",
-  "content.legal_kind_terms_or_privacy": "Sözleşme türü yalnızca terms veya privacy olabilir.",
+  "content.legal_kind_terms_or_privacy": "Sözleşme türü terms, privacy veya developer olmalıdır.",
   "content.portal_site_not_found": "Web sitesi mevcut değil.",
   "content.section_content_too_long": "Metin en fazla 1000 karakter olabilir.",
   "content.section_extra_too_many": "Bölümün ek ayarları en fazla 20 öğe olabilir.",

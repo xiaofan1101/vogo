@@ -29,6 +29,8 @@ tables:
   tenant_member_checkin: {class: log}
   sms_send_log: {class: log}
   sys_cron_log: {class: log}
+  open_api_call_log: {class: log}
+  open_api_usage_daily: {class: log}
   job_execution: {class: log}
   job_execution_shard: {class: log}
   job_execution_attempt: {class: log}
@@ -95,6 +97,8 @@ tables:
   admin_identity_mapping: {class: org}
   admin_identity_role_grant: {class: org}
   open_api_token: {class: org}
+  open_api_app: {class: org}
+  open_api_developer: {class: org}
   agent_node: {class: org}
   agent_node_certificate: {class: org}
   agent_enrollment_ticket:

@@ -33,7 +33,7 @@
   "content.keyword_too_long": "The search keyword cannot exceed 100 characters.",
   "content.legal_kind_invalid": "The agreement type is invalid.",
   "content.legal_kind_required": "Choose an agreement type.",
-  "content.legal_kind_terms_or_privacy": "The agreement type must be terms or privacy.",
+  "content.legal_kind_terms_or_privacy": "The agreement type must be terms, privacy or developer.",
   "content.portal_site_not_found": "The website does not exist.",
   "content.section_content_too_long": "The body cannot exceed 1000 characters.",
   "content.section_extra_too_many": "The section's extra settings cannot exceed 20 items.",

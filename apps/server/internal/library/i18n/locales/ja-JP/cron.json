@@ -1,6 +1,7 @@
 {
   "cron.clean_login_log_failed": "ログインログのクリーンアップに失敗しました：{error}",
   "cron.clean_member_login_log_failed": "会員ログインログのクリーンアップに失敗しました：{error}",
+  "cron.clean_open_api_log_failed": "オープン API 呼び出しログの削除に失敗しました：{error}",
   "cron.clean_oper_log_failed": "操作ログのクリーンアップに失敗しました：{error}",
   "cron.clean_sms_log_failed": "SMS 送信ログのクリーンアップに失敗しました：{error}",
   "cron.confirm_only_unknown": "確認できるのは結果が不明な実行のみです",
@@ -45,6 +46,8 @@
   "cron.seed.member_deleted_release_remark": "削除から 30 日以上経過した会員のアカウント名、連絡先電話番号、ログイン用携帯電話番号、外部アカウントを解放し、再登録できるようにします。会員レコードは保持され、元の値が他の会員に使われていなければごみ箱から復元できます",
   "cron.seed.monitor_alert_evaluate": "システムアラートの評価",
   "cron.seed.monitor_alert_evaluate_remark": "テレメトリとホストマシンのルールを評価し、アラートのライフサイクルを進めます",
+  "cron.seed.open_api_token_expiry_notify": "API Token 期限切れのお知らせ",
+  "cron.seed.open_api_token_expiry_notify_remark": "API Token の期限切れ 30 日前と 7 日前にメールで通知します。開発者アプリは開発者へ、自社アプリは担当者のメールアドレスへ送ります",
   "cron.seed.ops_retention_cleanup": "運用履歴データのクリーンアップ",
   "cron.seed.ops_retention_cleanup_remark": "期限切れのテレメトリ、監視サンプル、終了状態のキュー項目、システムタスクログ、オフラインのインスタンス、エクスポートファイル、期限切れのテナントデータエクスポートファイル、および保持数を超えた設定のリリース履歴をクリーンアップします",
   "cron.seed.orphan_integrity_scan": "データ整合性の点検",

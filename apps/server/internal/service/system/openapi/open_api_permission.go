@@ -4,10 +4,8 @@ import (
 	"context"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
@@ -33,14 +31,6 @@ func openAPIServiceNameKey(service string) string {
 	return "openapi.services." + service
 }
 
-type openAPIRoleState struct {
-	Id          int64
-	Status      int
-	ValidFrom   *gtime.Time
-	ValidUntil  *gtime.Time
-	Permissions []string `orm:"api_permissions"`
-}
-
 func ValidateOpenAPIPermissions(values []string) error {
 	for _, code := range values {
 		if !slices.ContainsFunc(openAPICatalog, func(item model.OpenAPIPermission) bool { return item.Code == code }) {
@@ -50,23 +40,18 @@ func ValidateOpenAPIPermissions(values []string) error {
 	return nil
 }
 
-func openAPIRoleAllows(role openAPIRoleState, code string, now time.Time) bool {
-	return role.Id > 0 && systemaccess.RoleEffectiveStatusAt(now, role.Status, role.ValidFrom, role.ValidUntil) == systemaccess.AccountEffectiveStatusActive && slices.Contains(role.Permissions, code)
-}
-
-// OpenAPIBusinessPermissions 是每个开放 API 对应的后台业务权限。签发、轮换、启用 Token，给角色加开放 API 权限，
-// 发布启用的公开接口，都等同于把这项业务能力交出去，操作人自己必须有。
+// OpenAPIBusinessPermissions 是每个开放 API 对应的后台业务权限。给应用授权、启用应用，签发、轮换 Token，发布启用的公开接口，
+// 都等同于把这项业务能力交出去，操作人自己必须有。
 var OpenAPIBusinessPermissions = map[string]string{
 	OpenAPIJobTrigger: "job-center:job:trigger",
 }
 
 // openAPIScopeCodes 返回业务范围能用到的开放 API：选了任务就能触发任务。
 func openAPIScopeCodes(scope model.OpenAPIScope) []string {
-	codes := []string{}
 	if scope.JobId > 0 {
-		codes = append(codes, OpenAPIJobTrigger)
+		return []string{OpenAPIJobTrigger}
 	}
-	return codes
+	return []string{}
 }
 
 // OpenAPIJobAuthorizer 由任务中心在包初始化时注册，把“能否触发这个任务”收敛到任务中心一处：
@@ -129,7 +114,7 @@ func EnsureOpenAPICodesGrantable(ctx context.Context, codes []string) error {
 	return nil
 }
 
-// ensureOpenAPITokenGrantable Token 的能力是绑定角色的开放 API 权限加上它的业务范围。
-func ensureOpenAPITokenGrantable(ctx context.Context, role openAPIRoleState, scope model.OpenAPIScope) error {
-	return EnsureOpenAPICodesGrantable(ctx, append(slices.Clone(role.Permissions), openAPIScopeCodes(scope)...))
+// ensureOpenAPIAppGrantable 应用的能力是授权的接口加上它的业务范围能用到的接口。
+func ensureOpenAPIAppGrantable(ctx context.Context, codes []string, scope model.OpenAPIScope) error {
+	return EnsureOpenAPICodesGrantable(ctx, append(slices.Clone(codes), openAPIScopeCodes(scope)...))
 }

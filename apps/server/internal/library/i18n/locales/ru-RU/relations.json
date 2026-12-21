@@ -51,6 +51,8 @@
   "relations.tables.job_log_chunk": "журналы выполнения задач",
   "relations.tables.monitor_alert_delivery": "доставки оповещений",
   "relations.tables.monitor_alert_incident": "инциденты оповещений",
+  "relations.tables.open_api_app": "приложения",
+  "relations.tables.open_api_token": "токены API",
   "relations.tables.other": "другие записи",
   "relations.tables.sms_send_log": "записи отправки SMS",
   "relations.tables.sys_attachment_chunk_part": "части загрузки",

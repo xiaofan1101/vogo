@@ -51,6 +51,8 @@
   "relations.tables.job_log_chunk": "log di esecuzione delle attività",
   "relations.tables.monitor_alert_delivery": "notifiche di avviso inviate",
   "relations.tables.monitor_alert_incident": "eventi di avviso",
+  "relations.tables.open_api_app": "app",
+  "relations.tables.open_api_token": "token API",
   "relations.tables.other": "altri record",
   "relations.tables.sms_send_log": "record di invio SMS",
   "relations.tables.sys_attachment_chunk_part": "parti dei caricamenti multiparte",

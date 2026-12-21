@@ -2,6 +2,8 @@ package openapi
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -10,12 +12,18 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/ipallowlist"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 )
+
+// lastUsedWriteInterval 是「最后调用时间」的最小写入间隔：这个时间只用来判断凭据还有没有人在用，精确到分钟就够了；
+// 同一个 Token 通常被一个服务的全部实例共用，每次调用都写会让并发调用在同一行上排队等锁。
+const lastUsedWriteInterval = 60 * time.Second
 
 func ActiveManagedAPITenantTx(ctx context.Context, tx gdb.TX, tenant string) error {
 	_, err := activeManagedAPITenantTx(ctx, tx, tenant)
@@ -35,17 +43,18 @@ func activeManagedAPITenantTx(ctx context.Context, tx gdb.TX, tenant string) (bo
 		return false, err
 	}
 	if row.Id == "" || row.Status != consts.TenantStatusEnabled || tenant != consts.DefaultTenantId && row.ExpireAt != nil && !row.ExpireAt.After(gtime.Now()) {
-		return false, managedAPIDenied()
+		return false, denied(ReasonTenantUnavailable)
 	}
 	return row.InMaintenance, nil
 }
 
 // AuthorizeManagedOpenAPI resolves only random locators. Tenant headers and admin
 // session cookies cannot choose the scope or bypass publication.
+// 返回的 identity 在被拒时也带上已经查到的租户、应用和 Token，调用日志按它记。
 func AuthorizeManagedOpenAPI(ctx context.Context, code, token, publicKey string) (model.OpenAPIAccess, error) {
-	identity := model.OpenAPIAccess{Code: code}
+	identity := model.OpenAPIAccess{Code: code, ClientIP: bizctx.ClientIP(ctx)}
 	if err := ValidateOpenAPIPermissions([]string{code}); err != nil {
-		return identity, managedAPIDenied()
+		return identity, denied(ReasonAPINotRegistered)
 	}
 	// 先在进程内验签：伪造或改动过的凭据不查库直接拒绝。
 	public, key, err := managedAPICredential(ctx, token, publicKey)
@@ -64,7 +73,7 @@ func AuthorizeManagedOpenAPI(ctx context.Context, code, token, publicKey string)
 		return identity, err
 	}
 	if locator.RecordId <= 0 || locator.TenantId == "" {
-		return identity, managedAPIDenied()
+		return identity, denied(ReasonCredentialNotFound)
 	}
 	identity.TenantId = locator.TenantId
 	identity.Key = key
@@ -74,88 +83,206 @@ func AuthorizeManagedOpenAPI(ctx context.Context, code, token, publicKey string)
 		identity.TokenId = locator.RecordId
 	}
 	err = tenancy.WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		if !identity.Public {
-			var row entity.OpenApiToken
-			if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields("id,secret_hash,token_key").Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: key}).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
-				return err
-			}
-			if row.Id == 0 || !verifyManagedAPIToken(token, row.SecretHash) {
-				return managedAPIDenied()
-			}
-		}
-		current, err := RefreshManagedOpenAPIAccessTx(ctx, tx, identity, code)
+		current, err := refreshManagedOpenAPIAccessTx(ctx, tx, identity, code, token)
+		identity = current
 		if err != nil {
 			return err
 		}
-		identity = current
-		// 租户维护期间不写令牌的最近使用时间：维护期间可能正在恢复，恢复事务锁着令牌表的行，写它要等恢复提交，调用开放接口的请求也跟着卡住。
-		if !identity.Public && !identity.TenantInMaintenance {
-			_, err = dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: key}).Data(do.OpenApiToken{LastUsedAt: gtime.Now()}).Update()
+		// 租户维护期间不写最近使用时间：维护期间可能正在恢复，恢复事务锁着令牌表的行，写它要等恢复提交，调用开放接口的请求也跟着卡住。
+		if identity.Public || identity.TenantInMaintenance {
+			return nil
 		}
-		return err
+		return touchManagedAPILastUsedTx(ctx, tx, identity)
 	})
-	return identity, err
+	if err != nil || identity.Public {
+		return identity, err
+	}
+	return identity, enforceAppLimits(ctx, identity)
 }
 
 // RefreshManagedOpenAPIAccessTx runs inside the same tenant transaction as the
 // business read/write. It re-resolves grants and scope, never trusts a snapshot.
 func RefreshManagedOpenAPIAccessTx(ctx context.Context, tx gdb.TX, identity model.OpenAPIAccess, code string) (model.OpenAPIAccess, error) {
+	return refreshManagedOpenAPIAccessTx(ctx, tx, identity, code, "")
+}
+
+// refreshManagedOpenAPIAccessTx 按 4.3 节的顺序判定一次调用；secret 不为空时还比对 Token 的摘要（门禁第一次判定时）。
+func refreshManagedOpenAPIAccessTx(ctx context.Context, tx gdb.TX, identity model.OpenAPIAccess, code, secret string) (model.OpenAPIAccess, error) {
 	if identity.TenantId == "" || identity.Key == "" || identity.Code != code {
-		return identity, managedAPIDenied()
+		return identity, denied(ReasonCredentialInvalid)
 	}
 	inMaintenance, err := activeManagedAPITenantTx(ctx, tx, identity.TenantId)
 	if err != nil {
 		return identity, err
 	}
 	identity.TenantInMaintenance = inMaintenance
-	var registration entity.OpenApiRegistration
-	q := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Fields(apiRegistrationFields).Where(do.OpenApiRegistration{TenantId: identity.TenantId, Code: code})
-	if identity.RegistrationId > 0 {
-		q = q.Where("id", identity.RegistrationId)
+	if identity.Public {
+		return refreshPublicAccessTx(ctx, tx, identity, code)
 	}
-	if err := q.Scan(&registration); err != nil && !pgmodel.IsNoRows(err) {
+	return refreshTokenAccessTx(ctx, tx, identity, code, secret)
+}
+
+func refreshPublicAccessTx(ctx context.Context, tx gdb.TX, identity model.OpenAPIAccess, code string) (model.OpenAPIAccess, error) {
+	registration, err := managedAPIRegistrationTx(ctx, tx, identity.TenantId, code, identity.RegistrationId)
+	if err != nil {
 		return identity, err
 	}
-	if registration.Id == 0 {
-		return identity, managedAPIDenied()
+	if err := registrationGate(registration, "public"); err != nil {
+		return identity, err
 	}
-	gate := managedAPIGate{Registered: true, EndpointActive: registration.Status == 1, Mode: registration.AuthMode}
-	if identity.Public {
-		if registration.AuthMode != "public" || registration.PublicKey != identity.Key {
-			return identity, managedAPIDenied()
-		}
-		identity.OpenAPIScope = apiScope(registration.JobId)
-	} else {
-		// Token callers use Token policy; a public publication never broadens their scope.
-		if registration.AuthMode != "token" {
-			return identity, managedAPIDenied()
-		}
-		var token entity.OpenApiToken
-		if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields(apiTokenFields).Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: identity.Key}).Scan(&token); err != nil && !pgmodel.IsNoRows(err) {
-			return identity, err
-		}
-		gate.TokenActive = token.Id > 0 && token.Status == 1
-		if token.ExpiresAt != nil {
-			expiry := token.ExpiresAt.Time
-			gate.ExpiresAt = &expiry
-		}
-		if token.RoleId > 0 {
-			var role openAPIRoleState
-			if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: identity.TenantId, Id: token.RoleId}).Scan(&role); err != nil && !pgmodel.IsNoRows(err) {
-				return identity, err
-			}
-			gate.RoleAllowed = openAPIRoleAllows(role, code, time.Now())
-		}
-		identity.OpenAPIScope = apiScope(token.JobId)
+	if registration.PublicKey != identity.Key {
+		return identity, denied(ReasonCredentialNotFound)
 	}
-	if !gate.allows(time.Now()) {
-		return identity, managedAPIDenied()
-	}
+	identity.OpenAPIScope = apiScope(registration.JobId)
 	if err := validateAPIScopeTx(ctx, tx, identity.TenantId, identity.OpenAPIScope, code, false); err != nil {
-		return identity, managedAPIDenied()
+		return identity, denied(ReasonScopeUnavailable)
 	}
 	identity.RegistrationId = registration.Id
 	return identity, nil
+}
+
+const tokenGateFields = "id,app_id,token_key,secret_hash,status,expires_at"
+const appGateFields = "id,owner_type,developer_id,status,api_codes,job_id,ip_allowlist,rate_limit_per_minute,daily_quota"
+
+func refreshTokenAccessTx(ctx context.Context, tx gdb.TX, identity model.OpenAPIAccess, code, secret string) (model.OpenAPIAccess, error) {
+	var token entity.OpenApiToken
+	if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields(tokenGateFields).Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: identity.Key}).Scan(&token); err != nil && !pgmodel.IsNoRows(err) {
+		return identity, err
+	}
+	if token.Id == 0 {
+		return identity, denied(ReasonCredentialNotFound)
+	}
+	if secret != "" && !verifyManagedAPIToken(secret, token.SecretHash) {
+		return identity, denied(ReasonCredentialInvalid)
+	}
+	identity.AppId = token.AppId
+	if token.Status != 1 {
+		return identity, denied(ReasonTokenDisabled)
+	}
+	if token.ExpiresAt != nil && !time.Now().Before(token.ExpiresAt.Time) {
+		return identity, denied(ReasonTokenExpired)
+	}
+	var app entity.OpenApiApp
+	if err := dao.OpenApiApp.Ctx(ctx).TX(tx).Fields(appGateFields).Where(do.OpenApiApp{TenantId: identity.TenantId, Id: token.AppId}).Scan(&app); err != nil && !pgmodel.IsNoRows(err) {
+		return identity, err
+	}
+	if err := appGate(ctx, tx, identity.TenantId, app, identity.ClientIP); err != nil {
+		return identity, err
+	}
+	identity.RateLimitPerMinute, identity.DailyQuota = app.RateLimitPerMinute, app.DailyQuota
+	registration, err := managedAPIRegistrationTx(ctx, tx, identity.TenantId, code, 0)
+	if err != nil {
+		return identity, err
+	}
+	// Token callers use Token policy; a public publication never broadens their scope.
+	if err := registrationGate(registration, "token"); err != nil {
+		return identity, err
+	}
+	if !slices.Contains(apiJSONStrings(app.ApiCodes), code) {
+		return identity, denied(ReasonAPINotGranted)
+	}
+	identity.OpenAPIScope = apiScope(app.JobId)
+	if err := validateAPIScopeTx(ctx, tx, identity.TenantId, identity.OpenAPIScope, code, false); err != nil {
+		return identity, denied(ReasonScopeUnavailable)
+	}
+	identity.RegistrationId = registration.Id
+	return identity, nil
+}
+
+// appGate 判定应用本身：存在、已启用；开发者应用的开发者资料启用、会员有效；来源 IP 在白名单里。
+func appGate(ctx context.Context, tx gdb.TX, tenant string, app entity.OpenApiApp, clientIP string) error {
+	switch {
+	case app.Id == 0:
+		return denied(ReasonAppDisabled)
+	case app.Status == AppStatusPending:
+		return denied(ReasonAppPending)
+	case app.Status != AppStatusActive:
+		return denied(ReasonAppDisabled)
+	}
+	if app.OwnerType == AppOwnerDeveloper {
+		active, err := developerActiveTx(ctx, tx, tenant, app.DeveloperId)
+		if err != nil {
+			return err
+		}
+		if !active {
+			return denied(ReasonDeveloperDisabled)
+		}
+	}
+	if !appAllowsIP(apiJSONStrings(app.IpAllowlist), clientIP) {
+		return denied(ReasonIPNotAllowed)
+	}
+	return nil
+}
+
+// appAllowsIP 空白名单不限来源；库里存的白名单解析不出来时（不应发生）按拒绝处理。
+func appAllowsIP(entries []string, clientIP string) bool {
+	if len(entries) == 0 {
+		return true
+	}
+	list, err := ipallowlist.Parse(strings.Join(entries, "\n"))
+	if err != nil {
+		return false
+	}
+	return list.Allows(clientIP)
+}
+
+// developerActiveTx 开发者资料启用、会员账号存在（未删除）且状态正常。
+func developerActiveTx(ctx context.Context, tx gdb.TX, tenant string, developerID int64) (bool, error) {
+	var developer struct {
+		Id, MemberId int64
+		Status       int
+	}
+	if err := dao.OpenApiDeveloper.Ctx(ctx).TX(tx).Fields("id,member_id,status").Where(do.OpenApiDeveloper{TenantId: tenant, Id: developerID}).Scan(&developer); err != nil && !pgmodel.IsNoRows(err) {
+		return false, err
+	}
+	if developer.Id == 0 || developer.Status != consts.StatusEnabled {
+		return false, nil
+	}
+	var member struct {
+		Id     int64
+		Status int
+	}
+	if err := dao.TenantMember.Ctx(ctx).TX(tx).Fields("id,status").Where(do.TenantMember{TenantId: tenant, Id: developer.MemberId}).Scan(&member); err != nil && !pgmodel.IsNoRows(err) {
+		return false, err
+	}
+	return member.Id > 0 && member.Status == consts.StatusEnabled, nil
+}
+
+func managedAPIRegistrationTx(ctx context.Context, tx gdb.TX, tenant, code string, id int64) (entity.OpenApiRegistration, error) {
+	var registration entity.OpenApiRegistration
+	q := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Fields(apiRegistrationFields).Where(do.OpenApiRegistration{TenantId: tenant, Code: code})
+	if id > 0 {
+		q = q.Where("id", id)
+	}
+	if err := q.Scan(&registration); err != nil && !pgmodel.IsNoRows(err) {
+		return registration, err
+	}
+	return registration, nil
+}
+
+// registrationGate 接口已注册、已启用，授权方式与调用方式一致。
+func registrationGate(registration entity.OpenApiRegistration, mode string) error {
+	switch {
+	case registration.Id == 0:
+		return denied(ReasonAPINotRegistered)
+	case registration.Status != consts.StatusEnabled:
+		return denied(ReasonAPIDisabled)
+	case registration.AuthMode != mode:
+		return denied(ReasonAPIModeMismatch)
+	}
+	return nil
+}
+
+// touchManagedAPILastUsedTx 更新 Token 和应用的最后调用时间，lastUsedWriteInterval 内只写一次；不改 updated_at。
+func touchManagedAPILastUsedTx(ctx context.Context, tx gdb.TX, identity model.OpenAPIAccess) error {
+	now := gtime.Now()
+	cutoff := now.Add(-lastUsedWriteInterval)
+	stale := "(last_used_at IS NULL OR last_used_at < ?)"
+	if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Unscoped().Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: identity.Key}).Where(stale, cutoff).Data(do.OpenApiToken{LastUsedAt: now}).Update(); err != nil {
+		return err
+	}
+	_, err := dao.OpenApiApp.Ctx(ctx).TX(tx).Unscoped().Where(do.OpenApiApp{TenantId: identity.TenantId, Id: identity.AppId}).Where(stale, cutoff).Data(do.OpenApiApp{LastUsedAt: now}).Update()
+	return err
 }
 
 func ManagedAPILocatorTX(ctx context.Context, tx gdb.TX) *gdb.Model {

@@ -548,7 +548,7 @@ var listSources = map[string]listSource{
 	"job": {
 		// 列表接口和字段目录里调度类型都叫 triggerType：筛选键要和页面提交的一致，导出列也要用同一个名字才会按字段权限隐藏。
 		filters: "filters keyword environmentId:int64 status triggerType",
-		columns: "id environmentName code name triggerType handlerType status nextTriggerAt lastTriggeredAt",
+		columns: "id environmentName code name triggerType handlerType status nextTriggerAt lastTriggeredAt lastExecutionStatus lastSuccessAt scheduleIssue scheduleIssueAt",
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := jobmodel.JobListInput{
 				PageInput:     jobmodel.PageInput{Page: page, PageSize: size},
@@ -563,15 +563,18 @@ var listSources = map[string]listSource{
 				return listPage{}, err
 			}
 			return exportRows(result.Items, result.Total, func(r jobmodel.JobItem) []any {
-				return []any{r.Id, r.EnvironmentName, r.Code, r.Name, r.ScheduleType, r.HandlerType, r.Status, r.NextTriggerAt, r.LastTriggeredAt}
+				return []any{r.Id, r.EnvironmentName, r.Code, r.Name, r.ScheduleType, r.HandlerType, r.Status, r.NextTriggerAt, r.LastTriggeredAt, r.LastExecutionStatus, r.LastSuccessAt, r.ScheduleIssue, r.ScheduleIssueAt}
 			}), nil
 		},
 	},
 	"execution": {
-		filters: "jobId:int64 status triggerType startedFrom startedTo",
-		columns: "id jobId jobCode jobName handlerType triggerType status progress totalShards successShards failedShards scheduledAt startedAt finishedAt durationMs",
+		filters: "executionId:int64 jobId:int64 status triggerType startedFrom startedTo createdFrom createdTo",
+		columns: "id jobId jobCode jobName handlerType triggerType status progress totalShards successShards failedShards scheduledAt startedAt finishedAt durationMs createdAt queuedMs parentExecutionId",
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := jobmodel.ExecutionListInput{
+				ExecutionId: gconv.Int64(q["executionId"]),
+				CreatedFrom: gconv.String(q["createdFrom"]),
+				CreatedTo:   gconv.String(q["createdTo"]),
 				PageInput:   jobmodel.PageInput{Page: page, PageSize: size},
 				JobId:       gconv.Int64(q["jobId"]),
 				Status:      gconv.String(q["status"]),
@@ -584,7 +587,7 @@ var listSources = map[string]listSource{
 				return listPage{}, err
 			}
 			return exportRows(result.Items, result.Total, func(r jobmodel.ExecutionItem) []any {
-				return []any{r.Id, r.JobId, r.JobCode, r.JobName, r.HandlerType, r.TriggerType, r.Status, r.Progress, r.TotalShards, r.SuccessShards, r.FailedShards, r.ScheduledAt, r.StartedAt, r.FinishedAt, r.DurationMs}
+				return []any{r.Id, r.JobId, r.JobCode, r.JobName, r.HandlerType, r.TriggerType, r.Status, r.Progress, r.TotalShards, r.SuccessShards, r.FailedShards, r.ScheduledAt, r.StartedAt, r.FinishedAt, r.DurationMs, r.CreatedAt, r.QueuedMs, r.ParentExecutionId}
 			}), nil
 		},
 	},

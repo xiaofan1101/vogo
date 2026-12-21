@@ -20,9 +20,12 @@ const updatedAt = computed(() =>
   legal.value ? new Date(legal.value.version).toLocaleDateString(portalLanguage) : '',
 );
 
-usePageMeta(() => ({
-  name: legal.value?.title || (props.kind === 'terms' ? copy.userAgreement : copy.privacyPolicy),
-}));
+const FALLBACK_TITLES: Record<LegalKind, string> = {
+  developer: copy.developerAgreement,
+  privacy: copy.privacyPolicy,
+  terms: copy.userAgreement,
+};
+usePageMeta(() => ({ name: legal.value?.title || FALLBACK_TITLES[props.kind] }));
 
 watch(
   () => props.kind,

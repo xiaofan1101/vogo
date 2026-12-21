@@ -14,7 +14,7 @@
 - [登录安全](security/login-security.md)：频率限制、失败锁定、密码、IP 白名单和黑名单、二次验证、异常登录提醒
 - [文件上传安全](security/file-upload.md) 说明整文件和分片的频率限制、生产扫描、拒绝和重试。
 - [客户端 IP 与反向代理](security/client-ip-trust.md)：怎么确定客户端 IP、可信代理怎么配
-- [角色权限](security/role-permissions.md)：角色的功能、数据、字段和开放 API 四类权限怎么配置和生效
+- [角色权限](security/role-permissions.md)：角色的功能、数据、字段三类权限怎么配置和生效
 - [操作审计](security/operation-audit.md)：后台请求的审计日志什么时候写、结果怎么确认
 
 ## 部门人员与企业身份源（organization/）
@@ -34,7 +34,7 @@
 
 - [加密主密钥探测与故障恢复](system/encryption-master-key.md) 介绍备份、告警、只读诊断、故障处置和恢复验收。
 - [业务列表筛选](system/list-filters.md)：各列表「更多筛选」的条件、查询语义和时间范围快捷项
-- [开放 API 管理](system/api-management.md)：对外接口的注册、分组和调用 Token
+- [开放 API 管理](system/api-management.md)：对外接口注册、自有应用和开发者应用的授权与 Token、开发者中心、调用日志和用量
 - [定时任务持久调度](system/cron-scheduler.md)：多实例下定时任务的调度、领取和中断恢复
 - [主机监控采样与告警](system/service-monitor.md)：每台 Server 各自采集主机样本，告警和监控大盘按节点工作
 - [流程中心](system/flow-center.md)：审批流程的定义、发起、办理和权限

@@ -39,9 +39,10 @@ export interface TrendPoint {
   at: number;
   requests: null | number;
   p95: null | number;
+  errorRate: null | number;
 }
 
-/** Keep absent buckets as gaps: neither missing samples nor idle buckets have a 0 ms latency. */
+/** 缺失的时间段保留断点。没有请求时，耗时和错误率都没有样本。 */
 export function buildTrendPoints(
   items: MonitorOperationsApi.RequestTrendItem[],
   range: MonitorOperationsApi.TimeRange,
@@ -68,6 +69,7 @@ export function buildTrendPoints(
       at,
       requests: isMetric(item?.requestCount) ? item.requestCount : null,
       p95: item && item.requestCount > 0 && isMetric(item.p95Ms) ? item.p95Ms : null,
+      errorRate: item && item.requestCount > 0 && isMetric(item.errorRate) ? item.errorRate : null,
     });
   }
   return result;

@@ -40,7 +40,8 @@ async function mountChart(range: MonitorOperationsApi.TimeRange) {
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp({
-    render: () => h(TrendChart, { points: [{ at: AT, p95: 12, requests: 3 }], range }),
+    render: () =>
+      h(TrendChart, { points: [{ at: AT, p95: 12, requests: 3, errorRate: 0 }], range }),
   });
   app.mount(host);
   cleanups.push(() => {

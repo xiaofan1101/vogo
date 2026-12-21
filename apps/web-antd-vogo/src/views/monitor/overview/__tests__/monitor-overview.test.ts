@@ -217,9 +217,9 @@ describe('monitoring data semantics', () => {
     const items = [point(start), point(start + 2 * 3_600_000, 0)];
     const result = buildTrendPoints(items, '24h');
     expect(result).toEqual([
-      { at: start, requests: 10, p95: 100 },
-      { at: start + 3_600_000, requests: null, p95: null },
-      { at: start + 2 * 3_600_000, requests: 0, p95: null },
+      { at: start, requests: 10, p95: 100, errorRate: 10 },
+      { at: start + 3_600_000, requests: null, p95: null, errorRate: null },
+      { at: start + 2 * 3_600_000, requests: 0, p95: null, errorRate: null },
     ]);
     expect(buildTrendPoints([point(start)], '1h')).toHaveLength(1);
     expect(buildTrendPoints([], '24h')).toEqual([]);

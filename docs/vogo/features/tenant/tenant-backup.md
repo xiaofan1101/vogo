@@ -103,7 +103,7 @@
 
   | 后台任务 | 处理 |
   | --- | --- |
-  | 定时任务 `cleanExpiredLogs`、`attachment_delete_queue`、`monitor_alert_evaluate`（含告警投递）、`export_task_process`、`ops_retention_cleanup`（导出文件、运维数据保留期、配置发布记录、分片上传清理）、`sms_send_recovery`、`orphan_integrity_scan` | 用 `ListWritableTenantScopes` 选租户，跳过 |
+  | 定时任务 `cleanExpiredLogs`、`attachment_delete_queue`、`monitor_alert_evaluate`（含告警投递）、`export_task_process`、`ops_retention_cleanup`（导出文件、运维数据保留期、配置发布记录、分片上传清理）、`sms_send_recovery`、`orphan_integrity_scan`、`member_deleted_release`（删除满 30 天的会员释放账号名和登录方式） | 用 `ListWritableTenantScopes` 选租户，跳过 |
   | 定时任务 `tenant_expire_notify` | 选租户的条件排除维护中的；提醒窗口 7 天、每天 9 点跑，跳过的那天之后照常提醒，到期前最后一天正好在恢复就漏这一次 |
   | 定时任务 `tenant_archive_purge` | 选租户的条件排除维护中的（恢复事务锁着租户行并复核归档状态，本来也不会清除恢复中的租户） |
   | 定时任务 `storage_migration_process` | 遇到维护中的租户这一批停在它前面，游标不越过它，解除后从它接着迁移；跳过会把整个迁移误标成完成 |

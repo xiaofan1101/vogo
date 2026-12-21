@@ -159,7 +159,7 @@
   "member.password_required_on_create": "Informe uma senha ao criar um membro.",
   "member.phone_required": "Informe o número de celular.",
   "member.phone_taken": "O telefone de contato já é usado por outro membro.",
-  "member.phone_taken_admin": "O telefone de contato já é usado por outro membro (incluindo membros excluídos na Lixeira).",
+  "member.phone_taken_admin": "O telefone de contato já é usado por outro membro (incluindo membros na Lixeira excluídos há menos de {days} dias).",
   "member.phone_too_long": "O número de celular não pode exceder 32 caracteres.",
   "member.points_adjust_invalid": "Informe parâmetros válidos para o ajuste de pontos e um identificador de solicitação.",
   "member.points_adjust_out_of_range": "O saldo de pontos é insuficiente ou excederia o intervalo permitido.",
@@ -186,6 +186,10 @@
   "member.record_id_invalid": "O ID é inválido.",
   "member.reset_account_required": "Informe sua conta.",
   "member.restore_anonymized": "Este membro foi excluído há mais tempo que o período de retenção e seus dados pessoais foram removidos, por isso não pode ser restaurado.",
+  "member.restore_identity_taken": "Este membro foi excluído há pelo menos {days} dias; a conta de login de terceiros original foi liberada e agora está vinculada a outro membro, por isso não pode ser restaurado.",
+  "member.restore_login_phone_taken": "Este membro foi excluído há pelo menos {days} dias; o celular de login original foi liberado e agora é usado por outro membro, por isso não pode ser restaurado.",
+  "member.restore_phone_taken": "Este membro foi excluído há pelo menos {days} dias; o telefone de contato original foi liberado e agora é usado por outro membro, por isso não pode ser restaurado.",
+  "member.restore_username_taken": "Este membro foi excluído há pelo menos {days} dias; o nome da conta original foi liberado e agora é usado por outro membro, por isso não pode ser restaurado.",
   "member.session_expired": "Sua sessão de membro expirou. Faça login novamente.",
   "member.sms_code_expire_invalid": "A validade do código de verificação deve ser de 1 a 30 minutos.",
   "member.sms_code_expire_required": "Informe a validade do código de verificação.",
@@ -201,6 +205,6 @@
   "member.user_id_conflict": "Houve conflito no ID de usuário gerado pelo sistema. Tente novamente.",
   "member.username_required": "Informe a conta de membro.",
   "member.username_taken": "O nome da conta já está em uso.",
-  "member.username_taken_admin": "O nome da conta já está em uso (incluindo membros excluídos na Lixeira).",
+  "member.username_taken_admin": "O nome da conta já está em uso (incluindo membros na Lixeira excluídos há menos de {days} dias).",
   "member.username_too_long": "A conta de membro não pode exceder 100 caracteres."
 }

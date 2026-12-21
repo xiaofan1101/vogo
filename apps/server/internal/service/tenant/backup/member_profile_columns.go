@@ -46,6 +46,7 @@ var memberKeptColumns = map[string]string{
 	"updated_at":                 "改回资料时写成当前时间",
 	"deleted_by":                 "删除状态",
 	"deleted_at":                 "删除状态",
+	"released_at":                "删除满 30 天释放账号名和登录方式的状态",
 	"anonymized_at":              "清除个人数据的状态",
 }
 

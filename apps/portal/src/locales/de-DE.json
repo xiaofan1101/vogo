@@ -166,7 +166,7 @@
     "emailChanged": "Die E-Mail-Adresse wurde geändert und bestätigt.",
     "emailRemoved": "Die E-Mail-Adresse wurde entfernt.",
     "deleteTitle": "Konto löschen",
-    "deleteConsequences": "Nach dem Löschen wird das Konto sofort deaktiviert und alle Anmeldungen werden ungültig. Das Konto wird {years} Jahre aufbewahrt; Daten, {points} Punkte und Anmeldemethoden bleiben unverändert. In dieser Zeit können Sie es wiederherstellen, indem Sie sich erneut mit Ihrem bisherigen Konto und Passwort, Ihrer Mobilnummer oder Ihrem Drittanbieterkonto anmelden. Nach {years} Jahren werden die personenbezogenen Daten gelöscht und die Punkte verfallen; eine Wiederherstellung ist dann nicht mehr möglich.",
+    "deleteConsequences": "Nach dem Löschen wird das Konto sofort deaktiviert und alle Anmeldungen werden ungültig. Melden Sie sich innerhalb von {days} Tagen erneut mit Ihrem bisherigen Konto und Passwort, Ihrer Mobilnummer oder Ihrem Drittanbieterkonto an, wird das Konto wiederhergestellt; Daten, {points} Punkte und Anmeldemethoden bleiben unverändert. Nach {days} Tagen werden Kontoname, Mobilnummer und Drittanbieterkonten freigegeben und können für eine neue Registrierung verwendet werden; Sie können das Konto dann nicht mehr selbst wiederherstellen. Der Kontodatensatz wird {years} Jahre aufbewahrt; danach werden die personenbezogenen Daten gelöscht und die Punkte verfallen.",
     "deleteBlocked": "Ihr Konto weist noch ein Guthaben von {balance} auf und kann nicht gelöscht werden. Bitte wenden Sie sich zuerst an den Händler, um das Guthaben auszugleichen.",
     "deleteConfirm": "Geben Sie zur Bestätigung Ihr aktuelles Konto {username} ein",
     "deleteSubmit": "Kontolöschung bestätigen",

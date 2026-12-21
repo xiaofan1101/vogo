@@ -166,7 +166,7 @@
     "emailChanged": "Email telah diganti dan diverifikasi.",
     "emailRemoved": "Email telah dihapus.",
     "deleteTitle": "Hapus akun",
-    "deleteConsequences": "Setelah dihapus, akun langsung dinonaktifkan dan semua sesi masuk menjadi tidak berlaku. Akun disimpan selama {years} tahun dengan profil, {points} poin, dan cara masuk yang tidak berubah; selama masa itu, masuk kembali dengan akun dan kata sandi, nomor ponsel, atau akun pihak ketiga yang sama untuk memulihkannya. Setelah {years} tahun, data pribadi akan dihapus, poin direset ke nol, dan akun tidak dapat dipulihkan lagi.",
+    "deleteConsequences": "Setelah dihapus, akun langsung dinonaktifkan dan semua sesi masuk menjadi tidak berlaku. Masuk kembali dengan akun dan kata sandi, nomor ponsel, atau akun pihak ketiga yang sama dalam {days} hari untuk memulihkannya dengan profil, {points} poin, dan cara masuk yang tidak berubah. Setelah {days} hari, nama akun, nomor ponsel, dan akun pihak ketiga Anda dilepaskan dan dapat dipakai untuk mendaftar lagi, dan Anda tidak dapat memulihkan akun sendiri lagi. Catatan akun disimpan selama {years} tahun; setelah itu data pribadi akan dihapus dan poin direset ke nol.",
     "deleteBlocked": "Akun masih memiliki saldo {balance}, sehingga tidak dapat dihapus. Hubungi pedagang untuk menyelesaikan saldo terlebih dahulu sebelum menghapus akun.",
     "deleteConfirm": "Masukkan akun saat ini {username} untuk mengonfirmasi penghapusan",
     "deleteSubmit": "Konfirmasi hapus akun",

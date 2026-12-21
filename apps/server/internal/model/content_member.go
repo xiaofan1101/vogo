@@ -408,6 +408,8 @@ type MemberPortalProfileOutput struct {
 	EmailChangeAvailable bool `json:"-"`
 	// DeletedRetentionYears 是注销后账号保留的年数，注销说明里告诉会员。
 	DeletedRetentionYears int `json:"-"`
+	// DeletedReleaseDays 是注销后的冷静期天数：期间登录即恢复，满期释放账号名、手机号和第三方账号。
+	DeletedReleaseDays int `json:"-"`
 	// TenantInMaintenance 是租户在维护中：会员只能看、不能改。
 	TenantInMaintenance bool `json:"-"`
 }

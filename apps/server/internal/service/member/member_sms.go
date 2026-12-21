@@ -380,7 +380,8 @@ func (s *MemberAuthService) SMSVerify(ctx context.Context, in model.MemberSMSVer
 			return err
 		}
 		var identity entity.TenantMemberPhoneIdentity
-		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, PhoneHash: c.PhoneHash}).WhereNot("status", "unlinked").Fields("id,member_id,status,security_version,phone_hash").Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
+		// 删除满 30 天的会员释放的登录手机号不再算数，同一个号码可以注册新会员（uk_member_phone_subject 同口径）。
+		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, PhoneHash: c.PhoneHash}).WhereNot("status", "unlinked").WhereNull("released_at").Fields("id,member_id,status,security_version,phone_hash").Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if identity.Id > 0 && identity.Status != "active" {

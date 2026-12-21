@@ -159,7 +159,7 @@
   "member.password_required_on_create": "Üye oluştururken bir parola girin.",
   "member.phone_required": "Cep telefonu numaranızı girin.",
   "member.phone_taken": "Bu telefon numarası başka bir üye tarafından kullanılıyor.",
-  "member.phone_taken_admin": "Bu telefon numarası başka bir üye tarafından kullanılıyor (geri dönüşüm kutusundaki silinmiş üyeler de dahil).",
+  "member.phone_taken_admin": "Bu telefon numarası başka bir üye tarafından kullanılıyor (geri dönüşüm kutusunda {days} günden kısa süre önce silinmiş üyeler de dahil).",
   "member.phone_too_long": "Cep telefonu numarası en fazla 32 karakter olabilir.",
   "member.points_adjust_invalid": "Geçerli puan ayarlama bilgilerini ve bir istek kimliği girin.",
   "member.points_adjust_out_of_range": "Puan bakiyesi yetersiz veya izin verilen aralığı aşıyor.",
@@ -186,6 +186,10 @@
   "member.record_id_invalid": "ID geçersiz.",
   "member.reset_account_required": "Hesabınızı girin.",
   "member.restore_anonymized": "Bu üye silindikten sonra saklama süresi doldu ve kişisel verileri temizlendi; geri yüklenemez.",
+  "member.restore_identity_taken": "Bu üye en az {days} gün önce silindi; özgün üçüncü taraf giriş hesabı serbest bırakıldı ve artık başka bir üyeye bağlı, bu yüzden geri yüklenemez.",
+  "member.restore_login_phone_taken": "Bu üye en az {days} gün önce silindi; özgün giriş telefon numarası serbest bırakıldı ve artık başka bir üye tarafından kullanılıyor, bu yüzden geri yüklenemez.",
+  "member.restore_phone_taken": "Bu üye en az {days} gün önce silindi; özgün iletişim telefonu serbest bırakıldı ve artık başka bir üye tarafından kullanılıyor, bu yüzden geri yüklenemez.",
+  "member.restore_username_taken": "Bu üye en az {days} gün önce silindi; özgün hesap adı serbest bırakıldı ve artık başka bir üye tarafından kullanılıyor, bu yüzden geri yüklenemez.",
   "member.session_expired": "Üye oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.",
   "member.sms_code_expire_invalid": "Doğrulama kodunun geçerlilik süresi 1 ile 30 dakika arasında olmalıdır.",
   "member.sms_code_expire_required": "Doğrulama kodunun geçerlilik süresini girin.",
@@ -201,6 +205,6 @@
   "member.user_id_conflict": "Sistem tarafından oluşturulan kullanıcı ID'si çakıştı. Lütfen tekrar deneyin.",
   "member.username_required": "Üye hesabını girin.",
   "member.username_taken": "Bu hesap adı zaten kullanılıyor.",
-  "member.username_taken_admin": "Bu hesap adı zaten kullanılıyor (geri dönüşüm kutusundaki silinmiş üyeler de dahil).",
+  "member.username_taken_admin": "Bu hesap adı zaten kullanılıyor (geri dönüşüm kutusunda {days} günden kısa süre önce silinmiş üyeler de dahil).",
   "member.username_too_long": "Üye hesabı en fazla 100 karakter olabilir."
 }

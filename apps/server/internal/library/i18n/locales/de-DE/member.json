@@ -159,7 +159,7 @@
   "member.password_required_on_create": "Bitte geben Sie beim Anlegen eines Mitglieds ein Passwort ein.",
   "member.phone_required": "Bitte geben Sie Ihre Mobilnummer ein.",
   "member.phone_taken": "Die Telefonnummer wird bereits von einem anderen Mitglied verwendet.",
-  "member.phone_taken_admin": "Die Telefonnummer wird bereits von einem anderen Mitglied verwendet (einschließlich gelöschter Mitglieder im Papierkorb).",
+  "member.phone_taken_admin": "Die Telefonnummer wird bereits von einem anderen Mitglied verwendet (einschließlich Mitglieder im Papierkorb, die vor weniger als {days} Tagen gelöscht wurden).",
   "member.phone_too_long": "Die Mobilnummer darf höchstens 32 Zeichen lang sein.",
   "member.points_adjust_invalid": "Bitte geben Sie gültige Parameter für die Punkteanpassung und eine Anfrage-ID ein.",
   "member.points_adjust_out_of_range": "Der Punktestand reicht nicht aus oder würde den zulässigen Bereich überschreiten.",
@@ -186,6 +186,10 @@
   "member.record_id_invalid": "Die ID ist ungültig.",
   "member.reset_account_required": "Bitte geben Sie Ihr Konto ein.",
   "member.restore_anonymized": "Die Aufbewahrungsfrist für dieses gelöschte Mitglied ist abgelaufen und seine personenbezogenen Daten wurden entfernt, daher kann es nicht wiederhergestellt werden.",
+  "member.restore_identity_taken": "Dieses Mitglied wurde vor mindestens {days} Tagen gelöscht; das ursprüngliche Drittanbieter-Anmeldekonto wurde freigegeben und ist jetzt mit einem anderen Mitglied verknüpft, daher kann es nicht wiederhergestellt werden.",
+  "member.restore_login_phone_taken": "Dieses Mitglied wurde vor mindestens {days} Tagen gelöscht; die ursprüngliche Anmelde-Mobilnummer wurde freigegeben und wird jetzt von einem anderen Mitglied verwendet, daher kann es nicht wiederhergestellt werden.",
+  "member.restore_phone_taken": "Dieses Mitglied wurde vor mindestens {days} Tagen gelöscht; die ursprüngliche Kontakttelefonnummer wurde freigegeben und wird jetzt von einem anderen Mitglied verwendet, daher kann es nicht wiederhergestellt werden.",
+  "member.restore_username_taken": "Dieses Mitglied wurde vor mindestens {days} Tagen gelöscht; der ursprüngliche Kontoname wurde freigegeben und wird jetzt von einem anderen Mitglied verwendet, daher kann es nicht wiederhergestellt werden.",
   "member.session_expired": "Ihre Mitgliedersitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
   "member.sms_code_expire_invalid": "Die Gültigkeitsdauer des Bestätigungscodes muss zwischen 1 und 30 Minuten liegen.",
   "member.sms_code_expire_required": "Bitte geben Sie die Gültigkeitsdauer des Bestätigungscodes ein.",
@@ -201,6 +205,6 @@
   "member.user_id_conflict": "Bei der systemseitig erzeugten Benutzer-ID ist ein Konflikt aufgetreten. Bitte versuchen Sie es erneut.",
   "member.username_required": "Bitte geben Sie das Mitgliedskonto ein.",
   "member.username_taken": "Der Kontoname ist bereits vergeben.",
-  "member.username_taken_admin": "Der Kontoname ist bereits vergeben (einschließlich gelöschter Mitglieder im Papierkorb).",
+  "member.username_taken_admin": "Der Kontoname ist bereits vergeben (einschließlich Mitglieder im Papierkorb, die vor weniger als {days} Tagen gelöscht wurden).",
   "member.username_too_long": "Das Mitgliedskonto darf höchstens 100 Zeichen lang sein."
 }

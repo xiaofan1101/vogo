@@ -134,7 +134,7 @@ func newMemberPasswordResetTarget(tenant, channel, phone, username string) (memb
 	return target, nil
 }
 
-// findMemberPasswordResetAccountTx 按找回方式查找会员：短信经手机号身份（仅 active）找到会员，邮件按会员账号查找。
+// findMemberPasswordResetAccountTx 按找回方式查找会员：短信经手机号身份（仅 active、没释放的）找到会员，邮件按会员账号查找。
 func findMemberPasswordResetAccountTx(ctx context.Context, tx gdb.TX, target memberPasswordResetTarget, lock bool) (memberPasswordResetAccount, error) {
 	var account memberPasswordResetAccount
 	memberQuery := dao.TenantMember.Ctx(ctx).TX(tx).Fields("id, password,last_login_at,locked_until,valid_from,valid_until,email, email_verified_at IS NOT NULL AS email_verified, status, local_login_enabled")
@@ -148,7 +148,7 @@ func findMemberPasswordResetAccountTx(ctx context.Context, tx gdb.TX, target mem
 			MemberId int64 `json:"member_id"`
 		}
 		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Fields("id, member_id").
-			Where(do.TenantMemberPhoneIdentity{TenantId: target.tenant, PhoneHash: phoneHash, Status: "active"}).
+			Where(do.TenantMemberPhoneIdentity{TenantId: target.tenant, PhoneHash: phoneHash, Status: "active"}).WhereNull("released_at").
 			Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
 			return account, err
 		}

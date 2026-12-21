@@ -166,7 +166,7 @@
     "emailChanged": "E-posta değiştirildi ve doğrulandı.",
     "emailRemoved": "E-posta kaldırıldı.",
     "deleteTitle": "Hesabı sil",
-    "deleteConsequences": "Silme işleminden sonra hesap hemen devre dışı kalır ve tüm oturumlar geçersiz olur. Hesap {years} yıl saklanır; bilgileriniz, {points} puanınız ve giriş yöntemleriniz değişmez, bu süre içinde eski hesap parolanız, telefon numaranız veya üçüncü taraf hesabınızla yeniden giriş yaparak geri yükleyebilirsiniz. {years} yıl dolduktan sonra kişisel verileriniz silinir, puanlarınız sıfırlanır ve hesap artık geri yüklenemez.",
+    "deleteConsequences": "Silme işleminden sonra hesap hemen devre dışı kalır ve tüm oturumlar geçersiz olur. {days} gün içinde eski hesap parolanız, telefon numaranız veya üçüncü taraf hesabınızla yeniden giriş yaparsanız hesabınız; bilgileriniz, {points} puanınız ve giriş yöntemleriniz değişmeden geri yüklenir. {days} gün dolduktan sonra hesap adınız, telefon numaranız ve üçüncü taraf hesaplarınız serbest bırakılır ve yeniden kayıt için kullanılabilir; hesabı artık kendiniz geri yükleyemezsiniz. Hesap kaydı {years} yıl saklanır; bu sürenin sonunda kişisel verileriniz silinir ve puanlarınız sıfırlanır.",
     "deleteBlocked": "Hesabınızda hâlâ {balance} bakiye var, silinemez. Lütfen hesabı silmeden önce bakiyeyi kapatmak için satıcıyla iletişime geçin.",
     "deleteConfirm": "Silmeyi onaylamak için mevcut hesap adınızı ({username}) girin",
     "deleteSubmit": "Hesap silmeyi onayla",

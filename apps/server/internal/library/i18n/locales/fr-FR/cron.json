@@ -41,6 +41,8 @@
   "cron.seed.cleanExpiredLogs_remark": "Nettoie par lots les journaux de la console d'administration, des membres et des SMS selon les paramètres de chaque locataire.",
   "cron.seed.export_task_process": "Traitement des exportations asynchrones",
   "cron.seed.export_task_process_remark": "Récupère et traite les tâches d'exportation des locataires en attente.",
+  "cron.seed.member_deleted_release": "Libération des membres supprimés après le délai de réflexion",
+  "cron.seed.member_deleted_release_remark": "Libère les noms de compte, téléphones de contact, numéros de mobile de connexion et comptes tiers des membres supprimés depuis au moins 30 jours afin qu'ils puissent servir à une nouvelle inscription ; les fiches des membres sont conservées et restent restaurables depuis la corbeille si les valeurs d'origine ne sont pas prises",
   "cron.seed.monitor_alert_evaluate": "Évaluation des alertes système",
   "cron.seed.monitor_alert_evaluate_remark": "Évalue les règles de télémétrie et d'hôte, et fait progresser le cycle de vie des alertes.",
   "cron.seed.ops_retention_cleanup": "Nettoyage de l'historique d'exploitation",

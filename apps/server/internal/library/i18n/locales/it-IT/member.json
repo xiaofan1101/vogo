@@ -159,7 +159,7 @@
   "member.password_required_on_create": "Inserire una password durante la creazione di un membro.",
   "member.phone_required": "Inserire il numero di cellulare.",
   "member.phone_taken": "Il numero di telefono è già usato da un altro membro.",
-  "member.phone_taken_admin": "Il numero di telefono è già usato da un altro membro (inclusi i membri eliminati nel cestino).",
+  "member.phone_taken_admin": "Il numero di telefono è già usato da un altro membro (inclusi i membri nel cestino eliminati da meno di {days} giorni).",
   "member.phone_too_long": "Il numero di cellulare non può superare 32 caratteri.",
   "member.points_adjust_invalid": "Inserire parametri validi per la rettifica dei punti e un ID della richiesta.",
   "member.points_adjust_out_of_range": "Il saldo punti è insufficiente o supererebbe l'intervallo consentito.",
@@ -186,6 +186,10 @@
   "member.record_id_invalid": "L'ID non è valido.",
   "member.reset_account_required": "Inserire l'account.",
   "member.restore_anonymized": "Questo membro è stato eliminato oltre il periodo di conservazione e i suoi dati personali sono stati cancellati, quindi non può essere ripristinato.",
+  "member.restore_identity_taken": "Questo membro è stato eliminato da almeno {days} giorni; l'account di accesso di terze parti originale è stato liberato ed è ora collegato a un altro membro, quindi non può essere ripristinato.",
+  "member.restore_login_phone_taken": "Questo membro è stato eliminato da almeno {days} giorni; il numero di cellulare di accesso originale è stato liberato ed è ora usato da un altro membro, quindi non può essere ripristinato.",
+  "member.restore_phone_taken": "Questo membro è stato eliminato da almeno {days} giorni; il telefono di contatto originale è stato liberato ed è ora usato da un altro membro, quindi non può essere ripristinato.",
+  "member.restore_username_taken": "Questo membro è stato eliminato da almeno {days} giorni; il nome dell'account originale è stato liberato ed è ora usato da un altro membro, quindi non può essere ripristinato.",
   "member.session_expired": "La sessione del membro è scaduta. Accedere di nuovo.",
   "member.sms_code_expire_invalid": "La validità del codice deve essere compresa tra 1 e 30 minuti.",
   "member.sms_code_expire_required": "Inserire la validità del codice.",
@@ -201,6 +205,6 @@
   "member.user_id_conflict": "Si è verificato un conflitto nell'ID utente generato. Riprovare.",
   "member.username_required": "Inserire l'account del membro.",
   "member.username_taken": "Il nome dell'account è già in uso.",
-  "member.username_taken_admin": "Il nome dell'account è già in uso (inclusi i membri eliminati nel cestino).",
+  "member.username_taken_admin": "Il nome dell'account è già in uso (inclusi i membri nel cestino eliminati da meno di {days} giorni).",
   "member.username_too_long": "L'account del membro non può superare 100 caratteri."
 }

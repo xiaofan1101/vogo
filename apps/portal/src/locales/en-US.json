@@ -166,7 +166,7 @@
     "emailChanged": "Email changed and verified.",
     "emailRemoved": "Email removed.",
     "deleteTitle": "Delete account",
-    "deleteConsequences": "Deletion takes effect immediately and signs you out everywhere. Your account is kept for {years} years with your profile, {points} points and sign-in methods unchanged; signing in again the same way during that time restores it. After {years} years your personal data is erased, your points are cleared, and the account can no longer be restored.",
+    "deleteConsequences": "Deletion takes effect immediately and signs you out everywhere. Signing in again the same way within {days} days restores your account with your profile, {points} points and sign-in methods unchanged. After {days} days your account name, phone number and third-party accounts are released and can be used to register again, and you can no longer restore the account yourself. The account record is kept for {years} years; after that your personal data is erased and your points are cleared.",
     "deleteBlocked": "Your account still has a balance of {balance}, so it cannot be deleted. Contact the merchant to settle the balance first.",
     "deleteConfirm": "Enter your account name {username} to confirm",
     "deleteSubmit": "Delete my account",

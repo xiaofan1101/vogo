@@ -161,10 +161,11 @@ func (s *MemberService) PortalLogin(ctx context.Context, input *model.MemberPort
 	}()
 	var sessionVersion int64
 	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		// 账号名唯一索引包含已删除的会员，按账号名最多查到一个；已删除的也要查到，本人注销的会员登录即恢复。
+		// 账号名唯一索引包含删除不满 30 天的会员，按账号名在没释放的会员里最多查到一个；已删除的也要查到，本人注销的会员
+		// 冷静期内登录即恢复。删除满 30 天已释放的不查：原账号名可能已经给了新会员，按不存在的账号处理。
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().
 			Fields("id, user_id, username, password, nickname, status, local_login_enabled, deleted_at, deleted_by, anonymized_at, login_failure_reset_at, valid_from, valid_until, locked_until").
-			Where(do.TenantMember{TenantId: site.TenantId, Username: username}).
+			Where(do.TenantMember{TenantId: site.TenantId, Username: username}).WhereNull("released_at").
 			LockUpdate().
 			Scan(&member); err != nil && !pgmodel.IsNoRows(err) {
 			return err
@@ -258,6 +259,7 @@ func (s *MemberService) PortalProfile(ctx context.Context, input *model.MemberPo
 	profile.EmailChangeAvailable = memberEmailReady(ctx)
 	def, _ := systemconfig.DefinitionFor(systemconfig.MemberDeletedRetentionYearsKey)
 	profile.DeletedRetentionYears = s.configSvc.RuntimeIntForTenant(ctx, consts.DefaultTenantId, def.Key, gconv.Int(def.Default))
+	profile.DeletedReleaseDays = memberDeletedReleaseDays
 	return &profile, nil
 }
 

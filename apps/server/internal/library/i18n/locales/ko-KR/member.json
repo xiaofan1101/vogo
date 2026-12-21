@@ -159,7 +159,7 @@
   "member.password_required_on_create": "회원을 만들 때 비밀번호를 입력해야 합니다.",
   "member.phone_required": "휴대폰 번호를 입력하세요.",
   "member.phone_taken": "연락처 전화번호를 이미 다른 회원이 사용하고 있습니다.",
-  "member.phone_taken_admin": "연락처 전화번호를 이미 다른 회원이 사용하고 있습니다(휴지통의 삭제된 회원 포함).",
+  "member.phone_taken_admin": "연락처 전화번호를 이미 다른 회원이 사용하고 있습니다(휴지통에서 삭제된 지 {days}일이 안 된 회원 포함).",
   "member.phone_too_long": "휴대폰 번호는 32자를 초과할 수 없습니다.",
   "member.points_adjust_invalid": "유효한 포인트 조정 파라미터와 요청 식별자를 입력하세요.",
   "member.points_adjust_out_of_range": "포인트 잔액이 부족하거나 허용 범위를 초과합니다.",
@@ -186,6 +186,10 @@
   "member.record_id_invalid": "ID가 유효하지 않습니다.",
   "member.reset_account_required": "계정을 입력하세요.",
   "member.restore_anonymized": "이 회원은 삭제 후 보존 연수가 지나 개인 데이터가 삭제되었으므로 복원할 수 없습니다.",
+  "member.restore_identity_taken": "이 회원은 삭제된 지 {days}일이 지나 기존 외부 로그인 계정이 해제되었고 지금은 다른 회원에 연결되어 있으므로 복원할 수 없습니다.",
+  "member.restore_login_phone_taken": "이 회원은 삭제된 지 {days}일이 지나 기존 로그인 휴대폰 번호가 해제되었고 지금은 다른 회원이 사용하고 있으므로 복원할 수 없습니다.",
+  "member.restore_phone_taken": "이 회원은 삭제된 지 {days}일이 지나 기존 연락처 전화번호가 해제되었고 지금은 다른 회원이 사용하고 있으므로 복원할 수 없습니다.",
+  "member.restore_username_taken": "이 회원은 삭제된 지 {days}일이 지나 기존 계정 이름이 해제되었고 지금은 다른 회원이 사용하고 있으므로 복원할 수 없습니다.",
   "member.session_expired": "회원 세션이 만료되었습니다. 다시 로그인하세요.",
   "member.sms_code_expire_invalid": "인증 코드 유효 기간은 1~30분 사이여야 합니다.",
   "member.sms_code_expire_required": "인증 코드 유효 기간을 입력하세요.",
@@ -201,6 +205,6 @@
   "member.user_id_conflict": "시스템이 생성한 사용자 ID가 충돌했습니다. 다시 시도하세요.",
   "member.username_required": "회원 계정을 입력하세요.",
   "member.username_taken": "계정 이름이 이미 사용 중입니다.",
-  "member.username_taken_admin": "계정 이름이 이미 사용 중입니다(휴지통의 삭제된 회원 포함).",
+  "member.username_taken_admin": "계정 이름이 이미 사용 중입니다(휴지통에서 삭제된 지 {days}일이 안 된 회원 포함).",
   "member.username_too_long": "회원 계정은 100자를 초과할 수 없습니다."
 }

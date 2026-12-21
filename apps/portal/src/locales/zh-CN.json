@@ -166,7 +166,7 @@
     "emailChanged": "邮箱已更换并验证。",
     "emailRemoved": "邮箱已解除。",
     "deleteTitle": "注销账号",
-    "deleteConsequences": "注销后账号立即停用，所有登录失效。账号会保留 {years} 年，资料、积分 {points} 和登录方式都不变，期间用原来的账号密码、手机号或第三方账号重新登录即可恢复；满 {years} 年后个人数据将被清除、积分清零，无法再恢复。",
+    "deleteConsequences": "注销后账号立即停用，所有登录失效。{days} 天内用原来的账号密码、手机号或第三方账号重新登录即可恢复，资料、积分 {points} 和登录方式都不变；满 {days} 天后账号名、手机号和第三方账号会被释放，可以重新注册，原账号不能再自己恢复。账号记录保留 {years} 年，期满后个人数据将被清除、积分清零。",
     "deleteBlocked": "账户还有余额 {balance}，不能注销。请先联系商家结清余额后再注销账号。",
     "deleteConfirm": "请输入当前账号 {username} 确认注销",
     "deleteSubmit": "确认注销账号",

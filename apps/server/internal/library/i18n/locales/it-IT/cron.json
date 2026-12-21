@@ -41,6 +41,8 @@
   "cron.seed.cleanExpiredLogs_remark": "Ripulisce a lotti i log della console di amministrazione, dei membri e degli SMS in base alle impostazioni di ciascun tenant.",
   "cron.seed.export_task_process": "Elaborazione asincrona delle attività di esportazione",
   "cron.seed.export_task_process_remark": "Acquisisce ed elabora le attività di esportazione dei tenant in attesa.",
+  "cron.seed.member_deleted_release": "Rilascio dei membri eliminati dopo il periodo di ripensamento",
+  "cron.seed.member_deleted_release_remark": "Libera nomi account, telefoni di contatto, numeri di cellulare di accesso e account di terze parti dei membri eliminati da 30 o più giorni, così da poterli usare per una nuova registrazione; i record dei membri vengono conservati e possono ancora essere ripristinati dal cestino se i valori originali non sono stati presi",
   "cron.seed.monitor_alert_evaluate": "Valutazione degli avvisi di sistema",
   "cron.seed.monitor_alert_evaluate_remark": "Valuta le regole di telemetria e degli host e fa avanzare il ciclo di vita degli avvisi.",
   "cron.seed.ops_retention_cleanup": "Pulizia dei dati storici operativi",

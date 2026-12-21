@@ -33,8 +33,10 @@ type PortalMemberProfileRes struct {
 	Status               int    `json:"status"`
 	RegisterAt           string `json:"registerAt"`
 	RegisterIp           string `json:"registerIp"`
-	// DeletedRetentionYears 是注销后账号保留的年数：期间用原来的登录方式重新登录即恢复，满期后清除个人数据。
+	// DeletedRetentionYears 是注销后账号保留的年数，满期后清除个人数据。
 	DeletedRetentionYears int `json:"deletedRetentionYears" dc:"注销后账号保留的年数"`
+	// DeletedReleaseDays 是注销后的冷静期天数：期间用原来的登录方式重新登录即恢复，满期释放账号名、手机号和第三方账号，本人不能再恢复。
+	DeletedReleaseDays int `json:"deletedReleaseDays" dc:"注销后的冷静期天数"`
 	// TenantInMaintenance 为 true 时租户在维护中，会员只能查看、不能修改，页面顶部显示提示条。
 	TenantInMaintenance bool `json:"tenantInMaintenance" dc:"租户维护中：只能查看、不能修改"`
 }

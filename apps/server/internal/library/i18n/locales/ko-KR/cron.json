@@ -41,6 +41,8 @@
   "cron.seed.cleanExpiredLogs_remark": "테넌트 설정에 따라 관리 콘솔, 회원, SMS 로그를 배치로 나누어 정리합니다.",
   "cron.seed.export_task_process": "비동기 내보내기 작업 처리",
   "cron.seed.export_task_process_remark": "대기 중인 테넌트 내보내기 작업을 가져와 처리합니다.",
+  "cron.seed.member_deleted_release": "삭제 회원 유예 기간 만료 후 해제",
+  "cron.seed.member_deleted_release_remark": "삭제된 지 30일이 지난 회원의 계정 이름, 연락처 전화번호, 로그인 휴대폰 번호, 외부 계정을 해제하여 다시 가입할 수 있게 합니다. 회원 기록은 보존되며, 기존 값을 다른 회원이 사용하지 않으면 휴지통에서 계속 복원할 수 있습니다",
   "cron.seed.monitor_alert_evaluate": "시스템 경보 평가",
   "cron.seed.monitor_alert_evaluate_remark": "텔레메트리 및 호스트 규칙을 평가하고 경보 수명 주기를 진행합니다.",
   "cron.seed.ops_retention_cleanup": "운영 이력 데이터 정리",

@@ -41,6 +41,8 @@
   "cron.seed.cleanExpiredLogs_remark": "テナント設定に従って、管理画面、会員、SMS のログを分割してクリーンアップします",
   "cron.seed.export_task_process": "非同期エクスポートタスクの処理",
   "cron.seed.export_task_process_remark": "実行待ちのテナントのエクスポートタスクを取得して処理します",
+  "cron.seed.member_deleted_release": "削除済み会員のクーリングオフ期間後の解放",
+  "cron.seed.member_deleted_release_remark": "削除から 30 日以上経過した会員のアカウント名、連絡先電話番号、ログイン用携帯電話番号、外部アカウントを解放し、再登録できるようにします。会員レコードは保持され、元の値が他の会員に使われていなければごみ箱から復元できます",
   "cron.seed.monitor_alert_evaluate": "システムアラートの評価",
   "cron.seed.monitor_alert_evaluate_remark": "テレメトリとホストマシンのルールを評価し、アラートのライフサイクルを進めます",
   "cron.seed.ops_retention_cleanup": "運用履歴データのクリーンアップ",

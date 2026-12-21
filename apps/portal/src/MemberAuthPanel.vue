@@ -543,6 +543,7 @@ onUnmounted(() => {
         <p>
           {{
             interpolate(t.deleteConsequences, {
+              days: profile.deletedReleaseDays,
               points: profile.points,
               years: profile.deletedRetentionYears,
             })

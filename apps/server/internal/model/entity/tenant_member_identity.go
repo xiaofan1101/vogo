@@ -26,4 +26,5 @@ type TenantMemberIdentity struct {
 	LastAuthenticatedAt *gtime.Time `json:"last_authenticated_at" orm:"last_authenticated_at" description:""`
 	CreatedAt           *gtime.Time `json:"created_at"            orm:"created_at"            description:""`
 	UpdatedAt           *gtime.Time `json:"updated_at"            orm:"updated_at"            description:""`
+	ReleasedAt          *gtime.Time `json:"released_at"           orm:"released_at"           description:"会员删除满 30 天后释放这个第三方账号的时间：释放后不再占用，可以绑定给新会员，回收站恢复会员时没被别人绑定才能恢复；为空表示未释放"`
 }

@@ -159,7 +159,7 @@
   "member.password_required_on_create": "Enter a password when creating a member.",
   "member.phone_required": "Enter your phone number.",
   "member.phone_taken": "The phone number is already used by another member.",
-  "member.phone_taken_admin": "The phone number is already used by another member (deleted members in the recycle bin count too).",
+  "member.phone_taken_admin": "The phone number is already used by another member (members in the recycle bin deleted less than {days} days ago count too).",
   "member.phone_too_long": "The phone number cannot exceed 32 characters.",
   "member.points_adjust_invalid": "Enter valid points adjustment details and a request ID.",
   "member.points_adjust_out_of_range": "The points balance is insufficient or would exceed the allowed range.",
@@ -186,6 +186,10 @@
   "member.record_id_invalid": "The ID is invalid.",
   "member.reset_account_required": "Enter your account.",
   "member.restore_anonymized": "This member was deleted beyond the retention period and their personal data has been cleared, so they cannot be restored.",
+  "member.restore_identity_taken": "This member was deleted at least {days} days ago; the original third-party sign-in account was released and is now linked to another member, so the member cannot be restored.",
+  "member.restore_login_phone_taken": "This member was deleted at least {days} days ago; the original sign-in phone number was released and is now used by another member, so the member cannot be restored.",
+  "member.restore_phone_taken": "This member was deleted at least {days} days ago; the original contact phone number was released and is now used by another member, so the member cannot be restored.",
+  "member.restore_username_taken": "This member was deleted at least {days} days ago; the original account name was released and is now used by another member, so the member cannot be restored.",
   "member.session_expired": "Your member session has expired. Please sign in again.",
   "member.sms_code_expire_invalid": "The code validity period must be between 1 and 30 minutes.",
   "member.sms_code_expire_required": "Enter the code validity period.",
@@ -201,6 +205,6 @@
   "member.user_id_conflict": "A generated user ID conflicted. Please try again.",
   "member.username_required": "Enter the member account.",
   "member.username_taken": "The account name is already taken.",
-  "member.username_taken_admin": "The account name is already taken (deleted members in the recycle bin count too).",
+  "member.username_taken_admin": "The account name is already taken (members in the recycle bin deleted less than {days} days ago count too).",
   "member.username_too_long": "The member account cannot exceed 100 characters."
 }

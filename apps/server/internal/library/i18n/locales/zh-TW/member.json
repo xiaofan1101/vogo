@@ -159,7 +159,7 @@
   "member.password_required_on_create": "建立會員時密碼不能為空",
   "member.phone_required": "請輸入手機號碼",
   "member.phone_taken": "聯絡電話已被其他會員使用",
-  "member.phone_taken_admin": "聯絡電話已被其他會員使用（含資源回收筒裡已刪除的會員）",
+  "member.phone_taken_admin": "聯絡電話已被其他會員使用（含資源回收筒裡刪除未滿 {days} 天的會員）",
   "member.phone_too_long": "手機號碼不能超過32個字元",
   "member.points_adjust_invalid": "請填寫有效的積分調整參數和請求識別碼",
   "member.points_adjust_out_of_range": "積分餘額不足或超過允許範圍",
@@ -186,6 +186,10 @@
   "member.record_id_invalid": "ID 無效",
   "member.reset_account_required": "請輸入帳號",
   "member.restore_anonymized": "這個會員刪除已滿保留年數，個人資料已清除，不能還原",
+  "member.restore_identity_taken": "這個會員刪除已滿 {days} 天，原第三方登入帳號已釋出並被其他會員綁定，不能還原",
+  "member.restore_login_phone_taken": "這個會員刪除已滿 {days} 天，原登入手機號碼已釋出並被其他會員使用，不能還原",
+  "member.restore_phone_taken": "這個會員刪除已滿 {days} 天，原聯絡電話已釋出並被其他會員使用，不能還原",
+  "member.restore_username_taken": "這個會員刪除已滿 {days} 天，原帳號名稱已釋出並被其他會員使用，不能還原",
   "member.session_expired": "會員工作階段已失效，請重新登入",
   "member.sms_code_expire_invalid": "驗證碼有效期必須在1到30分鐘之間",
   "member.sms_code_expire_required": "請填寫驗證碼有效期",
@@ -201,6 +205,6 @@
   "member.user_id_conflict": "系統產生使用者ID衝突，請重試",
   "member.username_required": "會員帳號不能為空",
   "member.username_taken": "帳號名稱已被佔用",
-  "member.username_taken_admin": "帳號名稱已被佔用（含資源回收筒裡已刪除的會員）",
+  "member.username_taken_admin": "帳號名稱已被佔用（含資源回收筒裡刪除未滿 {days} 天的會員）",
   "member.username_too_long": "會員帳號不能超過100個字元"
 }

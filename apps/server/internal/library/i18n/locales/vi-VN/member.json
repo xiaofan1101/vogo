@@ -159,7 +159,7 @@
   "member.password_required_on_create": "Vui lòng nhập mật khẩu khi tạo thành viên.",
   "member.phone_required": "Vui lòng nhập số điện thoại.",
   "member.phone_taken": "Số điện thoại liên hệ đã được thành viên khác sử dụng.",
-  "member.phone_taken_admin": "Số điện thoại liên hệ đã được thành viên khác sử dụng (kể cả thành viên đã xóa trong thùng rác).",
+  "member.phone_taken_admin": "Số điện thoại liên hệ đã được thành viên khác sử dụng (kể cả thành viên trong thùng rác bị xóa chưa đủ {days} ngày).",
   "member.phone_too_long": "Số điện thoại không được vượt quá 32 ký tự.",
   "member.points_adjust_invalid": "Vui lòng nhập tham số điều chỉnh điểm và mã định danh yêu cầu hợp lệ.",
   "member.points_adjust_out_of_range": "Số dư điểm không đủ hoặc vượt quá phạm vi cho phép.",
@@ -186,6 +186,10 @@
   "member.record_id_invalid": "ID không hợp lệ.",
   "member.reset_account_required": "Vui lòng nhập tài khoản.",
   "member.restore_anonymized": "Thành viên này đã bị xóa quá số năm lưu giữ, dữ liệu cá nhân đã bị xóa nên không thể khôi phục.",
+  "member.restore_identity_taken": "Thành viên này đã bị xóa từ {days} ngày trở lên; tài khoản đăng nhập bên thứ ba cũ đã được giải phóng và hiện đã liên kết với thành viên khác nên không thể khôi phục.",
+  "member.restore_login_phone_taken": "Thành viên này đã bị xóa từ {days} ngày trở lên; số điện thoại đăng nhập cũ đã được giải phóng và hiện do thành viên khác sử dụng nên không thể khôi phục.",
+  "member.restore_phone_taken": "Thành viên này đã bị xóa từ {days} ngày trở lên; số điện thoại liên hệ cũ đã được giải phóng và hiện do thành viên khác sử dụng nên không thể khôi phục.",
+  "member.restore_username_taken": "Thành viên này đã bị xóa từ {days} ngày trở lên; tên tài khoản cũ đã được giải phóng và hiện do thành viên khác sử dụng nên không thể khôi phục.",
   "member.session_expired": "Phiên thành viên đã hết hiệu lực. Vui lòng đăng nhập lại.",
   "member.sms_code_expire_invalid": "Thời hạn hiệu lực của mã xác minh phải nằm trong khoảng 1 đến 30 phút.",
   "member.sms_code_expire_required": "Vui lòng nhập thời hạn hiệu lực của mã xác minh.",
@@ -201,6 +205,6 @@
   "member.user_id_conflict": "ID người dùng do hệ thống tạo bị trùng. Vui lòng thử lại.",
   "member.username_required": "Vui lòng nhập tài khoản thành viên.",
   "member.username_taken": "Tên tài khoản đã được sử dụng.",
-  "member.username_taken_admin": "Tên tài khoản đã được sử dụng (kể cả thành viên đã xóa trong thùng rác).",
+  "member.username_taken_admin": "Tên tài khoản đã được sử dụng (kể cả thành viên trong thùng rác bị xóa chưa đủ {days} ngày).",
   "member.username_too_long": "Tài khoản thành viên không được vượt quá 100 ký tự."
 }

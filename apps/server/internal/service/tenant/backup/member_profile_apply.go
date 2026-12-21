@@ -213,7 +213,7 @@ func loadMemberRestoreBatchStateTx(ctx context.Context, tx gdb.TX, tenantId stri
 	usernamesJSON, _ := json.Marshal(usernames)
 	err = scanJSONTx(tx, &state.taken, `SELECT COALESCE(json_agg(json_build_object('id', id, 'phone', phone,
 			'phone_digits', regexp_replace(phone, '[^+0-9]', '', 'g'), 'username', lower(username))), '[]'::json)::text
-		FROM tenant_member WHERE tenant_id = $1
+		FROM tenant_member WHERE tenant_id = $1 AND released_at IS NULL
 		 AND ((phone <> '' AND (phone IN (SELECT jsonb_array_elements_text($2::jsonb))
 		       OR regexp_replace(phone, '[^+0-9]', '', 'g') IN (SELECT jsonb_array_elements_text($2::jsonb))))
 		   OR lower(username) IN (SELECT jsonb_array_elements_text($3::jsonb)))`, tenantId, string(phonesJSON), string(usernamesJSON))

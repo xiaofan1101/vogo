@@ -166,7 +166,7 @@
     "emailChanged": "Đã đổi và xác minh email.",
     "emailRemoved": "Đã gỡ email.",
     "deleteTitle": "Hủy tài khoản",
-    "deleteConsequences": "Sau khi hủy, tài khoản bị tắt ngay và mọi phiên đăng nhập mất hiệu lực. Tài khoản được giữ trong {years} năm, hồ sơ, {points} điểm và các phương thức đăng nhập giữ nguyên; trong thời gian đó, đăng nhập lại bằng tài khoản mật khẩu, số điện thoại hoặc tài khoản bên thứ ba như trước là có thể khôi phục. Sau {years} năm, dữ liệu cá nhân sẽ bị xóa, điểm bị đưa về 0 và không thể khôi phục nữa.",
+    "deleteConsequences": "Sau khi hủy, tài khoản bị tắt ngay và mọi phiên đăng nhập mất hiệu lực. Trong vòng {days} ngày, đăng nhập lại bằng tài khoản mật khẩu, số điện thoại hoặc tài khoản bên thứ ba như trước là có thể khôi phục, hồ sơ, {points} điểm và các phương thức đăng nhập giữ nguyên. Sau {days} ngày, tên tài khoản, số điện thoại và tài khoản bên thứ ba sẽ được giải phóng và có thể dùng để đăng ký lại, bạn không thể tự khôi phục tài khoản nữa. Bản ghi tài khoản được giữ trong {years} năm; sau đó dữ liệu cá nhân sẽ bị xóa và điểm bị đưa về 0.",
     "deleteBlocked": "Tài khoản vẫn còn số dư {balance} nên không thể hủy. Hãy liên hệ người bán để tất toán số dư trước rồi mới hủy tài khoản.",
     "deleteConfirm": "Nhập tài khoản hiện tại {username} để xác nhận hủy",
     "deleteSubmit": "Xác nhận hủy tài khoản",

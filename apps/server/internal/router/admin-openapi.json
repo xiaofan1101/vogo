@@ -31073,6 +31073,11 @@
           "birthday": {
             "type": "string"
           },
+          "deletedReleaseDays": {
+            "description": "注销后的冷静期天数",
+            "format": "int32",
+            "type": "integer"
+          },
           "deletedRetentionYears": {
             "description": "注销后账号保留的年数",
             "format": "int32",

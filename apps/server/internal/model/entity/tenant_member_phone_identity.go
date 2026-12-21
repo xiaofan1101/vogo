@@ -22,4 +22,5 @@ type TenantMemberPhoneIdentity struct {
 	SecurityVersion int64       `json:"security_version" orm:"security_version" description:""`
 	CreatedAt       *gtime.Time `json:"created_at"       orm:"created_at"       description:""`
 	UpdatedAt       *gtime.Time `json:"updated_at"       orm:"updated_at"       description:""`
+	ReleasedAt      *gtime.Time `json:"released_at"      orm:"released_at"      description:"会员删除满 30 天后释放这个登录手机号的时间：释放后不再占用，可以给新会员注册或绑定，回收站恢复会员时没被别人用上才能恢复；为空表示未释放"`
 }

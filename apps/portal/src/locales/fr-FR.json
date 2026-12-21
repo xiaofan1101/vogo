@@ -166,7 +166,7 @@
     "emailChanged": "Adresse e-mail changée et vérifiée.",
     "emailRemoved": "Adresse e-mail dissociée.",
     "deleteTitle": "Supprimer le compte",
-    "deleteConsequences": "Après la suppression, le compte est immédiatement désactivé et toutes les connexions deviennent invalides. Le compte est conservé {years} ans, avec votre profil, vos {points} points et vos modes de connexion inchangés ; pendant cette période, reconnectez-vous avec votre compte et mot de passe, votre téléphone ou votre compte tiers d'origine pour le restaurer. Au-delà de {years} ans, vos données personnelles seront effacées, vos points remis à zéro, et le compte ne pourra plus être restauré.",
+    "deleteConsequences": "Après la suppression, le compte est immédiatement désactivé et toutes les connexions deviennent invalides. Reconnectez-vous dans les {days} jours avec votre compte et mot de passe, votre téléphone ou votre compte tiers d'origine pour le restaurer, avec votre profil, vos {points} points et vos modes de connexion inchangés. Après {days} jours, votre nom de compte, votre téléphone et vos comptes tiers sont libérés et peuvent servir à une nouvelle inscription ; vous ne pourrez plus restaurer le compte vous-même. La fiche du compte est conservée {years} ans ; au-delà, vos données personnelles seront effacées et vos points remis à zéro.",
     "deleteBlocked": "Votre compte dispose encore d'un solde de {balance} et ne peut pas être supprimé. Contactez d'abord le marchand pour régler le solde avant de supprimer le compte.",
     "deleteConfirm": "Saisissez le compte actuel {username} pour confirmer la suppression",
     "deleteSubmit": "Confirmer la suppression du compte",

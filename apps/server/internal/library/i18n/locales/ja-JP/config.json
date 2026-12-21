@@ -121,7 +121,7 @@
   "config.items.member.checkinPoints.name": "毎日のチェックインポイント",
   "config.items.member.checkinPoints.remark": "会員がその日初めてチェックインしたときに付与するポイント",
   "config.items.member.deletedRetentionYears.name": "削除した会員の保持年数",
-  "config.items.member.deletedRetentionYears.remark": "本人が退会した会員、または管理画面で削除した会員をこの年数だけ保持します。その間はデータが完全に残り、復元できます（本人が退会した場合は、元のログイン方法で再ログインすると復元されます）。期間満了後は個人データを消去します。データを匿名化し、ポイントをリセットし、ログイン用の携帯電話番号と外部アカウントを解放するため、復元できなくなります",
+  "config.items.member.deletedRetentionYears.remark": "本人が退会した会員、または管理画面で削除した会員をこの年数だけ保持します。削除後 30 日間はクーリングオフ期間で、アカウント名、連絡先電話番号、ログイン方法は引き続き使用中として扱われ、本人が退会した場合は元のログイン方法で再ログインすると復元されます。30 日を過ぎるとアカウント名、連絡先電話番号、ログイン用携帯電話番号、外部アカウントを解放して再登録できるようにし、以後は本人がログインして復元することはできません（元の値が他の会員に使われていなければ、ストアがごみ箱から復元できます）。保持年数を満了すると個人データを消去します。データを匿名化し、ポイントをリセットするため、復元できなくなります",
   "config.items.monitor.metricsAddress.name": "メトリクスエンドポイントのリッスンアドレス",
   "config.items.monitor.metricsAddress.remark": "host:port。ローカルの Prometheus のみが取得する場合は 127.0.0.1 を使用します。他のマシンから取得する場合は内部ネットワークのアドレスを入力し、メトリクスアクセストークンを設定してください",
   "config.items.monitor.metricsEnabled.name": "メトリクスエンドポイントを有効化",

@@ -159,7 +159,7 @@
   "member.password_required_on_create": "Saisissez un mot de passe lors de la création d'un membre.",
   "member.phone_required": "Saisissez votre numéro de téléphone.",
   "member.phone_taken": "Le numéro de téléphone est déjà utilisé par un autre membre.",
-  "member.phone_taken_admin": "Le numéro de téléphone est déjà utilisé par un autre membre (y compris les membres supprimés dans la corbeille).",
+  "member.phone_taken_admin": "Le numéro de téléphone est déjà utilisé par un autre membre (y compris les membres de la corbeille supprimés il y a moins de {days} jours).",
   "member.phone_too_long": "Le numéro de téléphone ne peut pas dépasser 32 caractères.",
   "member.points_adjust_invalid": "Saisissez des paramètres d'ajustement des points valides et un ID de requête.",
   "member.points_adjust_out_of_range": "Le solde de points est insuffisant ou dépasserait la plage autorisée.",
@@ -186,6 +186,10 @@
   "member.record_id_invalid": "L'ID est invalide.",
   "member.reset_account_required": "Saisissez votre compte.",
   "member.restore_anonymized": "Ce membre a été supprimé depuis plus longtemps que la durée de conservation et ses données personnelles ont été effacées ; il ne peut donc pas être restauré.",
+  "member.restore_identity_taken": "Ce membre a été supprimé il y a au moins {days} jours ; son compte de connexion tiers d'origine a été libéré et est désormais lié à un autre membre, il ne peut donc pas être restauré.",
+  "member.restore_login_phone_taken": "Ce membre a été supprimé il y a au moins {days} jours ; son numéro de mobile de connexion d'origine a été libéré et est désormais utilisé par un autre membre, il ne peut donc pas être restauré.",
+  "member.restore_phone_taken": "Ce membre a été supprimé il y a au moins {days} jours ; son téléphone de contact d'origine a été libéré et est désormais utilisé par un autre membre, il ne peut donc pas être restauré.",
+  "member.restore_username_taken": "Ce membre a été supprimé il y a au moins {days} jours ; son nom de compte d'origine a été libéré et est désormais utilisé par un autre membre, il ne peut donc pas être restauré.",
   "member.session_expired": "Votre session membre a expiré. Reconnectez-vous.",
   "member.sms_code_expire_invalid": "La durée de validité du code de vérification doit être comprise entre 1 et 30 minutes.",
   "member.sms_code_expire_required": "Saisissez la durée de validité du code de vérification.",
@@ -201,6 +205,6 @@
   "member.user_id_conflict": "Un ID d'utilisateur généré par le système est en conflit. Réessayez.",
   "member.username_required": "Saisissez le compte membre.",
   "member.username_taken": "Ce nom de compte est déjà utilisé.",
-  "member.username_taken_admin": "Ce nom de compte est déjà utilisé (y compris par les membres supprimés dans la corbeille).",
+  "member.username_taken_admin": "Ce nom de compte est déjà utilisé (y compris par les membres de la corbeille supprimés il y a moins de {days} jours).",
   "member.username_too_long": "Le compte membre ne peut pas dépasser 100 caractères."
 }

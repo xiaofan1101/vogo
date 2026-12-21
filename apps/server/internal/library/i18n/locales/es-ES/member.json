@@ -159,7 +159,7 @@
   "member.password_required_on_create": "Introduzca una contraseña al crear un miembro.",
   "member.phone_required": "Introduzca su número de teléfono móvil.",
   "member.phone_taken": "El teléfono de contacto ya lo usa otro miembro.",
-  "member.phone_taken_admin": "El teléfono de contacto ya lo usa otro miembro (incluidos los miembros eliminados que están en la papelera).",
+  "member.phone_taken_admin": "El teléfono de contacto ya lo usa otro miembro (incluidos los miembros de la papelera eliminados hace menos de {days} días).",
   "member.phone_too_long": "El número de teléfono móvil no puede superar los 32 caracteres.",
   "member.points_adjust_invalid": "Introduzca parámetros de ajuste de puntos válidos y un identificador de solicitud.",
   "member.points_adjust_out_of_range": "El saldo de puntos es insuficiente o superaría el rango permitido.",
@@ -186,6 +186,10 @@
   "member.record_id_invalid": "El ID no es válido.",
   "member.reset_account_required": "Introduzca su cuenta.",
   "member.restore_anonymized": "Este miembro se eliminó hace más tiempo que el periodo de conservación y sus datos personales se han borrado, por lo que no se puede restaurar.",
+  "member.restore_identity_taken": "Este miembro se eliminó hace al menos {days} días; su cuenta de inicio de sesión de terceros original se liberó y ahora está vinculada a otro miembro, por lo que no se puede restaurar.",
+  "member.restore_login_phone_taken": "Este miembro se eliminó hace al menos {days} días; su teléfono móvil de inicio de sesión original se liberó y ahora lo usa otro miembro, por lo que no se puede restaurar.",
+  "member.restore_phone_taken": "Este miembro se eliminó hace al menos {days} días; su teléfono de contacto original se liberó y ahora lo usa otro miembro, por lo que no se puede restaurar.",
+  "member.restore_username_taken": "Este miembro se eliminó hace al menos {days} días; su nombre de cuenta original se liberó y ahora lo usa otro miembro, por lo que no se puede restaurar.",
   "member.session_expired": "Su sesión de miembro ha caducado. Vuelva a iniciar sesión.",
   "member.sms_code_expire_invalid": "El periodo de validez del código de verificación debe estar entre 1 y 30 minutos.",
   "member.sms_code_expire_required": "Introduzca el periodo de validez del código de verificación.",
@@ -201,6 +205,6 @@
   "member.user_id_conflict": "Se ha producido un conflicto con un ID de usuario generado por el sistema. Inténtelo de nuevo.",
   "member.username_required": "Introduzca la cuenta de miembro.",
   "member.username_taken": "El nombre de cuenta ya está en uso.",
-  "member.username_taken_admin": "El nombre de cuenta ya está en uso (incluidos los miembros eliminados que están en la papelera).",
+  "member.username_taken_admin": "El nombre de cuenta ya está en uso (incluidos los miembros de la papelera eliminados hace menos de {days} días).",
   "member.username_too_long": "La cuenta de miembro no puede superar los 100 caracteres."
 }

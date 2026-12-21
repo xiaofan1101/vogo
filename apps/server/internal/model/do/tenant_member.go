@@ -59,4 +59,5 @@ type TenantMember struct {
 	MustChangePassword      any         // 管理员设置的密码需要本人修改
 	PasswordChangeRequestId any         // 下次登录改密要求编号，0 表示无要求
 	PasswordChangedAt       *gtime.Time // 本地密码最后设置时间
+	ReleasedAt              *gtime.Time // 删除满 30 天后释放账号名、联系电话和登录方式的时间（每日任务写入）；释放后这几项不再占用，可以给新会员用，记录里仍保留原值，本人登录不能再恢复，回收站恢复时原值没被别人占用才能恢复。为空表示未删除或还在 30 天冷静期内
 }

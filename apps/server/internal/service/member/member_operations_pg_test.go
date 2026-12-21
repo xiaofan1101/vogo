@@ -107,6 +107,50 @@ func TestGroupDeleteWaitsForInFlightGroupAssignmentPostgres(t *testing.T) {
 	}
 }
 
+func TestMenuUpdateRejectsCyclesAndMissingParentPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, _ gdb.TX, _ bizfixture.Fixture) error {
+		svc := NewMemberService()
+		menu := func(name string) model.MemberMenuCreateInput {
+			return model.MemberMenuCreateInput{Name: name, Path: "/menu/" + name, MenuType: "menu", Status: consts.StatusEnabled}
+		}
+		root, child := menu("root"), menu("child")
+		rootID, err := svc.MenuCreate(ctx, &root)
+		if err != nil {
+			return err
+		}
+		childID, err := svc.MenuCreate(ctx, &child)
+		if err != nil {
+			return err
+		}
+		child.Pid = rootID
+		if _, err = svc.MenuUpdate(ctx, &model.MemberMenuUpdateInput{Id: childID, MemberMenuCreateInput: child}); err != nil {
+			return err
+		}
+		root.Pid = childID
+		if _, err = svc.MenuUpdate(ctx, &model.MemberMenuUpdateInput{Id: rootID, MemberMenuCreateInput: root}); !hasErrorKey(err, "member.menu_cycle") {
+			return fmt.Errorf("moving a menu under its descendant: %v", err)
+		}
+		child.Pid = snowflake.GenID()
+		if _, err = svc.MenuUpdate(ctx, &model.MemberMenuUpdateInput{Id: childID, MemberMenuCreateInput: child}); !hasErrorKey(err, "member.menu_parent_not_found") {
+			return fmt.Errorf("moving a menu under a missing parent: %v", err)
+		}
+		items, err := svc.MenuList(ctx)
+		if err != nil {
+			return err
+		}
+		found := 0
+		for _, item := range items {
+			if (item.Id == rootID && item.Pid == 0) || (item.Id == childID && item.Pid == rootID) {
+				found++
+			}
+		}
+		if found != 2 {
+			return fmt.Errorf("rejected moves must preserve the original tree")
+		}
+		return nil
+	})
+}
+
 // 给分组授权菜单的事务锁住菜单、还没提交时删除这个菜单：删除要等它提交，再把新授权一起撤销，不留下指向已删除菜单的授权。
 // 授权时不锁菜单、或删除时不锁菜单，删除看不到还没提交的授权，授权提交后指向已删除的菜单。
 func TestMenuDeleteWaitsForInFlightGroupGrantPostgres(t *testing.T) {
@@ -226,51 +270,33 @@ func publishNoticeToTx(ctx context.Context, title string, members ...int64) (int
 
 func TestMemberNoticeKeywordPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		plain, system, plainInbox := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		for _, notice := range []do.TenantMemberNotice{
-			{Id: plain, TenantId: consts.DefaultTenantId, Title: "普通通知", CreatedBy: f.Actor},
-			{Id: plainInbox, TenantId: consts.DefaultTenantId, Title: "inbox 使用说明", CreatedBy: f.Actor},
-			{Id: system, TenantId: consts.DefaultTenantId, Title: "inbox.login_alert_title", SourceKind: memberNoticeSourceSystem,
-				TextParams: gjson.New(map[string]any{
-					"reason":        map[string]string{"key": "inbox.login_alert_new_device"},
-					"onlyParamName": []any{13579, `路径%_\文件"名`},
-				}), CreatedBy: f.Actor},
+			{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, Title: `商家公告%_\`, CreatedBy: f.Actor},
+			{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, Title: "inbox.login_alert_title", SourceKind: memberNoticeSourceSystem, TextParams: gjson.New(map[string]any{"reason": "private-filter-value"}), CreatedBy: f.Actor},
 		} {
 			if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Data(notice).Insert(); err != nil {
 				return err
 			}
 		}
-		english := bizctx.WithValues(ctx, bizctx.Values{Language: "en-US"})
 		hidden := fieldpolicy.With(ctx, fieldpolicy.Policy{"member:notice.title": "hidden"}, "member:notice")
 		for _, tc := range []struct {
 			ctx     context.Context
-			id      int64
 			keyword string
 			want    int
 		}{
-			{ctx, plain, "普通通知", 1},
-			{ctx, system, "账号在", 1},
-			{ctx, system, "新设备", 1},
-			{english, system, "new device", 1},
-			{english, system, "新设备", 0},
-			{ctx, system, "13579", 1},
-			{ctx, system, `%_\文件"名`, 1},
-			{ctx, system, "onlyParamName", 0},
-			// 系统消息的标题存的是编码：搜编码里的字母不能命中它，商家通知标题里真有这个词照样命中。
-			{ctx, system, "inbox", 0},
-			{ctx, system, "login_alert", 0},
-			{ctx, plainInbox, "inbox", 1},
-			{hidden, plain, "普通通知", 0},
-			{hidden, system, "13579", 0},
+			{ctx, `商家公告%_\`, 1},
+			{ctx, "private-filter-value", 0},
+			{ctx, "新设备", 0},
+			{bizctx.WithValues(ctx, bizctx.Values{Language: "en-US"}), "new device", 0},
+			{ctx, "inbox.login_alert_title", 0},
+			{hidden, "商家公告", 0},
 		} {
-			query := dao.TenantMemberNotice.Ctx(tc.ctx).TX(tx).As("n").
-				Where("n.tenant_id", consts.DefaultTenantId).Where("n.id", tc.id)
-			got, err := applyMemberNoticeKeyword(tc.ctx, query, tc.keyword).Count()
+			list, err := NewMemberService().NoticeList(tc.ctx, &model.MemberNoticeListInput{Page: 1, PageSize: 10, Keyword: tc.keyword, Status: 0})
 			if err != nil {
 				return err
 			}
-			if got != tc.want {
-				t.Errorf("keyword %q matched %d notices, want %d", tc.keyword, got, tc.want)
+			if list.Total != tc.want || len(list.Items) != tc.want {
+				t.Errorf("keyword %q matched %d notices, want %d", tc.keyword, list.Total, tc.want)
 			}
 		}
 		return nil

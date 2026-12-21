@@ -1,0 +1,60 @@
+# 无密模板。由运维在仓库外填充并作为 config.yaml 只读挂载到 vogo-server 同目录。
+system:
+  mode: product
+
+server:
+  address: ':8888'
+
+database:
+  default:
+    type: pgsql
+    host: db.example.org
+    port: '5432'
+    user: vogo_app
+    pass: ''
+    name: vogo
+    timezone: Asia/Shanghai
+    # 默认 verify-full。私有 CA 可追加 &sslrootcert=/etc/vogo/pg-ca.crt。
+    extra: sslmode=verify-full
+    createdAt: created_at
+    updatedAt: updated_at
+    deletedAt: deleted_at
+    maxIdle: 10
+    maxLifeTime: 30m
+
+redis:
+  default:
+    address: 'cache.example.org:6379'
+    pass: ''
+    db: 0
+    # 校验系统信任链与服务端名称。按部署要求可单独设为 false。
+    tls: true
+
+agentManager:
+  enabled: false
+  address: ':8443'
+  tls:
+    certFile: ''
+    keyFile: ''
+  packaging:
+    templateDir: /opt/vogo/agents
+
+tenant:
+  mode: saas
+
+jwt:
+  # 分别生成两个独立的随机密钥，每个至少 32 字节。
+  accessSecret: ''
+  memberAccessSecret: ''
+
+logger:
+  level: info
+  format: json
+  stdout: true
+  ctxKeys: [traceId, tenantId, userId]
+  rotateSize: 100M
+  rotateExpire: 1d
+  rotateBackupLimit: 30
+  rotateBackupExpire: 30d
+  rotateBackupCompress: 9
+  rotateCheckInterval: 1h

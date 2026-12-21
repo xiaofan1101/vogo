@@ -1,15 +1,19 @@
-import { createApp, ref } from 'vue';
+import { createApp, nextTick, ref } from 'vue';
 
 import { defineStore } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useAccessStore } from './modules/access';
 import { initStores, resetAllStores } from './setup';
+
+function testApp() {
+  return createApp({});
+}
 
 describe('resetAllStores', () => {
   beforeEach(async () => {
     localStorage.clear();
-    const app = createApp({});
-    await initStores(app, { namespace: 'test' });
+    await initStores(testApp(), { namespace: 'test' });
   });
 
   it('resets options stores and setup stores with custom $reset while skipping setup stores without $reset', () => {
@@ -66,4 +70,28 @@ describe('resetAllStores', () => {
 
     expect(() => resetAllStores()).toThrow('custom reset failed');
   });
+});
+
+it('persists only screen lock state for cookie-authenticated applications', async () => {
+  localStorage.clear();
+  const pinia = await initStores(testApp(), {
+    browserSession: true,
+    namespace: 'cookies',
+  });
+  const access = useAccessStore(pinia);
+  access.setAccessToken('sensitive');
+  access.browserSession = 'proof';
+  access.setAccessCodes(['permission']);
+  access.lockScreen();
+  await nextTick();
+  expect(JSON.parse(localStorage.getItem('cookies-core-access')!)).toEqual({
+    isLockScreen: true,
+    lockedAt: expect.any(Number),
+  });
+  const other = await initStores(testApp(), { namespace: 'other' });
+  useAccessStore(other).setAccessToken('sample');
+  await nextTick();
+  expect(
+    JSON.parse(localStorage.getItem('other-core-access')!).accessToken,
+  ).toBe('sample');
 });

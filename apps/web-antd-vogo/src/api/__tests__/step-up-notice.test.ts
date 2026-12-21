@@ -7,7 +7,7 @@ const push = vi.hoisted(() => vi.fn());
 vi.mock('#/router', () => ({ router: { push } }));
 vi.mock('#/store', () => ({ useAuthStore: () => ({}) }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
-vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: 'session' }) }));
+vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ browserSession: 'session' }) }));
 vi.mock('#/composables/use-field-access', () => ({
   fieldAwarePayload: (_method: string, _url: string, data: unknown) => data,
 }));

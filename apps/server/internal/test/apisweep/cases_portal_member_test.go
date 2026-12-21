@@ -61,12 +61,12 @@ func newPortalMember(c *caseCtx, label string) portalMember {
 	return loginPortalMember(c, registerPortalMember(c, label))
 }
 
-// loginPortalMember 用巡检密码登录会员；开启了二次验证的会员拿不到令牌（要走 mfa/verify）。
+// loginPortalMember 用巡检密码登录会员；开启了二次验证的会员暂不建立会话（要走 mfa/verify）。
 func loginPortalMember(c *caseCtx, username string) portalMember {
 	res := c.call("POST /member/login", c.env().tenantAn, request{body: map[string]any{"username": username, "password": sweepPassword}})
 	data := dataMap(res.Data)
 	return portalMember{username: username, id: dataString(data, "memberId"),
-		who: identity{name: "会员 " + username, host: testTenantHost, token: dataString(data, "accessToken")}}
+		who: identity{name: "会员 " + username, host: testTenantHost, session: res.browserSession()}}
 }
 
 // reauthGrant 用密码再验证，拿到只能用于 action 这一种操作的一次性许可。

@@ -15,6 +15,7 @@ import (
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
+	"vogo/internal/service/notification/inbox"
 )
 
 // backupTableSource 是备份和数据导出读的一张表：tenantColumn 是认租户的列（租户表本身是 id，其余是 tenant_id）。
@@ -77,6 +78,31 @@ func readTenantSnapshotTx(ctx context.Context, tenantId string, read func(ctx co
 // backupCursorName 是分批读一张表用的游标；同一个事务里一次只读一张表。
 const backupCursorName = "vogo_backup_rows"
 
+// 后台系统消息还包括审批、监控等业务提醒。仅从系统来源中过滤个人安全事件，保留公告和任务。
+const adminNoticeExportFilter = ` AND NOT (source_kind = 'system' AND source_key LIKE ANY (ARRAY[
+	'` + inbox.LoginAlertPrefix + `%', '` + inbox.AccountSecurityPrefix + `%',
+	'` + inbox.MfaResetPrefix + `%', '` + inbox.PasswordResetPrefix + `%']))`
+
+// 只有租户数据导出使用这里的游标。个人安全提醒及其收件状态仅供本人查看，
+// 以同一快照下的消息来源筛选通知和收件记录，避免为全租户收件记录在内存中建立 ID 清单。
+// 平台恢复用的备份由 fetchBackupBatch 原样读取。
+func dataExportRowFilter(qualified string) string {
+	switch qualified {
+	case "shared.admin_notice":
+		return adminNoticeExportFilter
+	case "shared.admin_notice_recipient":
+		return ` AND EXISTS (SELECT 1 FROM shared.admin_notice n
+			WHERE n.tenant_id = $1 AND n.id = admin_notice_recipient.notice_id` + adminNoticeExportFilter + `)`
+	case "shared.tenant_member_notice":
+		return " AND source_kind = 'announcement'"
+	case "shared.tenant_member_notice_recipient":
+		return ` AND EXISTS (SELECT 1 FROM shared.tenant_member_notice n
+			WHERE n.tenant_id = $1 AND n.id = tenant_member_notice_recipient.notice_id AND n.source_kind = 'announcement')`
+	default:
+		return ""
+	}
+}
+
 // streamTableRowsTx 在快照事务里用游标按主键顺序分批读出租户在一张表里的行（每行一个 row_to_json 文本），逐行交给 emit。
 // 每次从游标取 backupBatchRows 行，逐行扫描时数据库驱动边收边交出来，内存里最多一批。emit 拿到的切片只在这次调用里有效。
 // 按主键排序让文件里的行有固定顺序：会员表按会员编号从小到大，恢复会员资料按编号分批接着做时要用。
@@ -85,8 +111,8 @@ func streamTableRowsTx(ctx context.Context, tx gdb.TX, source backupTableSource,
 	if err != nil {
 		return err
 	}
-	query := fmt.Sprintf(`DECLARE %s NO SCROLL CURSOR FOR SELECT row_to_json(t)::text FROM (SELECT * FROM %s WHERE %s = $1%s) t`,
-		backupCursorName, source.qualified(), source.tenantColumn, order)
+	query := fmt.Sprintf(`DECLARE %s NO SCROLL CURSOR FOR SELECT row_to_json(t)::text FROM (SELECT * FROM %s WHERE %s = $1%s%s) t`,
+		backupCursorName, source.qualified(), source.tenantColumn, dataExportRowFilter(source.qualified()), order)
 	if _, err := tx.ExecContext(ctx, query, tenantId); err != nil {
 		return err
 	}

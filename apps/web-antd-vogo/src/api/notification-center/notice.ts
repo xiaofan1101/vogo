@@ -1,10 +1,8 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
-import { preferences } from '@vben/preferences';
-import { useAccessStore } from '@vben/stores';
-
-import { apiBaseURL, requestClient } from '#/api/request';
+import { requestClient } from '#/api/request';
+import { readSessionEvents } from '#/api/session-stream';
 
 import { InboxStreamError } from './inbox-stream';
 
@@ -143,33 +141,15 @@ export async function subscribeInboxApi(
   signal: AbortSignal,
   onReady?: () => void,
 ): Promise<void> {
-  const accessStore = useAccessStore();
-  const response = await fetch(`${apiBaseURL}/admin/notice/inbox/stream`, {
-    headers: {
-      Accept: 'text/event-stream',
-      'Accept-Language': preferences.app.locale,
-      Authorization: `Bearer ${accessStore.accessToken || ''}`,
-    },
+  await readSessionEvents(
+    '/admin/notice/inbox/stream',
     signal,
-  });
-  if (!response.ok || !response.body) {
-    throw new InboxStreamError(response.status);
-  }
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  while (!signal.aborted) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const events = buffer.split('\n\n');
-    buffer = events.pop() || '';
-    for (const event of events) {
+    (status) => new InboxStreamError(status),
+    (event) => {
       if (event.includes('event: inbox')) onMessage();
       else if (event.includes('event: ready')) onReady?.();
-    }
-  }
+    },
+  );
 }
 
 export async function getInboxDetailApi(id: string) {

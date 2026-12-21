@@ -74,13 +74,11 @@ async function loadInbox() {
 }
 
 let inboxRefreshTimer: number | undefined;
-const reloadInbox = () => {
-  void loadInbox().catch(() => {});
-};
+const reloadInbox = () => loadInbox().catch(() => {});
 
-// 推送被拒绝或断开后按退避策略重连；会话失效时停止，拿到新的登录令牌后再连。
+// 推送被拒绝或断开后按退避策略重连；会话失效时停止，重新登录后再连。
 const inboxStream = createInboxStreamLoop((onReady, signal) =>
-  subscribeInboxApi(loadInbox, signal, onReady),
+  subscribeInboxApi(reloadInbox, signal, onReady),
 );
 
 async function handleLogout() {
@@ -133,9 +131,9 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  () => accessStore.accessToken,
-  (token) => {
-    if (token && inboxStream.isHalted()) inboxStream.start();
+  () => accessStore.browserSession,
+  (session) => {
+    if (session && inboxStream.isHalted()) inboxStream.start();
   },
 );
 

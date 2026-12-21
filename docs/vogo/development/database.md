@@ -152,7 +152,7 @@ docker exec vogo-postgres-perf psql -X -U postgres -d vogo_deleted_test_sqlperf 
 ```
 
 1. 用 `scripts/vogo/perf/sqlperf.sh tool prepare -n 10000000` 核对档位和版本。已有库匹配时直接复用。**库不存在时本命令会建库装数**，仅查询状态时用上面的只读命令。版本由 [dataset.go](../../../apps/server/hack/tools/sqlperf/dataset.go) 对当前初始化 SQL、`test-data.sql` 和 `profile.yaml` 计算摘要。
-2. SQL 变动后先用 `scripts/vogo/perf/sqlperf.sh record` 重新采集。采集库与常驻库分开，采集不需要重装大库。已有当前语句时可用 `-callers` 限定调用方并用 `-name` 单独保存结果。例如复测运行环境列表可执行 `scripts/vogo/perf/sqlperf.sh tool check -callers 'runtimeEnvironmentList$' -name environment`。
+2. SQL 变动后先用 `scripts/vogo/perf/sqlperf.sh record` 重新采集。采集时创建独立的一次性 PostgreSQL 容器，退出时只停止本次创建的容器，避免初始化和角色探测影响常驻库。采集不需要重装大库。已有当前语句时可用 `-callers` 限定调用方并用 `-name` 单独保存结果。例如复测运行环境列表可执行 `scripts/vogo/perf/sqlperf.sh tool check -callers 'runtimeEnvironmentList$' -name environment`。
 3. 版本不匹配时先查实际差异。仅需增加索引等不影响已装数据的结构变更时，按授权在性能库补齐，和按当前初始化 SQL 新建的一次性库核对结构、约束、索引及样本后，才可执行 `scripts/vogo/perf/sqlperf.sh tool prepare -n 10000000 -remark`。该参数只更新标记，不会修改结构或验证数据。不可用 `-remark` 或 `-adopt` 掩盖不一致。
 4. 档位、数据语义或造数规则改变，无法复用时，先说明原因、预计耗时和空间需求，得到维护人同意再重建。完成后检查装载报告中的跳表及失败批次，核对关键表行数，再执行一次同档位的 `prepare` 确认复用。未经明确授权，不执行 `-force`、`tenants -drop-big` 或 `destroy`。
 

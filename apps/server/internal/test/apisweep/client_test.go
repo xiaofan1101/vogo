@@ -20,9 +20,33 @@ const requestTimeout = 60 * time.Second
 
 // identity 是调用接口时的身份：后台管理员、会员或匿名，host 决定按域名识别到哪个租户。
 type identity struct {
-	name  string
-	token string
-	host  string
+	name    string
+	token   string // 仅开放接口
+	session browserSession
+	host    string
+}
+
+// 分开保留服务器下发的两个 Cookie，巡检客户端和浏览器一样，只回送对应站点的会话及证明。
+type browserSession struct {
+	credential *http.Cookie
+	proof      *http.Cookie
+}
+
+func (res response) browserSession() browserSession {
+	var session browserSession
+	for _, cookie := range (&http.Response{Header: res.Header}).Cookies() {
+		switch cookie.Name {
+		case "__Host-vogo-admin-session", "__Host-vogo-member-session":
+			if cookie.HttpOnly && cookie.Secure && cookie.Domain == "" && cookie.Path == "/" {
+				session.credential = cookie
+			}
+		case "__Host-vogo-admin-csrf", "__Host-vogo-member-csrf":
+			if !cookie.HttpOnly && cookie.Secure && cookie.Domain == "" && cookie.Path == "/" {
+				session.proof = cookie
+			}
+		}
+	}
+	return session
 }
 
 // response 是统一响应格式：code 为 0 表示成功；Header 是响应头（用例要从里面取 Cookie、跳转地址）。
@@ -42,8 +66,8 @@ type client struct {
 	http    *http.Client
 }
 
-func newClient(baseURL string) *client {
-	return &client{baseURL: baseURL, http: &http.Client{Timeout: requestTimeout,
+func newClient(baseURL string, transport http.RoundTripper) *client {
+	return &client{baseURL: baseURL, http: &http.Client{Timeout: requestTimeout, Transport: transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
@@ -70,17 +94,26 @@ func (c *client) call(op *operation, who identity, req request, requestID string
 	}
 	if who.host != "" {
 		httpReq.Host = who.host
-		// 浏览器发的写请求都带 Origin，后台和门户只接受本站来源；会员端只接受 https 来源（会员站点要求 https）。
-		scheme := "http"
-		if strings.HasPrefix(op.Path, apiPrefix+"/member/") {
-			scheme = "https"
-		}
-		httpReq.Header.Set("Origin", scheme+"://"+who.host)
+		httpReq.Header.Set("Origin", httpReq.URL.Scheme+"://"+who.host)
 	}
 	httpReq.Header.Set("Accept-Language", "zh-CN")
 	httpReq.Header.Set("X-Request-Id", requestID)
 	for name, value := range req.header {
 		httpReq.Header.Set(name, value)
+	}
+	if strings.HasPrefix(op.Path, apiPrefix+"/admin/") || strings.HasPrefix(op.Path, apiPrefix+"/member/") {
+		if httpReq.Header.Get("Origin") == "" {
+			httpReq.Header.Set("Origin", httpReq.URL.Scheme+"://"+httpReq.Host)
+		}
+		proof := "anonymous"
+		if who.session.credential != nil && who.session.proof != nil {
+			httpReq.AddCookie(who.session.credential)
+			httpReq.AddCookie(who.session.proof)
+			proof = who.session.proof.Value
+		}
+		if op.Method != http.MethodGet {
+			httpReq.Header.Set("X-CSRF-Token", proof)
+		}
 	}
 	if strings.HasSuffix(op.Path, "/stream") {
 		return c.openStream(httpReq)

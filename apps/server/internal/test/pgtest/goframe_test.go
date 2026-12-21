@@ -9,7 +9,7 @@ import (
 )
 
 func TestParsePostgresURL(t *testing.T) {
-	node, err := parsePostgresURL("postgresql://ci_user:p%40ss@[2001:db8::1]:5544/vogo%2Dci?sslmode=require&application_name=vogo")
+	node, err := parsePostgresURL("postgresql://ci_user:p%40ss@[2001:db8::1]:5544/vogo_deleted_test_%63i?sslmode=require")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,8 +19,8 @@ func TestParsePostgresURL(t *testing.T) {
 		Port:  "5544",
 		User:  "ci_user",
 		Pass:  "p@ss",
-		Name:  "vogo-ci",
-		Extra: "application_name=vogo&sslmode=require",
+		Name:  "vogo_deleted_test_ci",
+		Extra: "sslmode=require",
 	}
 	if !reflect.DeepEqual(node, want) {
 		t.Fatalf("parsed node = %#v, want %#v", node, want)
@@ -28,7 +28,7 @@ func TestParsePostgresURL(t *testing.T) {
 }
 
 func TestParsePostgresURLDefaultsPort(t *testing.T) {
-	node, err := parsePostgresURL("postgres://postgres@127.0.0.1/vogo_ci")
+	node, err := parsePostgresURL("postgres://postgres@127.0.0.1/vogo_deleted_test_ci")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestParsePostgresURLRejectsInvalidInputWithoutLeakingSecret(t *testing.T) {
 
 func TestConfigureGoFrameDefaultFromEnvIsDisabledByDefault(t *testing.T) {
 	t.Setenv(RunDBTestsEnv, "")
-	t.Setenv(PostgresDSNEnv, "postgres://ci:pass@127.0.0.1/vogo_ci")
+	t.Setenv(PostgresDSNEnv, "postgres://ci:pass@127.0.0.1/vogo_deleted_test_ci")
 	restore, err := ConfigureGoFrameDefaultFromEnv()
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestInstallGoFrameDefaultRestoresAllConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	restore, err := installGoFrameDefault("postgres://ci:pass@127.0.0.1:5544/vogo_ci?sslmode=disable")
+	restore, err := installGoFrameDefault("postgres://ci:pass@127.0.0.1:5544/vogo_deleted_test_ci?sslmode=disable")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,5 +138,20 @@ func TestInstallGoFrameDefaultRestoresAllConfig(t *testing.T) {
 	}
 	if got := cloneConfig(gdb.GetAllConfig()); !reflect.DeepEqual(got, seed) {
 		t.Fatalf("restored config = %#v, want %#v", got, seed)
+	}
+}
+
+func TestDirectGoTestsRejectNonDisposableTargets(t *testing.T) {
+	const base = "postgres://tester:fixture@127.0.0.1/"
+	for _, suffix := range []string{"vogo", "vogo_deleted_test_sqlperf", "vogo_deleted_test_%73qlperf",
+		"vogo_deleted_test_" + strings.Repeat("x", 46), "vogo_deleted_test_ci?dbname=other",
+		"vogo_deleted_test_ci?sslmode=disable&sslmode=require", "vogo_deleted_test_ci?application_name=a%20dbname%3Dother"} {
+		if restore, err := installGoFrameDefault(base + suffix); err == nil {
+			_ = restore()
+			t.Errorf("unexpectedly installed %q", suffix)
+		}
+	}
+	if _, err := partitionCleanupNode(base+"vogo_deleted_test_sqlperf", base+"vogo_deleted_test_sqlperf"); err == nil {
+		t.Error("accepted the persistent performance database for partition cleanup")
 	}
 }

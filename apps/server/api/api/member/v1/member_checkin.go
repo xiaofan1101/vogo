@@ -5,7 +5,7 @@ import (
 )
 
 type CheckinReq struct {
-	g.Meta `path:"/member/checkin" method:"post" tags:"会员中心" summary:"会员签到" auth:"bearer"`
+	g.Meta `path:"/member/checkin" method:"post" tags:"会员中心" summary:"会员签到" auth:"memberSession"`
 }
 
 type CheckinRes struct {

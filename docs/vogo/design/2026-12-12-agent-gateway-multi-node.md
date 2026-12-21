@@ -19,7 +19,7 @@ Server 部署多个节点时，Agent 怎么连 Server。状态：**第八节 6 �
 
 现在的约定写在 [apps/agent/README.md](../../../apps/agent/README.md) 的「Gateway topology」和 [任务中心](../features/system/task-center.md) 第 217 行：连接目录只存在一个 Server 进程的内存里，所以 **只能在一个专用 Server 节点上开 Agent 网关**，所有 Agent 指向这个节点，不支持网关多活。
 
-这个约定和 2026-12-11 定下的打包方式冲突：线上每个环境一份配置文件，`make build ENV=<环境名>` 把它整份打进程序，Server 不读环境变量，也不读服务器上另放的配置（见 [deploy/README.md](../../../apps/server/deploy/README.md)）。同一环境的所有 Server 节点因此是同一个程序、同一份配置，`agentManager.enabled` 要么全开要么全关，做不到「只在一个节点上开网关」，除非给网关节点单独再建一份环境配置、单独打一个包。
+这个约定和 2026-12-11 定下的打包方式冲突：当时线上每个环境一份配置文件，构建时将整份配置打进程序，Server 不读环境变量，也不读服务器上另放的配置。现行 `make build` 只内嵌前端，部署时统一挂载 `config.yaml`（见 [deploy/README.md](../../../apps/server/deploy/README.md)）。同一环境的所有 Server 节点因此是同一个程序、同一份配置，`agentManager.enabled` 要么全开要么全关，做不到「只在一个节点上开网关」，除非给网关节点单独再建一份环境配置、单独打一个包。
 
 另外，专用网关节点本身是单点：它停了，全部 Agent 断开，任务无法下发，直到它恢复。
 

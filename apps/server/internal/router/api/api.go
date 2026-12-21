@@ -13,6 +13,7 @@ import (
 	"vogo/internal/controller/api/health"
 	"vogo/internal/controller/api/job"
 	"vogo/internal/controller/api/member"
+	"vogo/internal/middleware"
 )
 
 // Bind 注册 /api/v1 下的公开接口。
@@ -27,7 +28,10 @@ func Bind(group *ghttp.RouterGroup) {
 		group.Bind(commercecallback.NewV1())
 	})
 	group.Bind(content.NewV1())
-	group.Bind(member.NewV1())
+	group.Group("/", func(group *ghttp.RouterGroup) {
+		group.Middleware(middleware.MemberBrowser)
+		group.Bind(member.NewV1())
+	})
 
 	group.Bind(docs.NewV1())
 	group.Bind(config.NewV1())

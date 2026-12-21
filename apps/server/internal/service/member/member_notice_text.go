@@ -5,35 +5,20 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
 
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
 )
 
 // memberNoticeText 按查看人的语言渲染系统发出的会员消息（标题、正文存编码）；商家发布的通知是用户填写的内容，原样返回。
-func memberNoticeText(ctx context.Context, sourceKind, text string, params any) string {
+func memberNoticeText(ctx context.Context, sourceKind, text, params string) string {
 	if sourceKind != memberNoticeSourceSystem {
 		return text
 	}
-	return i18n.Stored(ctx, text, storedParamsText(params))
+	return i18n.Stored(ctx, text, params)
 }
 
-func storedParamsText(params any) string {
-	switch typed := params.(type) {
-	case *gjson.Json:
-		if typed == nil {
-			return ""
-		}
-		return typed.MustToJsonString()
-	case string:
-		return typed
-	default:
-		return ""
-	}
-}
-
-// applyMemberNoticeKeyword 按页面上看到的标题搜索会员消息：商家通知按原文匹配，系统消息按查看人语言下的文案和参数匹配。
+// applyMemberNoticeKeyword 商家后台只按公告原始标题搜索，包括与系统翻译编码同名的标题。
 func applyMemberNoticeKeyword(ctx context.Context, query *gdb.Model, keyword string) *gdb.Model {
 	keyword = strings.TrimSpace(keyword)
 	if keyword == "" {
@@ -42,6 +27,5 @@ func applyMemberNoticeKeyword(ctx context.Context, query *gdb.Model, keyword str
 	if !fieldpolicy.KeywordColumnVisible(ctx, "title") {
 		return query.Where("1 = 0")
 	}
-	condition, args := i18n.SearchCondition(ctx, "n.title", "n.text_params", i18n.InboxTextKeys(), keyword)
-	return query.Where(condition, args...)
+	return query.Where("n.title ILIKE ?", i18n.LikePattern(keyword))
 }

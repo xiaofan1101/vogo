@@ -12,9 +12,8 @@ export namespace AuthApi {
     username?: string;
   }
 
-  /** 登录接口返回值 */
+  /** 登录结果，身份凭据由浏览器管理 */
   export interface LoginResult {
-    accessToken: string;
     /** 租户要求开启二次验证而账号尚未绑定，登录后先去绑定 */
     mfaSetupRequired?: boolean;
     /** 第一步认证通过且账号开启了二次验证，要再提交动态码或恢复码 */
@@ -82,7 +81,7 @@ export async function loginApi(data: AuthApi.LoginParams) {
 }
 
 /**
- * 登录第二步：提交动态码或恢复码换取令牌
+ * 登录第二步：提交动态码或恢复码建立会话
  */
 export async function verifyLoginMfaApi(data: AuthApi.MfaVerifyParams) {
   return requestClient.post<AuthApi.LoginResult>('/admin/auth/mfa/verify', data);

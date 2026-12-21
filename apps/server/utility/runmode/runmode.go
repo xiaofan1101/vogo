@@ -1,7 +1,7 @@
 // Package runmode 决定和判断进程的运行模式。
 //
-// 运行模式由配置文件的 system.mode 决定（Apply 在启动最开始读取），不读环境变量：发布包里打进的是哪个环境的配置，
-// 就按那份配置的模式运行。GoFrame 的生产模式名是 product，配置里也可以写 production；拒绝默认密钥、关闭接口文档和
+// 运行模式由配置文件的 system.mode 决定（Apply 在启动最开始读取），不读环境变量。
+// 发布版在加载运行时配置时只允许生产模式。GoFrame 的生产模式名是 product，配置里也可以写 production；拒绝默认密钥、关闭接口文档和
 // 代码生成等生产检查都用 IsProduct 同一个判断，否则只认其中一种写法的检查会被另一种写法绕过。
 package runmode
 

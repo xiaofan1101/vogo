@@ -10,14 +10,13 @@ type AuthCompleteReq struct {
 }
 
 type AuthCompleteRes struct {
-	Status      string `json:"status"`
-	AccessToken string `json:"accessToken,omitempty"`
-	TenantID    string `json:"tenantId,omitempty"`
-	MemberID    int64  `json:"memberId,string,omitempty"`
-	Username    string `json:"username,omitempty"`
-	Nickname    string `json:"nickname,omitempty"`
-	Grant       string `json:"grant,omitempty"`
-	FlowID      int64  `json:"flowId,string,omitempty"`
-	Restored    bool   `json:"restored,omitempty" dc:"这次登录恢复了本人注销的账号"`
-	MfaTicket   string `json:"mfaTicket,omitempty" dc:"status 为 mfa_required 时返回：会员开启了二次验证，凭它和动态码调用 /member/mfa/verify 完成登录"`
+	Status    string `json:"status"`
+	TenantID  string `json:"tenantId,omitempty"`
+	MemberID  int64  `json:"memberId,string,omitempty"`
+	Username  string `json:"username,omitempty"`
+	Nickname  string `json:"nickname,omitempty"`
+	Grant     string `json:"grant,omitempty"`
+	FlowID    int64  `json:"flowId,string,omitempty"`
+	Restored  bool   `json:"restored,omitempty" dc:"这次登录恢复了本人注销的账号"`
+	MfaTicket string `json:"mfaTicket,omitempty" dc:"status 为 mfa_required 时返回：会员开启了二次验证，凭它和动态码调用 /member/mfa/verify 完成登录"`
 }

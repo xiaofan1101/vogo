@@ -67,6 +67,20 @@ export const shared = defineConfig({
     build: {
       chunkSizeWarningLimit: Infinity,
       minify: 'terser',
+      // 文档示例离线使用 8 套图标。按集合拆包，单个文件保持在 Workbox 的 5 MiB 上限内。
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: (id: string) =>
+                  `icons-${id.split('/').pop()?.split('.')[0]}`,
+                test: /@iconify\/json\/json\/[^/]+\.json$/,
+              },
+            ],
+          },
+        },
+      },
     },
     css: {
       postcss: {

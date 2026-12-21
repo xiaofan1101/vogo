@@ -12,6 +12,7 @@
 ## 登录与安全（security/）
 
 - [登录安全](security/login-security.md)：频率限制、失败锁定、密码、IP 白名单和黑名单、二次验证、异常登录提醒
+- [文件上传安全](security/file-upload.md) 说明整文件和分片的频率限制、生产扫描、拒绝和重试。
 - [客户端 IP 与反向代理](security/client-ip-trust.md)：怎么确定客户端 IP、可信代理怎么配
 - [角色权限](security/role-permissions.md)：角色的功能、数据、字段和开放 API 四类权限怎么配置和生效
 - [操作审计](security/operation-audit.md)：后台请求的审计日志什么时候写、结果怎么确认

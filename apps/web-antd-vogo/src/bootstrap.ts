@@ -54,7 +54,7 @@ async function bootstrap(namespace: string) {
   await setupI18n(app);
 
   // 配置 pinia-tore
-  await initStores(app, { namespace });
+  await initStores(app, { browserSession: true, namespace });
   // 时区随偏好设置保存到账号，选项为浏览器支持的全部时区。
   setupAccountTimezone();
   // 日期时间选择器按界面时区显示和收发，与 formatDateTime 显示的钟点一致。

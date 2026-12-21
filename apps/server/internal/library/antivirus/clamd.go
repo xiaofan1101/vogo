@@ -52,8 +52,9 @@ type Verdict struct {
 	Signature string
 }
 
-// Scanner 扫描一个文件。size 是调用方已知的文件大小，超过上限时不发送就返回 ErrTooLarge。
+// Scanner 扫描一个文件。Timeout 是打开文件、读取、送检和等待结果共用的时限。
 type Scanner interface {
+	Timeout() time.Duration
 	Scan(ctx context.Context, reader io.Reader, size int64) (Verdict, error)
 }
 
@@ -98,9 +99,14 @@ func (c *Clamd) Ping(ctx context.Context) error {
 	return nil
 }
 
+func (c *Clamd) Timeout() time.Duration { return c.timeout }
+
 // Scan 用 zINSTREAM 把文件分块发给 clamd，返回扫描结论。只有回复 stream: OK 算干净，
 // stream: <签名> FOUND 算感染，其他回复都按扫描失败处理。
 func (c *Clamd) Scan(ctx context.Context, reader io.Reader, size int64) (Verdict, error) {
+	if size < 0 {
+		return Verdict{}, gerror.Wrap(ErrUnavailable, "待扫描的文件大小无效")
+	}
 	if size > c.maxBytes {
 		return Verdict{}, ErrTooLarge
 	}
@@ -112,7 +118,7 @@ func (c *Clamd) Scan(ctx context.Context, reader io.Reader, size int64) (Verdict
 	if _, err := io.WriteString(conn, commandInstream); err != nil {
 		return Verdict{}, unavailable("发送 INSTREAM 失败", err)
 	}
-	if err := c.streamChunks(conn, reader); err != nil {
+	if err := c.streamChunks(conn, reader, size); err != nil {
 		return Verdict{}, err
 	}
 	reply, err := readReply(conn)
@@ -147,13 +153,16 @@ func (c *Clamd) connect(ctx context.Context) (net.Conn, func(), error) {
 }
 
 // streamChunks 按 INSTREAM 格式发送文件：每块前加 4 字节大端长度，最后发一个 0 长度块表示结束。
-// 实际读到的内容超过扫描上限时停止发送并返回 ErrTooLarge。
-func (c *Clamd) streamChunks(conn net.Conn, reader io.Reader) error {
+// 直接读取以区分正常尾块和来源报出的 UnexpectedEOF。完整读到声明大小才允许发送结束块。
+func (c *Clamd) streamChunks(conn net.Conn, reader io.Reader, size int64) error {
 	buffer := make([]byte, chunkHeaderBytes+chunkBytes)
 	limited := io.LimitReader(reader, c.maxBytes+1)
 	var sent int64
 	for {
-		n, readErr := io.ReadFull(limited, buffer[chunkHeaderBytes:])
+		n, readErr := limited.Read(buffer[chunkHeaderBytes:])
+		if readErr != nil && readErr != io.EOF {
+			return unavailable("读取待扫描文件失败", readErr)
+		}
 		if n > 0 {
 			sent += int64(n)
 			if sent > c.maxBytes {
@@ -164,12 +173,15 @@ func (c *Clamd) streamChunks(conn net.Conn, reader io.Reader) error {
 				return writeFailure(conn, err)
 			}
 		}
-		if errors.Is(readErr, io.EOF) || errors.Is(readErr, io.ErrUnexpectedEOF) {
+		if readErr == io.EOF {
 			break
 		}
-		if readErr != nil {
-			return gerror.Wrap(readErr, "读取待扫描文件失败")
+		if n == 0 {
+			return unavailable("读取待扫描文件无进展", io.ErrNoProgress)
 		}
+	}
+	if sent != size {
+		return gerror.Wrapf(ErrUnavailable, "待扫描文件声明 %d 字节，实际读取 %d 字节", size, sent)
 	}
 	if _, err := conn.Write(make([]byte, chunkHeaderBytes)); err != nil {
 		return writeFailure(conn, err)

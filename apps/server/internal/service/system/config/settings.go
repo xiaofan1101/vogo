@@ -70,7 +70,10 @@ func (s *Service) settings(ctx context.Context, page string) ([]model.ConfigSett
 			Options: localizedOptions(ctx, def), Inherit: def.Inherit && tenant != consts.DefaultTenantId,
 			Source: model.ConfigSourceDefault,
 		}
-		if brandLocked && def.Group == BrandGroup {
+		if def.Key == UploadAntivirusEnabledKey && antivirusRequired() {
+			setting.Locked, setting.Value, setting.DefaultValue = true, "true", "true"
+			setting.Remark = i18n.T(ctx, "config.antivirus_required", nil)
+		} else if brandLocked && def.Group == BrandGroup {
 			setting.Locked = true
 			if value, ok := platform[def.Key]; ok {
 				setting.Value, setting.Source = value, model.ConfigSourcePlatform

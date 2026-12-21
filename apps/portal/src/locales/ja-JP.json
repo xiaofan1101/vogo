@@ -30,6 +30,8 @@
     "genderFemale": "女性",
     "genderMale": "男性",
     "login": "ログイン",
+    "cookieRequired": "セッションを開始できません。HTTPS を使用し、このサイトの Cookie を許可してください。",
+    "logoutUnconfirmed": "この端末からはログアウトしましたが、サーバーでログアウトが確認されませんでした",
     "logout": "ログアウト",
     "member": "会員センター",
     "memberId": "ユーザー ID",

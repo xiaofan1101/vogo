@@ -13,10 +13,9 @@ export interface AuthOptions {
   smsRegistration: boolean;
   allowedPrefixes: string[];
 }
-/** 短信、第三方、扫码登录及二次验证的结果；status 为 authenticated 时带 accessToken。 */
+/** 短信、第三方、扫码登录及二次验证的结果；status 为 authenticated 时由服务端设置会话 Cookie。 */
 export interface AuthResult {
   status: string;
-  accessToken?: string;
   tenantId?: string;
   memberId?: string;
   username?: string;

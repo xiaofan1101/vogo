@@ -214,7 +214,7 @@ func (s *Service) mergeChunkUploadOnce(ctx context.Context, tenantId string, upl
 	if strings.EqualFold(locator.Driver, "local") {
 		queueId, err = s.mergeLocalChunks(ctx, row, locator, source)
 	} else {
-		queueId, err = s.mergeRemoteChunks(ctx, row, locator, parts, source)
+		queueId, err = s.mergeRemoteChunks(ctx, row, locator, parts)
 	}
 	if err == nil {
 		err = finalizeChunkMerge(ctx, row, queueId, storage, chunkMergedObject(row, locator, storage))
@@ -319,10 +319,14 @@ func ensureChunkMergeQueue(ctx context.Context, row entity.SysAttachmentChunkUpl
 }
 
 // mergeLocalChunks 先扫描按序拼接的分片，通过后再登记上传补偿记录、写成最终文件（先写临时文件再改名）：检出病毒的文件
-// 不留下任何记录。上次合并已写成最终文件时直接登记：文件只在扫描通过后才写，改名保证存在的文件是完整的。
+// 不留下任何记录。上次合并已写成最终文件时，按当前策略扫描实际要登记的成品。
 func (s *Service) mergeLocalChunks(ctx context.Context, row entity.SysAttachmentChunkUpload, locator AttachmentObjectLocator, source AttachmentUploadSource) (int64, error) {
 	if info, err := os.Stat(locator.Path); err == nil && info.Mode().IsRegular() && info.Size() == row.FileSize {
-		return ensureChunkMergeQueue(ctx, row, locator)
+		queueID, err := ensureChunkMergeQueue(ctx, row, locator)
+		if err != nil {
+			return 0, err
+		}
+		return queueID, s.scanMergedObject(ctx, row, locator)
 	}
 	dir, err := localChunkDir(locator, row.TenantId, row.Id)
 	if err != nil {
@@ -355,7 +359,7 @@ func (s *Service) mergeLocalChunks(ctx context.Context, row entity.SysAttachment
 
 // mergeRemoteChunks 先登记上传补偿记录（拼好的对象在扫描前就在桶里，中途失败由补偿流程删除），再让对象存储按序拼成
 // 最终对象并读回扫描。完成请求重试时对象存储里已没有这次上传，确认最终对象存在且大小正确后继续。
-func (s *Service) mergeRemoteChunks(ctx context.Context, row entity.SysAttachmentChunkUpload, locator AttachmentObjectLocator, parts []entity.SysAttachmentChunkPart, source AttachmentUploadSource) (int64, error) {
+func (s *Service) mergeRemoteChunks(ctx context.Context, row entity.SysAttachmentChunkUpload, locator AttachmentObjectLocator, parts []entity.SysAttachmentChunkPart) (int64, error) {
 	if row.RemoteUploadId == "" {
 		return 0, errChunkPartsLost
 	}
@@ -386,15 +390,18 @@ func (s *Service) mergeRemoteChunks(ctx context.Context, row entity.SysAttachmen
 	} else if err != nil {
 		return 0, ObjectStorageError("storage.multipart_complete_rejected", err)
 	}
+	return queueId, s.scanMergedObject(ctx, row, locator)
+}
+
+func (s *Service) scanMergedObject(ctx context.Context, row entity.SysAttachmentChunkUpload, locator AttachmentObjectLocator) error {
 	target := AttachmentSignTarget{ID: row.AttachmentId, Name: row.FileName, Size: row.FileSize, MimeType: row.MimeType, Driver: locator.Driver, Locator: locator}
-	source.Open = func() (io.ReadCloser, error) {
+	return s.scanFile(ctx, row.FileName, row.FileSize, func(ctx context.Context) (io.ReadCloser, error) {
 		stream, err := s.OpenAttachmentTarget(ctx, row.TenantId, target)
 		if err != nil {
 			return nil, err
 		}
 		return stream.Reader, nil
-	}
-	return queueId, s.scanUploadedSource(ctx, source)
+	})
 }
 
 func chunkMergedObject(row entity.SysAttachmentChunkUpload, locator AttachmentObjectLocator, storage StorageConfig) *StoredAttachmentObject {
@@ -490,12 +497,16 @@ func chunkMergeFailurePermanent(err error) bool {
 
 // chunkFilesReader 按序读出多个分片文件，同一时间只打开一个文件。
 type chunkFilesReader struct {
+	// 扫描超时可能在另一个协程关闭当前分片。
+	mu      sync.Mutex
 	paths   []string
 	next    int
 	current *os.File
 }
 
 func (r *chunkFilesReader) Read(buffer []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	for {
 		if r.current == nil {
 			if r.next >= len(r.paths) {
@@ -524,6 +535,9 @@ func (r *chunkFilesReader) Read(buffer []byte) (int, error) {
 }
 
 func (r *chunkFilesReader) Close() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.next = len(r.paths)
 	if r.current == nil {
 		return nil
 	}

@@ -12,7 +12,7 @@ const (
 	sysIdentityCallbackURL   = "https://" + testTenantHost + "/auth/identity-callback"
 	sysSAMLACSURL            = "https://" + testTenantHost + "/api/v1/admin/auth/identity/saml/acs"
 	sysIdPBaseURL            = "https://idp.apisweep.example"
-	sysIdentityBrowserCookie = "vogo_identity_browser"
+	sysIdentityBrowserCookie = "__Host-vogo-admin-identity"
 	// 同步间隔、状态有效期、撤销阈值要在服务端允许的范围内（300~86400 秒、60~3600 秒、0~100%）。
 	sysIdentitySyncInterval = 3600
 	sysIdentityStaleSeconds = 600

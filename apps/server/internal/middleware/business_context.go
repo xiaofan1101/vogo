@@ -9,6 +9,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/requestorigin"
 )
 
 // maxUserAgentChars 是业务上下文保留的 User-Agent 字符数，与 sys_log.user_agent 的 varchar(512) 一致；
@@ -18,6 +19,7 @@ const maxUserAgentChars = 512
 // BusinessContext copies transport metadata into the standard context used by
 // business services. Authentication and tenant resolution enrich it later.
 func BusinessContext(r *ghttp.Request) {
+	r.SetCtx(requestorigin.WithRequestScheme(r.GetCtx(), RequestScheme(r.Request)))
 	syncBusinessContext(r, businessContextValues(r))
 	r.Middleware.Next()
 }

@@ -11,9 +11,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/dao"
 	"vogo/internal/library/objectstore"
+	"vogo/internal/model/do"
 	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
@@ -132,6 +135,122 @@ func (s *memoryObjectStore) abortedUploads() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.aborted)
+}
+
+// 远端已拼好完整对象，读取时仍返回原始元数据，但本次响应的正文不可靠。
+type interruptedScanStore struct {
+	*memoryObjectStore
+	mode         string
+	blocked      *stalledScanBody
+	openCanceled bool
+}
+
+type stalledScanBody struct {
+	closed       chan struct{}
+	readCanceled bool
+}
+
+func (b *stalledScanBody) Read([]byte) (int, error) {
+	select {
+	case <-b.closed:
+		b.readCanceled = true
+		return 0, io.ErrClosedPipe
+	case <-time.After(2 * time.Second):
+		// 超时中止回归时也让测试能够结束。
+		return 0, io.EOF
+	}
+}
+
+func (b *stalledScanBody) Close() error {
+	close(b.closed)
+	return nil
+}
+
+func (s *interruptedScanStore) Get(ctx context.Context, key string) (io.ReadCloser, int64, error) {
+	size, err := s.Head(ctx, key)
+	if err != nil {
+		return nil, 0, err
+	}
+	switch s.mode {
+	case "short":
+		return io.NopCloser(bytes.NewReader(make([]byte, size-1))), size, nil
+	case "long":
+		return io.NopCloser(bytes.NewReader(make([]byte, size+1))), size, nil
+	case "open timeout":
+		select {
+		case <-ctx.Done():
+			s.openCanceled = true
+			return nil, 0, ctx.Err()
+		case <-time.After(2 * time.Second):
+			return s.memoryObjectStore.Get(ctx, key)
+		}
+	case "read timeout":
+		s.blocked = &stalledScanBody{closed: make(chan struct{})}
+		return s.blocked, size, nil
+	}
+	return s.memoryObjectStore.Get(ctx, key)
+}
+
+func TestRemoteChunkScanMustReadEntireObjectBeforeRegistrationPostgres(t *testing.T) {
+	for _, mode := range []string{"short", "long", "open timeout", "read timeout"} {
+		t.Run(mode, func(t *testing.T) {
+			tenantID, userID := chunkTestTenant(t)
+			ctx := chunkTestContext(tenantID, userID)
+			scanner := &fakeUploadScanner{timeout: 300 * time.Millisecond}
+			service := chunkTestService(scanner, nil)
+			store := &interruptedScanStore{memoryObjectStore: newMemoryObjectStore(), mode: mode}
+			service.newObjectStore = func(context.Context, AttachmentObjectLocator) (objectstore.Store, error) { return store, nil }
+			content := []byte("full remote document")
+			state, err := service.StartChunkUpload(ctx, chunkStartInput("remote.txt", content))
+			if err != nil {
+				t.Fatal(err)
+			}
+			row := loadChunkRow(t, tenantID, state.UploadID)
+			locator := AttachmentObjectLocator{Driver: "s3", Path: fmt.Sprintf("%s/2026/12/%d.txt", tenantID, row.AttachmentId), Endpoint: "https://s3.example.invalid", Bucket: "vogo", Region: "us-east-1", CredentialRef: "memory-store"}
+			snapshot, err := EncodeAttachmentObjectLocator(locator)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := WithAttachmentTenantTransaction(ctx, tenantID, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+				_, err := dao.SysAttachmentChunkUpload.Ctx(ctx).TX(tx).Where(do.SysAttachmentChunkUpload{TenantId: tenantID, Id: state.UploadID}).
+					Data(do.SysAttachmentChunkUpload{Locator: snapshot}).Update()
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			uploadChunks(t, ctx, service, state.UploadID, content, 0)
+			// 占用其余名额，只有本次扫描超时后正确释放，下一次才能重试。
+			for range 3 {
+				release, err := uploadScanSlots.Acquire(tenantID, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer release()
+			}
+			retry, err := service.CompleteChunkUpload(ctx, state.UploadID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if retry.Status != chunkUploadStatusUploading || retry.AttachmentID != 0 || retry.Error != "文件安全扫描暂不可用，请稍后重试" {
+				t.Fatalf("incomplete scan must fail promptly and keep the upload retryable, got %+v", retry)
+			}
+			if mode == "open timeout" && !store.openCanceled || mode == "read timeout" && (store.blocked == nil || !store.blocked.readCanceled) {
+				t.Fatal("scan deadline did not interrupt the object request")
+			}
+			if count, err := countAttachments(ctx, tenantID, row.AttachmentId); err != nil || count != 0 {
+				t.Fatalf("incomplete scan registered %d attachments: %v", count, err)
+			}
+			if link, err := service.SignUrlForTenant(ctx, tenantID, row.AttachmentId); link != nil || bizfixture.ExpectClientError(err, "attachment.not_found") != nil {
+				t.Fatalf("unexpected link before complete scan: %v, err=%v", link, err)
+			}
+			store.mode = ""
+			scanner.scanned = nil
+			done, err := service.CompleteChunkUpload(ctx, state.UploadID)
+			if err != nil || done.Status != chunkUploadStatusDone || done.AttachmentID != row.AttachmentId || len(scanner.scanned) != 1 || !bytes.Equal(scanner.scanned[0], content) {
+				t.Fatalf("retry must scan and register the complete object exactly once: %+v err=%v", done, err)
+			}
+		})
+	}
 }
 
 // insertRemoteChunkUpload 在已提交的测试租户里插一条还没有 UploadId 的 S3 分片上传记录，返回记录编号；数据随租户分区删除。

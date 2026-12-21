@@ -1,4 +1,5 @@
 {
+  "config.antivirus_required": "In produzione la scansione antivirus è obbligatoria. Se non è disponibile, il caricamento viene rifiutato.",
   "config.backup_storage_invalid": "L'impostazione della posizione dei backup dei tenant non è valida. Selezionarla di nuovo in Impostazioni di sistema.",
   "config.backup_storage_required": "Selezionare una configurazione di archiviazione per i backup dei tenant e le esportazioni dati.",
   "config.backup_storage_unavailable": "Al momento non è possibile scegliere una configurazione di archiviazione come posizione dei backup.",

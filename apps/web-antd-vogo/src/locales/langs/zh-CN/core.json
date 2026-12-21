@@ -6,6 +6,7 @@
     "pageTitle": "一套系统，交付每一个租户",
     "password": "登录密码",
     "passwordPlaceholder": "请输入登录密码",
+    "cookieRequired": "无法建立登录会话。请使用 HTTPS 并允许本站使用 Cookie。",
     "logoutUnconfirmed": "已退出本机登录，但服务器没有确认注销",
     "logoutUnconfirmedDesc": "这个会话在过期前可能仍然有效。如果在公共电脑上，请稍后重新登录并再次退出。",
     "captcha": "图形验证码",

@@ -12,7 +12,10 @@
 - 短信复用租户通知中心短信通道和只包含 `code` 的模板：6 位验证码，默认 5 分钟有效、每条最多 5 次验证、60 秒重发间隔。后台按租户配置有效期 1–30 分钟、最多验证 1–10 次、重发间隔 30–300 秒，以及每号码每小时/每天、租户每天的发送上限。数据库持久化次数与预算，Redis 限制 IP 请求；验证码不落发送日志，发送结果区分 sent/failed/unknown，不自动重发不确定请求。
 - 会员门户只在租户启用且未到期时可用：租户停用、已过期或处于宽限期时，会员不能登录、注册，已登录的请求按会话失效处理；官网文章、文档等公开页面不受影响。按来源 IP 的限流把同一 IPv6 /64 计为一个来源；密码登录与注册、修改密码共用会员门户的 bcrypt 名额，名额在开事务之前领取。
 - 来源停用、撤销或换绑会阻止原会话继续使用；重新启用公共应用授权不会复活旧会话。会员删除留下拒绝自动重建的身份状态；业务备份恢复保留当前认证表，不复制或回滚外部身份及验证码，恢复的会员会话版本更新。
-- 会员注销或被后台删除后有 30 天冷静期：期间账号名、联系电话、登录手机号和第三方账号仍被占用，本人注销的用原来的方式登录即恢复。满 30 天由每日任务「删除会员冷静期释放」释放这几项，同一个手机号、账号名可以重新注册，第三方账号可以绑定给新会员；会员记录仍保留原账号名和手机号，本人登录不能再恢复，商家在回收站恢复时原值被别人用上就拒绝并提示是哪一项。会员中心的注销说明按资料接口返回的 `deletedReleaseDays`、`deletedRetentionYears` 显示天数和年数。规则见[已删除数据生命周期](../../design/2026-09-06-deleted-data-lifecycle.md#会员删除后的冷静期)。
+- Apple 和支付宝的撤销通知按上游事件时间处理。每次登录以服务端创建本次授权流程的时间为准，二次验证或扫码完成得晚不会延长授权。撤销通知迟到时，撤销前发起的登录票据和会话失效，撤销后重新授权的会话仍可用。沿用一秒的时间精度容差，授权流程须在撤销时间一秒后开始。
+- 同一身份多次撤销授权时，只保存最新撤销时间。撤销记录的创建时间和最新撤销时间都满 180 天后才清理。上游账号删除记录继续保留。
+- 登录收尾在同一事务中复查公共应用及其对本租户的授权，持有共享行锁直到事务结束。平台先停用时，等待中的登录不能恢复会员、消费动态码或记录登录成功。登录先提交时，停用后原会话失效。
+- 会员注销或被后台删除后有 30 天冷静期：期间账号名、联系电话、登录手机号和第三方账号仍被占用，本人注销的账号用原来的登录方式完成本次全部身份验证后才能恢复。已开启二次验证的会员还需在原站点输入动态码或恢复码。第一步通过不会恢复，维护期间也不能恢复。管理员删除的账号不能由本人登录恢复。详见[二次验证](../security/login-security.md#二次验证)。满 30 天由每日任务「删除会员冷静期释放」释放这几项，同一个手机号、账号名可以重新注册，第三方账号可以绑定给新会员；会员记录仍保留原账号名和手机号，本人登录不能再恢复，商家在回收站恢复时原值被别人用上就拒绝并提示是哪一项。会员中心的注销说明按资料接口返回的 `deletedReleaseDays`、`deletedRetentionYears` 显示天数和年数。规则见[已删除数据生命周期](../../design/2026-09-06-deleted-data-lifecycle.md#会员删除后的冷静期)。
 - Apple/支付宝签名通知幂等处理，保存经验证的事件时间，防止撤销通知与在途换码竞争。Apple 按 Team ID + Primary App ID 分组统计上游授权引用，最后一个引用解除后异步撤销；发送失败最多自动尝试 8 次，管理页可重新提交。无法解密或内容无效的撤销任务直接标记失败供复核，不阻塞后续任务。
 
 ## 后台安全操作
@@ -57,7 +60,7 @@
 | 租户配置 | `GET /admin/member/oauth/providers`、`/oauth/platform/available`、`/sms-login/config`、`/oauth/health`；`POST /admin/member/oauth/providers/create`、`/oauth/providers/update`、`/sms-login/config/update`、`/oauth/revoke/retry` |
 | 平台配置 | `GET /admin/member/oauth/platform/apps`；`POST /admin/member/oauth/platform/apps/create`、`/oauth/platform/apps/update`、`/oauth/platform/grant` |
 
-以上路径表中逗号后的短路径与所在接口组保持同一个前缀。会员敏感操作要求会员 Token 与原站 Origin；HTML 回调和签名通知使用各自协议校验，不是普通公开 CRUD。首次注册须勾选同意用户协议和隐私政策，提交 `confirm=true` 与 `/api/v1/site/legal/versions` 返回的 `termsVersion`、`privacyVersion`，版本不是当前生效版本时拒绝（见 `docs/vogo/features/member/public-portal.md`）；绑定第三方还需原会话的操作许可和发起浏览器 verifier。
+以上路径表中逗号后的短路径与所在接口组保持同一个前缀。会员接口使用[本站 HttpOnly 会话 Cookie](../security/browser-session.md)，写请求还要求原站 Origin 和 X-CSRF-Token；HTML 回调和签名通知使用各自协议校验，不是普通公开 CRUD。首次注册须勾选同意用户协议和隐私政策，提交 `confirm=true` 与 `/api/v1/site/legal/versions` 返回的 `termsVersion`、`privacyVersion`，版本不是当前生效版本时拒绝（见 `docs/vogo/features/member/public-portal.md`）；绑定第三方还需原会话的操作许可和发起浏览器 verifier。
 
 后台权限为 `member:oauth-provider:list/manage/switch`、`member:sms-login:view/manage/status`、`platform:member-oauth-app:list/manage/disable/grant`，每个后缀是独立权限码。菜单种子授权默认 superadmin；已有租户套餐、角色必须显式加入相应菜单，不自动扩大已有套餐权限。认证配置接口归入独立权限边界，不进入普通业务字段可编辑授权。
 

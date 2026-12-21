@@ -18,10 +18,10 @@ import {
   getProfileApi,
   onMemberUnauthorized,
 } from '../api';
+import { copy } from '../copy';
 import { logoutApi } from '../member-auth';
 import { setTenantInMaintenance } from '../site/maintenance-notice';
-
-export const MEMBER_TOKEN_KEY = 'portalToken';
+import { memberBrowser } from './browser-session';
 
 export interface MemberState {
   balanceLogs: BalanceLogItem[];
@@ -32,7 +32,7 @@ export interface MemberState {
   notices: MemberNoticeItem[];
   pointsLogs: PointsLogItem[];
   profile?: MemberProfile;
-  /** 会员会话编号：每次会话结束（退出、改密、令牌失效）加一，会员页据此清空上一个会员留下的输入。 */
+  /** 会员会话编号：每次会话结束（退出、改密、会话失效）加一，会员页据此清空上一个会员留下的输入。 */
   session: number;
 }
 
@@ -46,13 +46,21 @@ const state = reactive<MemberState>({
   session: 0,
 });
 
+let latestLoad = 0;
+
 function clear(): void {
-  localStorage.removeItem(MEMBER_TOKEN_KEY);
+  memberBrowser.end();
+  clearProfile();
+}
+
+function clearProfile() {
+  latestLoad++;
   Object.assign(state, {
     session: state.session + 1,
     balanceLogs: [],
     checkin: undefined,
     hasLocalPassword: false,
+    loading: false,
     menus: [],
     notices: [],
     pointsLogs: [],
@@ -61,11 +69,15 @@ function clear(): void {
 }
 
 async function load(): Promise<void> {
-  if (!localStorage.getItem(MEMBER_TOKEN_KEY)) return;
+  const belongs = memberBrowser.capture();
+  if (!memberBrowser.hint || !belongs()) return;
+  const loadId = ++latestLoad;
+  const current = () => loadId === latestLoad && belongs();
   state.loading = true;
   try {
     // 受限会话只能先读取安全要求，避免触发其他业务请求导致登录状态被清空。
     const profile = await getProfileApi();
+    if (!current()) return;
     if (profile.mustChangePassword || profile.mfaSetupRequired) {
       Object.assign(state, {
         balanceLogs: [],
@@ -85,6 +97,7 @@ async function load(): Promise<void> {
       getMemberNoticesApi(),
       getMemberMenusApi(),
     ]);
+    if (!current()) return;
     setTenantInMaintenance(profile.tenantInMaintenance);
     Object.assign(state, {
       balanceLogs: balance.items,
@@ -95,20 +108,23 @@ async function load(): Promise<void> {
       profile,
     });
   } catch {
-    clear();
+    if (current()) clearProfile();
   } finally {
-    state.loading = false;
+    if (loadId === latestLoad) state.loading = false;
   }
 }
 
 onMemberUnauthorized(clear);
 
 async function logout(): Promise<void> {
-  try {
-    await logoutApi();
-  } finally {
-    clear();
-  }
+  const current = memberBrowser.capture();
+  const revoked = await logoutApi().then(
+    () => true,
+    () => false,
+  );
+  if (!current('logout')) return;
+  clear();
+  if (!revoked) throw new Error(copy.logoutUnconfirmed);
 }
 
 /** 会员会话为模块级单例，页头与会员中心共享。 */

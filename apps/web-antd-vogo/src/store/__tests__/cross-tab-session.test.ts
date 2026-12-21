@@ -5,10 +5,9 @@ const KEY = 'vogo-test-core-access';
 const store = vi.hoisted(() => ({
   $hydrate() {
     const saved = JSON.parse(localStorage.getItem('vogo-test-core-access') ?? '{}');
-    this.accessToken = saved.accessToken ?? null;
     this.isLockScreen = saved.isLockScreen ?? false;
   },
-  accessToken: null as null | string,
+  browserSession: null as null | string,
   isLockScreen: false,
 }));
 
@@ -31,19 +30,19 @@ describe('cross-tab admin session', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    Object.assign(store, { accessToken: 'token-a', isLockScreen: false });
+    Object.assign(store, { browserSession: null, isLockScreen: false });
     reload = vi.fn<() => void>();
     stop = syncAccessAcrossTabs('vogo-test', reload);
   });
   afterEach(() => stop());
 
   it('reloads when another tab signs out', () => {
-    otherTabWrites({ accessToken: null, isLockScreen: false });
+    otherTabWrites({ signedOut: true }, 'vogo:admin:session');
     expect(reload).toHaveBeenCalledOnce();
   });
 
   it('reloads when another tab signs in as a different account', () => {
-    otherTabWrites({ accessToken: 'token-b', isLockScreen: false });
+    otherTabWrites({ signedIn: true }, 'vogo:admin:session');
     expect(reload).toHaveBeenCalledOnce();
   });
 
@@ -54,14 +53,13 @@ describe('cross-tab admin session', () => {
   });
 
   it('follows a lock from another tab without reloading the page', () => {
-    otherTabWrites({ accessToken: 'token-a', isLockScreen: true });
+    otherTabWrites({ isLockScreen: true });
     expect(store.isLockScreen).toBe(true);
     expect(reload).not.toHaveBeenCalled();
   });
 
   it('ignores unrelated storage keys', () => {
-    otherTabWrites({ accessToken: 'token-b' }, 'other-key');
+    otherTabWrites({ signedIn: true }, 'vogo:member:session');
     expect(reload).not.toHaveBeenCalled();
-    expect(store.accessToken).toBe('token-a');
   });
 });

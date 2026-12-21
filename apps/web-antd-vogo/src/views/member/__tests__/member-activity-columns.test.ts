@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
-vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: 'member-activity' }) }));
+vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ browserSession: 'member-activity' }) }));
 vi.mock('#/api/core/field-access', () => ({ getFieldAccessApi: api.fields }));
 vi.mock('#/api/request', () => ({ requestClient: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('#/api/member/member', () => ({

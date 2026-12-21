@@ -11,22 +11,22 @@ import (
 	"testing"
 )
 
-// 接口文档（hack/contract）按请求结构 g.Meta 的 auth:"bearer" 标出哪些会员接口要带令牌。
+// 接口文档（hack/contract）按请求结构 g.Meta 的 auth:"memberSession" 标出哪些会员接口需要会话。
 // 控制器调用 memberAuthInput，或 memberBoundary 的 authenticated 传 true，就是要会员登录；两边对不上时文档会标错。
-func TestMemberBearerTagsMatchTheControllers(t *testing.T) {
+func TestMemberSessionTagsMatchTheControllers(t *testing.T) {
 	required := controllerRequirements(t)
-	tagged := bearerTaggedRequests(t)
+	tagged := sessionTaggedRequests(t)
 	if len(required) == 0 {
 		t.Fatal("no member controller methods were found")
 	}
-	for name, needsToken := range required {
-		if needsToken != tagged[name] {
-			t.Errorf("%s: controller requires a member token = %v, but auth:\"bearer\" tag = %v", name, needsToken, tagged[name])
+	for name, needsSession := range required {
+		if needsSession != tagged[name] {
+			t.Errorf("%s: controller requires a member session = %v, but auth:\"memberSession\" tag = %v", name, needsSession, tagged[name])
 		}
 	}
 }
 
-// controllerRequirements 返回每个请求结构名对应的控制器是否要求会员令牌。
+// controllerRequirements 返回每个请求结构名对应的控制器是否要求会员会话。
 func controllerRequirements(t *testing.T) map[string]bool {
 	t.Helper()
 	files, err := filepath.Glob("member_v1_*.go")
@@ -52,13 +52,13 @@ func controllerRequirements(t *testing.T) map[string]bool {
 			if !ok || !strings.HasSuffix(sel.Sel.Name, "Req") {
 				continue
 			}
-			result[sel.Sel.Name] = callsRequireMemberToken(fn.Body)
+			result[sel.Sel.Name] = callsRequireMemberSession(fn.Body)
 		}
 	}
 	return result
 }
 
-func callsRequireMemberToken(body *ast.BlockStmt) bool {
+func callsRequireMemberSession(body *ast.BlockStmt) bool {
 	found := false
 	ast.Inspect(body, func(node ast.Node) bool {
 		call, ok := node.(*ast.CallExpr)
@@ -84,8 +84,8 @@ func callsRequireMemberToken(body *ast.BlockStmt) bool {
 	return found
 }
 
-// bearerTaggedRequests 返回会员接口请求结构里 g.Meta 带 auth:"bearer" 的结构名。
-func bearerTaggedRequests(t *testing.T) map[string]bool {
+// sessionTaggedRequests 返回会员接口请求结构里 g.Meta 带 auth:"memberSession" 的结构名。
+func sessionTaggedRequests(t *testing.T) map[string]bool {
 	t.Helper()
 	files, err := filepath.Glob("../../../../api/api/member/v1/*.go")
 	if err != nil {
@@ -115,7 +115,7 @@ func bearerTaggedRequests(t *testing.T) map[string]bool {
 				if err != nil {
 					t.Fatal(err)
 				}
-				result[spec.Name.Name] = reflect.StructTag(raw).Get("auth") == "bearer"
+				result[spec.Name.Name] = reflect.StructTag(raw).Get("auth") == "memberSession"
 			}
 			return false
 		})

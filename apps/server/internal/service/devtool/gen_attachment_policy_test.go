@@ -69,7 +69,7 @@ func TestGeneratedAttachmentFieldPolicy(t *testing.T) {
 	params := []map[string]string{}
 	for _, name := range strings.Split(names, ",") {
 		props[name] = map[string]any{"type": "string"}
-		params = append(params, map[string]string{"name": name})
+		params = append(params, map[string]string{"name": name, "in": "query"})
 	}
 	schema := map[string]any{"properties": props}
 	media := func(s any) any {
@@ -80,6 +80,10 @@ func TestGeneratedAttachmentFieldPolicy(t *testing.T) {
 		request := map[string]any{"x-permission": "gencheck:admin-notice:" + op}
 		if op == "create" || op == "update" {
 			method = "post"
+			request["parameters"] = []map[string]string{
+				{"name": "X-CSRF-Token", "in": "header"},
+				{"name": "__Host-vogo-admin-session", "in": "cookie"},
+			}
 			request["requestBody"] = media(schema)
 		} else {
 			res := schema
@@ -95,7 +99,7 @@ func TestGeneratedAttachmentFieldPolicy(t *testing.T) {
 		}
 	}
 	const treeRoute = "/admin/gencheck/admin_dept/list"
-	paths[treeRoute] = json.RawMessage(`{"get":{"x-permission":"gencheck:admin-dept:list","parameters":[{"name":"treeParentId"},{"name":"nodeId"},{"name":"excludeId"}],"responses":{"200":{"content":{"application/json":{"schema":{"properties":{"items":{"type":"array","items":{"properties":{"name":{},"pid":{},"hasChildren":{},"treePath":{},"treeParentName":{}}}}}}}}}}}}`)
+	paths[treeRoute] = json.RawMessage(`{"get":{"x-permission":"gencheck:admin-dept:list","parameters":[{"name":"treeParentId","in":"query"},{"name":"nodeId","in":"query"},{"name":"excludeId","in":"query"}],"responses":{"200":{"content":{"application/json":{"schema":{"properties":{"items":{"type":"array","items":{"properties":{"name":{},"pid":{},"hasChildren":{},"treePath":{},"treeParentName":{}}}}}}}}}}}}`)
 	spec["paths"], err = json.Marshal(paths)
 	if err != nil {
 		t.Fatal(err)
@@ -117,6 +121,11 @@ func TestGeneratedAttachmentFieldPolicy(t *testing.T) {
 	list := catalog.Routes["GET /admin/gencheck/check/list"]
 	detail := catalog.Routes["GET /admin/gencheck/check/detail"]
 	edit := catalog.Routes["POST /admin/gencheck/check/update"]
+	for _, name := range []string{"X-CSRF-Token", "__Host-vogo-admin-session"} {
+		if edit.Inputs[name] != "" || edit.Queries[name] != "" {
+			t.Errorf("authentication parameter %q must not be a business field", name)
+		}
+	}
 	for _, key := range strings.Split(names, ",") {
 		ref := "gencheck:admin-notice." + key
 		if list.Outputs["items[]."+key] != ref || detail.Outputs[key] != ref || list.Queries[key] != ref || edit.Inputs[key] != ref || list.Outputs["total"] != "" {

@@ -43,7 +43,7 @@ func appleTestIdentityTx(ctx context.Context, tx gdb.TX, p memberResolvedProvide
 	if err != nil {
 		return entity.TenantMemberIdentity{}, err
 	}
-	identity, err := memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: subject, RevokeToken: "apple-refresh-token"})
+	identity, err := memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: subject, RevokeToken: "apple-refresh-token"}, gtime.Now())
 	if err != nil {
 		return identity, err
 	}
@@ -79,7 +79,7 @@ func TestAppleSessionEndsWhenSharedGrantIsNoLongerActivePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		source := memberSessionSource{Method: "social", IdentityID: identity.Id, IdentityVersion: identity.SecurityVersion, ProviderID: p.Row.Id,
+		source := memberSessionSource{Method: "social", AuthorizedAt: &identity.LastAuthenticatedAt.Time, IdentityID: identity.Id, IdentityVersion: identity.SecurityVersion, ProviderID: p.Row.Id,
 			SourceVersion: p.Row.SecurityVersion, AppVersion: p.App.SecurityVersion}
 		if err = validateMemberSourceTx(ctx, tx, "default", identity.MemberId, source); err != nil {
 			return fmt.Errorf("a session on an active Apple authorization must stay valid: %w", err)

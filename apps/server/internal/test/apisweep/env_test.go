@@ -5,21 +5,22 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcfg"
-	_ "github.com/lib/pq"
 	"golang.org/x/crypto/bcrypt"
 
 	"vogo/internal/cmd"
 	"vogo/internal/library/datadir"
 	"vogo/internal/test/ldapfixture"
 	"vogo/internal/test/pgtest"
+	"vogo/internal/test/pgtest/pgdsn"
 )
 
 const (
@@ -75,14 +76,14 @@ func setupEnv(t *testing.T) *env {
 	useSweepConfig(t, writeAgentTemplate(t))
 	blockOutboundDNS(t)
 	datadir.UseRootForTest(t.TempDir())
-	db, err := sql.Open("postgres", os.Getenv(pgtest.PostgresDSNEnv))
+	db, err := pgdsn.Open(t.Context(), os.Getenv(pgtest.PostgresDSNEnv), false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	e := &env{db: db, providers: newSweepProviders(t), ldap: ldapfixture.Start(t)}
 	e.loadTestData(t)
-	e.client = newClient(startServer(t))
+	e.client = startServer(t)
 	e.anon = identity{name: "匿名（平台）", host: platformHost}
 	e.tenantAn = identity{name: "匿名（测试租户）", host: testTenantHost}
 	return e
@@ -170,8 +171,8 @@ func (e *env) exec(t *testing.T, query string, args ...any) {
 	}
 }
 
-// startServer 按 Server 的启动顺序起 HTTP 服务（cmd.StartForTest：不启动后台任务和定时任务），返回服务地址。
-func startServer(t *testing.T) string {
+// startServer 按 Server 的启动顺序起 HTTP 服务（cmd.StartForTest：不启动后台任务和定时任务），让巡检通过本机 TLS 访问真实处理器。
+func startServer(t *testing.T) *client {
 	t.Helper()
 	s, release, err := cmd.StartForTest(context.Background())
 	if err != nil {
@@ -189,5 +190,7 @@ func startServer(t *testing.T) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = s.Shutdown() })
-	return fmt.Sprintf("http://127.0.0.1:%d", s.GetListenedPort())
+	tlsServer := httptest.NewTLSServer(http.HandlerFunc(s.GetHandler()))
+	t.Cleanup(tlsServer.Close)
+	return newClient(tlsServer.URL, tlsServer.Client().Transport)
 }

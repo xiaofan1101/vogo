@@ -47,7 +47,11 @@ describe('flow API contract', () => {
         routes.push(`${method} ${url}`);
         const endpoint = contract.paths[`/api/v1${url}`]?.[method];
         expect(endpoint, `${method.toUpperCase()} ${url}`).toBeDefined();
-        expect(endpoint.security).toEqual([{ bearerAuth: [] }]);
+        expect(endpoint.security).toEqual([{ adminSession: [] }]);
+        const csrf = endpoint.parameters?.find(
+          (parameter: { name: string }) => parameter.name === 'X-CSRF-Token',
+        );
+        expect(csrf?.in === 'header' && csrf.required === true).toBe(method === 'post');
         expect(endpoint['x-permission']).toContain('flow:');
       }
     }

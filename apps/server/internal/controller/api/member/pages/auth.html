@@ -85,7 +85,11 @@
       history.replaceState(null,'',location.pathname);
       const button=document.getElementById('continue'),status=document.getElementById('status');
       const base64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-      async function post(path,body){const r=await fetch('/api/v1/member/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'});const v=await r.json();if(!r.ok||v.code!==0)throw Error('授权失败或已过期，请回到原网站重试。 / Authorization failed or expired.');return v.data}
+      function csrfProof(){
+        const match=document.cookie.match(location.protocol==='https:'?/(?:^|;\s*)__Host-vogo-member-csrf=([^;]+)/:/(?:^|;\s*)vogo-dev-member-csrf=([^;]+)/);
+        return match?match[1]:'anonymous'
+      }
+      async function post(path,body){const r=await fetch('/api/v1/member/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfProof()},body:JSON.stringify(body),credentials:'same-origin',referrerPolicy:'origin'});const v=await r.json();if(!r.ok||v.code!==0)throw Error('授权失败或已过期，请回到原网站重试。 / Authorization failed or expired.');return v.data}
       if(button)button.addEventListener('click',async()=>{button.disabled=true;try{
        if(mode==='scan'){
         const verifier=base64url(crypto.getRandomValues(new Uint8Array(32)));sessionStorage.setItem('memberQRMobileProof',verifier);

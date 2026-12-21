@@ -33,7 +33,7 @@ vi.mock('@vben/preferences', () => ({
 vi.mock('@vben/stores', async () => {
   const { reactive } = await import('vue');
   const access = reactive({
-    accessToken: 'token',
+    browserSession: 'token',
     isLockScreen: false,
     lockScreen: () => {},
     loginExpired: false,
@@ -210,6 +210,15 @@ describe('basic layout inbox', () => {
     await flush();
 
     expect(titles(host)).toEqual(['Invoice issued', 'Maintenance tonight']);
+  });
+
+  it('handles a cancelled background refresh after a push without publishing it', async () => {
+    const host = await mountLayout();
+    const onMessage = state.subscribe.mock.calls[0]![0] as () => Promise<void>;
+    state.inbox.mockRejectedValueOnce(new DOMException('', 'AbortError'));
+    await onMessage();
+    await flush();
+    expect(titles(host)).toEqual(['Maintenance tonight']);
   });
 
   it('marks a clicked notification read and opens it in the inbox', async () => {

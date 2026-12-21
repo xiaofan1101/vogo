@@ -6,20 +6,19 @@ import (
 	"embed"
 	"html/template"
 	"net/http"
-	"strings"
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	memberv1 "vogo/api/api/member/v1"
 	"vogo/internal/consts"
+	"vogo/internal/library/browsersession"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/memberoauth"
+	"vogo/internal/library/requestorigin"
 	"vogo/internal/library/token"
 	"vogo/internal/model"
 	"vogo/utility/viewtime"
 )
-
-const memberBrowserCookie = "__Host-vogo-member-browser"
 
 func (c *ControllerV1) memberBoundary(ctx context.Context, central, write, authenticated bool) (context.Context, model.MemberPortalAuthenticatedInput, error) {
 	var auth model.MemberPortalAuthenticatedInput
@@ -30,7 +29,7 @@ func (c *ControllerV1) memberBoundary(ctx context.Context, central, write, authe
 	if err := c.memberAuthSvc.ValidateHTTPBoundary(ctx, memberOrigin(ctx), central, write); err != nil {
 		return ctx, auth, err
 	}
-	if authenticated || r.GetHeader("Authorization") != "" {
+	if authenticated || (!central && browsersession.Member.Token(r.Request) != "") {
 		var err error
 		ctx, auth, err = c.memberAuthInput(ctx)
 		if err != nil {
@@ -39,22 +38,32 @@ func (c *ControllerV1) memberBoundary(ctx context.Context, central, write, authe
 			}
 			return ctx, auth, err
 		}
-		if !central {
-			err = c.memberAuthSvc.ValidateMemberSite(ctx, auth.TenantId)
-		}
 		return ctx, auth, err
 	}
 	return ctx, auth, nil
 }
 
+// 会员密码入口和第三方入口遵循相同的站点边界。请求体租户只能与站点租户相同。
+func (c *ControllerV1) credentialSite(ctx context.Context, tenant string, write bool) error {
+	if err := c.memberAuthSvc.ValidateHTTPBoundary(ctx, memberOrigin(ctx), false, write); err != nil {
+		return err
+	}
+	if tenant != "" {
+		return c.memberAuthSvc.ValidateMemberSite(ctx, tenant)
+	}
+	return nil
+}
+
 func memberOrigin(ctx context.Context) string { return ghttp.RequestFromCtx(ctx).GetHeader("Origin") }
 
 func memberBrowser(ctx context.Context) string {
-	return ghttp.RequestFromCtx(ctx).Cookie.Get(memberBrowserCookie).String()
+	r := ghttp.RequestFromCtx(ctx)
+	return r.Cookie.Get(browsersession.Member.CookieName(r.Request, "browser")).String()
 }
 
 func memberSetBrowser(ctx context.Context, value string) {
-	http.SetCookie(ghttp.RequestFromCtx(ctx).Response.Writer, &http.Cookie{Name: memberBrowserCookie, Value: value, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 300})
+	r := ghttp.RequestFromCtx(ctx)
+	http.SetCookie(r.Response.Writer, &http.Cookie{Name: browsersession.Member.CookieName(r.Request, "browser"), Value: value, Path: "/", Secure: !requestorigin.LocalHTTP(r.Request), HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 300})
 }
 
 func memberRedirect(ctx context.Context, location string) {
@@ -100,21 +109,30 @@ func mapAuthStart(out *model.MemberAuthStartOutput, err error) (*memberv1.AuthSt
 	return res, nil
 }
 
+// completeAuth 只在完整登录成功后签发 Cookie。预验证票据、注册确认和操作许可不建立会话。
+func completeAuth(ctx context.Context, out *model.MemberAuthResult, err error) (*memberv1.AuthCompleteRes, error) {
+	if err == nil && out != nil && out.Status == "authenticated" {
+		if err = browsersession.Member.Issue(ctx, out.AccessToken); err != nil {
+			return nil, err
+		}
+	}
+	return mapAuthResult(out, err)
+}
+
 func mapAuthResult(out *model.MemberAuthResult, err error) (*memberv1.AuthCompleteRes, error) {
 	if err != nil || out == nil {
 		return nil, err
 	}
 	res := &memberv1.AuthCompleteRes{
-		Status:      out.Status,
-		AccessToken: out.AccessToken,
-		TenantID:    out.TenantID,
-		MemberID:    out.MemberID,
-		Username:    out.Username,
-		Nickname:    out.Nickname,
-		Grant:       out.Grant,
-		FlowID:      out.FlowID,
-		Restored:    out.Restored,
-		MfaTicket:   out.MfaTicket,
+		Status:    out.Status,
+		TenantID:  out.TenantID,
+		MemberID:  out.MemberID,
+		Username:  out.Username,
+		Nickname:  out.Nickname,
+		Grant:     out.Grant,
+		FlowID:    out.FlowID,
+		Restored:  out.Restored,
+		MfaTicket: out.MfaTicket,
 	}
 	return res, nil
 }
@@ -213,13 +231,13 @@ func (c *ControllerV1) memberAuthInput(ctx context.Context) (context.Context, mo
 	if r == nil {
 		return ctx, model.MemberPortalAuthenticatedInput{}, memberAuthError()
 	}
-	parts := strings.Fields(r.GetHeader("Authorization"))
-	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-		return ctx, model.MemberPortalAuthenticatedInput{}, memberAuthError()
-	}
-	claims, err := token.ParseMemberAccessToken(ctx, parts[1])
+	claims, err := token.ParseMemberAccessToken(ctx, browsersession.Member.Token(r.Request))
 	if err != nil {
 		return ctx, model.MemberPortalAuthenticatedInput{}, memberAuthError()
+	}
+	// 即使复用会话的网站域名被重新分配，也不能访问旧站点的账号。
+	if err := c.memberAuthSvc.ValidateMemberSite(ctx, claims.TenantId); err != nil {
+		return ctx, model.MemberPortalAuthenticatedInput{}, err
 	}
 	auth := model.MemberPortalAuthenticatedInput{TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username,
 		SessionId: claims.SessionId, SessionVersion: claims.SessionVersion}
@@ -245,7 +263,7 @@ func mapPortalMemberLoginInput(req *memberv1.PortalMemberLoginReq, host string) 
 
 func mapPortalMemberLoginOutput(output *model.MemberPortalLoginOutput) *memberv1.PortalMemberLoginRes {
 	return &memberv1.PortalMemberLoginRes{
-		AccessToken: output.AccessToken, TenantId: output.TenantId, MemberId: output.MemberId,
+		TenantId: output.TenantId, MemberId: output.MemberId,
 		UserId: output.UserId, Username: output.Username, Nickname: output.Nickname, Restored: output.Restored,
 		MfaRequired: output.MfaRequired, MfaTicket: output.MfaTicket,
 	}

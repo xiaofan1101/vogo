@@ -80,7 +80,7 @@ func TestValidateConfiguredDatabasePasswordsUsesResolvedGoFrameNodes(t *testing.
 			t.Fatalf("restore GoFrame database config failed: %v", err)
 		}
 	})
-	// 生产只连运行账号；ddl 连接组只给开发环境的可视化建表用，生产可以不配，配了也不检查。
+	// 生产只连运行账号；ddl 连接组只给开发环境的可视化建表用，生产必须不配置。
 	appOnly := gdb.Config{gdb.DefaultGroupName: {{Type: "pgsql", User: "vogo_app", Pass: "secure-app-password"}}}
 	if err := gdb.SetConfig(appOnly); err != nil {
 		t.Fatal(err)
@@ -95,9 +95,10 @@ func TestValidateConfiguredDatabasePasswordsUsesResolvedGoFrameNodes(t *testing.
 	if err := gdb.SetConfig(withDevDDL); err != nil {
 		t.Fatal(err)
 	}
-	if err := validateConfiguredDatabasePasswords("product"); err != nil {
-		t.Fatalf("the development-only ddl group must not be checked in product mode: %v", err)
+	if err := validateConfiguredDatabasePasswords("product"); err == nil || !strings.Contains(err.Error(), "database.ddl") {
+		t.Fatal("product mode must reject the development-only ddl group")
 	}
+	delete(withDevDDL, "ddl")
 	withDevDDL[gdb.DefaultGroupName][0].Pass = "123456"
 	if err := gdb.SetConfig(withDevDDL); err != nil {
 		t.Fatal(err)

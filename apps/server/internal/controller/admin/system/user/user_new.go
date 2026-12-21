@@ -6,16 +6,19 @@ package user
 
 import (
 	"vogo/api/admin/system/user"
+	systemattachment "vogo/internal/service/system/attachment"
 	systemuser "vogo/internal/service/system/user"
 )
 
 type ControllerV1 struct {
+	attachmentSvc *systemattachment.Service
 	accountMfaSvc *systemuser.AccountMfaService
 	userSvc       *systemuser.UserService
 }
 
 func NewV1() user.IUserV1 {
 	return &ControllerV1{
+		attachmentSvc: systemattachment.Default(),
 		accountMfaSvc: systemuser.NewAccountMfaService(),
 		userSvc:       systemuser.Default(),
 	}

@@ -10,7 +10,7 @@ import { createRouterGuard } from '../guard';
 
 const state = vi.hoisted(() => ({
   access: {
-    accessToken: '',
+    browserSession: '',
     accessCodes: [] as string[],
     setAccessCodes(codes: string[]) {
       this.accessCodes = codes;
@@ -35,12 +35,18 @@ const state = vi.hoisted(() => ({
     },
   },
   events: [] as string[],
+  invalidateAt: '',
   loadCodes: vi.fn(),
   menus: [] as MenuRecordRaw[],
   routes: [] as RouteRecordRaw[],
 }));
 
 vi.mock('#/api/core/auth', () => ({ getAccessCodesApi: state.loadCodes }));
+vi.mock('#/utils/browser-session', () => ({
+  adminBrowser: {
+    capture: () => () => !state.events.includes(state.invalidateAt),
+  },
+}));
 
 vi.mock('@vben/constants', () => ({ LOGIN_PATH: '/auth/login' }));
 vi.mock('@vben/preferences', () => ({
@@ -62,9 +68,7 @@ vi.mock('#/router/routes', () => ({
   coreRouteNames: ['Root', 'Login'],
   protectedRouteNames: new Set(['Inbox', 'Profile']),
 }));
-vi.mock('#/store', () => ({
-  useAuthStore: () => ({ fetchUserInfo: async () => state.user.userInfo }),
-}));
+vi.mock('#/api/core/user', () => ({ getUserInfoApi: async () => state.user.userInfo }));
 vi.mock('../access', () => ({
   generateAccess: async ({ router }: { router: ReturnType<typeof createRouter> }) => {
     state.events.push('menus');
@@ -95,8 +99,9 @@ function routerForLogin() {
 }
 
 beforeEach(() => {
+  state.invalidateAt = '';
   state.events = [];
-  state.access.accessToken = '';
+  state.access.browserSession = '';
   state.access.accessCodes = [];
   state.loadCodes.mockReset().mockResolvedValue(['notification:template:manage']);
   state.access.isAccessChecked = false;
@@ -126,10 +131,26 @@ beforeEach(() => {
 });
 
 describe('login landing with backend menu permissions', () => {
+  it.each(['account preferences', 'menus'])(
+    'does not publish routes or permission codes after an account switch during %s',
+    async (stage) => {
+      const router = routerForLogin();
+      await router.push('/auth/login');
+      state.access.browserSession = 'fixture';
+      state.invalidateAt = stage;
+      await router.push('/analytics');
+      expect(router.currentRoute.value.name).toBe('Login');
+      expect(state.access.isAccessChecked).toBe(false);
+      expect(state.access.accessCodes).toEqual([]);
+      expect(state.access.accessMenus).toEqual([]);
+      expect(state.access.accessRoutes).toEqual([]);
+    },
+  );
+
   it("applies the account's preferences, language included, before fetching the menus", async () => {
     const router = routerForLogin();
     await router.push('/auth/login');
-    state.access.accessToken = 'fixture';
+    state.access.browserSession = 'fixture';
     await router.push('/analytics');
 
     expect(state.events).toEqual(['account preferences', 'menus']);
@@ -138,7 +159,7 @@ describe('login landing with backend menu permissions', () => {
   it('lands a flow-only account on its first authorized page instead of analytics 404', async () => {
     const router = routerForLogin();
     await router.push('/auth/login');
-    state.access.accessToken = 'fixture';
+    state.access.browserSession = 'fixture';
     await router.push('/analytics');
     expect(router.currentRoute.value.name).toBe('FlowTodo');
     expect(state.user.userInfo.homePath).toBe('/flow-center/todo');
@@ -151,7 +172,7 @@ describe('login landing with backend menu permissions', () => {
     state.routes.push({ name: 'Analytics', path: '/analytics', component });
     const router = routerForLogin();
     await router.push('/auth/login');
-    state.access.accessToken = 'fixture';
+    state.access.browserSession = 'fixture';
     await router.push('/analytics');
     expect(router.currentRoute.value.name).toBe('Analytics');
   });
@@ -160,7 +181,7 @@ describe('login landing with backend menu permissions', () => {
     const router = routerForLogin();
     router.addRoute('Root', { name: 'Analytics', path: '/analytics', component });
     await router.push('/auth/login');
-    state.access.accessToken = 'fixture';
+    state.access.browserSession = 'fixture';
     await router.push('/analytics');
     expect(router.currentRoute.value.name).toBe('FlowTodo');
   });
@@ -170,7 +191,7 @@ describe('login landing with backend menu permissions', () => {
     state.routes.push({ name: 'Analytics', path: '/analytics', component });
     const router = routerForLogin();
     await router.push('/auth/login');
-    state.access.accessToken = 'fixture';
+    state.access.browserSession = 'fixture';
     await router.push('/flow-center/start');
     await router.push('/analytics');
     expect(router.currentRoute.value.name).toBe('Analytics');
@@ -184,7 +205,7 @@ describe('login landing with backend menu permissions', () => {
     async (redirect, expected) => {
       const router = routerForLogin();
       await router.push({ path: '/auth/login', query: { redirect: encodeURIComponent(redirect) } });
-      state.access.accessToken = 'fixture';
+      state.access.browserSession = 'fixture';
       await router.push('/analytics');
       expect(router.currentRoute.value.fullPath).toBe(expected);
     },
@@ -198,7 +219,7 @@ describe('login landing with backend menu permissions', () => {
   ])(
     'ignores a non in-app login target %s for a signed-in visit before menus load',
     async (redirect) => {
-      state.access.accessToken = 'fixture';
+      state.access.browserSession = 'fixture';
       const router = routerForLogin();
       await router.push({ path: '/auth/login', query: { redirect: encodeURIComponent(redirect) } });
       expect(router.currentRoute.value.name).toBe('FlowTodo');
@@ -206,7 +227,7 @@ describe('login landing with backend menu permissions', () => {
   );
 
   it('keeps an in-app login target for a signed-in visit before menus load', async () => {
-    state.access.accessToken = 'fixture';
+    state.access.browserSession = 'fixture';
     const router = routerForLogin();
     await router.push({
       path: '/auth/login',
@@ -220,7 +241,7 @@ describe('login landing with backend menu permissions', () => {
     state.user.userInfo.mustChangePassword = true;
     const router = routerForLogin();
     await router.push('/auth/login');
-    state.access.accessToken = 'fixture';
+    state.access.browserSession = 'fixture';
     await router.push('/analytics');
     expect(router.currentRoute.value.path).toBe('/auth/account-setup');
     await router.push('/profile');
@@ -231,7 +252,7 @@ describe('login landing with backend menu permissions', () => {
     Object.assign(state.user.userInfo, { mfaSetupRequired: true });
     const router = routerForLogin();
     await router.push('/auth/login');
-    state.access.accessToken = 'fixture';
+    state.access.browserSession = 'fixture';
     await router.push('/analytics');
     expect(router.currentRoute.value.path).toBe('/auth/account-setup');
   });
@@ -241,7 +262,7 @@ describe('login landing with backend menu permissions', () => {
     state.routes = [];
     const router = routerForLogin();
     await router.push('/auth/login');
-    state.access.accessToken = 'fixture';
+    state.access.browserSession = 'fixture';
     await router.push('/analytics');
     expect(router.currentRoute.value.name).toBe('Profile');
   });
@@ -260,14 +281,14 @@ describe('login landing with backend menu permissions', () => {
     );
     const router = routerForLogin();
     await router.push('/auth/login');
-    state.access.accessToken = 'fixture';
+    state.access.browserSession = 'fixture';
     await router.push('/analytics');
     expect(router.currentRoute.value.name).toBe('FlowTodo');
   });
 
   it('keeps a real unknown URL as 404 outside the login landing flow', async () => {
     const router = routerForLogin();
-    state.access.accessToken = 'fixture';
+    state.access.browserSession = 'fixture';
     await router.push('/unknown-page');
     expect(router.currentRoute.value.name).toBe('FallbackNotFound');
   });
@@ -275,7 +296,7 @@ describe('login landing with backend menu permissions', () => {
   it('returns a signed-in account from the login page to its accessible home', async () => {
     const router = routerForLogin();
     await router.push('/auth/login');
-    state.access.accessToken = 'fixture';
+    state.access.browserSession = 'fixture';
     await router.push('/analytics');
     await router.push('/auth/login?redirect=%25invalid');
     expect(router.currentRoute.value.name).toBe('FlowTodo');
@@ -284,7 +305,7 @@ describe('login landing with backend menu permissions', () => {
 
 it('refreshes persisted button permissions when rebuilding authorized routes', async () => {
   const router = routerForLogin();
-  state.access.accessToken = 'fixture';
+  state.access.browserSession = 'fixture';
   state.access.accessCodes = ['permission:revoked'];
   await router.push('/analytics');
   expect(state.access.accessCodes).toEqual(['notification:template:manage']);

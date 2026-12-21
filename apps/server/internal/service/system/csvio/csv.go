@@ -25,7 +25,8 @@ import (
 )
 
 const (
-	maxCSVImportBytes = 5 << 20
+	// MaxCSVImportBytes 同时约束请求体、扫描前的文件大小和解析器实际读取的内容。
+	MaxCSVImportBytes = 5 << 20
 	// 导入模板只有十几列；限制表头列数，否则每行都按表头宽度分配，小文件就能占满内存。
 	maxCSVImportColumns           = 100
 	MaxCSVExportBytes       int64 = 256 << 20
@@ -368,12 +369,12 @@ type CSVImportRow struct {
 }
 
 func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([]CSVImportRow, error) {
-	content, err := io.ReadAll(io.LimitReader(reader, maxCSVImportBytes+1))
+	content, err := io.ReadAll(io.LimitReader(reader, MaxCSVImportBytes+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(content) > maxCSVImportBytes {
-		return nil, gerror.Newf("CSV 文件不能超过 %d MB", maxCSVImportBytes>>20)
+	if len(content) > MaxCSVImportBytes {
+		return nil, gerror.Newf("CSV 文件不能超过 %d MB", MaxCSVImportBytes>>20)
 	}
 
 	csvReader := csv.NewReader(bytes.NewReader(content))

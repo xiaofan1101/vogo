@@ -6,9 +6,10 @@ import { useAccessStore, useUserStore } from '@vben/stores';
 import { startProgress, stopProgress } from '@vben/utils';
 
 import { getAccessCodesApi } from '#/api/core/auth';
+import { getUserInfoApi } from '#/api/core/user';
 import { loadAccountPreferences } from '#/composables/account-preferences';
 import { accessRoutes, coreRouteNames } from '#/router/routes';
-import { useAuthStore } from '#/store';
+import { adminBrowser } from '#/utils/browser-session';
 
 import { generateAccess } from './access';
 import { accountSetupRoute } from './account-setup';
@@ -57,11 +58,10 @@ function setupAccessGuard(router: Router) {
   router.beforeEach(async (to, from) => {
     const accessStore = useAccessStore();
     const userStore = useUserStore();
-    const authStore = useAuthStore();
 
     // 基本路由，这些路由不需要进入权限拦截
     if (coreRouteNames.includes(to.name)) {
-      if (to.path === LOGIN_PATH && accessStore.accessToken) {
+      if (to.path === LOGIN_PATH && accessStore.browserSession) {
         if (accessStore.isAccessChecked) {
           const homePath = resolveAccessibleHomePath(
             router,
@@ -87,8 +87,8 @@ function setupAccessGuard(router: Router) {
       return true;
     }
 
-    // accessToken 检查
-    if (!accessStore.accessToken) {
+    // CSRF Cookie 只提示是否需要恢复会话，服务端重新核对用户和权限。
+    if (!accessStore.browserSession) {
       // 明确声明忽略权限访问权限，则可以访问
       if (to.meta.ignoreAccess) {
         return true;
@@ -132,18 +132,17 @@ function setupAccessGuard(router: Router) {
       return true;
     }
 
-    // 生成路由表
-    // 当前登录用户拥有的角色标识列表
-    // Persisted button codes may predate new grants or revocations. Refresh them
-    // together with the menu rebuild, once per application initialization.
+    // 刷新页面时按同一个会话重新读取资料、权限和菜单。切换账号后停止这次导航。
+    const current = adminBrowser.capture();
     const [userInfo, accessCodes] = await Promise.all([
-      userStore.userInfo || authStore.fetchUserInfo(),
+      userStore.userInfo || getUserInfoApi(),
       getAccessCodesApi(),
     ]);
-    accessStore.setAccessCodes(accessCodes);
+    if (!current()) return false;
     // 按用户所在租户应用品牌，再应用账号的偏好设置。要等它完成再取菜单：
     // 内置菜单标题由后端按请求语言返回，账号存的语言与登录页不同时，菜单要按账号的语言取。
     await loadAccountPreferences(userInfo.tenantId);
+    if (!current()) return false;
     const userRoles = userInfo.roles ?? [];
 
     // 生成菜单和路由
@@ -154,7 +153,8 @@ function setupAccessGuard(router: Router) {
       routes: accessRoutes,
     });
 
-    // 保存菜单信息和路由信息
+    if (!current()) return false;
+    accessStore.setAccessCodes(accessCodes);
     accessStore.setAccessMenus(accessibleMenus);
     accessStore.setAccessRoutes(accessibleRoutes);
     accessStore.setIsAccessChecked(true);

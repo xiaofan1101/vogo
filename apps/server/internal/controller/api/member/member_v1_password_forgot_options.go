@@ -9,6 +9,9 @@ import (
 
 // PasswordForgotOptions 返回会员可用的找回密码方式。
 func (c *ControllerV1) PasswordForgotOptions(ctx context.Context, req *v1.PasswordForgotOptionsReq) (*v1.PasswordForgotOptionsRes, error) {
+	if err := c.credentialSite(ctx, req.TenantId, false); err != nil {
+		return nil, err
+	}
 	output, err := c.memberSvc.PasswordResetOptions(ctx, req.TenantId, bizctx.Host(ctx))
 	if err != nil {
 		return nil, err

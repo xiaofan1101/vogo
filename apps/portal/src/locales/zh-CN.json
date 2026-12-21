@@ -30,6 +30,8 @@
     "genderFemale": "女",
     "genderMale": "男",
     "login": "登录",
+    "cookieRequired": "无法建立登录会话。请使用 HTTPS 并允许本站使用 Cookie。",
+    "logoutUnconfirmed": "已退出本机登录，但服务器没有确认注销",
     "logout": "退出登录",
     "member": "会员中心",
     "memberId": "用户 ID",

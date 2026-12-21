@@ -200,7 +200,7 @@ func (s *MemberAuthService) Bind(ctx context.Context, in model.MemberCredentialI
 		if identity.Id > 0 {
 			return memberAuthError("member_auth.identity_conflict")
 		}
-		if _, err = memberAttachExternalTx(ctx, tx, a.TenantId, m, p, private.Identity); err != nil {
+		if _, err = memberAttachExternalTx(ctx, tx, a.TenantId, m, p, private.Identity, f.CreatedAt); err != nil {
 			return err
 		}
 		if err = s.finishFlowTx(ctx, tx, f); err != nil {

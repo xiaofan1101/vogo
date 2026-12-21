@@ -9,10 +9,10 @@ import (
 )
 
 func (c *ControllerV1) CSVImport(ctx context.Context, req *v1.CSVImportReq) (*v1.CSVImportRes, error) {
-	if req.File == nil {
+	if req.File == nil || req.File.FileHeader == nil {
 		return nil, inputerror.New(consts.CodeParamMissing, "member.csv_file_required")
 	}
-	file, err := req.File.Open()
+	file, err := c.attachmentSvc.OpenScannedImport(ctx, req.File.FileHeader)
 	if err != nil {
 		return nil, err
 	}

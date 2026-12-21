@@ -63,6 +63,29 @@ func TestRequestBodyLimitFollowsSystemConfig(t *testing.T) {
 	}
 }
 
+func TestCSVBodyLimitUsesLowerOfImportAndPlatformLimits(t *testing.T) {
+	for _, platform := range []int{1, 100} {
+		limit := min(platform, 5)
+		baseURL := serveBodyLimit(t, func(context.Context) systemconfig.BodyLimits {
+			return systemconfig.BodyLimits{RequestBytes: 1024, UploadBytes: int64(platform) << 20}
+		})
+		for _, resource := range []string{"user", "member"} {
+			url := baseURL + "/api/v1/admin/" + resource + "/import"
+			t.Run(fmt.Sprintf("%s-%dMB", resource, platform), func(t *testing.T) {
+				if status, body := postBody(t, url, limit<<20, true, false); status != http.StatusOK || !strings.Contains(body, "read") {
+					t.Fatalf("exact file limit must allow multipart overhead: %d %s", status, body)
+				}
+				for _, chunked := range []bool{false, true} {
+					status, body := postBody(t, url, limit<<20+multipartOverheadBytes+1, true, chunked)
+					if status != http.StatusRequestEntityTooLarge || !strings.Contains(body, fmt.Sprintf("请求内容超过 %d MB 上限", limit)) {
+						t.Fatalf("oversized import reached handler (chunked=%v): %d %s", chunked, status, body)
+					}
+				}
+			})
+		}
+	}
+}
+
 // 每个带文件字段的接口都要登记为上传接口，否则会按接口请求大小上限拒绝文件。
 func TestUploadRoutesCoverEveryFileUpload(t *testing.T) {
 	meta := regexp.MustCompile(`path:"([^"]+)"`)
@@ -93,9 +116,9 @@ func TestUploadRoutesCoverEveryFileUpload(t *testing.T) {
 	}
 }
 
-// uploadRouteSuffixRegistered 上传接口登记在 uploadRoutes（上限跟随上传大小上限）或 chunkUploadRoutes（上限是一片）。
+// uploadRouteSuffixRegistered 确认普通上传、CSV 导入和分片上传都已登记。
 func uploadRouteSuffixRegistered(suffix string) bool {
-	for _, routes := range []map[string]bool{uploadRoutes, chunkUploadRoutes} {
+	for _, routes := range []map[string]bool{uploadRoutes, csvImportRoutes, chunkUploadRoutes} {
 		for route := range routes {
 			if strings.HasSuffix(route, suffix) {
 				return true
@@ -131,6 +154,8 @@ func serveBodyLimit(t *testing.T, limits func(context.Context) systemconfig.Body
 		r.Response.Write("read ", len(data))
 	}
 	server.BindHandler("POST:/api/v1/admin/user/create", handler)
+	server.BindHandler("POST:/api/v1/admin/user/import", handler)
+	server.BindHandler("POST:/api/v1/admin/member/import", handler)
 	server.BindHandler("POST:/api/v1/admin/attachment/upload", handler)
 	server.BindHandler("POST:/api/v1/admin/attachment/chunk/upload", handler)
 	if err = server.Start(); err != nil {

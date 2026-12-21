@@ -1,4 +1,5 @@
 {
+  "config.antivirus_required": "En producción es obligatorio analizar los archivos. Si no se pueden analizar, se rechaza la carga.",
   "config.backup_storage_invalid": "La configuración de la ubicación de almacenamiento de las copias de seguridad de inquilinos no es válida. Vuelva a seleccionarla en «Configuración del sistema».",
   "config.backup_storage_required": "Seleccione una configuración de almacenamiento como ubicación de las copias de seguridad de inquilinos y las exportaciones de datos.",
   "config.backup_storage_unavailable": "En este momento no se puede seleccionar una configuración de almacenamiento como ubicación de las copias de seguridad.",

@@ -1,4 +1,5 @@
 {
+  "config.antivirus_required": "本番環境ではウイルススキャンが必須です。スキャンできない場合、アップロードは拒否されます。",
   "config.backup_storage_invalid": "テナントのバックアップ保存先の設定が無効です。システム設定で選択し直してください",
   "config.backup_storage_required": "テナントのバックアップとデータエクスポートの保存先には、ストレージ設定を 1 つ選択する必要があります",
   "config.backup_storage_unavailable": "現在、ストレージ設定をバックアップの保存先として選択できません",

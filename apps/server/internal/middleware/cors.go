@@ -3,6 +3,7 @@ package middleware
 import (
 	"mime"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -26,6 +27,10 @@ func CORS(r *ghttp.Request) {
 			return
 		}
 		r.Body = http.MaxBytesReader(r.Response.BufferWriter, r.Body, 3*directory.MaxSAMLResponse+512)
+		r.Middleware.Next()
+		return
+	}
+	if browserProtocolCallback(r) {
 		r.Middleware.Next()
 		return
 	}
@@ -60,7 +65,7 @@ func CORS(r *ghttp.Request) {
 		r.Middleware.Next()
 		return
 	}
-	if !requestorigin.IsTrustedRequest(r.GetCtx(), r.Request) {
+	if !allowRequestOrigin(r) {
 		r.Response.Status = http.StatusForbidden
 		r.Response.WriteJson(JsonResponse{
 			Code:      gcode.CodeSecurityReason.Code(),
@@ -88,6 +93,15 @@ func CORS(r *ghttp.Request) {
 		return
 	}
 	r.Middleware.Next()
+}
+
+// 浏览器会话接口在预检和实际请求中都只接受同源来源。其他接口仍按平台 CORS 设置判断。
+func allowRequestOrigin(r *ghttp.Request) bool {
+	_, route, ok := boundRoute(r)
+	if ok && (strings.HasPrefix(route, "/api/v1/admin/") || strings.HasPrefix(route, "/api/v1/member/")) {
+		return requestorigin.AllowsBrowserSession(r.Request) && requestorigin.IsSameOrigin(r.Request)
+	}
+	return requestorigin.IsTrustedRequest(r.GetCtx(), r.Request)
 }
 
 // corsExposeHeaders 是跨域响应允许前端读取的响应头：请求号，以及限流 429 的 Retry-After（前端按它退避重试）。

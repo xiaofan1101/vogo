@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 // 表格先按字段权限过滤列；这里的页面没有声明字段权限资源，列全部可见，只需让读取权限的依赖可用。
-vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: '' }) }));
+vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ browserSession: '' }) }));
 vi.mock('#/api/core/field-access', () => ({ getFieldAccessApi: vi.fn() }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => false }) }));
 vi.mock('#/api/system/deleted-data', () => ({

@@ -91,8 +91,8 @@ func hasOptionalFilters(op *operation) bool {
 }
 
 // identitiesFor 是调用接口时依次尝试的身份：平台接口用平台管理员；其余后台接口先用测试租户管理员（租户数据是
-// 性能测试的重点），没有权限再换平台管理员；会员接口（登录在控制器里校验，接口文档不标认证）先用会员再匿名；
-// 其余不要登录的接口按测试租户的域名匿名访问。
+// 性能测试的重点），没有权限再换平台管理员。会员接口先用会员再匿名，开放接口由对应的用例提供专属凭据。
+// 其余接口按测试租户的域名匿名访问。
 func (e *env) identitiesFor(op *operation) []identity {
 	path := strings.TrimPrefix(op.Path, apiPrefix)
 	switch {
@@ -102,7 +102,7 @@ func (e *env) identitiesFor(op *operation) []identity {
 		return []identity{e.tenantAn}
 	case strings.HasPrefix(path, "/admin/"):
 		return []identity{e.tenant, e.platform}
-	case op.needsAuth() || strings.HasPrefix(path, "/member/"):
+	case strings.HasPrefix(path, "/member/"):
 		return []identity{e.member, e.tenantAn}
 	}
 	return []identity{e.tenantAn, e.anon}

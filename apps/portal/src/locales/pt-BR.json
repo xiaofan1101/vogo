@@ -30,6 +30,8 @@
     "genderFemale": "Feminino",
     "genderMale": "Masculino",
     "login": "Entrar",
+    "cookieRequired": "Não foi possível iniciar a sessão. Use HTTPS e permita cookies deste site.",
+    "logoutUnconfirmed": "Você saiu neste dispositivo, mas o servidor não confirmou o encerramento da sessão",
     "logout": "Sair",
     "member": "Área do membro",
     "memberId": "ID do usuário",

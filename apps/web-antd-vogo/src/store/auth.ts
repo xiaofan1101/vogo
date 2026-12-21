@@ -23,6 +23,7 @@ import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 import { resetRoutes } from '#/router';
 import { ACCOUNT_SETUP_PATH } from '#/router/account-setup';
+import { adminBrowser } from '#/utils/browser-session';
 
 export const useAuthStore = defineStore('auth', () => {
   const accessStore = useAccessStore();
@@ -38,14 +39,13 @@ export const useAuthStore = defineStore('auth', () => {
    * 异步处理登录操作
    * Asynchronously handle the login process
    * @param params 登录表单数据
-   * @returns 账号开启了二次验证时没有令牌，返回 mfaTicket，由登录页继续第二步
+   * @returns 账号开启了二次验证时暂不建立会话，返回 mfaTicket，由登录页继续第二步
    */
   async function authLogin(
     params: Recordable<unknown>,
     onSuccess?: () => Promise<void> | void,
     loginRequest?: () => Promise<AuthApi.LoginResult>,
   ): Promise<{ mfaTicket?: string; userInfo: null | UserInfo }> {
-    // 异步处理用户登录操作并获取 accessToken
     let userInfo: null | UserInfo = null;
     if (typeof params.password === 'string' && params.password) {
       pendingPassword = params.password;
@@ -56,51 +56,59 @@ export const useAuthStore = defineStore('auth', () => {
       if (loginResult.mfaRequired && loginResult.mfaTicket) {
         return { mfaTicket: loginResult.mfaTicket, userInfo };
       }
-      const { accessToken } = loginResult;
-
-      // 如果成功获取到 accessToken
-      if (accessToken) {
-        accessStore.setAccessToken(accessToken);
-        // 字典选项按账号所在租户读取，换账号后不能沿用上一个账号的缓存。
-        invalidateDictOptions();
-
-        // 获取用户信息并存储到 accessStore 中
-        const [fetchUserInfoResult, accessCodes] = await Promise.all([
-          fetchUserInfo(),
-          getAccessCodesApi(),
-        ]);
-
-        userInfo = fetchUserInfoResult;
-
-        userStore.setUserInfo(userInfo);
-        accessStore.setAccessCodes(accessCodes);
-
-        const mustChangePassword = loginResult.mustChangePassword || userInfo?.mustChangePassword;
-        const mfaSetupRequired = loginResult.mfaSetupRequired || userInfo?.mfaSetupRequired;
-
-        if (mustChangePassword || mfaSetupRequired) {
-          // 需要改密或绑定二次验证：留在登录页的布局里完成，再进入后台。
-          accessStore.setLoginExpired(false);
-          await router.push(ACCOUNT_SETUP_PATH);
-        } else {
-          pendingPassword = '';
-          if (accessStore.loginExpired) {
-            accessStore.setLoginExpired(false);
-          } else {
-            await (onSuccess
-              ? onSuccess()
-              : router.push(userInfo.homePath || preferences.app.defaultHomePath));
-          }
-        }
-
-        if (userInfo?.realName) {
-          notification.success({
-            description: `${$t('authentication.loginSuccessDesc')}:${userInfo?.realName}`,
-            duration: 3,
-            message: $t('authentication.loginSuccess'),
-          });
-        }
+      if (loginResult.mfaRequired || !adminBrowser.acceptLogin()) {
+        pendingPassword = '';
+        notification.error({ message: $t('core.login.cookieRequired') });
+        return { userInfo };
       }
+      if (accessStore.loginExpired) {
+        // 弹窗重新认证可能切换账号，先清除旧页面数据，重新加载当前路由的权限。
+        pendingPassword = '';
+        stopAccountPreferences();
+        clearAccountState();
+        router.go(0);
+        return { userInfo };
+      }
+      accessStore.browserSession = adminBrowser.hint;
+      // 字典选项按账号所在租户读取，换账号后不能沿用上一个账号的缓存。
+      invalidateDictOptions();
+
+      // 资料和权限码必须属于同一次登录，不能先把其中一份写进新账号的界面。
+      const current = adminBrowser.capture();
+      const [fetchUserInfoResult, accessCodes] = await Promise.all([
+        getUserInfoApi(),
+        getAccessCodesApi(),
+      ]);
+      if (!current()) return { userInfo };
+      userInfo = fetchUserInfoResult;
+
+      userStore.setUserInfo(userInfo);
+      accessStore.setAccessCodes(accessCodes);
+
+      const mustChangePassword = loginResult.mustChangePassword || userInfo?.mustChangePassword;
+      const mfaSetupRequired = loginResult.mfaSetupRequired || userInfo?.mfaSetupRequired;
+
+      if (mustChangePassword || mfaSetupRequired) {
+        // 需要改密或绑定二次验证：留在登录页的布局里完成，再进入后台。
+        accessStore.setLoginExpired(false);
+        await router.push(ACCOUNT_SETUP_PATH);
+      } else {
+        pendingPassword = '';
+        await (onSuccess
+          ? onSuccess()
+          : router.push(userInfo.homePath || preferences.app.defaultHomePath));
+      }
+
+      if (userInfo?.realName && current()) {
+        notification.success({
+          description: `${$t('authentication.loginSuccessDesc')}:${userInfo?.realName}`,
+          duration: 3,
+          message: $t('authentication.loginSuccess'),
+        });
+      }
+    } catch (error) {
+      pendingPassword = '';
+      throw error;
     } finally {
       loginLoading.value = false;
     }
@@ -110,7 +118,7 @@ export const useAuthStore = defineStore('auth', () => {
     };
   }
 
-  /** 登录第二步：凭票据和动态码或恢复码换取令牌，之后与密码登录相同。 */
+  /** 登录第二步：凭票据和动态码或恢复码建立会话，之后与密码登录相同。 */
   async function authVerifyMfa(data: AuthApi.MfaVerifyParams) {
     return authLogin({}, undefined, () => verifyLoginMfaApi(data));
   }
@@ -132,21 +140,37 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function logout(redirect: boolean = true) {
+    const current = adminBrowser.capture();
     pendingPassword = '';
     // 先停止把偏好设置保存到账号：「清空缓存并退出」刚恢复的默认值不覆盖账号里的设置。
     stopAccountPreferences();
-    // 服务端没有确认注销时仍清掉本机登录，不把用户困在页面上、令牌留在浏览器里；
-    // 同时明确提示会话在过期前可能仍然有效，不隐藏注销失败。
+    // 服务器不可达时无法从脚本删除 HttpOnly Cookie，禁止本机自动恢复并明确提示。
     const revoked = await logoutApi().then(
       () => true,
       () => false,
     );
+    if (!current('logout')) return;
+    adminBrowser.end();
+    await resetSession(redirect, revoked);
+  }
+
+  async function expireSession() {
+    pendingPassword = '';
+    stopAccountPreferences();
+    await resetSession(true, true);
+  }
+
+  function clearAccountState() {
     resetAllStores();
     // 移除上一个账号生成的动态路由和全局搜索历史，下一个账号登录时按自己的权限重新生成。
     resetRoutes();
     localStorage.removeItem(globalSearchHistoryKey());
     invalidateDictOptions();
     accessStore.setLoginExpired(false);
+  }
+
+  async function resetSession(redirect: boolean, revoked: boolean) {
+    clearAccountState();
     if (!revoked) {
       notification.warning({
         description: $t('core.login.logoutUnconfirmedDesc'),
@@ -195,6 +219,7 @@ export const useAuthStore = defineStore('auth', () => {
     authLogin,
     authIdentityLogin,
     authVerifyMfa,
+    expireSession,
     fetchUserInfo,
     loginLoading,
     logout,

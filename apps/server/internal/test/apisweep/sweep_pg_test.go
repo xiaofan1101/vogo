@@ -92,7 +92,7 @@ func (s *sweep) login(t *testing.T) {
 	}
 	op := &operation{Method: "POST", Path: apiPrefix + "/member/login", bodyKind: "json"}
 	res := s.do(op, e.tenantAn, "login", request{query: map[string]any{}, body: map[string]any{"username": username, "password": sweepPassword}})
-	e.member = identity{name: "测试租户会员", host: testTenantHost, token: tokenOf(t, res)}
+	e.member = identity{name: "测试租户会员", host: testTenantHost, session: sessionOf(t, res)}
 }
 
 func (s *sweep) adminLogin(t *testing.T, name, host, tenant string) identity {
@@ -100,17 +100,20 @@ func (s *sweep) adminLogin(t *testing.T, name, host, tenant string) identity {
 	op := &operation{Method: "POST", Path: apiPrefix + "/admin/auth/login", bodyKind: "json"}
 	res := s.do(op, identity{name: "匿名", host: host}, "login",
 		request{query: map[string]any{}, body: map[string]any{"username": "admin", "password": sweepPassword, "tenantId": tenant}})
-	return identity{name: name, host: host, token: tokenOf(t, res)}
+	return identity{name: name, host: host, session: sessionOf(t, res)}
 }
 
-func tokenOf(t *testing.T, res response) string {
+func sessionOf(t *testing.T, res response) browserSession {
 	t.Helper()
 	data, _ := res.Data.(map[string]any)
-	tok, _ := data["accessToken"].(string)
-	if tok == "" {
+	if _, leaked := data["accessToken"]; leaked {
+		t.Fatal("登录响应不能包含访问令牌")
+	}
+	session := res.browserSession()
+	if session.credential == nil || session.proof == nil {
 		t.Fatalf("登录失败：code=%d %s", res.Code, res.Message)
 	}
-	return tok
+	return session
 }
 
 // setup 按 setupSteps 做准备；准备失败时后面很多接口调不通，直接报错。

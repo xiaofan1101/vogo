@@ -16,5 +16,5 @@ func (c *ControllerV1) Login(ctx context.Context, req *v1.LoginReq) (res *v1.Log
 	if err != nil {
 		return nil, err
 	}
-	return mapLoginOutput(output), nil
+	return mapLoginOutput(ctx, output)
 }

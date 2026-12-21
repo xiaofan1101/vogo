@@ -26,6 +26,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/relations"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -154,6 +155,15 @@ func insertLocalAttachment(t *testing.T, tenantID string, createdBy int64, root,
 	return id
 }
 
+// updateTestAttachment 让测试夹具与业务查询使用同一租户范围，并确认预设的附件状态真正写入。
+func updateTestAttachment(t *testing.T, tenant string, id int64, data do.SysAttachment) {
+	t.Helper()
+	ct := bizfixture.CommittedTenant{ID: tenant}
+	ct.Commit(t, func(ctx context.Context, tx gdb.TX) error {
+		return pgmodel.RequireOne(dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: tenant, Id: id}).Data(data).Update())
+	})
+}
+
 // insertDeleteQueueItemTx 写一条带本地定位快照的删除队列记录。
 func insertDeleteQueueItemTx(ctx context.Context, tx gdb.TX, tenantID string, attachmentID int64, root, path, status string, purge bool) error {
 	locator, err := EncodeAttachmentObjectLocator(AttachmentObjectLocator{Version: AttachmentLocatorVersion, Driver: "local", Path: path, LocalRoot: root})
@@ -275,7 +285,7 @@ func TestSignUrlSignsOnlyTheActorsTenantAttachmentsPostgres(t *testing.T) {
 	colleague := insertLocalAttachment(t, tenantID, snowflake.GenID(), root, filepath.Join(root, tenantID, "colleague.txt"), "colleague notes")
 	foreign := insertLocalAttachment(t, otherTenant, actor, root, filepath.Join(root, otherTenant, "foreign.txt"), "foreign notes")
 	generated := insertLocalAttachment(t, tenantID, actor, root, filepath.Join(root, tenantID, "export.txt"), "generated export")
-	execTestSQL(t, "UPDATE shared.sys_attachment SET deleted_by=$2 WHERE id=$1", generated, SystemAttachmentDeleterID)
+	updateTestAttachment(t, tenantID, generated, do.SysAttachment{DeletedBy: SystemAttachmentDeleterID})
 	ctx := uploadContext(tenantID, actor)
 
 	relations.RegisterGeneratedArrayReference("sys_log", "target_ids", "sys_attachment")

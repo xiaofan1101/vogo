@@ -1,4 +1,5 @@
 {
+  "config.antivirus_required": "Üretim ortamında virüs taraması zorunludur. Tarama yapılamazsa yükleme reddedilir.",
   "config.backup_storage_invalid": "Kiracı yedekleme konumu ayarı geçersiz. Sistem ayarlarında yeniden seçin.",
   "config.backup_storage_required": "Kiracı yedeklemeleri ve veri dışa aktarmaları için bir depolama yapılandırması seçin.",
   "config.backup_storage_unavailable": "Şu anda bir depolama yapılandırması yedekleme konumu olarak seçilemez.",

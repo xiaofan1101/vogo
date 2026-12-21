@@ -12,7 +12,6 @@ import (
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
-	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/service/passwordreset"
 	systemaccess "vogo/internal/service/system/access"
@@ -127,21 +126,6 @@ func (s *MemberService) AccessRequirements(ctx context.Context, a model.MemberPo
 	}
 	session := checkedPortalSession{tenant: a.TenantId, member: a.MemberId, sid: a.SessionId, version: a.SessionVersion, method: source.Method}
 	return context.WithValue(ctx, portalSessionKey{}, session), password, mfa, nil
-}
-
-func memberSessionPolicy(ctx context.Context, tenant string, id int64) (int64, error) {
-	var m entity.TenantMember
-	err := withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		if err := dao.TenantMember.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,locked_until,password_change_request_id").
-			Where(do.TenantMember{TenantId: tenant, Id: id}).Scan(&m); err != nil {
-			return err
-		}
-		if !memberAvailable(m, time.Now()) {
-			return inputerror.Invalid("member.account_unavailable")
-		}
-		return nil
-	})
-	return m.PasswordChangeRequestId, err
 }
 
 // PasswordResetSubject 返回会员自助找回时同一渠道和账号对应的验证码凭证，后台代发和撤销都用它，账号大小写与自助找回一致。

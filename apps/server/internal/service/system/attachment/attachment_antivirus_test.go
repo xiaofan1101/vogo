@@ -8,8 +8,10 @@ import (
 	"io"
 	"io/fs"
 	"mime/multipart"
+	"net"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -19,6 +21,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/antivirus"
+	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
@@ -34,6 +37,25 @@ type fakeUploadScanner struct {
 	verdict antivirus.Verdict
 	err     error
 	scanned [][]byte
+	timeout time.Duration
+}
+
+func (f *fakeUploadScanner) Timeout() time.Duration {
+	if f.timeout > 0 {
+		return f.timeout
+	}
+	return 5 * time.Second
+}
+
+// ObserveImportScans 让跨包控制器测试能统计扫描次数，不访问外部扫描服务。
+func ObserveImportScans(t *testing.T) func() int {
+	t.Helper()
+	svc := Default()
+	original := svc.uploadScanner
+	t.Cleanup(func() { svc.uploadScanner = original })
+	scanner := &fakeUploadScanner{}
+	svc.uploadScanner = func(context.Context) (antivirus.Scanner, error) { return scanner, nil }
+	return func() int { return len(scanner.scanned) }
 }
 
 func (f *fakeUploadScanner) Scan(_ context.Context, reader io.Reader, _ int64) (antivirus.Verdict, error) {
@@ -182,5 +204,122 @@ func TestUploadRejectsInfectedFileWithoutWritingStoragePostgres(t *testing.T) {
 			return fmt.Errorf("an infected upload must leave no records, attachments=%d queue %d -> %d", attachments, queueBefore, queueAfter)
 		}
 		return nil
+	})
+}
+
+// 账号在同一租户并发上传，独立租户仍能扫描。达到整机上限后不再打开文件。
+func TestUploadScanSlots(t *testing.T) {
+	for _, tc := range []struct {
+		tenant  string
+		allowed bool
+	}{
+		{"first", false}, {"other", true}, {"third", false},
+	} {
+		t.Run(tc.tenant, func(t *testing.T) {
+			for _, tenant := range []string{"first", "second"} {
+				if tenant == "second" && tc.tenant != "third" {
+					break
+				}
+				for range 4 {
+					release, err := uploadScanSlots.Acquire(tenant, "")
+					if err != nil {
+						t.Fatal(err)
+					}
+					defer release()
+				}
+			}
+			scanner := &fakeUploadScanner{}
+			ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tc.tenant})
+			err := attachmentServiceWithScanner(scanner, nil).scanUploadedSource(ctx, memoryUploadSource("batch.csv", []byte("a")))
+			if tc.allowed {
+				if err != nil || len(scanner.scanned) != 1 {
+					t.Fatalf("independent scan: %v", err)
+				}
+			} else if gerror.Code(err).Code() != consts.CodeTooManyRequests || len(scanner.scanned) != 0 || chunkMergeFailurePermanent(err) {
+				t.Fatalf("saturation must be retryable without calling scanner: %v", err)
+			}
+		})
+	}
+}
+
+func TestScanImportBeforeReadingCSV(t *testing.T) {
+	gtest.C(t, func(gt *gtest.T) {
+		file := uploadtest.File(gt, "users.csv", []byte("username\nmember"))
+		scanner := &fakeUploadScanner{verdict: antivirus.Verdict{Infected: true}}
+		svc := attachmentServiceWithScanner(scanner, nil)
+		reader, err := svc.OpenScannedImport(context.Background(), file)
+		if reader != nil || !errors.Is(err, errUploadInfected) {
+			t.Fatalf("rejected import: %v", err)
+		}
+		scanner.verdict = antivirus.Verdict{}
+		reader, err = svc.OpenScannedImport(context.Background(), file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer reader.Close()
+		data, err := io.ReadAll(reader)
+		if err != nil || len(scanner.scanned) != 2 || !bytes.Equal(data, scanner.scanned[1]) || string(data) != "username\nmember" {
+			t.Fatalf("scan/import mismatch: %v", err)
+		}
+	})
+}
+
+func TestUnresponsiveClamdReleasesUploadSlot(t *testing.T) {
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: "scan-timeout"})
+	for range 3 {
+		release, err := uploadScanSlots.Acquire("scan-timeout", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer release()
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	received := make(chan int64, 1)
+	go func() {
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		// 收完后一直不回复，等待客户端超时主动断开。
+		n, _ := io.Copy(io.Discard, conn)
+		received <- n
+	}()
+	scanner, err := antivirus.NewClamd(antivirus.Config{Enabled: true, Address: listener.Addr().String(), Timeout: 300 * time.Millisecond, MaxBytes: 1024})
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := memoryUploadSource("sample.txt", []byte("test content"))
+	if err := attachmentServiceWithScanner(scanner, nil).scanUploadedSource(ctx, source); !errors.Is(err, errUploadScanUnavailable) {
+		t.Fatalf("missing scan reply must reject upload: %v", err)
+	}
+	select {
+	case n := <-received:
+		if n <= source.Size {
+			t.Fatalf("clamd did not receive the file: %d bytes", n)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("clamd connection still open after deadline")
+	}
+	if err := attachmentServiceWithScanner(&fakeUploadScanner{}, nil).scanUploadedSource(ctx, source); err != nil {
+		t.Fatalf("next upload could not acquire released slot: %v", err)
+	}
+}
+
+func TestOversizedCSVStopsBeforeScanning(t *testing.T) {
+	gtest.C(t, func(gt *gtest.T) {
+		file := uploadtest.File(gt, "import.csv", make([]byte, (5<<20)+1))
+		scanner := &fakeUploadScanner{}
+		reader, err := attachmentServiceWithScanner(scanner, nil).OpenScannedImport(context.Background(), file)
+		if reader != nil {
+			_ = reader.Close()
+		}
+		if reader != nil || gerror.Code(err).Code() != consts.CodeBodyTooLarge || len(scanner.scanned) != 0 {
+			t.Fatalf("oversized CSV must be rejected before scan and import: scans=%d err=%v", len(scanner.scanned), err)
+		}
 	})
 }

@@ -20,7 +20,7 @@ type Endpoint struct {
 	Summary     string
 	OperationId string
 	Permission  string
-	// Auth 取自请求结构 g.Meta 的 auth 标签；"bearer" 表示公开接口也要带令牌（会员会话、任务凭证、配置客户端令牌）。
+	// Auth 取自请求结构 g.Meta 的 auth 标签。"memberSession" 使用会员 Cookie，"bearer" 使用任务或配置凭证。
 	Auth string
 
 	operation      map[string]any
@@ -169,12 +169,15 @@ func RenderOpenAPI(spec Spec) ([]byte, error) {
 		operation["responses"] = openAPIResponses(endpoint)
 		delete(operation, "requestBody")
 		delete(operation, "parameters")
-		if endpointRequiresBearerAuth(endpoint) {
-			operation["security"] = []map[string][]string{{"bearerAuth": {}}}
+		if endpointSecurity(endpoint) != "" {
+			operation["security"] = []map[string][]string{{endpointSecurity(endpoint): {}}}
 		}
-		if isOptionalBearerEndpoint(endpoint) {
-			operation["security"] = []map[string][]string{{}, {"bearerAuth": {}}}
-			operation["description"] = "Authorization Bearer Token 可选；未携带或会话已失效时仍按幂等退出处理。"
+		if isAdminLogout(endpoint) {
+			operation["security"] = []map[string][]string{{}, {"adminSession": {}}}
+			operation["description"] = "后台会话 Cookie 可选，未登录或会话已失效时仍幂等退出。"
+		}
+		if browserWrite(endpoint) {
+			operation["responses"].(map[string]interface{})["403"] = openAPIJSONResponse("来源或 CSRF 校验失败，或权限不足", "ErrorResponse")
 		}
 		if parameters := openAPIParameters(endpoint); len(parameters) > 0 {
 			operation["parameters"] = parameters
@@ -219,10 +222,11 @@ func openAPIComponents() map[string]interface{} {
 	errorProperties["data"] = map[string]interface{}{"nullable": true}
 	return map[string]interface{}{
 		"securitySchemes": map[string]interface{}{
+			"adminSession":  map[string]string{"type": "apiKey", "in": "cookie", "name": "__Host-vogo-admin-session", "description": "后台登录成功后由浏览器管理的 HttpOnly Cookie。"},
+			"memberSession": map[string]string{"type": "apiKey", "in": "cookie", "name": "__Host-vogo-member-session", "description": "会员登录成功后由浏览器管理的 HttpOnly Cookie。"},
 			"bearerAuth": map[string]string{
-				"type":         "http",
-				"scheme":       "bearer",
-				"bearerFormat": "JWT",
+				"type":   "http",
+				"scheme": "bearer",
 			},
 		},
 		"schemas": map[string]interface{}{
@@ -257,7 +261,7 @@ func openAPIResponses(endpoint Endpoint) map[string]interface{} {
 		"400": openAPIJSONResponse("请求参数或业务校验失败", "ErrorResponse"),
 		"500": openAPIJSONResponse("服务器内部错误", "ErrorResponse"),
 	}
-	if endpointRequiresBearerAuth(endpoint) {
+	if endpointSecurity(endpoint) != "" {
 		responses["401"] = openAPIJSONResponse("身份认证失败", "ErrorResponse")
 		responses["403"] = openAPIJSONResponse("权限不足", "ErrorResponse")
 	}
@@ -287,14 +291,27 @@ func openAPISuccessResponse(responseSchema string) map[string]interface{} {
 	}
 }
 
-func endpointRequiresBearerAuth(endpoint Endpoint) bool {
-	if isOptionalBearerEndpoint(endpoint) {
-		return false
+func endpointSecurity(endpoint Endpoint) string {
+	if endpoint.Auth != "" {
+		if endpoint.Auth == "bearer" {
+			return "bearerAuth"
+		}
+		return endpoint.Auth
 	}
-	return endpoint.Permission != "public" || endpoint.Auth == "bearer"
+	if endpoint.Permission != "public" && !isAdminLogout(endpoint) {
+		return "adminSession"
+	}
+	return ""
 }
 
-func isOptionalBearerEndpoint(endpoint Endpoint) bool {
+func browserWrite(endpoint Endpoint) bool {
+	if endpoint.Method == "GET" || endpoint.Method == "HEAD" || (endpoint.Method == "POST" && middleware.BrowserProtocolCallback(endpoint.Path)) {
+		return false
+	}
+	return strings.HasPrefix(endpoint.Path, "/api/v1/admin/") || strings.HasPrefix(endpoint.Path, "/api/v1/member/")
+}
+
+func isAdminLogout(endpoint Endpoint) bool {
 	return endpoint.Method == "POST" && endpoint.Path == "/api/v1/admin/auth/logout"
 }
 
@@ -341,6 +358,17 @@ func openAPIParameters(endpoint Endpoint) []map[string]interface{} {
 			"in":       "path",
 			"required": true,
 			"schema":   map[string]interface{}{"type": "string"},
+		})
+	}
+	if browserWrite(endpoint) {
+		scope := "admin"
+		if strings.HasPrefix(endpoint.Path, "/api/v1/member/") {
+			scope = "member"
+		}
+		parameters = append(parameters, map[string]interface{}{
+			"name": "X-CSRF-Token", "in": "header", "required": true,
+			"schema":      map[string]interface{}{"type": "string"},
+			"description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-" + scope + "-csrf Cookie 的值，未登录时填写 anonymous。",
 		})
 	}
 	return parameters
@@ -460,7 +488,7 @@ func directResponses(endpoint Endpoint, mode directResponseMode) map[string]inte
 		"400": openAPIJSONResponse("请求参数或业务校验失败", "ErrorResponse"),
 		"500": openAPIJSONResponse("服务器内部错误", "ErrorResponse"),
 	}
-	if endpointRequiresBearerAuth(endpoint) {
+	if endpointSecurity(endpoint) != "" {
 		responses["401"] = openAPIJSONResponse("身份认证失败", "ErrorResponse")
 		responses["403"] = openAPIJSONResponse("权限不足", "ErrorResponse")
 	}

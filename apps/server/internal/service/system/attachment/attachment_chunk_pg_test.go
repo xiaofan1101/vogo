@@ -532,7 +532,58 @@ func TestStaleChunkMergeTakeoverFencesTheOriginalMergePostgres(t *testing.T) {
 	}
 }
 
+// 未启用扫描时本地文件已写成，但进程在登记前停止。接手时配置已生效，必须重新扫描实际待登记的成品。
+func TestLocalChunkRetryScansExistingFileBeforeRegistrationPostgres(t *testing.T) {
+	tenantID, userID := chunkTestTenant(t)
+	ctx := chunkTestContext(tenantID, userID)
+	service := chunkTestService(nil, nil)
+	content := []byte("local document")
+	state, err := service.StartChunkUpload(ctx, chunkStartInput("existing.txt", content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	uploadChunks(t, ctx, service, state.UploadID, content, 0)
+	row := loadChunkRow(t, tenantID, state.UploadID)
+	if _, err := beginChunkMerge(ctx, row); err != nil {
+		t.Fatal(err)
+	}
+	row = loadChunkRow(t, tenantID, state.UploadID)
+	locator := mustLocator(t, row)
+	if _, err := service.mergeLocalChunks(ctx, row, locator, AttachmentUploadSource{Name: row.FileName, Size: row.FileSize, multipart: true}); err != nil {
+		t.Fatal(err)
+	}
+	// 重试时仅剩成品，不能依赖原分片可读。
+	dir, err := localChunkDir(locator, tenantID, state.UploadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(localChunkPath(dir, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := WithAttachmentTenantTransaction(ctx, tenantID, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+		_, err := dao.SysAttachmentChunkUpload.Ctx(ctx).TX(tx).Where(do.SysAttachmentChunkUpload{TenantId: tenantID, Id: state.UploadID}).
+			Data(do.SysAttachmentChunkUpload{HeartbeatAt: gtime.New(time.Now().Add(-5 * time.Minute))}).Update()
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	scanner := &fakeUploadScanner{verdict: antivirus.Verdict{Infected: true}}
+	retry, err := chunkTestService(scanner, nil).ChunkUploadStatus(ctx, state.UploadID)
+	if err != nil || retry.Status != chunkUploadStatusFailed || retry.AttachmentID != 0 || len(scanner.scanned) != 1 || !bytes.Equal(scanner.scanned[0], content) {
+		t.Fatalf("retry must reject the infected final file: %+v err=%v scans=%d", retry, err, len(scanner.scanned))
+	}
+	// 已有成品由上传补偿队列清理，不能直接删除可能已被另一个合并任务登记的文件。
+	if err := service.ProcessDeleteQueue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := countAttachments(ctx, tenantID, row.AttachmentId); err != nil || count != 0 || fileExists(locator.Path) {
+		t.Fatalf("rejected retry left a file or attachment, count=%d err=%v", count, err)
+	}
+}
+
 type panickingScanner struct{}
+
+func (panickingScanner) Timeout() time.Duration { return time.Second }
 
 func (panickingScanner) Scan(context.Context, io.Reader, int64) (antivirus.Verdict, error) {
 	panic("scanner crashed")

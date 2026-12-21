@@ -16,6 +16,10 @@ func (c *ControllerV1) IdentityPassword(ctx context.Context, in *v1.IdentityPass
 	if err != nil {
 		return nil, err
 	}
-	res := v1.IdentityPasswordRes(identityLoginResponse(out))
+	result, err := mapLoginOutput(ctx, out)
+	if err != nil {
+		return nil, err
+	}
+	res := v1.IdentityPasswordRes(*result)
 	return &res, nil
 }

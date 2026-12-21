@@ -30,6 +30,8 @@
     "genderFemale": "Nữ",
     "genderMale": "Nam",
     "login": "Đăng nhập",
+    "cookieRequired": "Không thể bắt đầu phiên. Hãy dùng HTTPS và cho phép cookie của trang này.",
+    "logoutUnconfirmed": "Đã đăng xuất trên thiết bị này, nhưng máy chủ chưa xác nhận việc đăng xuất",
     "logout": "Đăng xuất",
     "member": "Trung tâm thành viên",
     "memberId": "ID người dùng",

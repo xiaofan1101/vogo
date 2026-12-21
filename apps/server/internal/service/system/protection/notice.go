@@ -142,7 +142,7 @@ func notifyTx(ctx context.Context, tx gdb.TX, tenant string, ids []int64, kind s
 		}
 		for _, to := range recipients {
 			text := message(ctx, to.Id, kind, c, at)
-			key := "security:" + strconv.FormatInt(snowflake.GenID(), 10)
+			key := inbox.AccountSecurityPrefix + strconv.FormatInt(snowflake.GenID(), 10)
 			if err := inbox.RecordSystemTx(ctx, tx, tenant, "system", key, to.Id, text); err != nil {
 				return err
 			}

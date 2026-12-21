@@ -30,6 +30,8 @@
     "genderFemale": "여성",
     "genderMale": "남성",
     "login": "로그인",
+    "cookieRequired": "세션을 시작할 수 없습니다. HTTPS를 사용하고 이 사이트의 쿠키를 허용하세요.",
+    "logoutUnconfirmed": "이 기기에서는 로그아웃했지만 서버가 로그아웃을 확인하지 않았습니다",
     "logout": "로그아웃",
     "member": "회원 센터",
     "memberId": "사용자 ID",

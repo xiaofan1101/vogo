@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { registerResizableTable } from '../resizable-table';
 
-vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: '' }) }));
+vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ browserSession: '' }) }));
 vi.mock('#/api/core/field-access', () => ({ getFieldAccessApi: vi.fn() }));
 
 // Ant Design 的表格换成一个只调用 bodyCell 的替身：一次带列定义，一次不带（线上偶发的情况），

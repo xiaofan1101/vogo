@@ -9,11 +9,13 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
+	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/library/token"
 	"vogo/internal/model"
+	"vogo/internal/model/do"
 	membersessions "vogo/internal/service/member/sessioncache"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
@@ -57,6 +59,22 @@ func TestMemberPortalIsReadOnlyWhileTheTenantIsInMaintenancePostgres(t *testing.
 		sessions[tenant] = model.MemberPortalAuthenticatedInput{TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username,
 			SessionId: claims.SessionId, SessionVersion: claims.SessionVersion}
 	}
+	// 本人注销的账号再次登录会写回会员资料，不能走普通登录在维护期间的只读例外。
+	deletedName := fmt.Sprintf("deleted_%d", snowflake.GenID())
+	admin := bizctx.WithValues(write, bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
+	if err := NewMemberService().Create(admin, &model.MemberCreateInput{Username: deletedName, Password: password, Status: consts.StatusEnabled}); err != nil {
+		t.Fatal(err)
+	}
+	deleted := do.TenantMember{TenantId: tenantID, Username: deletedName}
+	if err := tenancy.WithTenantContext(write, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		id, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(deleted).Value("id")
+		if err != nil {
+			return err
+		}
+		return softDeleteMemberTx(ctx, tx, tenantID, id.Int64(), 0)
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := g.DB().Exec(read, `INSERT INTO public.tenant_maintenance (tenant_id, started_by_name) VALUES ($1, 'admin')`, tenantID); err != nil {
 		t.Fatal(err)
 	}
@@ -67,6 +85,17 @@ func TestMemberPortalIsReadOnlyWhileTheTenantIsInMaintenancePostgres(t *testing.
 		}
 	}
 	auth := sessions[tenantID]
+	_, err := NewMemberService().PortalLogin(read, &model.MemberPortalLoginInput{TenantId: tenantID, Username: deletedName, Password: password})
+	expectRestoring("restoring a self-deleted account", err)
+	if err := tenancy.WithTenantContext(read, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		count, err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(deleted).WhereNotNull("deleted_at").Count()
+		if err == nil && count != 1 {
+			t.Error("the member must remain deleted")
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	expectRestoring("updating the profile", NewMemberService().PortalUpdateProfile(write, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: auth, Nickname: "恢复中"}))
 	expectRestoring("registering", NewMemberService().PortalRegister(write, agreedPortalRegisterInput(t, read, model.MemberPortalRegisterInput{TenantId: tenantID,
 		Username: fmt.Sprintf("restoring_new_%d", snowflake.GenID()), Password: password})))

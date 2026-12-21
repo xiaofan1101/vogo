@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// 线上机器登录不了，没法设环境变量：Server 的配置都来自打包进程序的配置文件和后台配置，代码不读环境变量。
+// 线上机器登录不了，没法设环境变量：Server 的配置都来自运行时挂载的配置文件和后台配置，代码不读环境变量。
 // 只放行 Kubernetes 自动注入的实例标识（没有时用机器名），它们不需要人去设。
 var allowedServerEnvironmentVariables = map[string]bool{"POD_NAME": true, "POD_UID": true, "SERVER_INSTANCE_ID": true}
 

@@ -6,6 +6,7 @@
     "pageTitle": "하나의 시스템으로 모든 테넌트에 제공",
     "password": "로그인 비밀번호",
     "passwordPlaceholder": "로그인 비밀번호를 입력하세요",
+    "cookieRequired": "세션을 시작할 수 없습니다. HTTPS를 사용하고 이 사이트의 쿠키를 허용하세요.",
     "logoutUnconfirmed": "이 기기에서는 로그아웃했지만 서버가 로그아웃을 확인하지 않았습니다",
     "logoutUnconfirmedDesc": "이 세션은 만료되기 전까지 여전히 유효할 수 있습니다. 공용 컴퓨터라면 잠시 후 다시 로그인한 다음 다시 로그아웃하세요.",
     "captcha": "보안 문자",

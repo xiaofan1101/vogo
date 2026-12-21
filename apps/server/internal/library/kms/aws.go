@@ -46,7 +46,7 @@ func decryptAWS(ctx context.Context, config Config, ciphertext []byte) ([]byte, 
 const awsInstanceMetadataEndpoint = "http://169.254.169.254"
 
 // awsInstanceRoleCredentials 是云服务器实例角色凭据：只从实例元数据服务取，不读环境变量和本机凭据文件
-// （Server 的启动项只在 config.<环境>.yaml，见后端开发规范）。全进程共用一份，临时凭据快过期时自动换新。
+// （Server 的生产启动项只在运行时挂载的 config.yaml，见后端开发规范）。全进程共用一份，临时凭据快过期时自动换新。
 var awsInstanceRoleCredentials = sync.OnceValue(func() aws.CredentialsProvider {
 	client := imds.New(imds.Options{ClientEnableState: imds.ClientEnabled, Endpoint: awsInstanceMetadataEndpoint})
 	return aws.NewCredentialsCache(ec2rolecreds.New(func(options *ec2rolecreds.Options) { options.Client = client }))

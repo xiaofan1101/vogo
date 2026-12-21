@@ -13,6 +13,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
 	"vogo/internal/library/memberoauth"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -127,7 +128,7 @@ func seedMemberForDeletion(t *testing.T, ctx context.Context, tx gdb.TX) (member
 		return fx, err
 	}
 	fx.subject = fmt.Sprintf("github-subject-%d", member.Id)
-	if _, err := memberAttachExternalTx(ctx, tx, tenant, member, fx.provider, memberoauth.Identity{Subject: fx.subject, Nickname: "github-nick", UnionID: "union-1"}); err != nil {
+	if _, err := memberAttachExternalTx(ctx, tx, tenant, member, fx.provider, memberoauth.Identity{Subject: fx.subject, Nickname: "github-nick", UnionID: "union-1"}, gtime.Now()); err != nil {
 		return fx, err
 	}
 	// 登录记录、签到、收件记录、流水。
@@ -290,44 +291,45 @@ func TestMemberSelfDeleteOnlyMarksTheAccountPostgres(t *testing.T) {
 	})
 }
 
-// 本人注销后用原来的方式登录即恢复：账号名加密码登录、短信或第三方登录（同一个取会员的入口）都去掉删除标记，资料和积分都在。
+// 无已绑定验证器的会员用密码或网页第三方登录后恢复，保留原资料和积分。受限会话仍须先改密、再绑定验证器。
 func TestSelfDeletedMemberIsRestoredBySigningInPostgres(t *testing.T) {
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
+		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:5178", ClientIP: fmt.Sprintf("self-restore-%d", snowflake.GenID())})
 		for _, method := range []string{"password", "identity"} {
 			fx, err := seedMemberForDeletion(t, ctx, tx)
 			if err != nil {
 				return err
 			}
+			if _, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenant, Id: fx.member.Id}).
+				Data(do.TenantMember{MfaRequired: true, PasswordChangeRequestId: snowflake.GenID()}).Update(); err != nil {
+				return err
+			}
 			if err := deleteOwnAccount(ctx, tx, fx); err != nil {
 				return err
 			}
-			restored := false
+			var accessToken string
 			switch method {
 			case "password":
 				out, err := NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: tenant, Username: fx.member.Username, Password: memberAccountPassword})
-				if err != nil {
-					return fmt.Errorf("signing in with the password must restore the account: %w", err)
+				if err != nil || !out.Restored {
+					return fmt.Errorf("password login must restore the original account: %v", err)
 				}
-				restored = out.Restored
+				accessToken = out.AccessToken
 			case "identity":
-				member, ok, err := memberLoginMemberTx(ctx, tx, tenant, fx.member.Id)
-				if err != nil || member.Id != fx.member.Id {
-					return fmt.Errorf("signing in by phone or third-party account must restore the account, got %d (%v)", member.Id, err)
+				out, err := webLoginWithExternalTx(t, ctx, tx, fx.provider, memberoauth.Identity{Subject: fx.subject})
+				if err != nil || !out.Restored {
+					return fmt.Errorf("third-party login must restore the original account: %v", err)
 				}
-				version, err := systemsession.EnsureMemberSessionVersionTx(ctx, tx, tenant, member.Id)
-				if err != nil {
-					return err
-				}
-				result, err := beginMemberLogin(ctx, tenant, member, version, memberSessionSource{Method: "password"}, ok)
-				if err != nil {
-					return fmt.Errorf("finishing the phone sign-in must restore the account: %w", err)
-				}
-				restored = result.Restored
+				accessToken = out.AccessToken
 			}
-			if !restored {
-				return fmt.Errorf("%s sign-in must report the restore", method)
+			session := portalSessionFromToken(t, ctx, accessToken)
+			if _, pw, mfa, err := NewMemberService().AccessRequirements(ctx, session, "/api/v1/member/checkin"); !pw || !mfa || !hasErrorKey(err, "access.password_change_requested") {
+				return fmt.Errorf("%s bypassed the password and MFA setup gates: %v", method, err)
+			}
+			if err := NewMemberAuthService().Logout(ctx, session); err != nil {
+				return err
 			}
 			var row entity.TenantMember
 			if err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenant, Id: fx.member.Id}).Scan(&row); err != nil || row.Id == 0 || row.Points != 30 || row.Nickname != "小明" {

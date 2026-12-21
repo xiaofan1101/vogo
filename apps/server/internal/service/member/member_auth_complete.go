@@ -83,9 +83,9 @@ func memberCreatePasswordlessTx(ctx context.Context, tx gdb.TX, tenant, nickname
 	return entity.TenantMember{Id: id, TenantId: tenant, UserId: uid, Username: username, Nickname: nickname, Status: 1, Phone: phone, LocalLoginEnabled: false}, err
 }
 
-func memberAttachExternalTx(ctx context.Context, tx gdb.TX, tenant string, member entity.TenantMember, p memberResolvedProvider, external memberoauth.Identity) (entity.TenantMemberIdentity, error) {
+func memberAttachExternalTx(ctx context.Context, tx gdb.TX, tenant string, member entity.TenantMember, p memberResolvedProvider, external memberoauth.Identity, authorizedAt *gtime.Time) (entity.TenantMemberIdentity, error) {
 	id := snowflake.GenID()
-	row := entity.TenantMemberIdentity{Id: id, TenantId: tenant, MemberId: member.Id, Provider: p.Row.Provider, IdentityNamespace: p.Row.IdentityNamespace, Subject: external.Subject, Status: "active", LastProviderId: p.Row.Id, SecurityVersion: 1, DisplayName: external.Nickname}
+	row := entity.TenantMemberIdentity{Id: id, TenantId: tenant, MemberId: member.Id, Provider: p.Row.Provider, IdentityNamespace: p.Row.IdentityNamespace, Subject: external.Subject, Status: "active", LastProviderId: p.Row.Id, SecurityVersion: 1, DisplayName: external.Nickname, LastAuthenticatedAt: authorizedAt}
 	var cipher string
 	if external.RevokeToken != "" {
 		var err error
@@ -101,7 +101,7 @@ func memberAttachExternalTx(ctx context.Context, tx gdb.TX, tenant string, membe
 		}
 		row.UpstreamGrantId = grant.Id
 	}
-	err := pgmodel.RequireOne(dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Data(do.TenantMemberIdentity{Id: id, TenantId: tenant, MemberId: member.Id, Provider: p.Row.Provider, IdentityNamespace: p.Row.IdentityNamespace, Subject: external.Subject, UnionSubject: external.UnionID, Status: "active", LastProviderId: p.Row.Id, UpstreamGrantId: row.UpstreamGrantId, SecurityVersion: 1, DisplayName: external.Nickname, CredentialCipher: cipher, LastAuthenticatedAt: gtime.Now()}).Insert())
+	err := pgmodel.RequireOne(dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Data(do.TenantMemberIdentity{Id: id, TenantId: tenant, MemberId: member.Id, Provider: p.Row.Provider, IdentityNamespace: p.Row.IdentityNamespace, Subject: external.Subject, UnionSubject: external.UnionID, Status: "active", LastProviderId: p.Row.Id, UpstreamGrantId: row.UpstreamGrantId, SecurityVersion: 1, DisplayName: external.Nickname, CredentialCipher: cipher, LastAuthenticatedAt: authorizedAt}).Insert())
 	if err != nil {
 		return row, err
 	}
@@ -162,8 +162,8 @@ type memberCompletion struct {
 	Member  entity.TenantMember
 	Version int64
 	Source  memberSessionSource
-	// Restored 表示这次登录恢复了本人注销的账号。
-	Restored bool
+	// Restore 表示本人注销的账号待登录完成后恢复。
+	Restore bool
 }
 
 func (s *MemberAuthService) Complete(ctx context.Context, in model.MemberAuthCompleteInput) (*model.MemberAuthResult, error) {
@@ -201,7 +201,7 @@ func (s *MemberAuthService) Complete(ctx context.Context, in model.MemberAuthCom
 		}
 		return output.Result, nil
 	}
-	return beginMemberLogin(ctx, tenant, output.Member, output.Version, output.Source, output.Restored)
+	return beginMemberLogin(ctx, tenant, output.Member, output.Version, output.Source, output.Restore)
 }
 
 func (s *MemberAuthService) completeExternalTx(ctx context.Context, tx gdb.TX, f entity.TenantMemberOauthFlow, in model.MemberAuthCompleteInput) (memberCompletion, error) {
@@ -282,12 +282,12 @@ func (s *MemberAuthService) completeExternalTx(ctx context.Context, tx gdb.TX, f
 		if err != nil {
 			return out, err
 		}
-		identity, err = memberAttachExternalTx(ctx, tx, f.TenantId, out.Member, p, private.Identity)
+		identity, err = memberAttachExternalTx(ctx, tx, f.TenantId, out.Member, p, private.Identity, f.CreatedAt)
 		if err != nil {
 			return out, err
 		}
 	} else {
-		out.Member, out.Restored, err = memberLoginMemberTx(ctx, tx, f.TenantId, identity.MemberId)
+		out.Member, out.Restore, err = memberLoginMemberTx(ctx, tx, f.TenantId, identity.MemberId)
 		if err != nil {
 			return out, err
 		}
@@ -296,20 +296,12 @@ func (s *MemberAuthService) completeExternalTx(ctx context.Context, tx gdb.TX, f
 	if err != nil {
 		return out, err
 	}
-	out.Source = memberSessionSource{Method: "social", IdentityID: identity.Id, ProviderID: p.Row.Id, IdentityVersion: identity.SecurityVersion, SourceVersion: p.Row.SecurityVersion, AppVersion: p.App.SecurityVersion, Scene: f.Scene}
+	// 以本次授权流程开始时间与上游撤销通知排序，扫码、二次验证和用户确认都不能把授权时间向后推。
+	out.Source = memberSessionSource{Method: "social", IdentityID: identity.Id, ProviderID: p.Row.Id, IdentityVersion: identity.SecurityVersion, SourceVersion: p.Row.SecurityVersion, AppVersion: p.App.SecurityVersion, Scene: f.Scene, AuthorizedAt: &f.CreatedAt.Time}
 	if identity.UpstreamGrantId > 0 {
 		if _, err = memberUpstreamGrantTx(ctx, tx, p, private.Identity, false); err != nil {
 			return out, err
 		}
-	}
-	if err = pgmodel.RequireOne(dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: f.TenantId, Id: identity.Id, Status: "active"}).Data(do.TenantMemberIdentity{LastAuthenticatedAt: gtime.Now(), LastProviderId: p.Row.Id}).Update()); err != nil {
-		return out, err
-	}
-	if err = pgmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: f.TenantId, Id: out.Member.Id}).Data(do.TenantMember{LastLoginAt: gtime.Now()}).Update()); err != nil {
-		return out, err
-	}
-	if err = memberAuthAuditTx(ctx, tx, f.TenantId, out.Member.Id, identity.Id, p.Row.Provider, "login", "success"); err != nil {
-		return out, err
 	}
 	return out, s.finishFlowTx(ctx, tx, f)
 }

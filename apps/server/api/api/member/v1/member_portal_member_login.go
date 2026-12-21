@@ -15,13 +15,12 @@ type PortalMemberLoginReq struct {
 }
 
 type PortalMemberLoginRes struct {
-	AccessToken string `json:"accessToken"`
 	TenantId    string `json:"tenantId"`
 	MemberId    int64  `json:"memberId,string"`
 	UserId      string `json:"userId"`
 	Username    string `json:"username"`
 	Nickname    string `json:"nickname"`
 	Restored    bool   `json:"restored" dc:"这次登录恢复了本人注销的账号"`
-	MfaRequired bool   `json:"mfaRequired" dc:"密码正确但会员开启了二次验证：没有签发令牌，凭 mfaTicket 和动态码调用 /member/mfa/verify 完成登录"`
+	MfaRequired bool   `json:"mfaRequired" dc:"密码正确但会员开启了二次验证：不建立会话，凭 mfaTicket 和动态码调用 /member/mfa/verify 完成登录"`
 	MfaTicket   string `json:"mfaTicket,omitempty" dc:"二次验证票据，5 分钟内有效"`
 }

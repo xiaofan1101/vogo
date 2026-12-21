@@ -13,10 +13,43 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/test/bizfixture"
+	"vogo/utility/snowflake"
 )
+
+// 后台公告只允许取公告原值，不能借回填或比较受限字段读取系统站内信、任务提醒。
+func TestNoticeFieldGuardReadsOnlyAnnouncementsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
+		route := fieldpolicy.Catalog.Routes["POST /admin/notice/update"]
+		for _, kind := range []string{"announcement", "system", "task"} {
+			id := snowflake.GenID()
+			if err := pgmodel.RequireOne(dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{
+				TenantId: consts.DefaultTenantId, Id: id, SourceKind: kind, Title: "notice", Content: "stored",
+			}).Insert()); err != nil {
+				return err
+			}
+			for _, restriction := range []string{"hidden", "readonly"} {
+				restricted := fieldpolicy.With(ctx, fieldpolicy.New([]string{"system:notice.content:" + restriction}), "system:notice")
+				params := map[string]any{"id": fmt.Sprint(id)}
+				if restriction == "readonly" {
+					params["content"] = "stored"
+				}
+				restored, err := PrepareFieldParams(restricted, route, params)
+				if kind != "announcement" {
+					if gerror.Code(err).Code() != consts.CodeNoPermission || len(restored) != 0 {
+						return fmt.Errorf("%s must be outside the announcement guard for %s fields, got %v", kind, restriction, err)
+					}
+				} else if err != nil || (restriction == "hidden" && restored["content"] != "stored") {
+					return fmt.Errorf("editing an announcement must preserve %s content, got %v", restriction, err)
+				}
+			}
+		}
+		return nil
+	})
+}
 
 // 隐藏字段对操作人不可见：守卫若先拿提交值与库里的值比对，值猜错返回「无权访问或修改所选字段」、
 // 猜对才进入服务返回「无数据权限」，就能逐个确认范围外账号的隐藏字段。提交了隐藏字段就必须直接拒绝，

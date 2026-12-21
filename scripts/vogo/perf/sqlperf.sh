@@ -52,27 +52,34 @@ start_redis() {
   fi
 }
 
-# 采集：在性能容器里新建一次性库，跑完整连库测试（有失败也继续，采到多少算多少），完了删库。同时记录覆盖率，
-# 列出测试没执行过的数据库调用点（callsites.json）；接口巡检的报告（apisweep.json/.md）也写到输出目录。
-record() {
-  start_postgres
+# 初始化和角色回归会修改实例级角色。采集只用一次性实例，不能和常驻样本库共用。
+record() (
   start_redis
-  local db="vogo_deleted_test_sqlperf_record"
-  docker exec "$CONTAINER" psql -U postgres -qc "DROP DATABASE IF EXISTS $db" -c "CREATE DATABASE $db"
+  local db="vogo_deleted_test_sqlperf_record" cid addr password
+  password="$(openssl rand -hex 24)"
+  cid="$(POSTGRES_PASSWORD="$password" docker run -d --rm -p 127.0.0.1::5432 \
+    -e POSTGRES_PASSWORD -e POSTGRES_DB="$db" "$IMAGE")"
+  trap 'docker stop "$cid" >/dev/null' EXIT
+  addr="$(docker port "$cid" 5432/tcp)"
+  for _ in $(seq 1 60); do
+    docker exec "$cid" pg_isready -h 127.0.0.1 -U postgres -d "$db" -q && break
+    sleep 1
+  done
+  docker exec "$cid" pg_isready -h 127.0.0.1 -U postgres -d "$db" -q
   rm -rf "$OUT/record" "$OUT/cover"
   mkdir -p "$OUT/record"
   local status=0
-  (cd "$SERVER_DIR" && VOGO_PG_INTEGRATION_DSN="${DSN_BASE}/${db}?sslmode=disable" \
+  (cd "$SERVER_DIR" && VOGO_PG_INTEGRATION_DSN="postgres://postgres:${password}@${addr}/${db}?sslmode=disable" \
     VOGO_REDIS_INTEGRATION_ADDR="127.0.0.1:${REDIS_PORT}" VOGO_PG_INTEGRATION_RESET=1 \
     VOGO_SQLPERF_RECORD_DIR="$OUT/record" VOGO_TEST_COVER_DIR="$OUT/cover" VOGO_APISWEEP_OUT="$OUT" \
     bash "$REPO_ROOT/scripts/vogo/ci/test-postgres.sh") \
     >"$OUT/record.log" 2>&1 || status=$?
-  docker exec "$CONTAINER" psql -U postgres -qc "DROP DATABASE IF EXISTS $db"
   echo "record finished (test suite exit $status); $(ls "$OUT/record" | wc -l | tr -d ' ') files in $OUT/record"
-  local profiles
-  profiles="$(ls "$OUT"/cover/*.out 2>/dev/null | paste -sd, -)"
-  [[ -z "$profiles" ]] || tool callsites -coverprofile "$profiles"
-}
+  local profiles=("$OUT"/cover/*.out)
+  [[ -f "${profiles[0]}" ]] || return 1
+  local IFS=,
+  tool callsites -coverprofile "${profiles[*]}"
+)
 
 tool() {
   (cd "$SERVER_DIR" && go run ./hack/tools/sqlperf -dsn-base "$DSN_BASE" -container "$CONTAINER" -image "$IMAGE" \

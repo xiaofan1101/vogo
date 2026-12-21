@@ -55,7 +55,6 @@ const (
 	CtxKeyTenantId       = "tenantId"
 	CtxKeyUserId         = "userId"
 	CtxKeyUsername       = "username"
-	CtxKeyRoleIds        = "roleIds"
 	CtxKeySessionVersion = "sessionVersion"
 	CtxKeySessionId      = "sessionId"
 	CtxKeyTraceId        = "traceId"

@@ -1,4 +1,5 @@
 {
+  "config.antivirus_required": "En production, l’analyse antivirus est obligatoire. Si elle est indisponible, le fichier est refusé.",
   "config.backup_storage_invalid": "L'emplacement de stockage des sauvegardes des locataires est invalide. Sélectionnez-le à nouveau dans les paramètres système.",
   "config.backup_storage_required": "Choisissez une configuration de stockage pour les sauvegardes des locataires et les exportations de données.",
   "config.backup_storage_unavailable": "Il n'est pas possible pour le moment de choisir une configuration de stockage comme emplacement des sauvegardes.",

@@ -41,14 +41,14 @@ const aliases: Record<string, string[]> = {
   deletedBy: ['deletedBy', 'deletedByName'],
 };
 export async function refreshFieldAccess() {
-  const token = useAccessStore().accessToken;
-  if (owner.value !== token) {
-    owner.value = token;
+  const session = useAccessStore().browserSession;
+  if (owner.value !== session) {
+    owner.value = session;
     current.value = undefined;
     pending = undefined;
     generation++;
   }
-  if (!token) return;
+  if (!session) return;
   if (pending) return pending;
   const revision = ++generation;
   pending = getFieldAccessApi()
@@ -72,7 +72,7 @@ export function useFieldAccess(resource?: MaybeRefOrGetter<string>) {
     };
     onMounted(load);
     onActivated(load);
-    watch(() => useAccessStore().accessToken, load);
+    watch(() => useAccessStore().browserSession, load);
   }
   const mode = (key: unknown, override?: string) => {
     const name = normalize(key);

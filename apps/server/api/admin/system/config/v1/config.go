@@ -20,7 +20,7 @@ type Setting struct {
 	Limit string `json:"limit"`
 	// PlatformValue 是 Limit 依据的平台值。
 	PlatformValue string `json:"platformValue"`
-	// Locked 为 true 时当前套餐不允许租户修改这一项（品牌设置），Value 是平台的值。
+	// Locked 表示配置由生产安全策略或套餐锁定，Value 是生效值。
 	Locked bool `json:"locked"`
 	// SecretSet 为 true 时密文配置（kind 为 secret）已经设置；密文配置的 value 总是空，不返回内容。
 	SecretSet bool `json:"secretSet"`

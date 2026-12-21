@@ -149,7 +149,7 @@ func (s *MemberService) PortalLogin(ctx context.Context, input *model.MemberPort
 	}
 	defer release()
 	var member entity.TenantMember
-	var restored bool
+	var restore bool
 	// 失败在这里记登录日志；成功（含待二次验证）由 beginMemberLogin 记录。
 	defer func() {
 		if err == nil {
@@ -198,22 +198,15 @@ func (s *MemberService) PortalLogin(ctx context.Context, input *model.MemberPort
 			return inputerror.Invalid("member.account_unavailable")
 		}
 		// 本人注销的账号等登录全部完成（开了二次验证的要过第二步）才恢复，见 beginMemberLogin。
-		restored = member.DeletedAt != nil
+		restore = member.DeletedAt != nil
 		sessionVersion, err = systemsession.EnsureMemberSessionVersionTx(ctx, tx, site.TenantId, member.Id)
-		if err != nil {
-			return err
-		}
-		_, err := dao.TenantMember.Ctx(ctx).TX(tx).
-			Where(do.TenantMember{Id: member.Id, TenantId: site.TenantId}).
-			Data(do.TenantMember{LastLoginAt: gtime.Now()}).
-			Update()
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	// 开启了二次验证的会员先不签发令牌，返回第二步票据。
-	result, err := beginMemberLogin(ctx, site.TenantId, member, sessionVersion, memberSessionSource{Method: "password"}, restored)
+	result, err := beginMemberLogin(ctx, site.TenantId, member, sessionVersion, memberSessionSource{Method: "password"}, restore)
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +220,7 @@ func (s *MemberService) PortalLogin(ctx context.Context, input *model.MemberPort
 		UserId:      member.UserId,
 		Username:    member.Username,
 		Nickname:    member.Nickname,
-		Restored:    restored,
+		Restored:    result.Restored,
 	}, nil
 }
 

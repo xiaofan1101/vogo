@@ -63,12 +63,11 @@ func sysUserBody(username string) map[string]any {
 // sysLoggedIn 取巡检账号并用它登录（只登录一次），返回的身份用来调「当前用户」类接口。
 func sysLoggedIn(c *caseCtx, purpose string) *sysAccount {
 	a := sysTenantAccount(c, purpose)
-	if a.who.token != "" {
+	if a.who.session.credential != nil {
 		return a
 	}
 	res := c.call("POST /admin/auth/login", c.env().tenantAn, request{body: sysLoginBody(a.username)})
-	token, _ := sysData(res)["accessToken"].(string)
-	a.who = identity{name: "巡检账号（" + purpose + "）", host: testTenantHost, token: token}
+	a.who = identity{name: "巡检账号（" + purpose + "）", host: testTenantHost, session: res.browserSession()}
 	return a
 }
 

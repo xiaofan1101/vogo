@@ -11,7 +11,7 @@
 - 系统管理页面：`apps/web-antd-vogo/src/router/routes/modules/system.ts`，包含用户、角色、菜单、部门、岗位、字典、配置、文件、定时任务、通知。
 - 平台管理页面：`apps/web-antd-vogo/src/router/routes/modules/tenant.ts` 和 `apps/web-antd-vogo/src/router/routes/modules/dev.ts`。
 - 登录页支持输入 `tenantId`：`apps/web-antd-vogo/src/views/_core/authentication/login.vue`。
-- 请求头只发送 `Authorization` 和语言，不再由前端主动传 `X-Tenant-Id`，符合“已登录请求以 token 租户为准”的安全方向。
+- 浏览器自动携带[本站 HttpOnly 会话 Cookie](../security/browser-session.md)。写请求还携带本站来源与 CSRF 证明，前端不主动传 `X-Tenant-Id`。
 
 「租户管理」下的六个页面按以下顺序展示。三类业务只用于排序，所有页面均为二级菜单。
 
@@ -25,7 +25,7 @@
 
 - 路由入口是 `apps/server/internal/router/routes.go`（全局中间件）；公开接口在子包 `router/api`，后台管理接口（`/admin/*`）在子包 `router/admin`，按模块分文件。
 - 认证链路：`AdminAuth -> TenantResolver -> AccountGuard -> Permission -> OperLog`（租户维护中的写请求在 `TenantResolver` 里拒绝）。
-- JWT claims 位于 `apps/server/internal/library/token/jwt.go`，包含 `userId`、`tenantId`、`username`、`roleIds`、`sessionId` 和数据库权威 `sessionVersion`。
+- JWT claims 位于 `apps/server/internal/library/token/jwt.go`，包含 `userId`、`tenantId`、`username`、`sessionId` 和数据库权威 `sessionVersion`。
 - 租户解析位于 `apps/server/internal/middleware/tenant.go`：
   - private 模式使用默认租户；
   - SaaS 模式下，已登录请求以 token 中 `tenantId` 为准；
@@ -106,8 +106,8 @@
 ```mermaid
 flowchart TD
   A["登录请求携带 tenantId"] --> B["Auth.Login 在指定租户上下文查用户"]
-  B --> C["生成包含 tenantId、roleIds、sessionId 和 sessionVersion 的 AccessToken"]
-  C --> D["AdminAuth 解析 token 并校验 Redis 在线标记"]
+  B --> C["把包含 tenantId、sessionId 和 sessionVersion 的凭据写入 HttpOnly Cookie"]
+  C --> D["AdminAuth 校验 Cookie 中的凭据和 Redis 在线标记"]
   D --> E["TenantResolver 校验 token tenantId 与 X-Tenant-Id 一致"]
   E --> F["设置 app.tenant_id 和 search_path"]
   F --> G["AccountGuard 校验数据库会话版本和账号状态"]

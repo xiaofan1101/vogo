@@ -154,12 +154,22 @@ run_fixture() {
   bash "$launcher" "$@" </dev/null
 }
 
-seed_packed_files() {
-  printf 'previous generated resource\n' > "$project/apps/server/internal/packed/zz_build_pack_data.go"
+# A running Server build may own the generated file. Refuse to replace or clean it.
+server_pack="$project/apps/server/internal/packed/zz_build_pack_data.go"
+printf 'busy build\n' > "$server_pack"
+if run_fixture > "$fixture/busy.log" 2>&1; then
+  fail 'concurrent Server build should fail'
+fi
+grep -q 'another resource build is in progress' "$fixture/busy.log" || fail 'missing build conflict'
+[[ "$(<"$server_pack")" == 'busy build' ]] || fail 'another build lost its resource file'
+rm -- "$server_pack"
+
+seed_agent_pack() {
   printf 'previous generated resource\n' > "$project/apps/agent/task/internal/packed/zz_build_pack_data.go"
 }
 
-seed_packed_files
+seed_agent_pack
+: > "$VOGO_TEST_EVENTS"
 run_fixture > "$fixture/first.log"
 server_pid="$(<"$VOGO_RUNTIME_DIR/pids/server.pid")"
 # The local Server gets its Agent gateway settings from a generated copy of the local config, not from
@@ -179,7 +189,8 @@ mkdir -p "$VOGO_DEV_DIR/server/logs" "$VOGO_AGENT_RUN_DIR/vogo/agent/task"
 printf 'keep Server logs\n' > "$VOGO_DEV_DIR/server/logs/keep"
 printf 'keep Agent identity\n' > "$VOGO_AGENT_RUN_DIR/vogo/agent/task/agent-id"
 
-seed_packed_files
+[[ ! -e "$server_pack" ]] || fail 'completed Server build left a resource file'
+seed_agent_pack
 : > "$VOGO_TEST_EVENTS"
 VOGO_TEST_BUILD_VERSION=2 run_fixture > "$fixture/restart.log"
 events="$(<"$VOGO_TEST_EVENTS")"

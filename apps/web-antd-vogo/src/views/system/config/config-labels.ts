@@ -34,6 +34,9 @@ function platformRequirement(item: ConfigHintSource): string {
 
 /** 配置项说明：服务端按界面语言翻译好的说明，加上默认值、数值的取值范围和平台的要求，用当前语言的分隔符连起来。 */
 export function configHint(item: ConfigHintSource): string {
+  if (item.locked && item.key === 'upload.antivirus.enabled') {
+    return item.remark;
+  }
   if (item.locked) return $t('system.texts.configLockedByPackage');
   const parts: string[] = [];
   if (item.remark) parts.push(item.remark);

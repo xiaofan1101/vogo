@@ -132,8 +132,8 @@ type TLSConfig struct {
 
 type AgentConfig struct {
 	TenantID           string            `json:"-" yaml:"-"`
-	MachineID          string            `json:"machineId" yaml:"machineId"`
-	ID                 string            `json:"id" yaml:"id"`
+	MachineID          string            `json:"machineId" yaml:"machineId,omitempty"`
+	ID                 string            `json:"id" yaml:"id,omitempty"`
 	Environment        string            `json:"-" yaml:"-"`
 	Labels             map[string]string `json:"labels" yaml:"labels"`
 	Slots              int               `json:"slots" yaml:"slots"`
@@ -179,6 +179,9 @@ type RuntimeConfig struct {
 }
 
 type LoggerConfig struct {
+	// GoFrame reads these two options directly from the shared resource.
+	Level                string        `json:"level" yaml:"level,omitempty"`
+	Stdout               *bool         `json:"stdout" yaml:"stdout,omitempty"`
 	Path                 string        `json:"-" yaml:"-"`
 	RotateSize           int64         `json:"rotateSize" yaml:"rotateSize"`
 	RotateBackupLimit    int           `json:"rotateBackupLimit" yaml:"rotateBackupLimit"`

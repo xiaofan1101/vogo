@@ -34,6 +34,13 @@ func TestDataExportRedactsSecretColumnsAndValues(t *testing.T) {
 	if user["password"] != nil || user["mfa_secret"] != nil || user["mfa_recovery_codes"] != nil || string(user["email"]) != `"a@example.com"` {
 		t.Fatalf("secret columns must be removed and business columns kept, got %v", user)
 	}
+	// 整包导出权限与安全中心权限分开，登录日志保留普通记录，异常原因和设备标识不得带出。
+	for _, table := range []string{"shared.tenant_member_login_log", "shared.sys_login_log"} {
+		login := redactRow(t, table, `{"username":"export-user","alert_reason":"both","device_hash":"private-fingerprint"}`)
+		if login["alert_reason"] != nil || login["device_hash"] != nil || string(login["username"]) != `"export-user"` {
+			t.Errorf("%s must keep the login without private security fields", table)
+		}
+	}
 	secret := redactRow(t, "shared.config_item", `{"key":"db.password","value":"vogo:e1:cipher","is_secret":true}`)
 	plain := redactRow(t, "shared.config_item", `{"key":"name","value":"plain","is_secret":false}`)
 	if string(secret["value"]) != `""` || string(plain["value"]) != `"plain"` {

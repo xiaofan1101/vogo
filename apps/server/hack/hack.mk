@@ -6,11 +6,10 @@
 up: cli.install
 	@GOPATH="$(shell go env GOPATH)" gf up -a -m=install
 
-# 发布构建：make build ENV=<环境名>。构建后台和门户前端，只把 deploy/config.<环境名>.yaml 作为配置打进 Server，
-# 用 gf build 编译出 dist/vogo/server/<环境名>/vogo-server（默认 linux/amd64，见 scripts/vogo/README.md）。
+# make build 只内嵌后台和门户前端。配置由运维在运行时挂载，见 deploy/README.md。
 .PHONY: build
 build: cli.install
-	@../../scripts/vogo/vogo.sh server "$(ENV)"
+	@../../scripts/vogo/vogo.sh server
 
 # Generate controller interfaces and missing methods from versioned API definitions.
 .PHONY: ctrl

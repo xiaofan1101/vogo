@@ -37,7 +37,7 @@ func TestAuthMappingJSONContract(t *testing.T) {
 		output                any
 		keys                  string
 		nestedKey, nestedKeys string
-	}{"result", result, "status accessToken tenantId memberId username nickname grant flowId", "", ""})
+	}{"result", result, "status tenantId memberId username nickname grant flowId", "", ""})
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			raw, err := json.Marshal(tt.output)

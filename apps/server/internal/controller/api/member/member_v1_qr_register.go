@@ -14,5 +14,6 @@ func (c *ControllerV1) QRRegister(ctx context.Context, req *v1.QRRegisterReq) (*
 	}
 	_ = a
 
-	return mapAuthResult(c.memberAuthSvc.QRComplete(ctx, req.ID, model.MemberAuthCompleteInput{Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion, PrivacyVersion: req.PrivacyVersion}))
+	out, err := c.memberAuthSvc.QRComplete(ctx, req.ID, model.MemberAuthCompleteInput{Ticket: req.Ticket, Verifier: req.Verifier, Origin: memberOrigin(ctx), Confirm: req.Confirm, TermsVersion: req.TermsVersion, PrivacyVersion: req.PrivacyVersion})
+	return completeAuth(ctx, out, err)
 }

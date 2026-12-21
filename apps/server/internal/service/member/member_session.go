@@ -26,19 +26,20 @@ import (
 )
 
 type memberSessionSource struct {
-	PasswordRequest int64  `json:"request,omitempty"`
-	LoginTime       string `json:"loginTime,omitempty"`
-	IP              string `json:"ip,omitempty"`
-	UserAgent       string `json:"userAgent,omitempty"`
-	Version         int    `json:"v"`
-	SessionID       string `json:"sid"`
-	Method          string `json:"method"`
-	IdentityID      int64  `json:"identity"`
-	ProviderID      int64  `json:"provider"`
-	IdentityVersion int64  `json:"identityVersion"`
-	SourceVersion   int64  `json:"sourceVersion"`
-	AppVersion      int64  `json:"appVersion"`
-	Scene           string `json:"scene"`
+	PasswordRequest int64      `json:"request,omitempty"`
+	LoginTime       string     `json:"loginTime,omitempty"`
+	IP              string     `json:"ip,omitempty"`
+	UserAgent       string     `json:"userAgent,omitempty"`
+	Version         int        `json:"v"`
+	SessionID       string     `json:"sid"`
+	Method          string     `json:"method"`
+	IdentityID      int64      `json:"identity"`
+	ProviderID      int64      `json:"provider"`
+	IdentityVersion int64      `json:"identityVersion"`
+	SourceVersion   int64      `json:"sourceVersion"`
+	AppVersion      int64      `json:"appVersion"`
+	Scene           string     `json:"scene"`
+	AuthorizedAt    *time.Time `json:"authorizedAt,omitempty"`
 }
 
 func decodeMemberSession(raw, sid string) (memberSessionSource, bool) {
@@ -52,7 +53,7 @@ func decodeMemberSession(raw, sid string) (memberSessionSource, bool) {
 	if source.Method == "password" {
 		return source, source.IdentityID == 0 && source.ProviderID == 0
 	}
-	return source, (source.Method == "social" || source.Method == "sms") && source.IdentityID > 0 && source.IdentityVersion > 0 && source.SourceVersion > 0
+	return source, ((source.Method == "social" && source.AuthorizedAt != nil) || source.Method == "sms") && source.IdentityID > 0 && source.IdentityVersion > 0 && source.SourceVersion > 0
 }
 
 func saveMemberSourceSession(ctx context.Context, tenant string, member int64, sid string, ttl int, source memberSessionSource) error {
@@ -72,11 +73,11 @@ func saveMemberSourceSession(ctx context.Context, tenant string, member int64, s
 		return memberSessionExpiredError()
 	}
 	_, err = g.Redis().Do(ctx, "EVAL", `
- redis.call('SETEX',KEYS[1],ARGV[1],ARGV[2])
  redis.call('ZREMRANGEBYSCORE',KEYS[2],'-inf',ARGV[3])
  redis.call('ZADD',KEYS[2],ARGV[3]+ARGV[1],ARGV[4])
  local last=redis.call('ZRANGE',KEYS[2],-1,-1,'WITHSCORES')
  redis.call('EXPIREAT',KEYS[2],last[2])
+ redis.call('SETEX',KEYS[1],ARGV[1],ARGV[2])
  return 1`, 2, membersessions.Key(tenant, member, sid), membersessions.DeviceIndex(tenant, member), ttl, string(raw), time.Now().Unix(), sid)
 	return err
 }
@@ -121,67 +122,89 @@ func (s *MemberService) matchPortalMemberSession(ctx context.Context, tenantId s
 }
 
 func validateMemberSourceTx(ctx context.Context, tx gdb.TX, tenant string, member int64, source memberSessionSource) error {
+	_, err := memberSourceProviderTx(ctx, tx, tenant, member, source, false)
+	return err
+}
+
+type memberSourceCheck struct {
+	provider       string
+	updateIdentity bool
+}
+
+// memberSourceProviderTx 复查登录手机号或第三方绑定及配置版本，返回当前身份对应的审计来源。
+// 登录收尾要把公共应用的共享锁持有到事务结束，已登录请求只读当前状态。
+func memberSourceProviderTx(ctx context.Context, tx gdb.TX, tenant string, member int64, source memberSessionSource, login bool) (memberSourceCheck, error) {
+	var checked memberSourceCheck
 	if source.Method == "sms" {
 		var identity entity.TenantMemberPhoneIdentity
-		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, Id: source.IdentityID, MemberId: member, Status: "active", SecurityVersion: source.IdentityVersion}).Fields("id").Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
-			return err
+		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, Id: source.IdentityID, MemberId: member, Status: "active", SecurityVersion: source.IdentityVersion}).WhereNull("released_at").Fields("id").Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
+			return checked, err
 		}
 		cfg, err := memberSMSConfigTx(ctx, tx, tenant)
 		if err != nil {
-			return err
+			return checked, err
 		}
 		if identity.Id == 0 || !cfg.Enabled || cfg.SecurityVersion != source.SourceVersion {
-			return memberSessionExpiredError()
+			return checked, memberSessionExpiredError()
 		}
-		return nil
+		checked.provider = "sms"
+		return checked, nil
 	}
-	if source.Method != "social" || source.ProviderID <= 0 {
-		return memberSessionExpiredError()
+	if source.Method != "social" || source.ProviderID <= 0 || source.AuthorizedAt == nil || source.AuthorizedAt.IsZero() {
+		return checked, memberSessionExpiredError()
 	}
 	var identity entity.TenantMemberIdentity
-	if err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: tenant, Id: source.IdentityID, MemberId: member, Status: "active", SecurityVersion: source.IdentityVersion}).Fields("id,provider,identity_namespace,upstream_grant_id").Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
-		return err
+	if err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: tenant, Id: source.IdentityID, MemberId: member, Status: "active", SecurityVersion: source.IdentityVersion}).WhereNull("released_at").Fields("id,provider,identity_namespace,upstream_grant_id,subject,last_authenticated_at").Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
+		return checked, err
 	}
-	p, err := memberProviderTx(ctx, tx, tenant, source.ProviderID, true, false)
+	var lockRows func(*gdb.Model) *gdb.Model
+	if login {
+		lockRows = (*gdb.Model).LockShared
+	}
+	p, err := memberReadProviderTx(ctx, tx, tenant, source.ProviderID, true, lockRows)
 	if err != nil {
-		return memberSessionExpiredError()
+		return checked, memberSessionExpiredError()
 	}
 	if identity.Id == 0 || identity.Provider != p.Row.Provider || identity.IdentityNamespace != p.Row.IdentityNamespace || p.Row.SecurityVersion != source.SourceVersion || p.App.SecurityVersion != source.AppVersion {
-		return memberSessionExpiredError()
+		return checked, memberSessionExpiredError()
+	}
+	if err := memberCheckConsentAtTx(ctx, tx, tenant, p.Config, identity.Subject, *source.AuthorizedAt); err != nil {
+		return checked, memberSessionExpiredError()
 	}
 	if identity.UpstreamGrantId > 0 {
 		var grant entity.PlatformMemberOauthGrant
-		if err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: identity.UpstreamGrantId, Status: "active"}).Fields("id").Scan(&grant); err != nil && !pgmodel.IsNoRows(err) {
-			return err
+		query := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: identity.UpstreamGrantId, Status: "active"}).Fields("id")
+		if login {
+			query = query.LockShared()
+		}
+		if err := query.Scan(&grant); err != nil && !pgmodel.IsNoRows(err) {
+			return checked, err
 		}
 		if grant.Id == 0 {
-			return memberSessionExpiredError()
+			return checked, memberSessionExpiredError()
 		}
 	}
-	return nil
+	checked.provider = identity.Provider
+	checked.updateIdentity = identity.LastAuthenticatedAt == nil || source.AuthorizedAt.After(identity.LastAuthenticatedAt.Time)
+	return checked, nil
 }
 
-// issueMemberSession 发放会员会话；restored 表示这次登录恢复了本人注销的账号，会员端据此提示。
-// 登录流程不直接调用它，而是经 beginMemberLogin（先判断二次验证）和 finishMemberLogin（记录登录）。
-func issueMemberSession(ctx context.Context, tenant string, member entity.TenantMember, version int64, source memberSessionSource, restored bool) (*model.MemberAuthResult, error) {
-	snapshot, err := memberSessionPolicy(ctx, tenant, member.Id)
-	if err != nil {
-		return nil, err
-	}
-	source.PasswordRequest = snapshot
+// issueMemberSession 从登录事务锁住的会员行读取改密要求。返回会话 ID，便于数据库提交失败时撤销尚未交给会员的会话。
+func issueMemberSession(ctx context.Context, tenant string, member entity.TenantMember, version int64, source memberSessionSource, restored bool) (*model.MemberAuthResult, string, error) {
+	source.PasswordRequest = member.PasswordChangeRequestId
 	sid, err := memberoauth.Random()
 	if err != nil {
-		return nil, memberAuthError("member_auth.member_auth_unavailable")
+		return nil, "", memberAuthError("member_auth.member_auth_unavailable")
 	}
 	maxAge := memberAccessTokenMaxAgeSeconds(ctx, tenant)
 	accessToken, err := token.GenerateMemberAccessTokenWithSessionVersion(ctx, member.Id, tenant, member.Username, sid, version, maxAge)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err = saveMemberSourceSession(ctx, tenant, member.Id, sid, maxAge, source); err != nil {
-		return nil, memberAuthError("member_auth.member_auth_unavailable")
+		return nil, sid, memberAuthError("member_auth.member_auth_unavailable")
 	}
-	return &model.MemberAuthResult{Status: "authenticated", AccessToken: accessToken, TenantID: tenant, MemberID: member.Id, Username: member.Username, Nickname: member.Nickname, Restored: restored}, nil
+	return &model.MemberAuthResult{Status: "authenticated", AccessToken: accessToken, TenantID: tenant, MemberID: member.Id, Username: member.Username, Nickname: member.Nickname, Restored: restored}, sid, nil
 }
 
 func (s *MemberAuthService) Logout(ctx context.Context, auth model.MemberPortalAuthenticatedInput) error {

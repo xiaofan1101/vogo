@@ -14,7 +14,7 @@ database:
     type: pgsql
     host: 127.0.0.1
     port: '5432'
-    # Server 请求只使用受限角色；各线上环境的账号密码写在各自的配置文件里（apps/server/deploy/config.<环境>.yaml）。
+    # Server 请求只使用受限角色；生产配置由运维单独挂载，见 apps/server/deploy/README.md。
     user: vogo_app
     pass: '123456'
     name: vogo
@@ -46,6 +46,7 @@ redis:
     address: '127.0.0.1:6379'
     pass: '123456'
     db: 0
+    tls: false # 本地开发 Redis 未启用 TLS，生产默认开启。
 
 # Agent 独立 mTLS WebSocket 网关。默认关闭，不影响未部署 Agent 的开发环境。
 # 启用但缺少服务端证书时，管理 Server 仍会启动，Gateway 保持未就绪；平台管理员可随后在

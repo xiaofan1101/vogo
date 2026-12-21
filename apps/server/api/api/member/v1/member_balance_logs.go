@@ -5,7 +5,7 @@ import (
 )
 
 type BalanceLogsReq struct {
-	g.Meta `path:"/member/balance/logs" method:"get" tags:"会员中心" summary:"获取资金流水" auth:"bearer"`
+	g.Meta `path:"/member/balance/logs" method:"get" tags:"会员中心" summary:"获取资金流水" auth:"memberSession"`
 	PageParams
 }
 

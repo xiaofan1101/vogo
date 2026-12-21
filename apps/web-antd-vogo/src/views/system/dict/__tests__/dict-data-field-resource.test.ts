@@ -8,7 +8,7 @@ import DictData from '../data.vue';
 const mocks = vi.hoisted(() => ({ fieldAccess: vi.fn(), list: vi.fn(), token: '' }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
-vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: mocks.token }) }));
+vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ browserSession: mocks.token }) }));
 // 字段权限用真实的 useFieldAccess，只替换取字段权限的接口。
 vi.mock('#/api/core/field-access', () => ({ getFieldAccessApi: mocks.fieldAccess }));
 vi.mock('#/api/system/dict-data', () => ({

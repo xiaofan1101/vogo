@@ -8,7 +8,7 @@ import AccountSetup from '../authentication/account-setup.vue';
 const mocks = vi.hoisted(() => {
   const userInfo: Record<string, unknown> = {};
   return {
-    access: { accessToken: 'token' },
+    access: { browserSession: 'token' },
     auth: {
       authLogin: vi.fn(),
       fetchUserInfo: vi.fn(),
@@ -67,7 +67,7 @@ vi.mock('../profile/mfa-setup-flow.vue', () => ({
 let unmount: (() => void) | undefined;
 
 beforeEach(() => {
-  mocks.access.accessToken = 'token';
+  mocks.access.browserSession = 'token';
   mocks.auth.pending = 'Initial-Pass-1!';
   mocks.auth.takePendingPassword.mockImplementation(() => {
     const password = mocks.auth.pending;

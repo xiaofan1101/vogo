@@ -116,6 +116,14 @@ describe('config hints', () => {
   });
 
   it('explains brand settings locked by the package', () => {
+    expect(
+      configHint({
+        ...base,
+        key: 'upload.antivirus.enabled',
+        locked: true,
+        remark: '生产环境必须扫描',
+      }),
+    ).toBe('生产环境必须扫描');
     expect(configHint({ ...base, locked: true })).toBe('system.texts.configLockedByPackage');
   });
 });

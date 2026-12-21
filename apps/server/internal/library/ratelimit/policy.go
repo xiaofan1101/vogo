@@ -25,8 +25,10 @@ const (
 	// ClassAdminBulkRead 后台大结果只读：不分页、一次返回上千行或整棵树（组织单元、角色权限工作台、整份文档树）的 GET。
 	// 单次响应可达数 MB，前端只在打开页面或抽屉时取一次，额度明显低于高成本只读。
 	ClassAdminBulkRead Class = "admin.bulk_read"
-	// ClassAdminUpload 后台文件上传（multipart）：批量上传时前端逐个文件请求，额度按一次上传数百个文件留足。
+	// ClassAdminUpload 后台整文件上传、导入及分片合并使用同一份扫描额度。
 	ClassAdminUpload Class = "admin.upload"
+	// ClassAdminChunk 只传输分片，合并时扫描完整文件。
+	ClassAdminChunk Class = "admin.chunk"
 	// ClassAdminCostlyWrite 后台高成本写和整份数据输出：导出（创建任务或同步导出）、导入、恢复/清除、重置密码、批量操作、
 	// 任务触发与重试、对外连通测试、打包与文件下载。都是人工逐次触发，额度保持较低。
 	ClassAdminCostlyWrite Class = "admin.costly_write"
@@ -88,9 +90,9 @@ var adminLimits = map[Class]Limits{
 	// 角色编辑抽屉（复制角色时 2 次）或保存后各取一次。每秒 1 次足够连续切换和编辑，同时把单个账号循环拉取压到
 	// 高成本只读的四分之一；租户额度同样按十个管理员。
 	ClassAdminBulkRead: {PerUser: 60, PerTenant: 600},
-	// 文件管理一次选中数百个文件时，前端以 4 个并发逐个上传，小文件每个约 100 毫秒，一分钟内可以发出上千次。
-	// 每秒 10 个让一次上传几百个文件不被打断，超出时前端按 Retry-After 暂停后继续；租户额度同样按十个管理员。
-	ClassAdminUpload: {PerUser: 600, PerTenant: 6000},
+	// 整文件占用扫描资源，批量上传由客户端按 Retry-After 继续。分片合并前只传输，不重复扣整文件额度。
+	ClassAdminUpload: {PerUser: 60, PerTenant: 600},
+	ClassAdminChunk:  {PerUser: 600, PerTenant: 6000},
 	// 高成本写只由人工逐次触发（逐行切换状态、逐个触发任务也很少超过每 2 秒一次），保持较低额度。
 	ClassAdminCostlyWrite: {PerUser: 30, PerTenant: 300},
 	// EventSource 断线约 3 秒重连一次，每分钟 30 次覆盖持续重连；正常情况下一个页面只建立一次。

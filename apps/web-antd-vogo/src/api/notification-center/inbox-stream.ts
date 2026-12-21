@@ -40,6 +40,7 @@ export function planInboxStreamReconnect(
   attempt: number,
   random: () => number = Math.random,
 ): InboxStreamReconnect {
+  if (error instanceof DOMException && error.name === 'AbortError') return { kind: 'stop' };
   if (error instanceof InboxStreamError) {
     if (error.status === 401 || error.status === 403) return { kind: 'stop' };
     if (error.status >= 400 && error.status < 500) {

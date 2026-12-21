@@ -78,8 +78,8 @@ func caseRegisterOAuth(c *caseCtx, req *request) {
 // 无密码账号用自己的第三方身份重新验证，使用独立会话，不复用已退出的巡检会员。
 func caseSetLocalPassword(c *caseCtx, req *request) {
 	subject := newPortalUsername("passwordless")
-	user := c.mustCall("POST /member/oauth/register/confirm", c.env().tenantAn, registerOAuth(c, subject))
-	who := identity{name: "无密码会员", host: testTenantHost, token: dataString(user, "accessToken")}
+	user := c.call("POST /member/oauth/register/confirm", c.env().tenantAn, registerOAuth(c, subject))
+	who := identity{name: "无密码会员", host: testTenantHost, session: user.browserSession()}
 	result := c.mustCall("POST /member/oauth/complete", who, oauthProof(c, who, subject, "reauth", "set_password"))
 	req.as = &who
 	req.body = map[string]any{"grant": result["grant"], "password": portalNewPassword}

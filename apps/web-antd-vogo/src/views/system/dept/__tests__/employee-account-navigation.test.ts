@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
   createExport: vi.fn(),
 }));
 const granted = ref<string[]>([]);
-vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: '' }) }));
+vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ browserSession: '' }) }));
 vi.mock('#/api/core/field-access', () => ({ getFieldAccessApi: vi.fn() }));
 vi.mock('@vben/access', () => ({
   useAccess: () => ({

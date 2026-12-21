@@ -7,12 +7,15 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gogf/gf/v2/util/gmode"
+
 	"vogo/internal/consts"
 	"vogo/internal/library/antivirus"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/safelog"
 	"vogo/internal/model"
+	"vogo/utility/runmode"
 )
 
 // 上传文件病毒扫描的配置（「系统配置 → 上传配置」，平台级）。每次上传时读取，改了立即生效。
@@ -40,6 +43,9 @@ func checkAntivirusAddress(value string) error {
 	return antivirus.ValidateAddress(value)
 }
 
+// 生产模式不允许持久化配置关闭上传扫描。
+func antivirusRequired() bool { return runmode.IsProduct(gmode.Mode()) }
+
 // AntivirusConfig 读取平台的病毒扫描配置（没有保存过的用定义里的默认值），换成 clamd 客户端配置；未开启时 Enabled 为 false。
 func (s *Service) AntivirusConfig(ctx context.Context) (antivirus.Config, error) {
 	values, err := s.platformValues(ctx, antivirusSettingKeys)
@@ -61,7 +67,7 @@ func antivirusSettingsFrom(values map[string]string) antivirus.Settings {
 	timeout, _ := strconv.ParseInt(value(UploadAntivirusTimeoutSecondsKey), 10, 64)
 	maxSize, _ := strconv.ParseInt(value(UploadAntivirusMaxSizeMbKey), 10, 64)
 	return antivirus.Settings{
-		Enabled: value(UploadAntivirusEnabledKey) == "true", Address: value(UploadAntivirusAddressKey),
+		Enabled: antivirusRequired() || value(UploadAntivirusEnabledKey) == "true", Address: value(UploadAntivirusAddressKey),
 		TimeoutSeconds: timeout, MaxSizeMb: maxSize,
 	}
 }
@@ -71,6 +77,11 @@ func antivirusSettingsFrom(values map[string]string) antivirus.Settings {
 func (s *Service) checkAntivirusSettings(ctx context.Context, tenant string, in model.ConfigUpdateInput) error {
 	if tenant != consts.DefaultTenantId || !slices.ContainsFunc(append(slices.Collect(maps.Keys(in.Values)), in.Reset...), isAntivirusKey) {
 		return nil
+	}
+	if antivirusRequired() {
+		if enabled, ok := in.Values[UploadAntivirusEnabledKey]; ok && enabled != "true" {
+			return inputerror.Invalid("config.antivirus_required")
+		}
 	}
 	values, err := s.platformValues(ctx, antivirusSettingKeys)
 	if err != nil {

@@ -1,5 +1,6 @@
 import { copy } from './copy';
 import { DEVICE_ID_HEADER, getDeviceId } from './device-id';
+import { memberBrowser } from './member/browser-session';
 import { setTenantInMaintenance, TENANT_MAINTENANCE_REASON } from './site/maintenance-notice';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api/v1';
@@ -84,8 +85,6 @@ export interface HomeData {
 }
 
 export interface LoginResult {
-  /** mfaRequired 为 true 时为空：还要完成二次验证才签发令牌。 */
-  accessToken: string;
   tenantId: string;
   memberId: string;
   userId: string;
@@ -253,7 +252,7 @@ export interface Captcha {
 
 let unauthorizedHandler: (() => void) | undefined;
 
-/** 登记会员令牌失效（带令牌的请求返回 401）时的处理：结束本地会员会话。 */
+/** 登记会员会话失效（已登录请求返回 401）时的处理：结束本地会员会话。 */
 export function onMemberUnauthorized(handler: () => void): void {
   unauthorizedHandler = handler;
 }
@@ -266,15 +265,45 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   if (deviceId) {
     headers.set(DEVICE_ID_HEADER, deviceId);
   }
-  const token = localStorage.getItem('portalToken');
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
+  const url = `${API_BASE}${path}`;
+  if (new URL(url, location.href).origin !== location.origin) {
+    throw new ApiError(copy.requestFailed, 0);
   }
-  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
-  if (response.status === 401 && token) {
-    unauthorizedHandler?.();
+  const memberRequest = path.startsWith('/member/');
+  if (memberRequest && !memberBrowser.transportAllowed) {
+    throw new ApiError(copy.cookieRequired, 0);
   }
+  const current = memberRequest ? memberBrowser.capture() : undefined;
+  const method = options.method?.toUpperCase() ?? 'GET';
+  if (current) {
+    if (['GET', 'HEAD'].includes(method)) {
+      if (!current()) throw new DOMException('', 'AbortError');
+    } else {
+      headers.set('X-CSRF-Token', memberBrowser.csrf());
+    }
+  }
+  const response = await fetch(url, { ...options, credentials: 'same-origin', headers });
   const body = await readResponseBody(response);
+  // 读 JSON 期间也可能换账号。确认归属后才处理 401、维护状态及登录结果。
+  if (current) {
+    let transition: 'login' | 'logout' | undefined;
+    if (method === 'POST' && response.ok && body?.code === 0) {
+      const data = body.data as undefined | { mfaRequired?: boolean; status?: string };
+      if (path === '/member/logout' || path === '/member/account/delete') {
+        transition = 'logout';
+      } else if (
+        (path === '/member/login' && data?.mfaRequired === false) ||
+        data?.status === 'authenticated'
+      ) {
+        transition = 'login';
+      }
+    }
+    if (!current(transition)) throw new DOMException('', 'AbortError');
+    if (response.status === 401 && memberBrowser.hint) unauthorizedHandler?.();
+    if (transition === 'login' && !memberBrowser.acceptLogin()) {
+      throw new ApiError(copy.cookieRequired, 0);
+    }
+  }
   if (body?.reason === TENANT_MAINTENANCE_REASON) {
     setTenantInMaintenance(true);
   }

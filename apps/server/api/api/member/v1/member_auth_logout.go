@@ -5,7 +5,7 @@ import (
 )
 
 type AuthLogoutReq struct {
-	g.Meta `path:"/member/logout" method:"post" tags:"会员认证" summary:"退出当前服务端会员会话" auth:"bearer"`
+	g.Meta `path:"/member/logout" method:"post" tags:"会员认证" summary:"退出当前服务端会员会话" auth:"memberSession"`
 }
 
 type AuthLogoutRes = AuthEmptyRes

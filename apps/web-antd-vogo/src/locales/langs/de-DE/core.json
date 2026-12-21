@@ -6,6 +6,7 @@
     "pageTitle": "Ein System für jeden Mandanten",
     "password": "Anmeldepasswort",
     "passwordPlaceholder": "Bitte geben Sie das Anmeldepasswort ein",
+    "cookieRequired": "Die Sitzung konnte nicht gestartet werden. Verwenden Sie HTTPS und erlauben Sie Cookies für diese Website.",
     "logoutUnconfirmed": "Auf diesem Gerät abgemeldet, aber der Server hat die Abmeldung nicht bestätigt",
     "logoutUnconfirmedDesc": "Diese Sitzung kann bis zu ihrem Ablauf weiterhin gültig sein. Wenn Sie einen öffentlichen Computer verwenden, melden Sie sich später erneut an und wieder ab.",
     "captcha": "CAPTCHA",

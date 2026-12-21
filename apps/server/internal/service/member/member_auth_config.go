@@ -304,13 +304,10 @@ func (s *MemberAuthService) ConfigUpdate(ctx context.Context, in model.MemberAut
 }
 
 func (s *MemberAuthService) createPlatformAppTx(ctx context.Context, tx gdb.TX, id int64, in model.MemberAuthConfigCreateInput) error {
-	var app entity.PlatformMemberOauthApp
-	var previous memberoauth.Config
-
 	if strings.TrimSpace(in.Name) == "" || len([]rune(in.Name)) > 100 {
 		return memberAuthError("member_auth.invalid_provider_config")
 	}
-	cfg := memberConfigInput(in, previous)
+	cfg := memberConfigInput(in, memberoauth.Config{})
 	var err error
 	cfg.CallbackURL, err = memberCallbackURL(ctx, in.Provider, id)
 	if err != nil {
@@ -320,24 +317,11 @@ func (s *MemberAuthService) createPlatformAppTx(ctx context.Context, tx gdb.TX, 
 		return err
 	}
 	namespace := memberIdentityNamespace(cfg)
-	if app.Id > 0 && (app.IdentityNamespace != namespace || (cfg.Provider == "apple" && previous.PrimaryAppID != cfg.PrimaryAppID)) {
-		return memberAuthError("member_auth.application_migration_required")
-	}
 	cipher, err := memberSeal(ctx, "platform", id, "app", cfg)
 	if err != nil {
 		return err
 	}
-	if app.Id == 0 {
-		return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Data(do.PlatformMemberOauthApp{Id: id, Provider: in.Provider, Name: in.Name, ClientId: cfg.ClientID, IdentityNamespace: namespace, CredentialsCipher: cipher, Status: in.Status, Version: 1, SecurityVersion: 1}).Insert())
-	}
-	security := app.SecurityVersion
-	if in.Status != app.Status {
-		if err := memberAuthPermission(ctx, "platform:member-oauth-app:disable", true); err != nil {
-			return err
-		}
-		security++
-	}
-	return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: id, Version: app.Version}).Data(do.PlatformMemberOauthApp{Name: in.Name, CredentialsCipher: cipher, Status: in.Status, Version: app.Version + 1, SecurityVersion: security}).Update())
+	return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Data(do.PlatformMemberOauthApp{Id: id, Provider: in.Provider, Name: in.Name, ClientId: cfg.ClientID, IdentityNamespace: namespace, CredentialsCipher: cipher, Status: in.Status, Version: 1, SecurityVersion: 1}).Insert())
 }
 
 func (s *MemberAuthService) updatePlatformAppTx(ctx context.Context, tx gdb.TX, id int64, in model.MemberAuthConfigUpdateInput) error {
@@ -367,15 +351,12 @@ func (s *MemberAuthService) updatePlatformAppTx(ctx context.Context, tx gdb.TX, 
 		return err
 	}
 	namespace := memberIdentityNamespace(cfg)
-	if app.Id > 0 && (app.IdentityNamespace != namespace || (cfg.Provider == "apple" && previous.PrimaryAppID != cfg.PrimaryAppID)) {
+	if app.IdentityNamespace != namespace || (cfg.Provider == "apple" && previous.PrimaryAppID != cfg.PrimaryAppID) {
 		return memberAuthError("member_auth.application_migration_required")
 	}
 	cipher, err := memberSeal(ctx, "platform", id, "app", cfg)
 	if err != nil {
 		return err
-	}
-	if app.Id == 0 {
-		return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Data(do.PlatformMemberOauthApp{Id: id, Provider: in.Provider, Name: in.Name, ClientId: cfg.ClientID, IdentityNamespace: namespace, CredentialsCipher: cipher, Status: in.Status, Version: 1, SecurityVersion: 1}).Insert())
 	}
 	security := app.SecurityVersion
 	if in.Status != app.Status {

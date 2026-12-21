@@ -321,7 +321,7 @@ func (s *MemberAuthService) SMSVerify(ctx context.Context, in model.MemberSMSVer
 	}
 	var result *model.MemberAuthResult
 	var member entity.TenantMember
-	var restored bool
+	var restore bool
 	var version int64
 	var source memberSessionSource
 	var failure error
@@ -387,7 +387,7 @@ func (s *MemberAuthService) SMSVerify(ctx context.Context, in model.MemberSMSVer
 		if identity.Id > 0 && identity.Status != "active" {
 			failure = memberAuthError("member_auth.identity_unavailable")
 		} else if c.Purpose == "login" && identity.Id > 0 {
-			member, restored, err = memberLoginMemberTx(ctx, tx, tenant, identity.MemberId)
+			member, restore, err = memberLoginMemberTx(ctx, tx, tenant, identity.MemberId)
 			if err != nil {
 				failure = memberAuthError("member_auth.member_unavailable")
 			} else {
@@ -396,12 +396,6 @@ func (s *MemberAuthService) SMSVerify(ctx context.Context, in model.MemberSMSVer
 					return err
 				}
 				source = memberSessionSource{Method: "sms", IdentityID: identity.Id, IdentityVersion: identity.SecurityVersion, SourceVersion: cfg.SecurityVersion, Scene: "web"}
-				if err = pgmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenant, Id: member.Id}).Data(do.TenantMember{LastLoginAt: gtime.Now()}).Update()); err != nil {
-					return err
-				}
-				if err = memberAuthAuditTx(ctx, tx, tenant, member.Id, identity.Id, "sms", "login", "success"); err != nil {
-					return err
-				}
 			}
 		} else if c.Purpose == "reauth" {
 			if identity.Id == 0 || identity.MemberId != in.Auth.MemberId {
@@ -443,5 +437,5 @@ func (s *MemberAuthService) SMSVerify(ctx context.Context, in model.MemberSMSVer
 	if result != nil {
 		return result, nil
 	}
-	return beginMemberLogin(ctx, tenant, member, version, source, restored)
+	return beginMemberLogin(ctx, tenant, member, version, source, restore)
 }

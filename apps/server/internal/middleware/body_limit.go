@@ -12,19 +12,24 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	systemconfig "vogo/internal/service/system/config"
+	systemcsvio "vogo/internal/service/system/csvio"
 )
 
 // multipartOverheadBytes 是上传请求里文件以外的表单字段和分隔符的余量。
 const multipartOverheadBytes = 1 << 20
 
-// uploadRoutes 是接收文件的接口，请求体上限跟随上传大小上限；其他接口用接口请求大小上限。
+// uploadRoutes 的请求体上限跟随平台上传上限。
 var uploadRoutes = map[string]bool{
 	"POST /admin/attachment/upload":    true,
 	"POST /admin/gallery/create":       true,
-	"POST /admin/user/import":          true,
 	"POST /admin/member/avatar/upload": true,
 	"POST /admin/user/avatar/upload":   true,
-	"POST /admin/member/import":        true,
+}
+
+// csvImportRoutes 在平台上传上限内另受 CSV 导入上限限制。
+var csvImportRoutes = map[string]bool{
+	"POST /admin/user/import":   true,
+	"POST /admin/member/import": true,
 }
 
 // chunkUploadRoutes 是大文件分片上传的分片接口：每片大小固定，请求体上限是一片加表单余量，不跟随上传大小上限。
@@ -42,6 +47,9 @@ func RequestBodyLimit(limits func(context.Context) systemconfig.BodyLimits) ghtt
 		switch {
 		case chunkUploadRoutes[route]:
 			limit, allowed = consts.AttachmentChunkBytes, consts.AttachmentChunkBytes+multipartOverheadBytes
+		case csvImportRoutes[route]:
+			limit = min(current.UploadBytes, systemcsvio.MaxCSVImportBytes)
+			allowed = limit + multipartOverheadBytes
 		case uploadRoutes[route]:
 			limit, allowed = current.UploadBytes, current.UploadBytes+multipartOverheadBytes
 		}

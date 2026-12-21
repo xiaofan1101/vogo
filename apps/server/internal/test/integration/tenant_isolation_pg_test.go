@@ -8,13 +8,15 @@ import (
 	"strings"
 	"testing"
 
-	_ "github.com/lib/pq"
+	"github.com/lib/pq"
+
+	"vogo/internal/test/pgtest/pgdsn"
 )
 
 const (
 	integrationDsnEnv   = "VOGO_PG_INTEGRATION_DSN"
 	integrationResetEnv = "VOGO_PG_INTEGRATION_RESET"
-	integrationAppRole  = "vogo_integration_app"
+	integrationAppRole  = "vogo_app"
 	sharedSearchPathSQL = "SET LOCAL search_path TO shared, public"
 )
 
@@ -471,36 +473,31 @@ func openIntegrationDB(t *testing.T) *sql.DB {
 	if os.Getenv(integrationResetEnv) != "1" {
 		t.Skipf("set %s=1 to allow destructive reset of the integration database", integrationResetEnv)
 	}
-	db, err := sql.Open("postgres", dsn)
+	db, err := pgdsn.Open(t.Context(), dsn, true)
 	if err != nil {
 		t.Fatalf("open postgres failed: %v", err)
 	}
 	t.Cleanup(func() {
 		_ = db.Close()
 	})
-	if err := db.Ping(); err != nil {
-		t.Fatalf("ping postgres failed: %v", err)
-	}
+
 	return db
 }
 
 func assertRestrictedLoginRole(t *testing.T, role string) {
 	t.Helper()
-	parsed, err := url.Parse(strings.TrimSpace(os.Getenv(integrationDsnEnv)))
+	parsed, err := pgdsn.Parse(os.Getenv(integrationDsnEnv))
 	if err != nil {
 		t.Fatalf("parse integration DSN for role %s failed: %v", role, err)
 	}
 	parsed.User = url.UserPassword(role, "123456")
-	roleDB, err := sql.Open("postgres", parsed.String())
+	roleDB, err := pgdsn.Open(t.Context(), parsed.String(), false)
 	if err != nil {
 		t.Fatalf("open direct role %s connection failed: %v", role, err)
 	}
 	t.Cleanup(func() {
 		_ = roleDB.Close()
 	})
-	if err = roleDB.Ping(); err != nil {
-		t.Fatalf("ping direct role %s failed: %v", role, err)
-	}
 
 	var (
 		currentUser                                 string
@@ -586,7 +583,7 @@ func resetAndMigrate(t *testing.T, db *sql.DB) {
 	}
 	rows.Close()
 	for _, name := range tenantSchemas {
-		execSQL(t, db, `DROP SCHEMA IF EXISTS "`+name+`" CASCADE`)
+		execSQL(t, db, `DROP SCHEMA IF EXISTS `+pq.QuoteIdentifier(name)+` CASCADE`)
 	}
 	execSQL(t, db, `
 		DROP SCHEMA IF EXISTS shared CASCADE;
@@ -603,17 +600,6 @@ func resetAndMigrate(t *testing.T, db *sql.DB) {
 			t.Fatalf("apply init sql %s failed: %v", filename, err)
 		}
 	}
-	execSQL(t, db, `
-		DO $block$
-		BEGIN
-			IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '`+integrationAppRole+`') THEN
-				CREATE ROLE `+integrationAppRole+` NOLOGIN NOSUPERUSER NOBYPASSRLS;
-			END IF;
-		END
-		$block$;
-		GRANT USAGE ON SCHEMA shared TO `+integrationAppRole+`;
-		GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA shared TO `+integrationAppRole+`;
-	`)
 }
 
 func insertTenantUser(t *testing.T, db *sql.DB, tenantId string, id int64, username string) {

@@ -1,4 +1,5 @@
 {
+  "config.antivirus_required": "운영 환경에서는 바이러스 검사가 필수입니다. 검사할 수 없으면 업로드가 거부됩니다.",
   "config.backup_storage_invalid": "테넌트 백업 보관 위치 설정이 유효하지 않습니다. 시스템 설정에서 다시 선택하세요.",
   "config.backup_storage_required": "테넌트 백업 및 데이터 내보내기 보관 위치로 스토리지 설정을 하나 선택해야 합니다.",
   "config.backup_storage_unavailable": "지금은 스토리지 설정을 백업 보관 위치로 선택할 수 없습니다.",

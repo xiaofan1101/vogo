@@ -163,7 +163,7 @@ func resolveSchema(s *schema, all map[string]*schema, depth int) *schema {
 	return merged
 }
 
-// needsAuth 判断接口是否要带登录令牌。
+// needsAuth 判断接口是否在 OpenAPI 中声明了会话或专属凭据要求。
 func (op *operation) needsAuth() bool {
 	return len(op.Security) > 0
 }

@@ -9,8 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gogf/gf/v2/os/gtime"
+
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/token"
+	"vogo/internal/model/do"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -62,11 +65,11 @@ func TestResolveLocalDownloadAcceptsOnlyLiveFilesOfTheTokenTenantPostgres(t *tes
 	validPath := filepath.Join(root, tenantID, "report.txt")
 	valid := insertLocalAttachment(t, tenantID, user, root, validPath, "report body")
 	deleted := insertLocalAttachment(t, tenantID, user, root, filepath.Join(root, tenantID, "deleted.txt"), "deleted body")
-	execTestSQL(t, "UPDATE shared.sys_attachment SET deleted_at=NOW(), deleted_by=$2 WHERE id=$1", deleted, user)
+	updateTestAttachment(t, tenantID, deleted, do.SysAttachment{DeletedAt: gtime.Now(), DeletedBy: user})
 	// 记录的路径带 ..，实际指向别的租户目录下的文件。
 	escaped := insertLocalAttachment(t, tenantID, user, root, root+"/"+tenantID+"/../"+otherTenant+"/secret.txt", "other tenant secret")
 	remote := insertLocalAttachment(t, tenantID, user, root, filepath.Join(root, tenantID, "remote.txt"), "remote body")
-	execTestSQL(t, "UPDATE shared.sys_attachment SET driver='s3' WHERE id=$1", remote)
+	updateTestAttachment(t, tenantID, remote, do.SysAttachment{Driver: "s3"})
 	ctx := context.Background()
 	future := time.Now().Add(time.Minute)
 

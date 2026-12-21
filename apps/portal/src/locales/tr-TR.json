@@ -30,6 +30,8 @@
     "genderFemale": "Kadın",
     "genderMale": "Erkek",
     "login": "Giriş yap",
+    "cookieRequired": "Oturum başlatılamadı. HTTPS kullanın ve bu sitenin çerezlerine izin verin.",
+    "logoutUnconfirmed": "Bu cihazda çıkış yapıldı, ancak sunucu oturumun kapatıldığını onaylamadı",
     "logout": "Çıkış yap",
     "member": "Üye merkezi",
     "memberId": "Kullanıcı kimliği",

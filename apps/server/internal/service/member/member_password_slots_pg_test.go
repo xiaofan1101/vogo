@@ -85,10 +85,11 @@ func TestPortalRegisterIsRateLimitedAndWaitsForASlotPostgres(t *testing.T) {
 	}
 	id := snowflake.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", id%250, id/250%250)})
+	// 准备协议版本要查询数据库，避免把夹具耗时算进等待密码名额的时限。
+	register := agreedPortalRegisterInput(t, ctx, model.MemberPortalRegisterInput{TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("slot_portal_%d", id), Password: "Portal-Slot-9274!"})
 	releaseAll := exhaustPasswordSlots(t, systemcredential.AcquireMemberPortalPasswordSlot)
 	short, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
 	defer cancel()
-	register := agreedPortalRegisterInput(t, ctx, model.MemberPortalRegisterInput{TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("slot_portal_%d", id), Password: "Portal-Slot-9274!"})
 	err := NewMemberService().PortalRegister(short, register)
 	releaseAll()
 	if err == nil || !strings.Contains(err.Error(), "请求较多") {

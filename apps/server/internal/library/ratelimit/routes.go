@@ -166,10 +166,10 @@ var routeClasses = map[string]Class{
 	// 发布详情一次解码本次与上一版两份完整快照（各最多 8MiB）并计算差异。
 	"GET /api/v1/admin/config-center/releases/detail": ClassAdminBulkRead,
 
-	// 文件上传（multipart）：批量上传时逐个文件请求。CSV 导入虽然也上传文件，按导入归入高成本写。
-	"POST /api/v1/admin/attachment/upload": ClassAdminUpload,
-	// 大文件分片上传的分片接口；开始、合并、查询状态、取消不带文件，按普通读写计数。
-	"POST /api/v1/admin/attachment/chunk/upload": ClassAdminUpload,
+	// 整文件上传和合并共享扫描额度。CSV 导入同时扣扫描和高成本写额度。
+	"POST /api/v1/admin/attachment/upload":       ClassAdminUpload,
+	"POST /api/v1/admin/attachment/chunk/merge":  ClassAdminUpload,
+	"POST /api/v1/admin/attachment/chunk/upload": ClassAdminChunk,
 	"POST /api/v1/admin/member/avatar/upload":    ClassAdminUpload,
 	"POST /api/v1/admin/user/avatar/upload":      ClassAdminUpload,
 	"POST /api/v1/admin/gallery/create":          ClassAdminUpload,

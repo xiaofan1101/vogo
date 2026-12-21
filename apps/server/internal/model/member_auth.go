@@ -88,7 +88,7 @@ type MemberAuthStartOutput struct {
 }
 type MemberAuthResult struct {
 	Status      string `json:"status"`
-	AccessToken string `json:"accessToken,omitempty"`
+	AccessToken string `json:"-"`
 	TenantID    string `json:"tenantId,omitempty"`
 	MemberID    int64  `json:"memberId,string,omitempty"`
 	Username    string `json:"username,omitempty"`

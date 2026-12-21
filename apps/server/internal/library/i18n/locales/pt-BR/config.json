@@ -1,4 +1,5 @@
 {
+  "config.antivirus_required": "A verificação de vírus é obrigatória em produção. Se estiver indisponível, o envio será recusado.",
   "config.backup_storage_invalid": "O local de armazenamento dos backups de locatários é inválido. Selecione-o novamente em Configurações do sistema.",
   "config.backup_storage_required": "Selecione uma configuração de armazenamento para os backups e as exportações de dados dos locatários.",
   "config.backup_storage_unavailable": "No momento não é possível selecionar uma configuração de armazenamento como local dos backups.",

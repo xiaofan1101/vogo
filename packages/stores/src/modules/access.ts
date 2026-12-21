@@ -23,6 +23,8 @@ interface AccessState {
    * 登录 accessToken
    */
   accessToken: AccessToken;
+  /** 仅为 Cookie 应用提供非持久化会话标记，实际身份由服务端校验。 */
+  browserSession: null | string;
   /**
    * 是否已经检查过权限
    */
@@ -102,6 +104,7 @@ export const useAccessStore = defineStore('core-access', {
     accessMenus: [],
     accessRoutes: [],
     accessToken: null,
+    browserSession: null,
     isAccessChecked: false,
     isLockScreen: false,
     lockedAt: null,

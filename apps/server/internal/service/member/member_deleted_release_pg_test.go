@@ -115,7 +115,7 @@ func TestDeletedMemberIsReleasedAfterTheCoolingOffPeriodPostgres(t *testing.T) {
 		if existing, err := memberExternalIdentityTx(ctx, tx, tenant, fx.provider, fx.subject); err != nil || existing.Id != 0 {
 			return fmt.Errorf("the released third-party account must look free, got %d (%v)", existing.Id, err)
 		}
-		if _, err := memberAttachExternalTx(ctx, tx, tenant, newcomer, fx.provider, memberoauth.Identity{Subject: fx.subject, Nickname: "new-owner"}); err != nil {
+		if _, err := memberAttachExternalTx(ctx, tx, tenant, newcomer, fx.provider, memberoauth.Identity{Subject: fx.subject, Nickname: "new-owner"}, gtime.Now()); err != nil {
 			return fmt.Errorf("the released third-party account must be bindable to a new member: %w", err)
 		}
 		if identity, err := memberExternalIdentityTx(ctx, tx, tenant, fx.provider, fx.subject); err != nil || identity.MemberId != newcomer.Id {
@@ -149,7 +149,7 @@ func occupyReleasedMemberValue(t *testing.T, ctx context.Context, tx gdb.TX, fx 
 		return err
 	}
 	if kind == "identity" {
-		_, err = memberAttachExternalTx(ctx, tx, consts.DefaultTenantId, other, fx.provider, memberoauth.Identity{Subject: fx.subject})
+		_, err = memberAttachExternalTx(ctx, tx, consts.DefaultTenantId, other, fx.provider, memberoauth.Identity{Subject: fx.subject}, gtime.Now())
 		return err
 	}
 	_, err = dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Data(do.TenantMemberPhoneIdentity{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, MemberId: other.Id, PhoneCipher: "",

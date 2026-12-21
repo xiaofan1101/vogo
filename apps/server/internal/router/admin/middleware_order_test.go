@@ -24,7 +24,7 @@ func TestBoundAdminMiddleware(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer server.Shutdown()
-	required := []ghttp.HandlerFunc{middleware.AdminAuth, middleware.AdminRateLimit, middleware.OperLog, middleware.TenantResolver, middleware.AccountGuard, middleware.Permission, middleware.FieldPermission}
+	required := []ghttp.HandlerFunc{middleware.AdminBrowser, middleware.AdminAuth, middleware.AdminRateLimit, middleware.OperLog, middleware.TenantResolver, middleware.AccountGuard, middleware.Permission, middleware.FieldPermission}
 	seen := map[string]bool{}
 	for _, route := range server.GetRoutes() {
 		if !route.Handler.Info.IsStrictRoute {
@@ -38,7 +38,7 @@ func TestBoundAdminMiddleware(t *testing.T) {
 		}
 		class, _ := ratelimit.Listed(route.Method, path)
 		if class == ratelimit.ClassAdminAuth {
-			if index(middleware.AdminAuth) >= 0 || index(middleware.RejectAmbiguousParams) < 0 {
+			if index(middleware.AdminBrowser) < 0 || index(middleware.AdminAuth) >= 0 || index(middleware.RejectAmbiguousParams) < 0 {
 				t.Errorf("unexpected login guards for %s", path)
 			}
 			continue

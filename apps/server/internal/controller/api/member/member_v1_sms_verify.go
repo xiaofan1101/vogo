@@ -14,5 +14,6 @@ func (c *ControllerV1) SMSVerify(ctx context.Context, req *v1.SMSVerifyReq) (*v1
 	}
 	_ = a
 
-	return mapAuthResult(c.memberAuthSvc.SMSVerify(ctx, model.MemberSMSVerifyInput{Auth: a, ChallengeID: req.ChallengeID, Code: req.Code, Verifier: req.Verifier}))
+	out, err := c.memberAuthSvc.SMSVerify(ctx, model.MemberSMSVerifyInput{Auth: a, ChallengeID: req.ChallengeID, Code: req.Code, Verifier: req.Verifier})
+	return completeAuth(ctx, out, err)
 }

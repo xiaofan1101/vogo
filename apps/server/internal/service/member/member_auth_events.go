@@ -305,6 +305,14 @@ func memberStoreEventWatermarkTx(ctx context.Context, tx gdb.TX, tenant string, 
 	return pgmodel.RequireOne(dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Data(do.TenantMemberIdentityEvent{Id: snowflake.GenID(), TenantId: tenant, Provider: cfg.Provider, Action: action, ResultCode: hash, EventAt: gtime.New(event.At)}).Insert())
 }
 func memberCheckEventWatermarkTx(ctx context.Context, tx gdb.TX, f entity.TenantMemberOauthFlow, cfg memberoauth.Config, subject string) error {
+	if f.CreatedAt == nil {
+		return memberAuthError("member_auth.authorization_expired")
+	}
+	return memberCheckConsentAtTx(ctx, tx, f.TenantId, cfg, subject, f.CreatedAt.Time)
+}
+
+// 同一身份可以有先后多次授权。流程、二次验证和已签发会话均按各自的授权时间检查撤销记录。
+func memberCheckConsentAtTx(ctx context.Context, tx gdb.TX, tenant string, cfg memberoauth.Config, subject string, authorizedAt time.Time) error {
 	if cfg.Provider != "apple" && cfg.Provider != "alipay" {
 		return nil
 	}
@@ -313,11 +321,11 @@ func memberCheckEventWatermarkTx(ctx context.Context, tx gdb.TX, f entity.Tenant
 		return err
 	}
 	var rows []entity.TenantMemberIdentityEvent
-	if err = dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentityEvent{TenantId: f.TenantId, IdentityId: 0, Provider: cfg.Provider, ResultCode: hash}).WhereIn("action", []string{"consent_watermark", "deleted_watermark"}).Fields("action,event_at").Limit(2).Scan(&rows); err != nil {
+	if err = dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentityEvent{TenantId: tenant, IdentityId: 0, Provider: cfg.Provider, ResultCode: hash}).WhereIn("action", []string{"consent_watermark", "deleted_watermark"}).Fields("action,event_at").Limit(2).Scan(&rows); err != nil {
 		return err
 	}
 	for _, row := range rows {
-		if row.Action == "deleted_watermark" || f.CreatedAt == nil || row.EventAt == nil || !f.CreatedAt.Time.After(row.EventAt.Time.Add(time.Second)) {
+		if row.Action == "deleted_watermark" || row.EventAt == nil || !authorizedAt.After(row.EventAt.Time.Add(time.Second)) {
 			return memberAuthError("member_auth.authorization_revoked")
 		}
 	}

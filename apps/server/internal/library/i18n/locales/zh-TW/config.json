@@ -1,4 +1,5 @@
 {
+  "config.antivirus_required": "正式環境必須掃描上傳檔案，無法掃描時拒絕上傳。",
   "config.backup_storage_invalid": "租戶備份存放位置設定無效，請在系統設定裡重新選擇",
   "config.backup_storage_required": "租戶備份和資料匯出存放位置必須選擇一個儲存設定",
   "config.backup_storage_unavailable": "暫時不能選擇儲存設定作為備份存放位置",

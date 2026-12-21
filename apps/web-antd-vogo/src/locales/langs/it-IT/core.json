@@ -6,6 +6,7 @@
     "pageTitle": "Un unico sistema per ogni tenant",
     "password": "Password di accesso",
     "passwordPlaceholder": "Inserire la password di accesso",
+    "cookieRequired": "Impossibile avviare la sessione. Usa HTTPS e consenti i cookie di questo sito.",
     "logoutUnconfirmed": "Disconnessione eseguita su questo dispositivo, ma il server non l'ha confermata",
     "logoutUnconfirmedDesc": "Questa sessione potrebbe restare valida fino alla scadenza. Se si usa un computer condiviso, accedere di nuovo più tardi ed eseguire di nuovo l'uscita.",
     "captcha": "Codice di verifica grafico",

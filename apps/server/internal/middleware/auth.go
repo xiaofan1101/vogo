@@ -1,12 +1,11 @@
 package middleware
 
 import (
-	"strings"
-
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/browsersession"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/token"
 )
@@ -15,19 +14,13 @@ import (
 func AdminAuth(r *ghttp.Request) {
 	ctx := r.GetCtx()
 
-	authHeader := r.GetHeader("Authorization")
-	if authHeader == "" {
+	raw := browsersession.Admin.Token(r.Request)
+	if raw == "" {
 		r.SetError(inputerror.New(consts.CodeNotLoggedIn, "auth.not_logged_in"))
 		return
 	}
 
-	parts := strings.SplitN(authHeader, " ", 2)
-	if len(parts) != 2 || parts[0] != "Bearer" {
-		r.SetError(inputerror.New(consts.CodeInvalidToken, "auth.token_malformed"))
-		return
-	}
-
-	claims, err := token.ParseAccessToken(ctx, parts[1])
+	claims, err := token.ParseAccessToken(ctx, raw)
 	if err != nil {
 		r.SetError(inputerror.New(consts.CodeTokenExpired, "auth.token_invalid"))
 		return
@@ -36,7 +29,6 @@ func AdminAuth(r *ghttp.Request) {
 	r.SetCtxVar(consts.CtxKeyUserId, claims.UserId)
 	r.SetCtxVar(consts.CtxKeyUsername, claims.Username)
 	r.SetCtxVar(consts.CtxKeyTenantId, claims.TenantId)
-	r.SetCtxVar(consts.CtxKeyRoleIds, claims.RoleIds)
 	r.SetCtxVar(consts.CtxKeySessionVersion, claims.SessionVersion)
 	r.SetCtxVar(consts.CtxKeySessionId, claims.SessionId)
 	syncBusinessContext(r, bizctx.Values{

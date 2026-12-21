@@ -11,7 +11,7 @@ import { registerAntdComponents } from '#/adapter/antd-components';
 
 import { fieldAwarePayload, refreshFieldAccess, useFieldAccess } from '../use-field-access';
 
-const mocks = vi.hoisted(() => ({ store: { accessToken: 'fixture' }, load: vi.fn() }));
+const mocks = vi.hoisted(() => ({ store: { browserSession: 'fixture' }, load: vi.fn() }));
 vi.mock('@vben/stores', () => ({ useAccessStore: () => mocks.store }));
 vi.mock('#/api/core/field-access', () => ({ getFieldAccessApi: mocks.load }));
 
@@ -41,7 +41,7 @@ const contract: FieldAccess = {
   },
 };
 beforeEach(() => {
-  mocks.store.accessToken += 'x';
+  mocks.store.browserSession += 'x';
   mocks.load.mockReset().mockResolvedValue(contract);
 });
 
@@ -201,7 +201,7 @@ describe('effective field permissions', () => {
         }),
     );
     const old = refreshFieldAccess();
-    mocks.store.accessToken += 'new-account';
+    mocks.store.browserSession += 'new-account';
     await refreshFieldAccess();
     finishOld({ modes: {}, routes: {} });
     await old;

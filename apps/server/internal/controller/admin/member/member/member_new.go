@@ -7,14 +7,17 @@ package member
 import (
 	"vogo/api/admin/member/member"
 	memberservice "vogo/internal/service/member"
+	systemattachment "vogo/internal/service/system/attachment"
 )
 
 type ControllerV1 struct {
-	memberSvc *memberservice.MemberService
+	attachmentSvc *systemattachment.Service
+	memberSvc     *memberservice.MemberService
 }
 
 func NewV1() member.IMemberV1 {
 	return &ControllerV1{
-		memberSvc: memberservice.NewMemberService(),
+		attachmentSvc: systemattachment.Default(),
+		memberSvc:     memberservice.NewMemberService(),
 	}
 }

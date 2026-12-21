@@ -51,7 +51,6 @@ afterEach(() => {
   mocked.disableMfa.mockReset();
   mocked.forgotOptions.mockReset();
   mocked.mfaStatus.mockReset();
-  localStorage.removeItem('portalToken');
   sessionStorage.clear();
   history.replaceState(null, '', '/');
 });
@@ -179,7 +178,7 @@ describe('member auth panel', () => {
     mocked.authPost.mockImplementation(async (path: string) => {
       if (path === 'sms/send') return { challengeId: 'c1', deliveryStatus: 'sent', retryAfter: 60 };
       if (path === 'sms/verify') return { grant: 'g1', status: 'registration_required' };
-      return { accessToken: 'token-1' };
+      return { status: 'authenticated' };
     });
     const { app, host } = await mountPanel(false);
     const phone = host.querySelector<HTMLInputElement>('.sms-form input[type="tel"]')!;
@@ -341,7 +340,7 @@ describe('member auth panel', () => {
     app.unmount();
   });
 
-  // 开启了二次验证的会员短信验证通过后没有令牌，交给会员页进入第二步。
+  // 开启了二次验证的会员短信验证通过后暂不建立会话，交给会员页进入第二步。
   it('hands a SMS sign-in that needs two-step verification to the second step', async () => {
     mocked.authPost.mockImplementation(async (path: string) => {
       if (path === 'sms/send') return { challengeId: 'c1', deliveryStatus: 'sent', retryAfter: 60 };
@@ -361,7 +360,6 @@ describe('member auth panel', () => {
     host.querySelector('.sms-form form')!.dispatchEvent(new Event('submit'));
 
     await vi.waitFor(() => expect(mfaRequired).toHaveBeenCalledWith('t-sms'));
-    expect(localStorage.getItem('portalToken')).toBeNull();
     app.unmount();
   });
 
@@ -384,7 +382,6 @@ describe('member auth panel', () => {
       ticket: 'oauth-ticket',
       verifier,
     });
-    expect(localStorage.getItem('portalToken')).toBeNull();
     app.unmount();
   });
 

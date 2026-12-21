@@ -6,6 +6,7 @@
     "pageTitle": "One platform for every tenant",
     "password": "Password",
     "passwordPlaceholder": "Enter your password",
+    "cookieRequired": "Unable to start a session. Use HTTPS and allow cookies for this site.",
     "logoutUnconfirmed": "Signed out on this device, but the server did not confirm the logout",
     "logoutUnconfirmedDesc": "This session may stay valid until it expires. On a shared computer, sign in again later and sign out once more.",
     "captcha": "Verification code",

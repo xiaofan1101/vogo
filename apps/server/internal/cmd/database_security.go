@@ -2,7 +2,10 @@ package cmd
 
 import (
 	"context"
+	"net/url"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -12,6 +15,9 @@ import (
 )
 
 type databaseRoleSecurity struct {
+	DatabaseName               string `json:"database_name"`
+	Login                      string `json:"login"`
+	Encrypted                  bool   `json:"encrypted"`
 	Name                       string `json:"name"`
 	Superuser                  bool   `json:"superuser"`
 	BypassRLS                  bool   `json:"bypass_rls"`
@@ -32,26 +38,70 @@ func validateCurrentDatabaseRole(ctx context.Context, mode string) error {
 	if !runmode.IsProduct(mode) {
 		return nil
 	}
-	// g.DB 首次取实例时才会让 GoFrame 把文件/link 配置解析为 gdb.ConfigNode。
-	// 必须先触发两个连接组解析，随后才能可靠检查解析后的 Pass。
-	defaultDB := g.DB()
+	// 复核实际使用的连接组，确保密码检查匹配驱动使用的值。
+	_ = g.DB()
 	if err := validateConfiguredDatabasePasswords(mode); err != nil {
 		return err
 	}
 	warnUnencryptedDatabaseConnections(ctx, mode)
 
-	role, err := readDatabaseRoleSecurity(ctx, defaultDB)
+	nodes, err := gdb.GetConfigGroup(gdb.DefaultGroupName)
 	if err != nil {
-		return gerror.Wrap(err, "读取 Server 数据库角色权限失败")
+		return gerror.New("无法读取 database.default 节点")
 	}
-	return validateDatabaseRoleForMode(mode, role)
+	return validateDatabaseNodes(ctx, mode, nodes)
+}
+
+// 不通过默认组做一次负载均衡查询。主库、只读副本分别建立独立连接，逐一核实实际身份。
+func validateDatabaseNodes(ctx context.Context, mode string, nodes gdb.ConfigGroup) error {
+	if len(nodes) == 0 {
+		return gerror.New("database.default 缺少节点")
+	}
+	for i, node := range nodes {
+		role, err := probeDatabaseNode(ctx, node)
+		if err != nil {
+			return gerror.Newf("读取 Server 数据库角色权限失败，检查 database.default[%d] 地址、凭据和 TLS 设置", i)
+		}
+		if role.Name != node.User || role.Login != node.User || role.DatabaseName != node.Name || (!sslDisabled(node.Extra) && !role.Encrypted) {
+			return gerror.Newf("database.default[%d] 实际数据库、账号或传输加密与配置不符", i)
+		}
+		if err = validateDatabaseRoleForMode(mode, role); err != nil {
+			return gerror.Wrapf(err, "database.default[%d] 角色校验失败", i)
+		}
+	}
+	return nil
+}
+
+func probeDatabaseNode(ctx context.Context, node gdb.ConfigNode) (databaseRoleSecurity, error) {
+	ctx, cancel := context.WithTimeout(ctx, startupProbeTimeout)
+	defer cancel()
+	// lib/pq 的握手需要单独设置 connect_timeout，不能只靠查询上下文。
+	extra, err := url.ParseQuery(node.Extra)
+	if err != nil {
+		return databaseRoleSecurity{}, err
+	}
+	limit := int(startupProbeTimeout / time.Second)
+	if n, _ := strconv.Atoi(extra.Get("connect_timeout")); n <= 0 || n > limit {
+		extra.Set("connect_timeout", strconv.Itoa(limit))
+	}
+	node.Link = ""
+	node.Extra = extra.Encode()
+	db, err := gdb.New(node)
+	if err != nil {
+		return databaseRoleSecurity{}, err
+	}
+	defer db.Close(context.Background())
+	return readDatabaseRoleSecurity(ctx, db)
 }
 
 // validateConfiguredDatabasePasswords 在生产模式拒绝运行账号连接组的空密码和仓库默认密码；调用前先用 g.DB 触发配置解析。
-// 生产只连运行账号：ddl 连接组只给开发环境的可视化建表用（代码生成在生产模式禁用），生产可以不配，配了也不检查。
+// 开发环境可视化建表所用的 ddl 连接组禁止用于生产。
 func validateConfiguredDatabasePasswords(mode string) error {
 	if !runmode.IsProduct(mode) {
 		return nil
+	}
+	if _, err := gdb.GetConfigGroup("ddl"); err == nil {
+		return gerror.New("生产模式禁止配置开发专用的 database.ddl")
 	}
 	nodes, err := gdb.GetConfigGroup(gdb.DefaultGroupName)
 	if err != nil {
@@ -85,6 +135,9 @@ func readDatabaseRoleSecurity(ctx context.Context, db gdb.DB) (databaseRoleSecur
 	var role databaseRoleSecurity
 	err := db.Ctx(ctx).Raw(`
 		SELECT current_user AS name,
+         session_user AS login,
+         current_database() AS database_name,
+         COALESCE((SELECT ssl FROM pg_catalog.pg_stat_ssl WHERE pid=pg_backend_pid()),false) AS encrypted,
 		       r.rolsuper AS superuser,
 		       r.rolbypassrls AS bypass_rls,
 		       r.rolinherit AS inherit,

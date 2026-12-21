@@ -646,7 +646,7 @@
     "description": "Bu kiracının tüm verilerini ve eklerini saklamak veya başka bir sisteme taşımak için tek bir zip dosyası olarak paketleyip indirin.",
     "noticeTitle": "Dışa aktarma açıklaması",
     "includes": "İçerik: bu kiracının tüm iş tablolarının verileri (her tablo için bir JSONL dosyası, aynı andaki anlık görüntüden alınır), silinmemiş tüm ek dosyaları ve tabloların satır sayılarını, çıkarılan sütunları ve eksik ekleri listeleyen bir README.md açıklama dosyası.",
-    "stripped": "Hariç tutulanlar: giriş parolaları, iki faktörlü kimlik doğrulama anahtarları, belirteçler ve API anahtarları, üçüncü taraf giriş kimlik bilgileri, çeşitli ayarlardaki hizmet sağlayıcı anahtarları gibi hassas bilgiler; bu sütunlar tamamen çıkarılır, şifreli yapılandırma öğelerinin değerleri boşaltılır.",
+    "stripped": "Hariç tutulanlar: giriş parolaları, iki faktörlü kimlik doğrulama anahtarları, belirteçler ve API anahtarları, üçüncü taraf giriş kimlik bilgileri, çeşitli ayarlardaki hizmet sağlayıcı anahtarları gibi hassas bilgiler; bu sütunlar tamamen çıkarılır, şifreli yapılandırma öğelerinin değerleri boşaltılır. Üye bildirimlerinden yalnızca satıcı duyuruları ve bunların teslimat kayıtları dışa aktarılır. Kişisel güvenlik uyarıları hariç tutulur.",
     "notBackup": "Dışa aktarma dosyası görüntüleme ve taşıma içindir; yedek değildir ve kiracıyı geri yüklemek için kullanılamaz.",
     "retention": "Dışa aktarma dosyaları {days} gün saklanır ve süre dolunca otomatik silinir; gerekirse yeniden dışa aktarın.",
     "limit": "Aynı anda yalnızca bir dışa aktarma devam edebilir. Dışa aktarma arka planda kuyrukta yürütülür, tamamlandığında aşağıdaki listeden indirebilirsiniz.",

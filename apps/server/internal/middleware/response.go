@@ -47,6 +47,10 @@ func ResponseHandler(r *ghttp.Request) {
 			return
 		}
 		resetBufferedErrorResponse(r)
+		if status == http.StatusTooManyRequests && r.Response.Header().Get("Retry-After") == "" {
+			// 即时并发上限没有固定窗口，客户端可在短暂退避后重试。
+			r.Response.Header().Set("Retry-After", "1")
+		}
 		r.Response.Status = status
 		r.Response.WriteJson(JsonResponse{
 			Code:      code,

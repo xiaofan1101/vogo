@@ -13,6 +13,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
@@ -32,12 +33,16 @@ const memberTestOrigin = "http://localhost:5178"
 type memberFlowFixture struct {
 	id                       int64
 	state, browser, verifier string
+	origin                   string
 }
 
-// insertMemberFlowTx 在默认租户插一条 provider 的登录流程，私有状态按 private 加密；state、浏览器证明、完成凭证都现生成。
+// insertMemberFlowTx 在 provider 所属租户插一条登录流程，私有状态按 private 加密；state、浏览器证明、完成凭证都现生成。
 // status 决定流程停在哪一步；qrSessionID 不为 0 时是扫码登录里手机端的流程（in_app 场景），否则是网页场景。
 func insertMemberFlowTx(ctx context.Context, tx gdb.TX, p memberResolvedProvider, status string, private memberFlowPrivate, qrSessionID int64) (memberFlowFixture, error) {
-	fx := memberFlowFixture{id: snowflake.GenID()}
+	fx := memberFlowFixture{id: snowflake.GenID(), origin: memberTestOrigin}
+	if p.Row.TenantId != "default" {
+		fx.origin = "https://" + bizctx.Host(ctx)
+	}
 	for _, value := range []*string{&fx.state, &fx.browser, &fx.verifier} {
 		random, err := memberoauth.Random()
 		if err != nil {
@@ -45,7 +50,7 @@ func insertMemberFlowTx(ctx context.Context, tx gdb.TX, p memberResolvedProvider
 		}
 		*value = random
 	}
-	sealed, err := memberSeal(ctx, "default", fx.id, "flow", private)
+	sealed, err := memberSeal(ctx, p.Row.TenantId, fx.id, "flow", private)
 	if err != nil {
 		return fx, err
 	}
@@ -53,10 +58,10 @@ func insertMemberFlowTx(ctx context.Context, tx gdb.TX, p memberResolvedProvider
 	if qrSessionID > 0 {
 		scene = "in_app"
 	}
-	err = pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthFlow{Id: fx.id, TenantId: "default", ProviderId: p.Row.Id,
+	err = pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthFlow{Id: fx.id, TenantId: p.Row.TenantId, ProviderId: p.Row.Id,
 		ConfigVersion: p.Row.Version, PlatformAppVersion: p.App.Version, StateHash: memberoauth.Hash(fx.state), BrowserHash: memberoauth.Hash(fx.browser),
 		CompletionChallenge: memberoauth.Hash(fx.verifier), EntryHash: fmt.Sprint(fx.id), Purpose: "login", Scene: scene, QrSessionId: qrSessionID,
-		Origin: memberTestOrigin, Status: status, PrivateCipher: sealed, ExpiresAt: memberSafeExpiry(time.Now(), 300)}).Insert())
+		Origin: fx.origin, Status: status, PrivateCipher: sealed, ExpiresAt: memberSafeExpiry(time.Now(), 300)}).Insert())
 	return fx, err
 }
 
@@ -143,6 +148,7 @@ type fakeGitHub struct {
 	mu         sync.Mutex
 	tokenForms []url.Values
 	userID     string
+	rejectCode string
 }
 
 func installFakeGitHub(t *testing.T, userID string) *fakeGitHub {
@@ -166,6 +172,9 @@ func (f *fakeGitHub) RoundTrip(r *http.Request) (*http.Response, error) {
 		f.mu.Lock()
 		f.tokenForms = append(f.tokenForms, r.PostForm)
 		f.mu.Unlock()
+		if f.rejectCode != "" && r.PostForm.Get("code") == f.rejectCode {
+			return respond(http.StatusOK, `{"error":"bad_verification_code"}`)
+		}
 		return respond(http.StatusOK, `{"access_token":"fake-github-token","token_type":"bearer"}`)
 	case "GET https://api.github.com/user":
 		if r.Header.Get("Authorization") != "Bearer fake-github-token" {
@@ -244,9 +253,56 @@ func TestGitHubCallbackExchangesCodeAndVerifiesFlowPostgres(t *testing.T) {
 	})
 }
 
+// 上游拒绝授权码后必须关闭流程并清空私有状态。即使换一枚可用授权码，旧 state 也不能再次换码。
+func TestGitHubCallbackClosesFailedExchangePostgres(t *testing.T) {
+	memberAuthTestEnvironment(t)
+	github := installFakeGitHub(t, "424242")
+	github.rejectCode = "rejected-code"
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
+		p, err := memberAuthTestProvider(ctx, tx, "github")
+		if err != nil {
+			return err
+		}
+		pkce, err := memberoauth.Random()
+		if err != nil {
+			return err
+		}
+		fx, err := insertMemberFlowTx(ctx, tx, p, "started", memberFlowPrivate{PKCE: pkce}, 0)
+		if err != nil {
+			return err
+		}
+		forgetMemberRoutes(t, "state", &fx.state)
+		if err = memberPutRoute(ctx, "state", fx.state, "default", fx.id, 300); err != nil {
+			return err
+		}
+		svc := NewMemberAuthService()
+		location, err := svc.Callback(ctx, "github", p.Row.Id, fx.state, github.rejectCode, fx.browser)
+		if !hasErrorKey(err, "member_auth.authorization_failed") || location != "" || len(github.forms()) != 1 {
+			t.Fatal("a rejected token exchange must fail without issuing a result ticket")
+		}
+		row, err := memberFlowRowTx(ctx, tx, fx.id)
+		if err != nil {
+			return err
+		}
+		if row.Status != "failed" || row.PrivateCipher != "" || row.ResultHash != "" || row.ResultExpiresAt != nil {
+			t.Fatal("a failed exchange must close the flow and clear all private and result data")
+		}
+		location, err = svc.Callback(ctx, "github", p.Row.Id, fx.state, "valid-code", fx.browser)
+		if !hasErrorKey(err, "member_auth.authorization_expired") || location != "" || len(github.forms()) != 1 {
+			t.Fatal("a failed flow must never contact the provider a second time")
+		}
+		return nil
+	})
+}
+
 // 扫码登录：手机换到身份并批准后，电脑凭自己的完成凭证取走登录结果。已绑定的身份直接登录：扫码会话改成 completed 并记下
 // 消费时间，流程结束，发出会员会话；凭证不对时不消费，已完成的扫码会话不能再取一次。
 func TestQRCompleteSignsInApprovedComputerOncePostgres(t *testing.T) {
+	t.Run("active", func(t *testing.T) { testQRComplete(t, false) })
+	t.Run("self-deleted with MFA", func(t *testing.T) { testQRComplete(t, true) })
+}
+
+func testQRComplete(t *testing.T, restore bool) {
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:5178", ClientIP: fmt.Sprintf("qr-complete-%d", f.Actor)})
@@ -258,8 +314,15 @@ func TestQRCompleteSignsInApprovedComputerOncePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err = memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: "qr-subject"}); err != nil {
+		if _, err = memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: "qr-subject"}, gtime.Now()); err != nil {
 			return err
+		}
+		var key []byte
+		if restore {
+			key, err = deleteMemberWithMfaTx(ctx, tx, m.Id)
+			if err != nil {
+				return err
+			}
 		}
 		qrID := snowflake.GenID()
 		computer, _ := memberoauth.Random()
@@ -294,6 +357,9 @@ func TestQRCompleteSignsInApprovedComputerOncePostgres(t *testing.T) {
 		result, err := NewMemberAuthService().QRComplete(ctx, qrID, complete)
 		if err != nil {
 			return err
+		}
+		if restore {
+			result = completeRestoringMfa(t, ctx, tx, m.Id, result, key, 0)
 		}
 		if result.Status != "authenticated" || result.AccessToken == "" || result.MemberID != m.Id {
 			t.Fatalf("approved QR login must sign the bound member in, got %+v", result)

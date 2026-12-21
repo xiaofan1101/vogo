@@ -6,6 +6,7 @@
     "pageTitle": "Una plataforma para todos los inquilinos",
     "password": "Contraseña",
     "passwordPlaceholder": "Introduzca su contraseña",
+    "cookieRequired": "No se pudo iniciar la sesión. Usa HTTPS y permite las cookies de este sitio.",
     "logoutUnconfirmed": "Se ha cerrado la sesión en este dispositivo, pero el servidor no ha confirmado el cierre de sesión",
     "logoutUnconfirmedDesc": "Esta sesión puede seguir siendo válida hasta que caduque. Si usa un equipo compartido, vuelva a iniciar sesión más tarde y cierre la sesión de nuevo.",
     "captcha": "Código de verificación",

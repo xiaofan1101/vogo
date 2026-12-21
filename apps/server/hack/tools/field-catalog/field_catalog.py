@@ -210,7 +210,9 @@ for path, methods in SPEC['paths'].items():
    if choices:owner=next(iter(choices))
   if not owner:EXCLUSIONS[key]='dedicated infrastructure or aggregate endpoint';continue
   request={}; response={}
-  for par in op.get('parameters',[]):request[par['name']]=par.get('schema',{})
+  # Header and cookie parameters authenticate the request. Never expose them as resource fields.
+  for par in op.get('parameters',[]):
+   if par.get('in') in ('query','path'):request[par['name']]=par.get('schema',{})
   body=op.get('requestBody',{}).get('content',{}).get('application/json',{}).get('schema')
   if body:request.update(resolve(body).get('properties',{}))
   content=op.get('responses',{}).get('200',{}).get('content',{})

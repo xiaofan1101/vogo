@@ -25,7 +25,7 @@ afterEach(() => {
 async function mountVerify(events: {
   onCancel?: () => void;
   onExpired?: () => void;
-  onVerified?: (accessToken: string, restored: boolean) => void;
+  onVerified?: (restored: boolean) => void;
 }) {
   const { default: MemberMfaVerify } = await import('./MemberMfaVerify.vue');
   const host = document.createElement('div');
@@ -47,7 +47,7 @@ describe('member two-step verification', () => {
   it('says why a wrong code failed and lets the member try again', async () => {
     mocked.verify
       .mockRejectedValueOnce(serverError('mfa_code_invalid'))
-      .mockResolvedValueOnce({ accessToken: 'token-1', restored: true, status: 'authenticated' });
+      .mockResolvedValueOnce({ restored: true, status: 'authenticated' });
     const verified = vi.fn();
     const expired = vi.fn();
     const { app, host } = await mountVerify({ onExpired: expired, onVerified: verified });
@@ -62,7 +62,7 @@ describe('member two-step verification', () => {
     expect(expired).not.toHaveBeenCalled();
 
     submitCode(host, ' abcd-efgh ');
-    await vi.waitFor(() => expect(verified).toHaveBeenCalledWith('token-1', true));
+    await vi.waitFor(() => expect(verified).toHaveBeenCalledWith(true));
     expect(mocked.verify).toHaveBeenLastCalledWith('t-1', 'abcd-efgh');
     app.unmount();
   });

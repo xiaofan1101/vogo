@@ -131,6 +131,10 @@ func TestMemberAuthRegistrationIsExplicitPasswordlessAndOneTimePostgres(t *testi
 		if err = pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthFlow{Id: id, TenantId: "default", ProviderId: p.Row.Id, ConfigVersion: 1, Status: f.Status, Purpose: f.Purpose, Scene: f.Scene, PrivateCipher: sealed, Origin: f.Origin, StateHash: fmt.Sprint(id), CompletionChallenge: strings.Repeat("x", 43), EntryHash: fmt.Sprint(id), ExpiresAt: f.ExpiresAt}).Insert()); err != nil {
 			return err
 		}
+		f, err = memberFlowTx(ctx, tx, "default", id, true)
+		if err != nil {
+			return err
+		}
 		out, err := NewMemberAuthService().completeExternalTx(ctx, tx, f, model.MemberAuthCompleteInput{})
 		if err != nil {
 			return err
@@ -288,7 +292,7 @@ func TestMemberCredentialProofCannotBeReplayedAndDeletedIdentityCannotReturnPost
 		if _, err = memberConsumeOperationTx(ctx, tx, auth, proof, "bind"); err == nil {
 			t.Fatal("operation proof replay accepted")
 		}
-		identity, err := memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: "subject-deleted"})
+		identity, err := memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: "subject-deleted"}, gtime.Now())
 		if err != nil {
 			return err
 		}
@@ -416,11 +420,11 @@ func TestMemberAuthSourceDisableCannotReviveOldSessionsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		identity, err := memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: "shared-subject"})
+		identity, err := memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: "shared-subject"}, gtime.Now())
 		if err != nil {
 			return err
 		}
-		source := memberSessionSource{Method: "social", IdentityID: identity.Id, IdentityVersion: 1, ProviderID: p.Row.Id, SourceVersion: p.Row.SecurityVersion, AppVersion: p.App.SecurityVersion}
+		source := memberSessionSource{Method: "social", AuthorizedAt: &identity.LastAuthenticatedAt.Time, IdentityID: identity.Id, IdentityVersion: 1, ProviderID: p.Row.Id, SourceVersion: p.Row.SecurityVersion, AppVersion: p.App.SecurityVersion}
 		if err = validateMemberSourceTx(ctx, tx, "default", m.Id, source); err != nil {
 			return err
 		}
@@ -612,7 +616,7 @@ func TestMemberAuthAppleSharedReferenceAndRevocationWorkerPostgres(t *testing.T)
 			if err != nil {
 				return err
 			}
-			identity, err := memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: "shared-subject", RevokeToken: "fixture-token"})
+			identity, err := memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: "shared-subject", RevokeToken: "fixture-token"}, gtime.Now())
 			if err != nil {
 				return err
 			}

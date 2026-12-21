@@ -145,7 +145,7 @@ function onMfaEnabled() {
 }
 
 onMounted(async () => {
-  if (!accessStore.accessToken) {
+  if (!accessStore.browserSession) {
     await router.replace(LOGIN_PATH);
     return;
   }

@@ -11,7 +11,7 @@ import { registerAntdComponents } from '#/adapter/antd-components';
 import OnlineUserPage from '../index.vue';
 
 const api = vi.hoisted(() => ({ canKick: true, hideName: false, kick: vi.fn(), list: vi.fn() }));
-vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: 'test' }) }));
+vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ browserSession: 'test' }) }));
 vi.mock('#/api/core/field-access', () => ({
   getFieldAccessApi: async () => ({
     modes: { 'system:user': api.hideName ? { realName: 'hidden' } : {} },

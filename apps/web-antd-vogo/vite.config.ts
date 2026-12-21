@@ -15,7 +15,7 @@ export default defineConfig(async () => {
       preview: {
         proxy: {
           '/api': {
-            changeOrigin: true,
+            changeOrigin: false,
             target: 'http://127.0.0.1:8888',
             ws: true,
           },
@@ -24,7 +24,7 @@ export default defineConfig(async () => {
       server: {
         proxy: {
           '/api': {
-            changeOrigin: true,
+            changeOrigin: false,
             target: 'http://127.0.0.1:8888',
             ws: true,
           },

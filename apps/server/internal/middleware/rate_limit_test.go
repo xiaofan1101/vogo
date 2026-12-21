@@ -30,6 +30,7 @@ type stubRateStore struct {
 	mu        sync.Mutex
 	reject    bool
 	keyCounts []int
+	firstKeys []any
 	limits    [][]int
 }
 
@@ -38,6 +39,7 @@ func (s *stubRateStore) Do(_ context.Context, _ string, args ...any) (*gvar.Var,
 	defer s.mu.Unlock()
 	keys, _ := args[1].(int)
 	s.keyCounts = append(s.keyCounts, keys)
+	s.firstKeys = append(s.firstKeys, args[2])
 	// EVAL 参数：脚本、键数、各键、窗口毫秒、各键上限、各键是否计数。
 	limits := make([]int, 0, keys)
 	for _, limit := range args[3+keys : 3+2*keys] {
@@ -81,6 +83,12 @@ type rateLimitAuthReq struct {
 type rateLimitTimeoutReq struct {
 	g.Meta `path:"/admin/platform/tenant/delete" method:"post"`
 }
+type rateLimitImportReq struct {
+	g.Meta `path:"/admin/user/import" method:"post"`
+}
+type rateLimitFileReq struct {
+	g.Meta `path:"/test/file" method:"post"`
+}
 type rateLimitRes struct {
 	Marked bool `json:"marked"`
 }
@@ -108,6 +116,7 @@ func startRateLimitServer(t *testing.T) string {
 		server.BindHandler("GET:"+path, func(r *ghttp.Request) { r.Response.Write("site file") })
 	}
 	server.Group("/api/v1", func(group *ghttp.RouterGroup) {
+		group.Bind(func(ctx context.Context, _ *rateLimitFileReq) (*rateLimitRes, error) { return handler(ctx) })
 		group.Bind(func(ctx context.Context, _ *rateLimitOpenReq) (*rateLimitRes, error) { return handler(ctx) })
 		group.Bind(func(ctx context.Context, _ *rateLimitHealthReq) (*rateLimitRes, error) { return handler(ctx) })
 		group.Bind(func(ctx context.Context, _ *rateLimitAuthReq) (*rateLimitRes, error) { return handler(ctx) })
@@ -118,6 +127,7 @@ func startRateLimitServer(t *testing.T) string {
 				r.Middleware.Next()
 			})
 			group.Middleware(AdminRateLimit)
+			group.Bind(func(ctx context.Context, _ *rateLimitImportReq) (*rateLimitRes, error) { return handler(ctx) })
 			group.Bind(func(ctx context.Context, _ *rateLimitAdminReq) (*rateLimitRes, error) { return handler(ctx) })
 			group.Bind(func(ctx context.Context, _ *rateLimitTimeoutReq) (*rateLimitRes, error) { return handler(ctx) })
 		})
@@ -417,6 +427,7 @@ func TestHighCostAdminRoutesAreClassifiedByCostAndFrequency(t *testing.T) {
 		},
 		ratelimit.ClassAdminRead: {
 			"GET /api/v1/admin/attachment/usage",
+			"GET /api/v1/admin/attachment/chunk/progress",
 		},
 		ratelimit.ClassAdminBulkRead: {
 			"GET /api/v1/admin/identity-source/organization-units",
@@ -424,6 +435,7 @@ func TestHighCostAdminRoutesAreClassifiedByCostAndFrequency(t *testing.T) {
 		},
 		ratelimit.ClassAdminUpload: {
 			"POST /api/v1/admin/attachment/upload",
+			"POST /api/v1/admin/attachment/chunk/merge",
 			"POST /api/v1/admin/member/avatar/upload",
 			"POST /api/v1/admin/user/avatar/upload",
 		},
@@ -497,7 +509,7 @@ func multipartRoutes(t *testing.T) []string {
 	return routes
 }
 
-// 上传类只放文件上传：接受 multipart 文件的后台路由必须归入上传类，或作为导入归入高成本写；上传类里的路由都必须接受文件。
+// 上传类只放文件上传：接受 multipart 文件的后台路由必须归入上传类，或作为导入归入高成本写；分片合并按整文件上传计数。
 // 大结果只读类只放 GET。
 func TestUploadAndBulkReadClassesHoldOnlyTheirRoutes(t *testing.T) {
 	uploads := map[string]bool{}
@@ -505,7 +517,7 @@ func TestUploadAndBulkReadClassesHoldOnlyTheirRoutes(t *testing.T) {
 		uploads[key] = true
 		method, route, _ := strings.Cut(key, " ")
 		switch class := ratelimit.ClassFor(method, route); {
-		case class == ratelimit.ClassAdminUpload:
+		case class == ratelimit.ClassAdminUpload || class == ratelimit.ClassAdminChunk:
 		case class == ratelimit.ClassAdminCostlyWrite && strings.HasSuffix(route, "/import"):
 		default:
 			t.Errorf("%s accepts file uploads and must be %s (or %s for imports), got %s", key, ratelimit.ClassAdminUpload, ratelimit.ClassAdminCostlyWrite, class)
@@ -514,8 +526,8 @@ func TestUploadAndBulkReadClassesHoldOnlyTheirRoutes(t *testing.T) {
 	for _, key := range ratelimit.ListedRoutes() {
 		method, route, _ := strings.Cut(key, " ")
 		switch ratelimit.ClassFor(method, route) {
-		case ratelimit.ClassAdminUpload:
-			if !uploads[key] {
+		case ratelimit.ClassAdminUpload, ratelimit.ClassAdminChunk:
+			if !uploads[key] && route != "/api/v1/admin/attachment/chunk/merge" {
 				t.Errorf("%s is in %s but does not accept a file upload", key, ratelimit.ClassAdminUpload)
 			}
 		case ratelimit.ClassAdminBulkRead:
@@ -563,5 +575,41 @@ func TestLongLivedAndOpenAPIRoutesUseTheirOwnClasses(t *testing.T) {
 		if code == systemopenapi.OpenAPIConfigSubscribe && class != ratelimit.ClassOpenStream {
 			t.Errorf("%s %s is the configuration long poll and must be %s", endpoint.Method, endpoint.Path, ratelimit.ClassOpenStream)
 		}
+	}
+}
+
+func TestUploadAdmissionBeforeProcessing(t *testing.T) {
+	store := &stubRateStore{}
+	useRateStore(t, store)
+	base := startRateLimitServer(t)
+	post := func(path string) *http.Response {
+		req, err := http.NewRequest(http.MethodPost, base+"/api/v1/"+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "multipart/form-data; boundary=sample")
+		res, _ := rateLimitDo(t, req)
+		return res
+	}
+	if res := post("admin/user/import"); res.StatusCode != 200 {
+		t.Fatalf("import: %d", res.StatusCode)
+	}
+	store.mu.Lock()
+	got := store.limits
+	store.reject = true
+	store.mu.Unlock()
+	if len(got) != 3 || len(got[0]) != 1 || got[0][0] != 600 || len(got[1]) != 2 || got[1][0] != 60 || len(got[2]) != 2 || got[2][0] != 30 {
+		t.Fatalf("expected IP, shared scans and import limits: %v", got)
+	}
+	for _, path := range []string{"test/file", "admin/user/import"} {
+		res := post(path)
+		if res.StatusCode != 429 || res.Header.Get("Retry-After") != "3" {
+			t.Fatalf("%s: %d", path, res.StatusCode)
+		}
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if len(store.limits) != 5 || store.limits[3][0] != 60 || store.firstKeys[3] == store.firstKeys[4] {
+		t.Fatalf("public upload gate must run before ordinary API limits: %v", store.limits)
 	}
 }

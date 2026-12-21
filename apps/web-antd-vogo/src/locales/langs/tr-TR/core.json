@@ -6,6 +6,7 @@
     "pageTitle": "Her kiracı için tek bir platform",
     "password": "Giriş parolası",
     "passwordPlaceholder": "Lütfen giriş parolasını girin",
+    "cookieRequired": "Oturum başlatılamadı. HTTPS kullanın ve bu sitenin çerezlerine izin verin.",
     "logoutUnconfirmed": "Bu cihazda çıkış yapıldı, ancak sunucu oturumun kapatıldığını onaylamadı",
     "logoutUnconfirmedDesc": "Bu oturum süresi dolana kadar geçerli kalabilir. Ortak bir bilgisayardaysanız lütfen daha sonra yeniden giriş yapıp tekrar çıkış yapın.",
     "captcha": "Resim doğrulama kodu",

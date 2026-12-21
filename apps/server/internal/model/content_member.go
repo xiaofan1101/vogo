@@ -361,7 +361,7 @@ type MemberPortalLoginInput struct {
 }
 
 type MemberPortalLoginOutput struct {
-	AccessToken string
+	AccessToken string `json:"-"`
 	TenantId    string
 	MemberId    int64
 	UserId      string

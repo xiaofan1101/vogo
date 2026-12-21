@@ -10,6 +10,7 @@ import (
 // Bind 先注册不需要登录的认证接口，再在认证、限流、操作日志、租户、权限等中间件之后按模块注册。
 func Bind(group *ghttp.RouterGroup) {
 	group.Group("/admin", func(group *ghttp.RouterGroup) {
+		group.Middleware(middleware.AdminBrowser)
 		// 认证路由（无需登录）
 		group.Group("/auth", func(group *ghttp.RouterGroup) {
 			// 未登录的认证接口不经过字段权限守卫，同样拒绝重复参数和别名写法，参数解析与绑定结果一致。

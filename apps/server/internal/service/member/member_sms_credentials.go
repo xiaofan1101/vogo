@@ -94,7 +94,7 @@ func (s *MemberAuthService) SMSRegister(ctx context.Context, in model.MemberSMSC
 		return nil, memberAuthError("member_auth.legal_consent_required")
 	}
 	var member entity.TenantMember
-	var restored bool
+	var restore bool
 	var version int64
 	var source memberSessionSource
 	err = withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -120,7 +120,7 @@ func (s *MemberAuthService) SMSRegister(ctx context.Context, in model.MemberSMSC
 			if identity.Status != "active" {
 				return memberAuthError("member_auth.identity_unavailable")
 			}
-			member, restored, err = memberLoginMemberTx(ctx, tx, tenant, identity.MemberId)
+			member, restore, err = memberLoginMemberTx(ctx, tx, tenant, identity.MemberId)
 			if err != nil {
 				return err
 			}
@@ -141,21 +141,21 @@ func (s *MemberAuthService) SMSRegister(ctx context.Context, in model.MemberSMSC
 			if err != nil {
 				return err
 			}
+			if err = memberAuthAuditTx(ctx, tx, tenant, member.Id, identity.Id, "sms", "register", "success"); err != nil {
+				return err
+			}
 		}
 		version, err = systemsession.EnsureMemberSessionVersionTx(ctx, tx, tenant, member.Id)
 		if err != nil {
 			return err
 		}
 		source = memberSessionSource{Method: "sms", IdentityID: identity.Id, IdentityVersion: identity.SecurityVersion, SourceVersion: cfg.SecurityVersion, Scene: "web"}
-		if err = memberAuthAuditTx(ctx, tx, tenant, member.Id, identity.Id, "sms", "register", "success"); err != nil {
-			return err
-		}
 		return memberFinishSMSTx(ctx, tx, c)
 	})
 	if err != nil {
 		return nil, err
 	}
-	return beginMemberLogin(ctx, tenant, member, version, source, restored)
+	return beginMemberLogin(ctx, tenant, member, version, source, restore)
 }
 
 func (s *MemberAuthService) PhoneChange(ctx context.Context, in model.MemberCredentialInput) error {

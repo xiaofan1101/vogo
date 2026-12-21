@@ -11,6 +11,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/test/bizfixture"
@@ -24,8 +25,18 @@ func TestUserListShowsRoleAndPostNamesPostgres(t *testing.T) {
 		if _, err := dao.AdminPost.Ctx(ctx).TX(tx).Data(do.AdminPost{Id: postID, TenantId: consts.DefaultTenantId, Name: "列表岗位", Code: fmt.Sprintf("list_post_%d", postID), Status: 1}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User}).Data(do.AdminUser{PostIds: strconv.FormatInt(postID, 10)}).Update(); err != nil {
+		edit := model.UserUpdateInput{Id: f.User, UserCreateInput: model.UserCreateInput{
+			Username: f.Username, RealName: "岗位成员", Status: consts.StatusEnabled, PostIds: strconv.FormatInt(postID, 10),
+		}}
+		if err := Default().Update(ctx, &edit); err != nil {
 			return err
+		}
+		// 岗位已不可用时拒绝整次修改，保留已生效的岗位和姓名。
+		edit.PostIds = strconv.FormatInt(snowflake.GenID(), 10)
+		edit.RealName = "不应生效"
+		err := Default().Update(ctx, &edit)
+		if msg, ok := inputerror.Message(err); !ok || msg.Key != "post.not_found_or_deleted" {
+			return fmt.Errorf("unexpected result when assigning a missing post: %v", err)
 		}
 		out, err := Default().List(ctx, &model.UserListInput{Page: 1, PageSize: 20, Username: f.Username})
 		if err != nil {
@@ -35,8 +46,8 @@ func TestUserListShowsRoleAndPostNamesPostgres(t *testing.T) {
 			if item.Id != f.User {
 				continue
 			}
-			if !slices.Contains(item.RoleNames, "删除回归角色") || !slices.Equal(item.PostNames, []string{"列表岗位"}) {
-				return fmt.Errorf("the list must name the user's roles and posts, got roles=%v posts=%v", item.RoleNames, item.PostNames)
+			if item.RealName != "岗位成员" || !slices.Contains(item.RoleNames, "删除回归角色") || !slices.Equal(item.PostNames, []string{"列表岗位"}) {
+				return fmt.Errorf("the list must retain the user's name, roles and posts after a rejected edit")
 			}
 			return nil
 		}

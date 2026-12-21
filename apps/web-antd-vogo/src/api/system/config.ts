@@ -55,7 +55,7 @@ export namespace ConfigApi {
     limit: '' | 'max' | 'min' | 'subset';
     /** limit 依据的平台值。 */
     platformValue: string;
-    /** 当前套餐不允许租户修改这一项（品牌设置），显示的是平台的值。 */
+    /** 生产安全策略或套餐锁定该项时，显示实际生效的值。 */
     locked: boolean;
     /** 密文配置（kind 为 secret）是否已设置；密文配置的 value 总是空，不返回内容。 */
     secretSet: boolean;

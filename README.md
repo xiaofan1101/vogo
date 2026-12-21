@@ -55,9 +55,9 @@ The production topology is one Server serving both frontends and the API, connec
 
 | Command | Result |
 | --- | --- |
-| `make build ENV=<env>` (in `apps/server`) | Release Server only: both frontends and `apps/server/deploy/config.<env>.yaml` embedded, compiled with `gf build` to `dist/vogo/server/<env>/vogo-server` (linux/amd64 by default) |
-| `pnpm build:vogo <env>` | Builds both frontends, embeds them and `apps/server/deploy/config.<env>.yaml` in Server, and builds Agent templates in `dist/vogo` |
-| `pnpm package:vogo <env>` | Builds for that environment and creates a release archive |
+| `make build` (in `apps/server`) | Builds `dist/vogo/server/vogo-server` with both frontends embedded. Mount [config.yaml](apps/server/deploy/README.md) beside the executable at runtime. |
+| `pnpm build:vogo` | Builds Server with both frontends and Agent templates in `dist/vogo` |
+| `pnpm package:vogo` | Creates the release archive without Server deployment credentials |
 | `pnpm run:vogo` | Builds and starts Server plus local Agent processes under `.dev` |
 | `pnpm status:vogo` / `pnpm stop:vogo` | Inspects or stops only processes managed by the local launcher |
 

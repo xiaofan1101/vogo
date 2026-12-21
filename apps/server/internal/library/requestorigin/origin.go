@@ -96,11 +96,15 @@ func isTrustedOrigin(origin, requestHost, requestScheme string) bool {
 	return isAllowedOrigin(normalizedOrigin)
 }
 
+type trustedHTTPSKey struct{}
+
+// WithRequestScheme 传递由可信代理边界判定的外部协议。未经过该边界时只认直连 TLS。
+func WithRequestScheme(ctx context.Context, scheme string) context.Context {
+	return context.WithValue(ctx, trustedHTTPSKey{}, scheme == "https")
+}
+
 func requestScheme(request *http.Request) string {
-	if forwarded := strings.TrimSpace(strings.Split(request.Header.Get("X-Forwarded-Proto"), ",")[0]); forwarded == "http" || forwarded == "https" {
-		return forwarded
-	}
-	if request.TLS != nil {
+	if request.TLS != nil || request.Context().Value(trustedHTTPSKey{}) == true {
 		return "https"
 	}
 	return "http"
@@ -134,4 +138,29 @@ func NormalizeOrigin(value string) (string, bool) {
 		host = net.JoinHostPort(hostname, port)
 	}
 	return scheme + "://" + host, true
+}
+
+// IsSameOrigin 只比较当前站点。跨域白名单不授予读写浏览器会话的权限。
+func IsSameOrigin(r *http.Request) bool {
+	if r == nil || len(r.Header.Values("Origin")) != 1 {
+		return false
+	}
+	origin, ok := NormalizeOrigin(r.Header.Get("Origin"))
+	site, valid := NormalizeOrigin(requestScheme(r) + "://" + r.Host)
+	return ok && valid && origin == site
+}
+
+// AllowsBrowserSession 只有直连或可信代理确认的 HTTPS、开发机本地 HTTP 可以建立或使用浏览器会话。
+func AllowsBrowserSession(r *http.Request) bool {
+	return r != nil && (requestScheme(r) == "https" || LocalHTTP(r))
+}
+
+// LocalHTTP 仅允许非生产模式的本机 HTTP 使用开发 Cookie。
+// TLS 终止代理应覆盖 X-Forwarded-Proto 并保留外部 Host。
+func LocalHTTP(r *http.Request) bool {
+	if r == nil || runmode.IsProduct(gmode.Mode()) || requestScheme(r) != "http" {
+		return false
+	}
+	origin, ok := NormalizeOrigin("http://" + r.Host)
+	return ok && isLoopbackOrigin(origin)
 }

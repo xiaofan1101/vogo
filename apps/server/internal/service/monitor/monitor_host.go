@@ -178,7 +178,7 @@ func (s *MonitorService) runHostSampling(ctx context.Context, instanceId string,
 
 // collectHostSampleOnce 采一次样本并写入；失败只记日志，下一个间隔照常再采。进程退出打断的这一次不记。
 func (s *MonitorService) collectHostSampleOnce(ctx context.Context, instanceId string) {
-	sampleCtx, cancel := context.WithTimeout(gctx.WithCtx(ctx), monitorHostSampleTimeout)
+	sampleCtx, cancel := context.WithTimeout(gctx.WithSpan(ctx, "monitor.collectHostSample"), monitorHostSampleTimeout)
 	defer cancel()
 	if err := s.collectHostSample(sampleCtx, instanceId); err != nil && ctx.Err() == nil {
 		g.Log().Errorf(sampleCtx, "采集主机监控样本失败 instance=%s error=%s", instanceId, safelog.DiagnosticError(err))

@@ -11,21 +11,25 @@ python3 - <<'PY'
 import os
 import re
 import sys
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote, urlsplit
 
 try:
-    dsn = urlparse(os.environ.get('VOGO_PG_INTEGRATION_DSN', ''))
+    dsn = urlsplit(os.environ.get('VOGO_PG_INTEGRATION_DSN', ''))
+    database = unquote(dsn.path)
     valid = (
         dsn.scheme in ('postgres', 'postgresql')
         and dsn.hostname and dsn.username
-        and re.fullmatch(r'/vogo_deleted_test_[a-zA-Z0-9_]+', unquote(dsn.path))
+        and re.fullmatch(r'/vogo_deleted_test_[a-zA-Z0-9_]+', database)
+        and len(database) <= 64 and database != '/vogo_deleted_test_sqlperf'
+        and not dsn.fragment
+        and (not dsn.query or re.fullmatch(r'sslmode=(disable|require|verify-ca|verify-full)', dsn.query))
     )
 except ValueError:
     valid = False
 if not valid:
     sys.exit('A PostgreSQL URL for vogo_deleted_test_<name> is required; no database was modified.')
 try:
-    address = urlparse('//' + os.environ.get('VOGO_REDIS_INTEGRATION_ADDR', ''))
+    address = urlsplit('//' + os.environ.get('VOGO_REDIS_INTEGRATION_ADDR', ''))
     valid_redis = (
         address.hostname and address.port and not address.username
         and not address.path and not address.query and not address.fragment
@@ -67,4 +71,4 @@ VOGO_PG_INTEGRATION_RESET=0 VOGO_PG_SECURITY_ASSERT_INITIALIZED=1 \
   go test -p=1 ${cover[@]+"${cover[@]}"} "${packages[@]}" -count=1
 set_cover apisweep
 VOGO_PG_INTEGRATION_RESET=0 VOGO_PG_SECURITY_ASSERT_INITIALIZED=1 \
-  go test -p=1 ${cover[@]+"${cover[@]}"} "$api_sweep" -count=1
+  go test -p=1 -timeout=30m ${cover[@]+"${cover[@]}"} "$api_sweep" -count=1

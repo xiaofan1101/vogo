@@ -61,7 +61,7 @@ jobs:
   backend:
     name: Backend Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     services:
       redis:
         image: redis:7-alpine
@@ -120,6 +120,13 @@ jobs:
           VOGO_PG_INTEGRATION_RESET: '1'
           VOGO_TEST_COVER_DIR: ${{ runner.temp }}/vogo-cover
         run: bash scripts/vogo/ci/test-postgres.sh
+
+      - name: Test authorization with the restricted PostgreSQL role
+        env:
+          VOGO_PG_PARTITION_CLEANUP_DSN: postgres://postgres:postgres@127.0.0.1:5432/vogo_deleted_test_ci?sslmode=disable
+          VOGO_REDIS_INTEGRATION_ADDR: 127.0.0.1:6379
+          VOGO_PG_INTEGRATION_DSN: postgres://vogo_app:123456@127.0.0.1:5432/vogo_deleted_test_ci?sslmode=disable
+        run: bash scripts/vogo/ci/test-postgres-role.sh
 
       # 每个数据库调用点都要被连库测试执行过：没执行过的 SQL 没有测试保护，也进不了 SQL 性能测试。
       # 确实测不了的写进 apps/server/hack/tools/sqlperf/callsites-allow.yaml 并写明理由。

@@ -203,7 +203,11 @@ func (s *MemberAuthService) cleanupAuth(ctx context.Context, tenant string) erro
 				}
 			}
 		}
-		audit := dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentityEvent{TenantId: tenant}).WhereNot("action", "deleted_watermark").WhereLT("created_at", gtime.New(time.Now().Add(-180*24*time.Hour)))
+		// 同一身份再次撤销时原记录只推进 event_at。创建时间和最新撤销时间都满 180 天才能清理。
+		cutoff := now.Add(-180 * 24 * time.Hour)
+		audit := dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentityEvent{TenantId: tenant}).
+			WhereNot("action", "deleted_watermark").WhereLT("created_at", cutoff).
+			Where("(action <> ? OR event_at < ?)", "consent_watermark", cutoff)
 		ids, err := audit.Clone().Fields("id").Order("created_at,id").Limit(100).Array()
 		if err != nil {
 			return err

@@ -145,7 +145,7 @@ func afterUserMfaReset(ctx context.Context, tenantId string, userId int64) {
 		g.Log().Warningf(ctx, "站内消息未就绪，未通知二次验证重置 tenant=%s user=%d", tenantId, userId)
 		return
 	}
-	sourceKey := "account-mfa-reset:" + strconv.FormatInt(userId, 10) + ":" + strconv.FormatInt(snowflake.GenID(), 10)
+	sourceKey := inbox.MfaResetPrefix + strconv.FormatInt(userId, 10) + ":" + strconv.FormatInt(snowflake.GenID(), 10)
 	if err := RegisteredAccountSecurityNotifier(ctx, tenantId, userId, sourceKey, AccountMfaResetNotice); err != nil {
 		g.Log().Warningf(ctx, "发送二次验证重置通知失败 tenant=%s user=%d error=%s", tenantId, userId, safelog.DiagnosticError(err))
 	}

@@ -6,6 +6,7 @@
     "pageTitle": "Uma plataforma para todos os locatários",
     "password": "Senha",
     "passwordPlaceholder": "Informe sua senha",
+    "cookieRequired": "Não foi possível iniciar a sessão. Use HTTPS e permita cookies deste site.",
     "logoutUnconfirmed": "Você saiu neste dispositivo, mas o servidor não confirmou o encerramento da sessão",
     "logoutUnconfirmedDesc": "Esta sessão pode continuar válida até expirar. Em um computador compartilhado, entre novamente mais tarde e saia mais uma vez.",
     "captcha": "Código de verificação",

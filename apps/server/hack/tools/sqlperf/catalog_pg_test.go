@@ -1,11 +1,11 @@
 package main
 
 import (
-	"database/sql"
 	"os"
 	"testing"
 
 	"vogo/internal/test/pgtest"
+	"vogo/internal/test/pgtest/pgdsn"
 )
 
 func TestMain(m *testing.M) { pgtest.Main(m) }
@@ -14,7 +14,7 @@ func TestMain(m *testing.M) { pgtest.Main(m) }
 func TestGenerateRowsWithCoveringUniqueIndexesPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
 	ctx := t.Context()
-	db, err := sql.Open("postgres", os.Getenv(pgtest.PostgresDSNEnv))
+	db, err := pgdsn.Open(ctx, os.Getenv(pgtest.PostgresDSNEnv), false)
 	if err != nil {
 		t.Fatal(err)
 	}

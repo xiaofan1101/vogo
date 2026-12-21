@@ -4,7 +4,7 @@ import { getExecutionShardResultApi, subscribeExecutionLogsApi } from '#/api/job
 
 const client = vi.hoisted(() => ({ get: vi.fn(async () => ({})), post: vi.fn(async () => ({})) }));
 vi.mock('#/api/request', () => ({ apiBaseURL: 'https://vogo.test/api', requestClient: client }));
-vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: 'access-token' }) }));
+vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ browserSession: 'access-token' }) }));
 vi.mock('@vben/preferences', () => ({ preferences: { app: { locale: 'en-US' } } }));
 
 function eventStream(chunks: string[]) {
@@ -44,10 +44,10 @@ describe('job center execution API', () => {
     expect(url).toBe(
       'https://vogo.test/api/admin/job-center/executions/logs/stream?executionId=E1',
     );
+    expect(init.credentials).toBe('same-origin');
     expect(init.headers).toEqual({
       Accept: 'text/event-stream',
       'Accept-Language': 'en-US',
-      Authorization: 'Bearer access-token',
     });
     expect(init.signal).toBe(controller.signal);
     expect(onSnapshot).toHaveBeenCalledTimes(2);

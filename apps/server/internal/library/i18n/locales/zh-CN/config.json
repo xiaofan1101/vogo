@@ -1,4 +1,5 @@
 {
+  "config.antivirus_required": "生产环境必须扫描上传文件，扫描不可用时拒绝上传。",
   "config.backup_storage_invalid": "租户备份存放位置配置无效，请在系统配置里重新选择",
   "config.backup_storage_required": "租户备份和数据导出存放位置必须选择一个存储配置",
   "config.backup_storage_unavailable": "暂时不能选择存储配置作为备份存放位置",

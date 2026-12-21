@@ -28,7 +28,12 @@ vi.mock('#/api/tenant/tenant', () => ({
   createTenantApi: api.edit,
   updateTenantApi: api.edit,
   updateTenantQuotaApi: api.editQuota,
-  getTenantDetailApi: vi.fn(),
+  getTenantDetailApi: vi.fn().mockResolvedValue({
+    contactEmail: '',
+    graceDays: 0,
+    quotas: [],
+    remark: '',
+  }),
   getTenantQuotaApi: vi.fn().mockResolvedValue([]),
   TENANT_RATE_LIMIT_SCALE: { default: 10, key: 'rate_limit_scale', max: 1000, min: 1 },
 }));

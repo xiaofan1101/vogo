@@ -3,7 +3,6 @@ package processcheck
 
 import (
 	"errors"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"vogo/internal/test/pgtest"
+	"vogo/internal/test/pgtest/pgdsn"
 )
 
 const EnabledEnv = "VOGO_RUN_PROCESS_TESTS"
@@ -22,8 +22,8 @@ func Require(t *testing.T, enabledEnv string) {
 	if os.Getenv(enabledEnv) != "1" {
 		t.Skip("set " + enabledEnv + "=1 for disposable-database runtime drills")
 	}
-	u, err := url.Parse(os.Getenv(pgtest.PostgresDSNEnv))
-	if err != nil || os.Getenv(pgtest.RunDBTestsEnv) != "1" || !regexp.MustCompile(`^/vogo_deleted_test_[a-zA-Z0-9_]+$`).MatchString(u.Path) {
+	_, err := pgdsn.Parse(os.Getenv(pgtest.PostgresDSNEnv))
+	if err != nil || os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Fatal("runtime drills require an explicitly enabled disposable PostgreSQL database")
 	}
 }
@@ -43,16 +43,9 @@ func Start(t *testing.T, helper, application string, env map[string]string) *Wor
 	if err != nil {
 		t.Fatal(err)
 	}
-	u, err := url.Parse(os.Getenv(pgtest.PostgresDSNEnv))
-	if err != nil {
-		t.Fatal("invalid test database URL")
-	}
-	query := u.Query()
-	query.Set("application_name", application)
-	u.RawQuery = query.Encode()
 	cmd := exec.Command(executable, "-test.run=^"+regexp.QuoteMeta(helper)+"$", "-test.v", "-test.timeout=2m")
 	// 子进程始终只持有受限账号。测试分区的清理由父进程负责。
-	cmd.Env = append(os.Environ(), pgtest.PostgresDSNEnv+"="+u.String(), pgtest.PartitionCleanupDSNEnv+"=")
+	cmd.Env = append(os.Environ(), pgtest.ProcessNameEnv+"="+application, pgtest.PartitionCleanupDSNEnv+"=")
 	for key, value := range env {
 		cmd.Env = append(cmd.Env, key+"="+value)
 	}

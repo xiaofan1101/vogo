@@ -259,7 +259,7 @@ func applyAdminPasswordResetTx(ctx context.Context, tx gdb.TX, tenant, username 
 	if err := recordAdminPasswordResetAuditTx(ctx, tx, tenant, account); err != nil {
 		return err
 	}
-	return inbox.RecordSystemTx(ctx, tx, tenant, "system", "password-reset:"+strconv.FormatInt(snowflake.GenID(), 10), account.Id,
+	return inbox.RecordSystemTx(ctx, tx, tenant, "system", inbox.PasswordResetPrefix+strconv.FormatInt(snowflake.GenID(), 10), account.Id,
 		inbox.SystemText{TitleKey: "inbox.password_reset_title", ContentKey: "inbox.password_reset_content"})
 }
 

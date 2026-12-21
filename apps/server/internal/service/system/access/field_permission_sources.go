@@ -29,7 +29,7 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 	case "system:post":
 		query = dao.AdminPost.Ctx(ctx).TX(tx)
 	case "system:notice":
-		query = dao.AdminNotice.Ctx(ctx).TX(tx)
+		query = dao.AdminNotice.Ctx(ctx).TX(tx).Where("source_kind", "announcement")
 	case "system:dict-type":
 		query = dao.SysDictType.Ctx(ctx).TX(tx)
 	case "system:dict-data":

@@ -4,7 +4,7 @@ import { InboxStreamError } from './inbox-stream';
 import { subscribeInboxApi } from './notice';
 
 vi.mock('#/api/request', () => ({ apiBaseURL: '/api', requestClient: {} }));
-vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: 'token' }) }));
+vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ browserSession: 'token' }) }));
 vi.mock('@vben/preferences', () => ({ preferences: { app: { locale: 'zh-CN' } } }));
 
 function streamResponse(chunks: string[]) {

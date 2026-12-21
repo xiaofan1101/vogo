@@ -1,4 +1,5 @@
 {
+  "config.antivirus_required": "In Produktion ist die Virenprüfung für Uploads Pflicht. Ist sie nicht verfügbar, wird der Upload abgelehnt.",
   "config.backup_storage_invalid": "Die Einstellung für den Speicherort der Mandantensicherungen ist ungültig. Bitte wählen Sie ihn in den Systemeinstellungen erneut aus.",
   "config.backup_storage_required": "Bitte wählen Sie eine Speicherkonfiguration für Mandantensicherungen und Datenexporte aus.",
   "config.backup_storage_unavailable": "Eine Speicherkonfiguration kann derzeit nicht als Speicherort für Sicherungen ausgewählt werden.",

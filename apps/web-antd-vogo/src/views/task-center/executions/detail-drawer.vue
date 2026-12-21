@@ -293,12 +293,15 @@ function startStreaming() {
   if (!executionId) return;
   const controller = new AbortController();
   streamAbort = controller;
-  void subscribeExecutionLogsApi(executionId, requestSnapshot, controller.signal).catch(() => {
-    if (!controller.signal.aborted && open.value && props.execution?.id === executionId) {
-      streamAbort = undefined;
-      startPollingFallback();
-    }
-  });
+  void subscribeExecutionLogsApi(executionId, requestSnapshot, controller.signal).catch(
+    (error: unknown) => {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      if (!controller.signal.aborted && open.value && props.execution?.id === executionId) {
+        streamAbort = undefined;
+        startPollingFallback();
+      }
+    },
+  );
 }
 
 watch(

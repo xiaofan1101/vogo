@@ -4,6 +4,8 @@ Vogo Task Agent is the standalone task executor for Task Center. It registers wi
 
 ## Run
 
+Release builds validate [the shared YAML](manifest/config/config.example.yaml) and a single public Server root CA before packaging. Use a WSS address without credentials, query parameters or a fragment. Leave machine and Agent IDs out of this file. Treat all labels and settings as public. The build checks the decoded resources against the validated inputs.
+
 Create the runtime environment and CA in Agent Center, then select that CA and certificate validity in Agent Configuration. Download the Task Agent for the required OS/architecture from the same page. Choose either a package with a one-time ticket (usable immediately after enrollment) or a package without one (the node remains `pending` until approved on the Agent Management page).
 
 There is no runtime `-config` option. GoFrame resources inside the executable hold the immutable shared SaaS gateway address, public Server root CA and safe runtime defaults. A bounded footer appended by Server holds only the tenant ID, runtime environment and optional one-time ticket. On startup the Agent loads those two layers, then generates stable machine/Agent IDs, its private key, client certificate and node Bearer Token below its local data directory. It never sends its private key to Server.

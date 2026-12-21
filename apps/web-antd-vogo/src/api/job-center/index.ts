@@ -3,10 +3,8 @@ import type { ListOrder } from '#/api/core/list';
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
-import { preferences } from '@vben/preferences';
-import { useAccessStore } from '@vben/stores';
-
-import { apiBaseURL, requestClient } from '#/api/request';
+import { requestClient } from '#/api/request';
+import { readSessionEvents } from '#/api/session-stream';
 
 export type AlertChannel = 'email' | 'inbox' | 'webhook';
 export type AlertDeliveryStatus = 'cancelled' | 'failed' | 'queued' | 'sending' | 'sent';
@@ -525,33 +523,15 @@ export async function subscribeExecutionLogsApi(
   onSnapshot: () => void,
   signal: AbortSignal,
 ) {
-  const accessStore = useAccessStore();
   const query = new URLSearchParams({ executionId });
-  const response = await fetch(`${apiBaseURL}${endpoints.executionLogStream}?${query}`, {
-    headers: {
-      Accept: 'text/event-stream',
-      'Accept-Language': preferences.app.locale,
-      Authorization: `Bearer ${accessStore.accessToken || ''}`,
-    },
+  await readSessionEvents(
+    `${endpoints.executionLogStream}?${query}`,
     signal,
-  });
-  if (!response.ok || !response.body) {
-    throw new Error(`Execution log stream failed with status ${response.status}`);
-  }
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  while (!signal.aborted) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const events = buffer.split('\n\n');
-    buffer = events.pop() || '';
-    for (const event of events) {
+    (status) => new Error(`Execution log stream failed with status ${status}`),
+    (event) => {
       if (event.includes('event: snapshot')) onSnapshot();
-    }
-  }
+    },
+  );
   if (!signal.aborted) throw new Error('Execution log stream closed unexpectedly');
 }
 

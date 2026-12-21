@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -39,7 +40,7 @@ func TestDeptScopedUserCannotReachUnassignedJobPostgres(t *testing.T) {
 			return err
 		}
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{
-			"job-center:job:list", "job-center:job:edit", "job-center:job:trigger",
+			"job-center:job:list", "job-center:job:add", "job-center:job:edit", "job-center:job:trigger",
 			"job-center:job:delete", "job-center:execution:list",
 		}); err != nil {
 			return err
@@ -73,8 +74,34 @@ func TestDeptScopedUserCannotReachUnassignedJobPostgres(t *testing.T) {
 		if _, err = Default().ExecutionDetail(ctx, history.ExecutionId); err == nil {
 			return errors.New("a department-scoped user read the unassigned job's execution")
 		}
-		if _, err = Default().JobDetail(ctx, owned); err != nil {
+		parent, err := Default().JobDetail(ctx, owned)
+		if err != nil {
 			return fmt.Errorf("own department job must stay readable: %w", err)
+		}
+
+		// 创建子任务时每一个父任务都必须在部门范围内。去掉越权依赖后，同一任务应能创建并读回依赖。
+		input := parent.JobCreateInput
+		input.Code = fmt.Sprintf("dept-child-%d", owned)
+		input.Name = "部门子任务"
+		input.Dependencies = []jobmodel.JobDependencyInput{
+			{JobId: owned, Condition: "success"},
+			{JobId: unassigned, Condition: "failure"},
+		}
+		_, err = Default().JobCreate(ctx, input)
+		if denied := expectPermissionDenied(err); denied != nil {
+			return fmt.Errorf("creating a dependency outside the department: %w", denied)
+		}
+		input.Dependencies = input.Dependencies[:1]
+		child, err := Default().JobCreate(ctx, input)
+		if err != nil {
+			return fmt.Errorf("creating a child of an own department job: %w", err)
+		}
+		detail, err := Default().JobDetail(ctx, child)
+		if err != nil {
+			return err
+		}
+		if detail.DeptId != own || !slices.Equal(detail.Dependencies, input.Dependencies) {
+			return fmt.Errorf("created job department %d dependencies %+v, want %d %+v", detail.DeptId, detail.Dependencies, own, input.Dependencies)
 		}
 		return nil
 	})

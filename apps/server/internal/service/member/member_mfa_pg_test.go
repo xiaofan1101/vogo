@@ -2,14 +2,13 @@ package member
 
 import (
 	"context"
-	"database/sql"
 	"encoding/base32"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/gogf/gf/v2/container/gvar"
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
@@ -18,11 +17,13 @@ import (
 	"vogo/internal/library/accountmfa"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/envelope"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/library/token"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemcredential "vogo/internal/service/system/credential"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
@@ -45,7 +46,7 @@ func TestMemberMfaGuardsPasswordLoginPostgres(t *testing.T) {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
 	skipPortalLoginCaptcha(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{Host: "localhost:5178", ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
 	const password = "Member-Mfa-Pass-1!"
 	auth := registerPortalMemberForTest(t, ctx, password)
 
@@ -72,6 +73,18 @@ func TestMemberMfaGuardsPasswordLoginPostgres(t *testing.T) {
 	}
 	if !first.MfaRequired || first.MfaTicket == "" || first.AccessToken != "" {
 		t.Fatalf("a member with the second factor on must get a ticket instead of a token, got %+v", first)
+	}
+	// 别的租户即使拿到合法票据和恢复码也不能登录，更不能消耗本人的验证次数。
+	foreign := pgtest.NewTenant(t)
+	host := strings.ReplaceAll(foreign, "_", "-") + ".member.example.test"
+	if _, err := g.DB().Exec(ctx, "UPDATE public.tenant SET domain = $1 WHERE id = $2", host, foreign); err != nil {
+		t.Fatal(err)
+	}
+	foreignCtx := bizctx.WithValues(ctx, bizctx.Values{Host: host})
+	for range memberMfaMaxAttempts {
+		if _, err := NewMemberAuthService().VerifyMfaLogin(foreignCtx, model.MemberMfaVerifyInput{Ticket: first.MfaTicket, Code: recovery[0]}); !hasErrorKey(err, "member_auth.mfa_ticket_invalid") {
+			t.Fatalf("a ticket must be confined to its issuing tenant, got %v", err)
+		}
 	}
 	verify := func(ticket, code string) (*model.MemberAuthResult, error) {
 		return NewMemberAuthService().VerifyMfaLogin(ctx, model.MemberMfaVerifyInput{Ticket: ticket, Code: code})
@@ -116,44 +129,87 @@ func TestSelfDeletedMemberWithMfaIsRestoredOnlyAfterTheSecondStepPostgres(t *tes
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
 	skipPortalLoginCaptcha(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{Host: "localhost:5178", ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
 	const password = "Member-Mfa-Restore-1!"
 	auth := registerPortalMemberForTest(t, ctx, password)
 	setup, err := NewMemberAuthService().MfaSetup(ctx, auth)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewMemberAuthService().MfaEnable(ctx, auth, memberTotpAt(t, setup.Secret, 0)); err != nil {
+	recovery, err := NewMemberAuthService().MfaEnable(ctx, auth, memberTotpAt(t, setup.Secret, 0))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pgtestExec(ctx, "UPDATE shared.tenant_member SET deleted_at=NOW(), deleted_by=NULL WHERE tenant_id=$1 AND id=$2", consts.DefaultTenantId, auth.MemberId); err != nil {
+	if err := tenancy.WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		return deleteOwnAccount(ctx, tx, memberDeletionFixture{auth: auth, member: entity.TenantMember{Id: auth.MemberId, Username: auth.Username}})
+	}); err != nil {
 		t.Fatal(err)
 	}
-	deleted := func() bool {
+	assertDeleted := func(want bool) {
 		t.Helper()
-		value, err := pgtestValue(ctx, "SELECT deleted_at IS NOT NULL FROM shared.tenant_member WHERE tenant_id=$1 AND id=$2", consts.DefaultTenantId, auth.MemberId)
+		if err := tenancy.WithTenantContext(ctx, auth.TenantId, func(ctx context.Context, tx gdb.TX) error {
+			count, err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: auth.TenantId, Id: auth.MemberId}).WhereNotNull("deleted_at").Count()
+			if err != nil {
+				return err
+			}
+			if (count == 1) != want {
+				return fmt.Errorf("expected deleted=%t, got %d deleted rows", want, count)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 两个浏览器都过第一步，再持不同有效恢复码同时完成。只能有一个恢复会话。
+	var tickets [2]string
+	for i := range tickets {
+		first, err := NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: auth.TenantId, Username: auth.Username, Password: password})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return value.Bool()
+		if !first.MfaRequired || first.Restored || first.AccessToken != "" {
+			t.Fatal("the first step must not restore the account or create a session")
+		}
+		tickets[i] = first.MfaTicket
+		assertDeleted(true)
 	}
-	first, err := NewMemberService().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: auth.Username, Password: password})
-	if err != nil {
-		t.Fatal(err)
+	if _, err := NewMemberAuthService().VerifyMfaLogin(ctx, model.MemberMfaVerifyInput{Ticket: tickets[0], Code: "invalid"}); !hasErrorKey(err, "member_auth.mfa_code_invalid") {
+		t.Fatalf("wrong code accepted: %v", err)
 	}
-	if !first.MfaRequired || !deleted() {
-		t.Fatalf("the first step alone must not restore the account, got %+v deleted=%v", first, deleted())
+	assertDeleted(true)
+	type attempt struct {
+		result *model.MemberAuthResult
+		err    error
 	}
-	if _, err := NewMemberAuthService().VerifyMfaLogin(ctx, model.MemberMfaVerifyInput{Ticket: first.MfaTicket, Code: "123456"}); err == nil || !deleted() {
-		t.Fatalf("a wrong code must leave the account deleted, err=%v deleted=%v", err, deleted())
+	start := make(chan struct{})
+	results := make(chan attempt, len(tickets))
+	for i, ticket := range tickets {
+		go func() {
+			<-start
+			result, err := NewMemberAuthService().VerifyMfaLogin(ctx, model.MemberMfaVerifyInput{Ticket: ticket, Code: recovery[i]})
+			results <- attempt{result, err}
+		}()
 	}
-	done, err := NewMemberAuthService().VerifyMfaLogin(ctx, model.MemberMfaVerifyInput{Ticket: first.MfaTicket, Code: memberTotpAt(t, setup.Secret, 1)})
-	if err != nil {
-		t.Fatal(err)
+	close(start)
+	winners := 0
+	for range tickets {
+		done := <-results
+		if done.err == nil {
+			if done.result.Status != "authenticated" || !done.result.Restored || done.result.MemberID != auth.MemberId {
+				t.Error("the winning ticket must restore the original member")
+			}
+			winners++
+			if err := NewMemberAuthService().Logout(ctx, portalSessionFromToken(t, ctx, done.result.AccessToken)); err != nil {
+				t.Error(err)
+			}
+		} else if !hasErrorKey(done.err, "member_auth.mfa_ticket_invalid") {
+			t.Errorf("expected stale restoration ticket, got %v", done.err)
+		}
 	}
-	if done.Status != "authenticated" || !done.Restored || deleted() {
-		t.Fatalf("passing the second step must restore the account, got %+v deleted=%v", done, deleted())
+	if winners != 1 {
+		t.Fatalf("expected one restoration, got %d", winners)
 	}
+	assertDeleted(false)
 }
 
 func portalSessionFromToken(t *testing.T, ctx context.Context, accessToken string) model.MemberPortalAuthenticatedInput {
@@ -169,7 +225,7 @@ func portalSessionFromToken(t *testing.T, ctx context.Context, accessToken strin
 func TestMemberMfaGuardsOtherLoginMethodsAndCanBeResetPostgres(t *testing.T) {
 	available := envelope.UseProbeKeyForTest(t)
 	bizfixture.WithMfaOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
+		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:5178", ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
 		username := fmt.Sprintf("mfa_sms_%d", snowflake.GenID())
 		if err := NewMemberService().Create(ctx, &model.MemberCreateInput{Username: username, Password: "Member-Mfa-Sms-2!", Status: consts.StatusEnabled}); err != nil {
 			return err
@@ -185,8 +241,19 @@ func TestMemberMfaGuardsOtherLoginMethodsAndCanBeResetPostgres(t *testing.T) {
 		if _, err := tx.Exec(`UPDATE tenant_member SET mfa_secret=$1, mfa_enabled_at=now() WHERE tenant_id=$2 AND id=$3`, sealed, consts.DefaultTenantId, member.Id); err != nil {
 			return err
 		}
+		if err := enableTestMemberSMSTx(ctx, tx, true); err != nil {
+			return err
+		}
+		phone, _, err := attachTestLoginPhoneTx(ctx, tx, member.Id)
+		if err != nil {
+			return err
+		}
 		begin := func() (*model.MemberAuthResult, error) {
-			return beginMemberLogin(ctx, consts.DefaultTenantId, member, 1, memberSessionSource{Method: "sms", IdentityID: 1, IdentityVersion: 1, SourceVersion: 1}, false)
+			version, err := systemsession.EnsureMemberSessionVersionTx(ctx, tx, consts.DefaultTenantId, member.Id)
+			if err != nil {
+				return nil, err
+			}
+			return beginMemberLogin(ctx, consts.DefaultTenantId, member, version, memberSessionSource{Method: "sms", IdentityID: phone.Id, IdentityVersion: phone.SecurityVersion, SourceVersion: 1}, false)
 		}
 		pending, err := begin()
 		if err != nil {
@@ -219,12 +286,4 @@ func TestMemberMfaGuardsOtherLoginMethodsAndCanBeResetPostgres(t *testing.T) {
 		}
 		return nil
 	})
-}
-
-func pgtestExec(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	return g.DB().Exec(ctx, query, args...)
-}
-
-func pgtestValue(ctx context.Context, query string, args ...any) (*gvar.Var, error) {
-	return g.DB().GetValue(ctx, query, args...)
 }

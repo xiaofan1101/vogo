@@ -161,7 +161,7 @@ function changed(notice: string = t.relogin) {
   message.value = notice;
   emit('credentialsChanged');
 }
-// 登录流程的第一步走完（已签发令牌或转入二次验证）：清掉本浏览器的授权凭据、确认框和扫码状态，回到会员页。
+// 登录流程的第一步走完（已建立会话或转入二次验证）：清掉本浏览器的授权凭据、确认框和扫码状态，回到会员页。
 function leaveLoginFlow() {
   clearPending();
   confirmation.value = undefined;
@@ -170,8 +170,7 @@ function leaveLoginFlow() {
   void router.replace('/member');
 }
 async function receive(result: AuthResult, kind: 'oauth' | 'qr' | 'sms') {
-  if (result.accessToken) {
-    localStorage.setItem('portalToken', result.accessToken);
+  if (result.status === 'authenticated') {
     leaveLoginFlow();
     emit('signedIn', !!result.restored);
     return;
@@ -435,7 +434,7 @@ function cancelConfirmation() {
   void router.replace('/member');
   void cancelQR();
 }
-// 会员会话结束（退出、改密、令牌失效）时清掉上一个会员留下的号码、验证码、授权凭据和安全信息；
+// 会员会话结束（退出、改密、会话失效）时清掉上一个会员留下的号码、验证码、授权凭据和安全信息；
 // 面板不重建，进行中的回调和“请重新登录”提示保留。
 function endSession() {
   stopPoll();

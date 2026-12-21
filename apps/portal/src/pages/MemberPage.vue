@@ -20,7 +20,7 @@ import MemberMfaVerify from '../components/MemberMfaVerify.vue';
 import SafeMarkdown from '../components/SafeMarkdown.vue';
 import { copy, interpolate } from '../copy';
 import { useLoginCaptcha } from '../member/use-login-captcha';
-import { MEMBER_TOKEN_KEY, useMember } from '../member/use-member';
+import { useMember } from '../member/use-member';
 import MemberAuthPanel from '../MemberAuthPanel.vue';
 import { usePageMeta } from '../site/page-meta';
 import { formatLocalDateTime } from '../time-text';
@@ -157,7 +157,6 @@ async function handleAuth() {
           startMfa(result.mfaTicket);
           return;
         }
-        localStorage.setItem(MEMBER_TOKEN_KEY, result.accessToken);
         await member.load();
         if (result.restored) setFeedback(copy.accountRestored);
       } catch (error) {
@@ -200,7 +199,7 @@ function accountDeleted() {
   setFeedback(copy.accountDeleted);
 }
 
-// 短信、第三方、扫码登录或二次验证成功，令牌已保存；恢复了本人注销的账号时提示。
+// 短信、第三方、扫码登录或二次验证成功，浏览器已建立会话；恢复了本人注销的账号时提示。
 async function signedIn(restored: boolean) {
   await member.load();
   if (restored) setFeedback(copy.accountRestored);
@@ -215,10 +214,9 @@ function startMfa(ticket: string | undefined) {
   mfaTicket.value = ticket;
 }
 
-// 二次验证通过：保存令牌，按登录成功处理。
-async function mfaVerified(accessToken: string, restored: boolean) {
+// 二次验证通过后按登录成功处理。
+async function mfaVerified(restored: boolean) {
   mfaTicket.value = '';
-  localStorage.setItem(MEMBER_TOKEN_KEY, accessToken);
   await signedIn(restored);
 }
 
@@ -290,7 +288,9 @@ onMounted(member.load);
         <p>{{ authCopy.mfaGate }}</p>
         <MemberMfaSettings @saved="member.load" @mfa-disabled="member.clear" />
       </template>
-      <button type="button" class="logout-button" @click="member.logout">{{ copy.logout }}</button>
+      <button type="button" class="logout-button" @click="runAction(member.logout)">
+        {{ copy.logout }}
+      </button>
     </section>
     <div v-else-if="profile" class="member-center">
       <aside class="member-sidebar">
@@ -320,7 +320,7 @@ onMounted(member.load);
         >
           {{ TAB_LABELS[tab] }}
         </button>
-        <button class="logout-button" type="button" @click="member.logout">
+        <button class="logout-button" type="button" @click="runAction(member.logout)">
           {{ copy.logout }}
         </button>
       </aside>

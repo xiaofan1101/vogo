@@ -3,7 +3,6 @@ package accountsecurity
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -401,7 +400,7 @@ func (a target) notifyTx(ctx context.Context, tx gdb.TX, action string) error {
 	if a.member {
 		return memberservice.SecurityNoticeTx(ctx, tx, a.tenant, a.id, notice)
 	}
-	return inbox.RecordSystemTx(ctx, tx, a.tenant, "system", fmt.Sprintf("security:%d", snowflake.GenID()), a.id, notice)
+	return inbox.RecordSystemTx(ctx, tx, a.tenant, "system", inbox.AccountSecurityPrefix+strconv.FormatInt(snowflake.GenID(), 10), a.id, notice)
 }
 
 // adminSharedTx 让后台账号的锁定、解锁、全部下线沿用用户管理和在线用户的同一份实现，在本事务里执行。

@@ -1,4 +1,5 @@
 {
+  "config.antivirus_required": "Virus scanning is required in production. Uploads are rejected if scanning is unavailable.",
   "config.backup_storage_invalid": "The tenant backup storage setting is invalid. Choose it again in system settings.",
   "config.backup_storage_required": "Choose a storage config for tenant backups and data exports.",
   "config.backup_storage_unavailable": "A storage config cannot be chosen as the backup location right now.",

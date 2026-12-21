@@ -30,6 +30,8 @@
     "genderFemale": "Femmina",
     "genderMale": "Maschio",
     "login": "Accedi",
+    "cookieRequired": "Impossibile avviare la sessione. Usa HTTPS e consenti i cookie di questo sito.",
+    "logoutUnconfirmed": "Disconnessione eseguita su questo dispositivo, ma il server non l'ha confermata",
     "logout": "Esci",
     "member": "Area membri",
     "memberId": "ID utente",

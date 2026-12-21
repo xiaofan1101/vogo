@@ -15,18 +15,16 @@ type LoginReq struct {
 	CaptchaAnswer string `json:"captchaAnswer" v:"max-length:16#captcha.answer_too_long" dc:"图形验证码答案，不区分大小写"`
 }
 
-// LoginRes 登录响应。mfaRequired 为 true 时没有令牌，凭 mfaTicket 调用 /mfa/verify 完成二次验证。
+// LoginRes 登录响应。通过后写入 HttpOnly 会话 Cookie。mfaRequired 为 true 时不建立会话，凭 mfaTicket 调用 /mfa/verify 完成二次验证。
 type LoginRes struct {
 	UserId             int64    `json:"userId,string"`
 	TenantId           string   `json:"tenantId"`
 	Username           string   `json:"username"`
 	RealName           string   `json:"realName"`
 	Roles              []string `json:"roles"`
-	AccessToken        string   `json:"accessToken"`
 	MustChangePassword bool     `json:"mustChangePassword"`
 	PasswordExpired    bool     `json:"passwordExpired" dc:"本地密码超过有效天数，登录后只能先修改密码"`
 	MfaRequired        bool     `json:"mfaRequired" dc:"第一步认证通过且账号开启了二次验证，需要再提交动态码或恢复码"`
 	MfaTicket          string   `json:"mfaTicket,omitempty" dc:"二次验证票据，5 分钟内有效，最多尝试 5 次"`
 	MfaSetupRequired   bool     `json:"mfaSetupRequired" dc:"租户或个人策略要求开启二次验证而账号尚未绑定，登录后只能先去绑定"`
-	SessionId          string   `json:"-"`
 }

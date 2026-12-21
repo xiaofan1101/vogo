@@ -11,5 +11,6 @@ func (c *ControllerV1) MfaVerify(ctx context.Context, req *v1.MfaVerifyReq) (*v1
 	if _, _, err := c.memberBoundary(ctx, false, true, false); err != nil {
 		return nil, err
 	}
-	return mapAuthResult(c.memberAuthSvc.VerifyMfaLogin(ctx, model.MemberMfaVerifyInput{Ticket: req.Ticket, Code: req.Code}))
+	out, err := c.memberAuthSvc.VerifyMfaLogin(ctx, model.MemberMfaVerifyInput{Ticket: req.Ticket, Code: req.Code})
+	return completeAuth(ctx, out, err)
 }

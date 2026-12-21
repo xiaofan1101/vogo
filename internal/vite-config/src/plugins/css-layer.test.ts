@@ -48,7 +48,12 @@ function callTransform(plugin: Plugin, code: string, id: string) {
   if (typeof transform !== 'function') {
     throw new TypeError('transform hook is missing');
   }
-  return transform.call(undefined as never, code, id);
+  return transform.call(undefined as never, code, id, {
+    attributes: {},
+    moduleType: 'js',
+    phase: 'evaluation',
+    rawId: id,
+  });
 }
 
 describe('viteCssLayerPlugin', () => {

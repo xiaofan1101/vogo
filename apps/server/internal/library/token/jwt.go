@@ -37,12 +37,11 @@ type startupSecrets struct {
 
 // JwtClaims JWT 载荷
 type JwtClaims struct {
-	UserId         int64   `json:"userId"`
-	TenantId       string  `json:"tenantId"`
-	Username       string  `json:"username"`
-	RoleIds        []int64 `json:"roleIds"`
-	SessionId      string  `json:"sessionId"`
-	SessionVersion int64   `json:"sessionVersion"`
+	UserId         int64  `json:"userId"`
+	TenantId       string `json:"tenantId"`
+	Username       string `json:"username"`
+	SessionId      string `json:"sessionId"`
+	SessionVersion int64  `json:"sessionVersion"`
 	// 绑定登录时的手动改密要求，旧会话不受后续设置影响。
 	PasswordChangeRequestID int64  `json:"passwordChangeRequestId,omitempty"`
 	TokenType               string `json:"tokenType"`
@@ -177,8 +176,9 @@ func parseJWT(tokenString string, claims jwt.Claims, secret []byte) (*jwt.Token,
 	)
 }
 
-// GenerateAccessTokenWithSessionVersionAndExpireSeconds 生成绑定数据库会话版本的 AccessToken。
-func GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx context.Context, userId int64, tenantId, username string, roleIds []int64, sessionId string, sessionVersion, passwordChangeRequestID int64, expireSeconds int) (string, error) {
+// GenerateAccessTokenWithSessionVersionAndExpireSeconds 生成绑定数据库会话版本的访问凭据。
+// 角色权限按当前账号实时查询，不把长度随角色数增长的列表写入 Cookie。
+func GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx context.Context, userId int64, tenantId, username, sessionId string, sessionVersion, passwordChangeRequestID int64, expireSeconds int) (string, error) {
 	secret, err := jwtSigningSecret(ctx, "jwt.accessSecret")
 	if err != nil {
 		return "", err
@@ -193,7 +193,6 @@ func GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx context.Context, 
 		UserId:                  userId,
 		TenantId:                tenantId,
 		Username:                username,
-		RoleIds:                 roleIds,
 		SessionId:               sessionId,
 		PasswordChangeRequestID: passwordChangeRequestID,
 		SessionVersion:          sessionVersion,

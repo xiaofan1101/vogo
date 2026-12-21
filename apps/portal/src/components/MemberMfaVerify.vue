@@ -7,15 +7,15 @@ import { MFA_TICKET_INVALID, verifyMfaApi } from '../member-auth';
 
 defineOptions({ name: 'MemberMfaVerify' });
 
-// 登录第二步，密码、短信、第三方和扫码登录共用：凭第一步的票据加动态码或恢复码换取会员令牌。
+// 登录第二步，密码、短信、第三方和扫码登录共用：凭第一步的票据加动态码或恢复码建立会员会话。
 const props = defineProps<{ ticket: string }>();
 const emit = defineEmits<{
   /** 会员放弃这次登录，回到第一步。 */
   cancel: [];
   /** 票据失效（过期、试错 5 次或账号状态变了），要回到第一步重新登录。 */
   expired: [];
-  /** 验证通过：会员令牌，以及这次登录是否恢复了本人注销的账号。 */
-  verified: [accessToken: string, restored: boolean];
+  /** 验证通过后通知上层是否恢复了本人注销的账号。 */
+  verified: [restored: boolean];
 }>();
 
 /** 恢复码 8 个字符加连字符，动态码 6 位，与服务端的长度上限一致。 */
@@ -36,8 +36,8 @@ async function submit() {
   message.value = '';
   try {
     const result = await verifyMfaApi(props.ticket, value);
-    if (!result.accessToken) throw new Error(t.failed);
-    emit('verified', result.accessToken, !!result.restored);
+    if (result.status !== 'authenticated') throw new Error(t.failed);
+    emit('verified', !!result.restored);
   } catch (error) {
     if (isTicketInvalid(error)) {
       emit('expired');

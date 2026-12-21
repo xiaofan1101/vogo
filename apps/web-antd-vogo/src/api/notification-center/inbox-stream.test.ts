@@ -15,6 +15,9 @@ const lowest = () => 0;
 
 describe('inbox stream reconnect plan', () => {
   it('stops reconnecting when the session is rejected', () => {
+    expect(planInboxStreamReconnect(new DOMException('', 'AbortError'), 0, highest)).toEqual({
+      kind: 'stop',
+    });
     expect(planInboxStreamReconnect(new InboxStreamError(401), 0, highest)).toEqual({
       kind: 'stop',
     });

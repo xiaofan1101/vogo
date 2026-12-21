@@ -6,7 +6,7 @@ import type { RequestClientOptions } from '@vben/request';
 import { useAppConfig } from '@vben/hooks';
 import { preferences } from '@vben/preferences';
 import {
-  authenticateResponseInterceptor,
+  CanceledError,
   defaultResponseInterceptor,
   errorMessageResponseInterceptor,
   RequestClient,
@@ -18,6 +18,7 @@ import { message } from 'ant-design-vue';
 import { fieldAwarePayload } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
+import { adminBrowser } from '#/utils/browser-session';
 import { getDeviceId } from '#/utils/device-id';
 import {
   MFA_SETUP_REQUIRED_CODE,
@@ -147,36 +148,41 @@ export function createRateLimitNoticeFilter(
   };
 }
 
+// 这些写请求成功后由服务端轮换本站 Cookie。二次验证第一步仍属于原会话。
+const loginPaths = new Set([
+  '/admin/auth/identity/callback',
+  '/admin/auth/identity/password',
+  '/admin/auth/login',
+  '/admin/auth/mfa/verify',
+]);
+
 function createRequestClient(baseURL: string, options?: RequestClientOptions) {
   const client = new RequestClient({
     ...options,
     baseURL,
   });
 
-  /**
-   * 重新认证逻辑
-   */
-  async function doReAuthenticate() {
-    const accessStore = useAccessStore();
-    const authStore = useAuthStore();
-    accessStore.setAccessToken(null);
-    if (preferences.app.loginExpiredMode === 'modal' && accessStore.isAccessChecked) {
-      accessStore.setLoginExpired(true);
-    } else {
-      await authStore.logout();
-    }
-  }
-
-  function formatToken(token: null | string) {
-    return token ? `Bearer ${token}` : null;
-  }
-
-  // 请求头处理
+  // 只对同源 API 携带写请求证明，浏览器自动携带 HttpOnly Cookie。
+  const requests = new WeakMap<object, ReturnType<typeof adminBrowser.capture>>();
   client.addRequestInterceptor({
     fulfilled: async (config) => {
-      const accessStore = useAccessStore();
-
-      config.headers.Authorization = formatToken(accessStore.accessToken);
+      const url = config.url || '';
+      if (
+        new URL(config.baseURL || '/', location.href).origin !== location.origin ||
+        new URL(url, location.href).origin !== location.origin
+      ) {
+        throw new Error($t('core.errors.apiNotFound'));
+      }
+      if (!adminBrowser.transportAllowed) {
+        throw new Error($t('core.login.cookieRequired'));
+      }
+      const current = adminBrowser.capture();
+      requests.set(config, current);
+      if (['GET', 'HEAD'].includes(config.method?.toUpperCase() ?? 'GET')) {
+        if (!current()) throw new CanceledError();
+      } else {
+        config.headers['X-CSRF-Token'] = adminBrowser.csrf();
+      }
       // 调用方指定了语言（如切换语言时按目标语言取菜单）就用指定的。
       config.headers['Accept-Language'] ||= preferences.app.locale;
       // 设备标识只用于识别新设备登录（异常登录提醒）。
@@ -184,6 +190,20 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
       if (deviceId) config.headers['X-Device-Id'] = deviceId;
       config.data = fieldAwarePayload(config.method || 'GET', config.url || '', config.data);
       return config;
+    },
+  });
+
+  // 在解开业务数据（含下载文件）之前检查响应归属。旧页面收不到新账号的数据，迟到的结果也不能进入新界面。
+  client.addResponseInterceptor({
+    fulfilled: (response) => {
+      const { config, data } = response;
+      let transition: 'login' | 'logout' | undefined;
+      if (config.method?.toUpperCase() === 'POST' && data?.code === 0) {
+        if (config.url === '/admin/auth/logout') transition = 'logout';
+        else if (loginPaths.has(config.url ?? '') && !data.data?.mfaRequired) transition = 'login';
+      }
+      if (!requests.get(config)?.(transition)) throw new CanceledError();
+      return response;
     },
   });
 
@@ -196,14 +216,30 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
     }),
   );
 
-  // token 过期的处理：后台没有刷新令牌，令牌过期后重新登录。
-  client.addResponseInterceptor(
-    authenticateResponseInterceptor({
-      client,
-      doReAuthenticate,
-      formatToken,
-    }),
-  );
+  // 过期时不再次请求退出，避免 401 重入。旧会话的延迟响应不能清除新账号。
+  client.addResponseInterceptor({
+    rejected: async (error) => {
+      const { config, response } = error;
+      const current = requests.get(config ?? response?.config);
+      if (current && !current()) throw new CanceledError();
+      if (
+        response?.status === 401 &&
+        config?.url !== '/admin/auth/logout' &&
+        adminBrowser.hint &&
+        current
+      ) {
+        adminBrowser.end();
+        const accessStore = useAccessStore();
+        accessStore.browserSession = null;
+        if (preferences.app.loginExpiredMode === 'modal' && accessStore.isAccessChecked) {
+          accessStore.setLoginExpired(true);
+        } else {
+          await useAuthStore().expireSession();
+        }
+      }
+      throw error;
+    },
+  });
 
   // 通用的错误处理,如果没有进入上面的错误处理逻辑，就会进入这里
   const shouldNotify = createRateLimitNoticeFilter();
@@ -242,5 +278,3 @@ export interface ListRequestOptions {
 export const requestClient = createRequestClient(apiURL, {
   responseReturn: 'data',
 });
-
-export const baseRequestClient = new RequestClient({ baseURL: apiURL });

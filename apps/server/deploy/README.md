@@ -1,35 +1,46 @@
-# 各线上环境的 Server 配置
+# Server 生产部署
 
-每个线上环境一份配置文件 `config.<环境名>.yaml`，例如 `config.prod.aws.main.yaml`、`config.prod.aliyun.main.yaml`。
-环境名只能用字母、数字、`.`、`_`、`-`。
+## 构建与挂载
 
-## 打包
+在仓库根目录执行 `pnpm install` 后，在 `apps/server` 下执行 `make build`。构建机需要 Go、GoFrame CLI、Node 和 pnpm。
+脚本 `scripts/vogo/vogo.sh server` 用 `vogo_release` 标签编译 `dist/vogo/server/vogo-server`，默认目标为 linux/amd64。
+程序只内嵌管理后台和会员门户。需要一起交付 Agent 模板时用 [scripts/vogo/vogo.sh package](../../../scripts/vogo/README.md)。
 
-在 `apps/server` 下执行：
+1. 用[无密模板](config.example.yaml)在仓库和构建机之外生成这个环境的配置。由运维或密钥管理服务下发，
+   生产凭据禁止进入 Git（含私有分支）、构建参数、CI 日志、镜像层、前端资源或发布包。
+2. 将一个 YAML 文档只读挂载到**实际可执行文件同目录**。例如程序在 `/opt/vogo/server/vogo-server`，
+   配置应为 `/opt/vogo/server/config.yaml`。目录由运维控制，服务账号无写权限。Unix 建议文件权限为 `0400`
+   或专用组的 `0440`，禁止其他用户读取、组写入。Windows 通过 ACL 授权给服务账号。
+3. 同一环境的所有节点使用同一版本的配置。启动和 `vogo-server encryption check` 只读取该文件，
+   工作目录、GoFrame 搜索路径和环境变量都不能覆盖。文件缺失、权限过宽、配置或凭据无效时退出。
+   `vogo-server version` 无需配置。更新配置须重启进程。
+4. 上线前验证 PostgreSQL 运行角色、Redis PING、证书链、主机名、登录和跨节点会话。
+   轮换前先核实密钥依赖，安排一致切换和旧会话失效窗口，验证本地主密钥同步、数据解密及备份恢复。
+   如需回退，使用已验证的程序和有效配置，禁止恢复已撤销的凭据。
 
-```bash
-make build ENV=prod.aws.main
-```
+## 每个环境需要填写的项目
 
-它构建后台和门户前端，只把 `config.prod.aws.main.yaml` 这一份作为 `manifest/config/config.yaml` 打进 Server 程序，
-再用 gf build 编译出 `dist/vogo/server/prod.aws.main/vogo-server`（默认 linux/amd64）。其他环境的配置不会进包，
-构建时会校验内嵌的配置与这份文件逐字节一致。线上不需要另放配置文件，Server 也不读环境变量；GoFrame 先找程序里内嵌的配置，
-服务器上另放的 `config.yaml` 盖不过它，要改配置就重新打包。
+- `system.mode` 使用 `product`。省略时同样执行生产检查，发布版拒绝开发与测试模式。
+- `database.default` 使用受限 PostgreSQL 运行账号。生产禁止配置 `database.ddl`。
+- `database.default.pass` 和 `redis.default.pass` 使用独立随机密码。禁止空值和仓库默认值。
+- `jwt.accessSecret` 和 `jwt.memberAccessSecret` 必须是两个独立的随机密钥，每个至少 32 字节。
+- 启用 Agent 网关时，所有节点的 `agentManager.enabled`、`address` 和 `packaging.templateDir` 按部署统一填写。
 
-`make build` 实际执行 `scripts/vogo/vogo.sh server <环境名>`，构建机需要 Go、GoFrame CLI（gf）、Node 和 pnpm，
-并已在仓库根目录装好前端依赖（`pnpm install`）。连 Agent 模板一起打发布包用 `scripts/vogo/vogo.sh package <环境名>`，
-见 [scripts/vogo/README.md](../../../scripts/vogo/README.md)。
+## PostgreSQL 和 Redis 传输
 
-## 新建一个环境的配置
+两项 TLS 默认开启，可以根据公司的网络拓扑独立配置。关闭时程序记录警告，连接失败不会自动改用明文。
 
-复制本地开发配置 `apps/server/manifest/config/config.yaml`，改这些：
+| 服务 | 默认行为 | 私有 CA | 显式关闭 TLS |
+| --- | --- | --- | --- |
+| PostgreSQL | 在 `database.default.extra` 缺省 `sslmode` 时加入 `sslmode=verify-full`，验证证书链和主机名 | 例如 `extra: sslmode=verify-full&sslrootcert=/etc/vogo/pg-ca.crt` | `extra: sslmode=disable`，保留其他已有参数 |
+| Redis | `redis.default.tls: true`，校验证书链和连接地址对应的名称 | 将 CA 加入运行环境系统信任库 | `redis.default.tls: false` |
 
-- `system.mode: product`。不写也按 product；写 develop 会放开代码生成等开发功能，线上不要用。
-- 数据库：`database.default` 填运维给的运行账号。`database.ddl` 只给本地可视化建表用，线上删掉。
-- 密码和密钥：`database.default.pass`、Redis 密码、`jwt.accessSecret`、`jwt.memberAccessSecret` 换成该环境自己的值，
-  生产模式启动时拒绝空值和仓库里的默认值（JWT 密钥至少 32 字节）。
-- Agent 网关：`agentManager.enabled`、`address`、`packaging.templateDir` 按部署填写。同一环境的全部 Server 节点用同一份配置，
-  网关都开着。
+地址应使用证书覆盖的主机名。明文配置需要部署方确认链路保护，如由本机代理终止 TLS。
+开发使用 `manifest/config/config.yaml` 中显式关闭 TLS 的本地连接。
+
+生产启动逐一检查 `database.default` 的每个主库和只读节点。实际数据库、登录账号、有效角色、权限不符合配置，或启用 TLS 后 PostgreSQL 报告该连接未加密，均会阻止启动。使用代理时也要确认代理至 PostgreSQL 的连接方式。每个数据库节点单独设置 5 秒探测时限，Redis 随后通过独立连接检查 PING，整个 Redis 探测最多 5 秒。正常业务连接沿用运行配置。
+
+`extra` 或 `link` 查询部分只写一次连接选项。可用 `sslmode`、`sslrootcert`、`sslcert`、`sslkey`、`sslsni`、`application_name`、`fallback_application_name`、`connect_timeout`、`statement_timeout`、`lock_timeout`、`idle_in_transaction_session_timeout`。选项名不能重复，值中不含空白、单引号或反斜线。主机、端口、数据库名和凭据只写在对应连接字段或 `link` 主体，避免覆盖目标。
 
 ## 多个 Server 节点
 
@@ -53,7 +64,7 @@ Server 节点的主密钥目录里：后台生成的主密钥只写进处理请�
 多节点和单节点是同一个程序、同一份配置，节点号、节点登记和节点之间的通知都是自动的，不需要多节点专用的开关。
 但下面这些在单节点上用不到，多节点必须准备好：
 
-- **同一份配置**：全部节点用同一个打包产物。数据库、Redis、`jwt.accessSecret`、`jwt.memberAccessSecret` 必须一致：
+- **同一份配置**：全部节点部署同一版本程序并挂载同一份配置。数据库、Redis、`jwt.accessSecret`、`jwt.memberAccessSecret` 必须一致：
   JWT 密钥不一致时，登录令牌换个节点就失效，本地主密钥也同步不过去（同步消息和节点公钥的签名由 `jwt.accessSecret` 派生）。
 - **数据目录只给本节点用**：每个节点有自己的数据目录 `/data/vogo`（Docker 部署挂宿主机目录），里面的日志、日志外发进度、
   本地主密钥都是本节点自己的。同一台机器上跑多个节点时要用容器隔开，否则数据目录和指标端点 `127.0.0.1:9464` 会冲突。
@@ -79,8 +90,3 @@ Server 节点的主密钥目录里：后台生成的主密钥只写进处理请�
 | 会员配置 | 会员登录站点地址 |
 
 开放接口凭据的签名密钥不用填：配置加密主密钥时系统生成签名密钥，从它派生。
-
-## 密码随文件提交，只提交到不公开的分支
-
-这些文件里有数据库、Redis 和 JWT 等密码，需要随代码提交。本仓库的 `origin` 是公开仓库，推到 `origin` 的任何分支都会公开，
-所以带密码的环境配置只提交到不公开的仓库或分支，不要提交到 `feat/goframe`、`main` 再推送。

@@ -1,17 +1,17 @@
 package apisweep
 
 import (
-	"database/sql"
 	"os"
 	"testing"
 
 	"vogo/internal/test/pgtest"
+	"vogo/internal/test/pgtest/pgdsn"
 )
 
 // 巡检用数据库属主装卸样例，不能靠 RLS 排除其他租户的同号记录。
 func TestSampleDataIsScopedToFixtureTenantsPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
-	db, err := sql.Open("postgres", os.Getenv(pgtest.PostgresDSNEnv))
+	db, err := pgdsn.Open(t.Context(), os.Getenv(pgtest.PostgresDSNEnv), false)
 	if err != nil {
 		t.Fatal(err)
 	}

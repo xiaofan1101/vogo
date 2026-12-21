@@ -101,7 +101,7 @@ func TestAccessTokenCarriesSessionId(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		ctx := gctx.New()
 
-		token, err := GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, 1001, "tenant_a", "alice", []int64{1, 2}, "session-123", 7, 0, 60)
+		token, err := GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, 1001, "tenant_a", "alice", "session-123", 7, 0, 60)
 		t.AssertNil(err)
 
 		claims, err := ParseAccessToken(ctx, token)
@@ -136,7 +136,7 @@ func TestMemberAccessTokenRoundTrip(t *testing.T) {
 
 func TestTokenGenerationRejectsMissingSessionVersion(t *testing.T) {
 	ctx := gctx.New()
-	if _, err := GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, 1, "default", "alice", nil, "session-1", 0, 0, 60); err == nil {
+	if _, err := GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, 1, "default", "alice", "session-1", 0, 0, 60); err == nil {
 		t.Fatal("access token without a database session version must be rejected")
 	}
 	if _, err := GenerateMemberAccessTokenWithSessionVersion(ctx, 1, "default", "alice", "session-1", 0, 7200); err == nil {

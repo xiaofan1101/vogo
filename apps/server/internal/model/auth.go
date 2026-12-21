@@ -19,8 +19,8 @@ type LoginOutput struct {
 	Username           string
 	RealName           string
 	Roles              []string
-	AccessToken        string
-	SessionMaxAge      int // 访问令牌与服务端在线会话共用的有效秒数
+	AccessToken        string `json:"-"`
+	SessionMaxAge      int    // 访问令牌与服务端在线会话共用的有效秒数
 	SingleSessionOnly  bool
 	MustChangePassword bool
 	// PasswordExpired 表示本地密码超过了有效天数；此时 MustChangePassword 也为 true，登录后只能先修改密码。

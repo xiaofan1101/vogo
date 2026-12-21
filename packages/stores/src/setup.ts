@@ -28,6 +28,8 @@ const SecureLSConstructor =
   secureLSModule.default ?? secureLSModule.SecureLS ?? SecureLS;
 
 export interface InitStoreOptions {
+  /** 使用 HttpOnly Cookie 的应用只保存锁屏状态，刷新时由服务端重新授权。 */
+  browserSession?: boolean;
   /**
    * @zh_CN 应用名,由于 @vben/stores 是公用的，后续可能有多个app，为了防止多个app缓存冲突，可在这里配置应用名,应用名将被用于持久化的前缀
    */
@@ -47,6 +49,13 @@ export async function initStores(app: App, options: InitStoreOptions) {
     isCompression: true,
     metaKey: `${namespace}-secure-meta`,
   });
+  if (options.browserSession) {
+    pinia.use(({ store, options: storeOptions }) => {
+      if (store.$id === 'core-access') {
+        storeOptions.persist = { pick: ['isLockScreen', 'lockedAt'] };
+      }
+    });
+  }
   pinia.use(
     createPersistedState({
       // key $appName-$store.id

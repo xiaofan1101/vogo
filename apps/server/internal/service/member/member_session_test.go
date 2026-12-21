@@ -32,7 +32,8 @@ func TestMemberSessionAcceptsOnlyCurrentJSONContract(t *testing.T) {
 		valid                 bool
 	}{
 		{"password", password, "session-1", true},
-		{"social", `{"v":1,"sid":"session-1","method":"social","identity":7,"identityVersion":2,"provider":8,"sourceVersion":3,"appVersion":4}`, "session-1", true},
+		{"social", `{"v":1,"sid":"session-1","method":"social","identity":7,"identityVersion":2,"provider":8,"sourceVersion":3,"appVersion":4,"authorizedAt":"2026-12-20T08:00:00Z"}`, "session-1", true},
+		{"social without authorization time", `{"v":1,"sid":"session-1","method":"social","identity":7,"identityVersion":2,"provider":8,"sourceVersion":3,"appVersion":4}`, "session-1", false},
 		{"sms", `{"v":1,"sid":"session-1","method":"sms","identity":7,"identityVersion":2,"sourceVersion":3}`, "session-1", true},
 		{"plain session ID", "session-1", "session-1", false},
 		{"JSON string", `"session-1"`, "session-1", false},

@@ -14,6 +14,14 @@ import (
 	"vogo/utility/snowflake"
 )
 
+// 后台个人安全提醒的来源前缀。发送和租户数据导出共同使用，业务通知不能靠标题识别。
+const (
+	LoginAlertPrefix      = "login-alert:"
+	AccountSecurityPrefix = "security:"
+	MfaResetPrefix        = "account-mfa-reset:"
+	PasswordResetPrefix   = "password-reset:"
+)
+
 // SystemText 是系统站内信的标题和正文：存翻译编码和两段共用的参数，读出时按查看人的语言渲染。编码要满足 i18n.IsInboxTextKey。
 type SystemText struct {
 	TitleKey   string

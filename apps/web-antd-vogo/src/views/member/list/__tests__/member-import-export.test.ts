@@ -25,7 +25,7 @@ vi.mock('vue-router', () => ({ useRouter: () => ({ push: api.push }) }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => h('i') } }));
 vi.mock('@vben/stores', () => ({
-  useAccessStore: () => ({ accessToken: 'member-list' }),
+  useAccessStore: () => ({ browserSession: 'member-list' }),
   useUserStore: () => ({ userInfo: { localPassword: true } }),
 }));
 vi.mock('#/api/core/field-access', () => ({ getFieldAccessApi: api.fields }));

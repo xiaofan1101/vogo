@@ -9,10 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcfg"
 
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/tenancy"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
@@ -54,18 +57,9 @@ func (f *dataExportFixture) newTenant(t *testing.T) string {
 	t.Helper()
 	tenant := pgtest.NewTenant(t)
 	t.Cleanup(func() {
-		for _, query := range []string{
-			"DELETE FROM public.tenant_backup_record WHERE tenant_id=$1",
-			"DELETE FROM shared.admin_role_menu WHERE tenant_id=$1",
-			"DELETE FROM shared.admin_menu WHERE tenant_id=$1",
-			"DELETE FROM shared.admin_user_role WHERE tenant_id=$1",
-			"DELETE FROM shared.admin_role WHERE tenant_id=$1",
-			"DELETE FROM shared.open_api_token WHERE tenant_id=$1",
-			"DELETE FROM shared.admin_user WHERE tenant_id=$1",
-		} {
-			if _, err := g.DB().Exec(context.Background(), query, tenant); err != nil {
-				t.Errorf("cleanup data export fixture: %v", err)
-			}
+		// 租户业务数据随 pgtest.NewTenant 的分区一起清理。
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM public.tenant_backup_record WHERE tenant_id=$1", tenant); err != nil {
+			t.Errorf("cleanup data export fixture: %v", err)
 		}
 	})
 	return tenant
@@ -75,28 +69,35 @@ func (f *dataExportFixture) newTenant(t *testing.T) string {
 func (f *dataExportFixture) user(t *testing.T, tenant string, codes []string, fieldPermissions string) context.Context {
 	t.Helper()
 	userId, roleId := snowflake.GenID(), snowflake.GenID()
-	f.exec(t, `INSERT INTO shared.admin_user (id,tenant_id,username,password,real_name,status) VALUES ($1,$2,$3,'unusable-test-hash','导出测试账号',1)`,
+	f.execTenant(t, tenant, `INSERT INTO shared.admin_user (id,tenant_id,username,password,real_name,status) VALUES ($1,$2,$3,'unusable-test-hash','导出测试账号',1)`,
 		userId, tenant, fmt.Sprintf("export_%d", userId))
-	f.exec(t, `INSERT INTO shared.admin_role (id,tenant_id,name,code,data_scope,status,field_permissions) VALUES ($1,$2,'导出测试角色',$3,1,1,$4::jsonb)`,
+	f.execTenant(t, tenant, `INSERT INTO shared.admin_role (id,tenant_id,name,code,data_scope,status,field_permissions) VALUES ($1,$2,'导出测试角色',$3,1,1,$4::jsonb)`,
 		roleId, tenant, fmt.Sprintf("export_role_%d", roleId), fieldPermissions)
-	f.exec(t, `INSERT INTO shared.admin_user_role (id,tenant_id,user_id,role_id) VALUES ($1,$2,$3,$4)`, snowflake.GenID(), tenant, userId, roleId)
+	f.execTenant(t, tenant, `INSERT INTO shared.admin_user_role (id,tenant_id,user_id,role_id) VALUES ($1,$2,$3,$4)`, snowflake.GenID(), tenant, userId, roleId)
 	for _, code := range codes {
 		key := tenant + "|" + code
 		menuId := f.menuIdsCode[key]
 		if menuId == 0 {
 			menuId = snowflake.GenID()
 			f.menuIdsCode[key] = menuId
-			f.exec(t, `INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status) VALUES ($1,$2,0,1,'0/',$3,'数据导出按钮',3,$4,1)`,
+			f.execTenant(t, tenant, `INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status) VALUES ($1,$2,0,1,'0/',$3,'数据导出按钮',3,$4,1)`,
 				menuId, tenant, fmt.Sprintf("DataExportButton%d", menuId), code)
 		}
-		f.exec(t, `INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id) VALUES ($1,$2,$3,$4)`, snowflake.GenID(), tenant, roleId, menuId)
+		f.execTenant(t, tenant, `INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id) VALUES ($1,$2,$3,$4)`, snowflake.GenID(), tenant, roleId, menuId)
 	}
 	return bizctx.WithValues(f.ctx, bizctx.Values{TenantID: tenant, UserID: userId})
 }
 
 func (f *dataExportFixture) exec(t *testing.T, query string, args ...any) {
 	t.Helper()
-	if _, err := g.DB().Exec(f.ctx, query, args...); err != nil {
+	f.execTenant(t, f.tenant, query, args...)
+}
+
+func (f *dataExportFixture) execTenant(t *testing.T, tenant, query string, args ...any) {
+	t.Helper()
+	if err := tenancy.WithTenantContext(f.ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		return pgmodel.RequireOne(tx.ExecContext(ctx, query, args...))
+	}); err != nil {
 		t.Fatal(err)
 	}
 }

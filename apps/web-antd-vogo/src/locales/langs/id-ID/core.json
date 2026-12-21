@@ -6,6 +6,7 @@
     "pageTitle": "Satu sistem untuk melayani setiap tenant",
     "password": "Kata sandi",
     "passwordPlaceholder": "Masukkan kata sandi",
+    "cookieRequired": "Tidak dapat memulai sesi. Gunakan HTTPS dan izinkan cookie untuk situs ini.",
     "logoutUnconfirmed": "Anda telah keluar di perangkat ini, tetapi server belum mengonfirmasi proses keluar",
     "logoutUnconfirmedDesc": "Sesi ini mungkin masih berlaku hingga kedaluwarsa. Jika menggunakan komputer umum, masuk kembali nanti lalu keluar sekali lagi.",
     "captcha": "Kode verifikasi gambar",

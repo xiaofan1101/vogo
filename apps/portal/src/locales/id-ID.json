@@ -30,6 +30,8 @@
     "genderFemale": "Perempuan",
     "genderMale": "Laki-laki",
     "login": "Masuk",
+    "cookieRequired": "Tidak dapat memulai sesi. Gunakan HTTPS dan izinkan cookie untuk situs ini.",
+    "logoutUnconfirmed": "Anda telah keluar di perangkat ini, tetapi server belum mengonfirmasi proses keluar",
     "logout": "Keluar",
     "member": "Pusat anggota",
     "memberId": "ID pengguna",

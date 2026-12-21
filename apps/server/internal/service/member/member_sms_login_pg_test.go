@@ -122,6 +122,16 @@ func TestRegisteredPhoneSMSLoginAndReauthenticationPostgres(t *testing.T) {
 		if grant.SourceKind != "sms" || grant.SourceId != phoneIdentity.Id {
 			t.Fatalf("SMS reauthentication grant source: %s %d", grant.SourceKind, grant.SourceId)
 		}
-		return nil
+		// 本人注销后，短信通过只下发二次验证票据，验证器通过后才能登录原账号。
+		key, err := deleteMemberWithMfaTx(ctx, tx, m.Id)
+		if err != nil {
+			return err
+		}
+		_, first, err := sendAndVerify(model.MemberSMSSendInput{Phone: phone, Purpose: "login"}, model.MemberPortalAuthenticatedInput{})
+		if err != nil {
+			return err
+		}
+		done := completeRestoringMfa(t, ctx, tx, m.Id, first, key, 1)
+		return NewMemberAuthService().Logout(ctx, portalSessionFromToken(t, ctx, done.AccessToken))
 	})
 }

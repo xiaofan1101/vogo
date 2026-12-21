@@ -6,6 +6,7 @@
     "pageTitle": "Un seul système pour servir chaque locataire",
     "password": "Mot de passe de connexion",
     "passwordPlaceholder": "Veuillez saisir le mot de passe de connexion",
+    "cookieRequired": "Impossible de démarrer une session. Utilisez HTTPS et autorisez les cookies de ce site.",
     "logoutUnconfirmed": "Vous êtes déconnecté sur cet appareil, mais le serveur n'a pas confirmé la déconnexion",
     "logoutUnconfirmedDesc": "Cette session peut rester valide jusqu'à son expiration. Si vous êtes sur un ordinateur public, reconnectez-vous plus tard puis déconnectez-vous à nouveau.",
     "captcha": "CAPTCHA",

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 )
 
@@ -287,6 +288,54 @@ func TestClamdScanRejectsContentLongerThanLimit(t *testing.T) {
 
 	if !errors.Is(err, ErrTooLarge) {
 		t.Fatalf("content beyond the scan limit must be too large even when the declared size is small, got %v", err)
+	}
+}
+
+// 对象响应头声明的是完整长度，传输中途结束时不能把已收到的前缀当成完整文件。
+func TestClamdScanRequiresCompleteSource(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		body    int
+		size    int64
+		readErr error
+		valid   bool
+	}{
+		{"small file", 9, 9, nil, true},
+		{"full block", chunkBytes, chunkBytes, nil, true},
+		{"short last block", chunkBytes + 7, chunkBytes + 7, nil, true},
+		{"premature end on block boundary", chunkBytes, chunkBytes + 1, nil, false},
+		{"partial last block", chunkBytes + 2, chunkBytes + 7, nil, false},
+		{"interrupted response", 8, 9, io.ErrUnexpectedEOF, false},
+		{"read error after declared bytes", 9, 9, io.ErrUnexpectedEOF, false},
+		{"extra byte", 10, 9, nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := make(chan receivedStream, 1)
+			address := startFakeClamd(t, "tcp", "127.0.0.1:0", func(conn net.Conn) {
+				stream, _ := readInstream(bufio.NewReader(conn))
+				result <- stream
+				if stream.terminated {
+					_, _ = io.WriteString(conn, replyClean+"\x00")
+				}
+			})
+			var source io.Reader = bytes.NewReader(make([]byte, tc.body))
+			if tc.readErr != nil {
+				source = io.MultiReader(source, iotest.ErrReader(tc.readErr))
+			}
+			_, err := newTestClamd(t, address, time.Second).Scan(context.Background(), source, tc.size)
+			select {
+			case stream := <-result:
+				if tc.valid {
+					if err != nil || !stream.terminated || len(stream.data) != tc.body {
+						t.Fatalf("valid stream: terminated=%v bytes=%d err=%v", stream.terminated, len(stream.data), err)
+					}
+				} else if !errors.Is(err, ErrUnavailable) || stream.terminated {
+					t.Fatalf("inconsistent stream must not complete: terminated=%v err=%v", stream.terminated, err)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("scanner did not close the stream")
+			}
+		})
 	}
 }
 

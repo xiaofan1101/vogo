@@ -214,6 +214,42 @@ func TestDataExportArchiveContainsTablesAttachmentsAndNoSecretsPostgres(t *testi
 		VALUES ($1,$2,$3,$4,'带密钥的账号',1,$5,NOW())`, snowflake.GenID(), f.tenant, fmt.Sprintf("secret_%d", snowflake.GenID()), secrets[0], secrets[1])
 	f.exec(t, `INSERT INTO shared.open_api_token (id,tenant_id,name,token_key,secret_hash,role_id) VALUES ($1,$2,'导出测试令牌',$3,$4,1)`,
 		snowflake.GenID(), f.tenant, fmt.Sprintf("tk%d", snowflake.GenID()), secrets[2])
+	f.exec(t, `INSERT INTO shared.sys_login_log (id,tenant_id,username,device_hash,alert_reason)
+		VALUES ($1,$2,'ordinary-login','private-device','both')`, snowflake.GenID(), f.tenant)
+	f.exec(t, `INSERT INTO shared.tenant_member_login_log (id,tenant_id,username,device_hash,alert_reason)
+		VALUES ($1,$2,'ordinary-login','private-device','both')`, snowflake.GenID(), f.tenant)
+	// 系统安全提醒与普通商家公告同表。整包导出只允许商家公告及其收件记录。
+	const privateText = "private-member-login-details"
+	secrets = append(secrets, privateText)
+	for _, source := range []string{"announcement", "system"} {
+		notice, text, member := snowflake.GenID(), "merchant-news", 101
+		if source == "system" {
+			text, member = privateText, 102
+		}
+		f.exec(t, `INSERT INTO shared.tenant_member_notice (id,tenant_id,title,source_kind,content,status) VALUES ($1,$2,'inbox.login_alert_title',$3,$4,1)`,
+			notice, f.tenant, source, text)
+		f.exec(t, `INSERT INTO shared.tenant_member_notice_recipient (id,tenant_id,notice_id,member_id) VALUES ($1,$2,$3,$4)`,
+			snowflake.GenID(), f.tenant, notice, member)
+	}
+	// 后台账号的个人安全通知与业务事件共表。公告与安全提醒同名、来源键同前缀也不应被过滤。
+	for _, notice := range []struct {
+		kind, key, text string
+		user            int
+	}{
+		{"announcement", "security:ordinary", "ordinary-announcement", 201},
+		{"task", "job-alert:11", "job-update", 202},
+		{"system", "flow:11", "flow-update", 203},
+		{"system", "login-alert:11", "private-admin-login", 301},
+		{"system", "security:11", "private-account-change", 302},
+		{"system", "account-mfa-reset:11", "private-mfa-reset", 303},
+		{"system", "password-reset:11", "private-password-reset", 304},
+	} {
+		noticeID := snowflake.GenID()
+		f.exec(t, `INSERT INTO shared.admin_notice (id,tenant_id,title,source_kind,source_key,content)
+			VALUES ($1,$2,'inbox.login_alert_title',$3,$4,$5)`, noticeID, f.tenant, notice.kind, notice.key, notice.text)
+		f.exec(t, `INSERT INTO shared.admin_notice_recipient (id,tenant_id,notice_id,user_id) VALUES ($1,$2,$3,$4)`,
+			snowflake.GenID(), f.tenant, noticeID, notice.user)
+	}
 	content := []byte("attachment bytes for the data export")
 	present := f.attachment(t, "合同.txt", content, true)
 	missing := f.attachment(t, "lost-file.txt", []byte("gone"), false)
@@ -251,6 +287,42 @@ func TestDataExportArchiveContainsTablesAttachmentsAndNoSecretsPostgres(t *testi
 				t.Fatalf("stripped column %s is still present", column)
 			}
 		}
+	}
+	for _, name := range []string{"tables/shared.sys_login_log.jsonl", "tables/shared.tenant_member_login_log.jsonl"} {
+		rows := jsonLines(t, name, entries[name])
+		if len(rows) != 1 || rows[0]["username"] != "ordinary-login" {
+			t.Fatalf("%s must keep ordinary login events", name)
+		}
+		for _, column := range []string{"device_hash", "alert_reason"} {
+			if _, present := rows[0][column]; present {
+				t.Errorf("%s must not expose %s", name, column)
+			}
+		}
+	}
+	for _, table := range []struct {
+		name, field string
+		want        []any
+	}{
+		{"tables/shared.admin_notice.jsonl", "content", []any{"ordinary-announcement", "job-update", "flow-update"}},
+		{"tables/shared.admin_notice_recipient.jsonl", "user_id", []any{float64(201), float64(202), float64(203)}},
+	} {
+		rows := jsonLines(t, table.name, entries[table.name])
+		if len(rows) != len(table.want) {
+			t.Fatalf("%s must keep only ordinary announcements and business event deliveries, got %d rows", table.name, len(rows))
+		}
+		for i, want := range table.want {
+			if rows[i][table.field] != want {
+				t.Errorf("%s is missing an expected business record at row %d", table.name, i)
+			}
+		}
+	}
+	notices := "tables/shared.tenant_member_notice.jsonl"
+	recipients := "tables/shared.tenant_member_notice_recipient.jsonl"
+	if rows := jsonLines(t, notices, entries[notices]); len(rows) != 1 || rows[0]["content"] != "merchant-news" {
+		t.Errorf("expected only the merchant announcement, got %d rows", len(rows))
+	}
+	if rows := jsonLines(t, recipients, entries[recipients]); len(rows) != 1 || rows[0]["member_id"] != float64(101) {
+		t.Errorf("expected only the announcement recipient, got %d rows", len(rows))
 	}
 	attachment := entries[fmt.Sprintf("attachments/%d_合同.txt", present)]
 	if !bytes.Equal(attachment, content) {

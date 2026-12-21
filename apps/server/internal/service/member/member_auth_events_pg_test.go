@@ -15,6 +15,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/memberoauth"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -22,6 +23,53 @@ import (
 	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
+
+// 同一身份的撤销通知在原记录上推进时间。清理 180 天前的审计记录时不能一并删掉最近更新的撤销时间。
+func TestMemberRevocationRetentionUsesLatestEventPostgres(t *testing.T) {
+	memberAuthTestEnvironment(t)
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
+		const tenant = "default"
+		p, err := memberAuthTestProvider(ctx, tx, "alipay")
+		if err != nil {
+			return err
+		}
+		old := time.Now().Add(-181 * 24 * time.Hour)
+		recent := time.Now().Add(-time.Minute)
+		for _, subject := range []string{"still-expired", "renewed"} {
+			event := memberUpstreamEvent{Subject: subject, Kind: "consent-revoked", At: old}
+			if err := memberStoreEventWatermarkTx(ctx, tx, tenant, p.Config, event); err != nil {
+				return err
+			}
+			hash, err := memberEventSubjectHash(ctx, p.Config, subject)
+			if err != nil {
+				return err
+			}
+			if err := pgmodel.RequireOne(dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentityEvent{
+				TenantId: tenant, IdentityId: 0, Provider: p.Config.Provider, Action: "consent_watermark", ResultCode: hash,
+			}).Data(do.TenantMemberIdentityEvent{CreatedAt: gtime.New(old)}).Update()); err != nil {
+				return err
+			}
+			if subject == "renewed" {
+				event.At = recent
+				if err := memberStoreEventWatermarkTx(ctx, tx, tenant, p.Config, event); err != nil {
+					return err
+				}
+			}
+		}
+		if err := NewMemberAuthService().cleanupAuth(ctx, tenant); err != nil {
+			return err
+		}
+		flow := entity.TenantMemberOauthFlow{TenantId: tenant, CreatedAt: gtime.New(old.Add(-time.Minute))}
+		if err := memberCheckEventWatermarkTx(ctx, tx, flow, p.Config, "still-expired"); err != nil {
+			return fmt.Errorf("expired consent watermark was retained: %w", err)
+		}
+		flow.CreatedAt = gtime.New(recent.Add(-time.Minute))
+		if err := memberCheckEventWatermarkTx(ctx, tx, flow, p.Config, "renewed"); !hasErrorKey(err, "member_auth.authorization_revoked") {
+			t.Fatalf("recent revocation must survive cleanup: %v", err)
+		}
+		return nil
+	})
+}
 
 // platformAlipayAppTx 由平台建一个支付宝公共应用（RSA2 密钥对由测试生成），授权给默认租户，再让默认租户启用它作为登录方式。
 // 返回公共应用编号、租户的登录配置和签通知用的私钥。
@@ -70,7 +118,7 @@ func TestPlatformAlipayRevocationReachesTenantIdentitiesAndPendingFlowsPostgres(
 			if err != nil {
 				return err
 			}
-			if identities[subject], err = memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: subject}); err != nil {
+			if identities[subject], err = memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: subject}, gtime.Now()); err != nil {
 				return err
 			}
 			// 通知到达前已向支付宝换到身份、还没完成登录的流程。

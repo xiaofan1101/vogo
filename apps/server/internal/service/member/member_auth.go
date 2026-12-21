@@ -195,10 +195,20 @@ type memberResolvedProvider struct {
 }
 
 func memberProviderTx(ctx context.Context, tx gdb.TX, tenant string, id int64, active, lock bool) (memberResolvedProvider, error) {
+	var lockRows func(*gdb.Model) *gdb.Model
+	if lock {
+		lockRows = (*gdb.Model).LockUpdate
+	}
+	return memberReadProviderTx(ctx, tx, tenant, id, active, lockRows)
+}
+
+// 配置写入与登录收尾都按租户配置、平台应用、租户授权的顺序锁行。登录只需共享锁，
+// 同一应用的不同租户能并发完成登录，平台停用或收回授权则必须与登录事务依次提交。
+func memberReadProviderTx(ctx context.Context, tx gdb.TX, tenant string, id int64, active bool, lockRows func(*gdb.Model) *gdb.Model) (memberResolvedProvider, error) {
 	var out memberResolvedProvider
 	q := dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthProvider{Id: id, TenantId: tenant}).Fields(memberProviderFields)
-	if lock {
-		q = q.LockUpdate()
+	if lockRows != nil {
+		q = lockRows(q)
 	}
 	if err := q.Scan(&out.Row); err != nil && !pgmodel.IsNoRows(err) {
 		return out, err
@@ -209,16 +219,16 @@ func memberProviderTx(ctx context.Context, tx gdb.TX, tenant string, id int64, a
 	}
 	if r.Mode == "platform" {
 		q := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: r.PlatformAppId}).Fields(memberAppFields)
-		if lock {
-			q = q.LockUpdate()
+		if lockRows != nil {
+			q = lockRows(q)
 		}
 		if err := q.Scan(&out.App); err != nil && !pgmodel.IsNoRows(err) {
 			return out, err
 		}
 		var grant entity.PlatformMemberOauthAppTenant
 		q = pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Where(do.PlatformMemberOauthAppTenant{TenantId: tenant, AppId: r.PlatformAppId}).Fields("id,status,version")
-		if lock {
-			q = q.LockUpdate()
+		if lockRows != nil {
+			q = lockRows(q)
 		}
 		if err := q.Scan(&grant); err != nil && !pgmodel.IsNoRows(err) {
 			return out, err

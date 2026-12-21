@@ -14,7 +14,6 @@ import (
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/safelog"
 	"vogo/internal/service/encryption"
-	"vogo/utility/runmode"
 )
 
 // NewEncryptionCommand 使用单独的只读入口，不经过 run、节点租约或后台 worker。
@@ -22,10 +21,6 @@ func NewEncryptionCommand() (*gcmd.Command, error) {
 	group := &gcmd.Command{Name: "encryption", Usage: "encryption check", Brief: "加密主密钥诊断"}
 	err := group.AddCommand(&gcmd.Command{Name: "check", Usage: "encryption check", Brief: "只读检查本机主密钥和在线节点",
 		FuncWithValue: func(ctx context.Context, _ *gcmd.Parser) (any, error) {
-			if _, err := runmode.Apply(ctx, g.Cfg()); err != nil {
-				fmt.Fprintln(os.Stderr, "config_unreadable")
-				return 3, nil
-			}
 			return checkEncryption(ctx, os.Stdout, os.Stderr), nil
 		}})
 	return group, err

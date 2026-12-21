@@ -29,7 +29,6 @@ const mocked = vi.hoisted(() => ({
 }));
 
 vi.mock('../member/use-member', () => ({
-  MEMBER_TOKEN_KEY: 'portalToken',
   useMember: () => ({
     clear: () => mocked.clear(),
     load: () => mocked.load(),
@@ -170,12 +169,11 @@ beforeEach(() => {
 });
 afterEach(() => {
   document.body.replaceChildren();
-  localStorage.removeItem('portalToken');
 });
 
 describe('portal member page session state', () => {
   it('drops the typed password after a login request', async () => {
-    mocked.loginApi.mockResolvedValue({ accessToken: 'token-1' });
+    mocked.loginApi.mockResolvedValue({ mfaRequired: false });
     const { host } = await mountAt('/member');
     const [username, password] = host.querySelectorAll<HTMLInputElement>('.auth-box input');
     username.value = 'alice';
@@ -230,7 +228,7 @@ describe('portal member page session state', () => {
 
   // 本人注销的账号用原账号密码登录即恢复，页面告诉会员账号已恢复。
   it('tells the member when signing in restored a deleted account', async () => {
-    mocked.loginApi.mockResolvedValue({ accessToken: 'token-1', restored: true });
+    mocked.loginApi.mockResolvedValue({ mfaRequired: false, restored: true });
     const { host } = await mountAt('/member');
     host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
 
@@ -256,7 +254,7 @@ describe('portal member page session state', () => {
     });
     mocked.loginApi
       .mockRejectedValueOnce(new mocked.ApiError('请输入图形验证码', 400, 30_006))
-      .mockResolvedValueOnce({ accessToken: 'token-1' });
+      .mockResolvedValueOnce({ mfaRequired: false });
     const { host } = await mountAt('/member');
     expect(host.querySelector('.captcha-row')).toBeNull();
     const [username, password] = host.querySelectorAll<HTMLInputElement>('.auth-box input');
@@ -445,18 +443,16 @@ describe('portal member page session state', () => {
   });
   it('asks for the second step after the password and signs in with /member/mfa/verify', async () => {
     mocked.loginApi.mockResolvedValue({
-      accessToken: '',
       mfaRequired: true,
       mfaTicket: 't-pwd',
       restored: false,
     });
     mocked.verifyMfaApi.mockResolvedValue({
-      accessToken: 'token-mfa',
       restored: true,
       status: 'authenticated',
     });
     const { host } = await mountAt('/member');
-    // 页面挂载时会读取一次会员资料；之后只在拿到令牌后再读取。
+    // 页面挂载时会读取一次会员资料；之后只在完成二次验证后再读取。
     const load = vi.fn(async () => {});
     mocked.load = load;
     const [username, password] = host.querySelectorAll<HTMLInputElement>('.auth-box input');
@@ -465,15 +461,13 @@ describe('portal member page session state', () => {
     host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
 
     await vi.waitFor(() => expect(host.querySelector('.mfa-verify')).not.toBeNull());
-    expect(localStorage.getItem('portalToken')).toBeNull();
     expect(load).not.toHaveBeenCalled();
     expect(host.querySelector('.auth-tabs')).toBeNull();
     expect(host.querySelector('.auth-panel-stub')).toBeNull();
 
     submitMfaCode(host, '123456');
-    await vi.waitFor(() => expect(localStorage.getItem('portalToken')).toBe('token-mfa'));
-    expect(mocked.verifyMfaApi).toHaveBeenCalledWith('t-pwd', '123456');
     await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    expect(mocked.verifyMfaApi).toHaveBeenCalledWith('t-pwd', '123456');
     expect(host.querySelector('.mfa-verify')).toBeNull();
     await vi.waitFor(() =>
       expect(host.querySelector('.feedback')?.textContent).toContain(copy.accountRestored),
@@ -481,7 +475,7 @@ describe('portal member page session state', () => {
   });
 
   it('finishes a SMS or social sign-in that needs the second step in the same place', async () => {
-    mocked.verifyMfaApi.mockResolvedValue({ accessToken: 'token-sms', status: 'authenticated' });
+    mocked.verifyMfaApi.mockResolvedValue({ status: 'authenticated' });
     const { host } = await mountAt('/member');
 
     host.querySelector<HTMLButtonElement>('.auth-panel-mfa-stub')!.click();
@@ -489,12 +483,12 @@ describe('portal member page session state', () => {
     expect(host.querySelector('.mfa-verify')).not.toBeNull();
     submitMfaCode(host, 'ABCD-EFGH');
 
-    await vi.waitFor(() => expect(localStorage.getItem('portalToken')).toBe('token-sms'));
+    await vi.waitFor(() => expect(host.querySelector('.mfa-verify')).toBeNull());
     expect(mocked.verifyMfaApi).toHaveBeenCalledWith('t-sms', 'ABCD-EFGH');
   });
 
   it('goes back to the first step when the second-step ticket is no longer valid', async () => {
-    mocked.loginApi.mockResolvedValue({ accessToken: '', mfaRequired: true, mfaTicket: 't-pwd' });
+    mocked.loginApi.mockResolvedValue({ mfaRequired: true, mfaTicket: 't-pwd' });
     mocked.verifyMfaApi.mockRejectedValue(
       new mocked.ApiError(
         'server:mfa_ticket_invalid',
@@ -515,6 +509,5 @@ describe('portal member page session state', () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(
       authError(new Error('mfa_ticket_invalid')),
     );
-    expect(localStorage.getItem('portalToken')).toBeNull();
   });
 });

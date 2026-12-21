@@ -27,10 +27,7 @@ FRONTEND_DIST="$REPO_ROOT/apps/web-antd-vogo/dist"
 PORTAL_PACKAGE="@vben/portal"
 PORTAL_DIST="$REPO_ROOT/apps/portal/dist"
 SERVER_DIR="$REPO_ROOT/apps/server"
-SERVER_DEPLOY_DIR="${VOGO_SERVER_DEPLOY_DIR:-$SERVER_DIR/deploy}"
 SERVER_RELEASE_TARGET="${VOGO_SERVER_TARGET:-linux/amd64}"
-DEPLOY_ENV=""
-DEPLOY_CONFIG=""
 SERVER_BIN="$BUILD_DIR/server/vogo-server"
 DRY_RUN=false
 ROLLBACK_STARTUP=false
@@ -42,13 +39,11 @@ Usage: ./scripts/vogo/vogo.sh [--dry-run] [command]
 
 Commands:
   (none)      Rebuild Server+admin+portal and every Agent, then restart managed services.
-  server <env>
-              Build only the Server+admin+portal binary into dist/vogo/server/<env>/vogo-server.
-              This is what `make build ENV=<env>` in apps/server runs.
-  build <env> Build one Server+admin+portal binary and every Agent executable. Only
-              apps/server/deploy/config.<env>.yaml is packed into the Server binary as its config.
-  package <env>
-              Run build <env> and create dist/vogo/packages/vogo-<env>-...-<platform>.tar.gz.
+  server      Build the Server+admin+portal binary into dist/vogo/server/vogo-server.
+              This is what `make build` in apps/server runs.
+  build       Build the Server+admin+portal binary and every Agent executable.
+  package     Run build and create dist/vogo/packages/vogo-...-<platform>.tar.gz.
+              Mount Server config.yaml next to the executable at runtime.
   run         Explicit alias for the default .dev rebuild-and-restart behavior.
   stop        Stop all processes started by this script.
   status      Show the managed process status.
@@ -68,7 +63,6 @@ Environment:
   VOGO_RUNTIME_DIR       PID/log root (default: .dev/runtime).
   VOGO_AGENT_RUN_DIR     Runnable development Agents (default: .dev/agents).
   VOGO_SERVER_CONFIG     Local Server config directory with config.yaml (default: apps/server/manifest/config).
-  VOGO_SERVER_DEPLOY_DIR Directory of per-environment Server configs config.<env>.yaml (default: apps/server/deploy).
   VOGO_SERVER_TARGET     GOOS/GOARCH of release Server binaries (default: linux/amd64).
   VOGO_AGENT_TEMPLATE_DIR Agent template directory written into the local Server config (default: .dev/templates).
   VOGO_AGENT_BASE_CONFIG Immutable Agent base YAML packed at release build time.
@@ -160,41 +154,41 @@ agent_component_name() {
   printf 'agent-%s' "$(basename "$1")"
 }
 
+# 先校验并重建公开输入。后续打包只读取同一份临时副本，不再打开原文件。
+stage_agent_template() {
+  local agent_dir="$1" stage="$2" base_config="${VOGO_AGENT_BASE_CONFIG:-}" server_ca="${VOGO_AGENT_SERVER_CA:-}"
+  if "$DRY_RUN"; then
+    run_command "validate public Agent inputs" go -C "$agent_dir" build -o "<staging>/prepare-template" ./cmd/prepare-template
+    return
+  fi
+  [[ -f "$base_config" && -r "$base_config" ]] || die "VOGO_AGENT_BASE_CONFIG must point to the immutable shared SaaS Agent configuration"
+  [[ -f "$server_ca" && -r "$server_ca" ]] || die "VOGO_AGENT_SERVER_CA must point to the public Server root CA certificate"
+  mkdir -p "$stage"
+  go -C "$agent_dir" build -o "$stage/prepare-template" ./cmd/prepare-template
+  "$stage/prepare-template" "$base_config" "$server_ca" "$stage"
+}
+
 build_agent_templates() {
-  local release_version="$1" agent_dir="$2" agent_type base_config server_ca targets
+  local release_version="$1" agent_dir="$2" stage="$3" agent_type targets
   agent_type="$(basename "$agent_dir")"
-  base_config="${VOGO_AGENT_BASE_CONFIG:-}"
-  server_ca="${VOGO_AGENT_SERVER_CA:-}"
   targets="${VOGO_AGENT_TARGETS:-linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 darwin/arm64}"
   if "$DRY_RUN"; then
     run_command "pack immutable Agent resources: $agent_type" gf pack "<staging>/manifest,<staging>/resource" "<staging>/zz_build_pack_data.go" -n=packed
-    run_command "install generated Agent resources: $agent_type" mv -f "<staging>/zz_build_pack_data.go" "$agent_dir/internal/packed/zz_build_pack_data.go"
+    run_command "verify embedded Agent resources: $agent_type" env VOGO_VERIFY_PACKED_AGENT="$stage" go -C "$agent_dir" test -overlay="$stage/overlay.json" ./internal/packed -run '^TestEmbeddedAgentTemplate$' -count=1
     local target target_os target_arch suffix
     for target in $targets; do
       target_os="${target%/*}"
       target_arch="${target#*/}"
       suffix=""
       [[ "$target_os" == "windows" ]] && suffix=".exe"
-      run_command "build Agent template: $agent_type $target_os/$target_arch" env CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go -C "$agent_dir" build -trimpath -ldflags "-s -w -X main.version=$release_version $AGENT_RELEASE_LDFLAGS" -o "$BUILD_DIR/agents/vogo-agent-$agent_type-$target_os-$target_arch$suffix" .
+      run_command "build Agent template: $agent_type $target_os/$target_arch" env CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go -C "$agent_dir" build -overlay="$stage/overlay.json" -trimpath -ldflags "-s -w -X main.version=$release_version $AGENT_RELEASE_LDFLAGS" -o "$BUILD_DIR/agents/vogo-agent-$agent_type-$target_os-$target_arch$suffix" .
     done
     return
   fi
-  [[ -n "$base_config" && -r "$base_config" ]] || die "VOGO_AGENT_BASE_CONFIG must point to the immutable shared SaaS Agent configuration"
-  [[ -n "$server_ca" && -r "$server_ca" ]] || die "VOGO_AGENT_SERVER_CA must point to the public Server root CA certificate"
   (
-    local stage packed_file target target_os target_arch suffix
-    stage="$(mktemp -d)"
-    packed_file="$agent_dir/internal/packed/zz_build_pack_data.go"
-    cleanup_pack() {
-      rm -f -- "$packed_file"
-      rm -rf -- "$stage"
-    }
-    trap cleanup_pack EXIT
-    mkdir -p "$stage/manifest/config" "$stage/resource/certs"
-    cp "$base_config" "$stage/manifest/config/config.yaml"
-    cp "$server_ca" "$stage/resource/certs/server-ca.crt"
+    local target target_os target_arch suffix
     gf pack "$stage/manifest,$stage/resource" "$stage/zz_build_pack_data.go" -n=packed >/dev/null
-    mv -f -- "$stage/zz_build_pack_data.go" "$packed_file"
+    VOGO_VERIFY_PACKED_AGENT="$stage" go -C "$agent_dir" test -overlay="$stage/overlay.json" ./internal/packed -run '^TestEmbeddedAgentTemplate$' -count=1
     for target in $targets; do
       [[ "$target" == */* ]] || die "invalid VOGO_AGENT_TARGETS entry: $target"
       target_os="${target%/*}"
@@ -205,7 +199,7 @@ build_agent_templates() {
       esac
       suffix=""
       [[ "$target_os" == "windows" ]] && suffix=".exe"
-      run_command "build Agent template: $agent_type $target_os/$target_arch" env CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go -C "$agent_dir" build -trimpath -ldflags "-s -w -X main.version=$release_version $AGENT_RELEASE_LDFLAGS" -o "$BUILD_DIR/agents/vogo-agent-$agent_type-$target_os-$target_arch$suffix" .
+      run_command "build Agent template: $agent_type $target_os/$target_arch" env CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go -C "$agent_dir" build -overlay="$stage/overlay.json" -trimpath -ldflags "-s -w -X main.version=$release_version $AGENT_RELEASE_LDFLAGS" -o "$BUILD_DIR/agents/vogo-agent-$agent_type-$target_os-$target_arch$suffix" .
     done
   )
 }
@@ -215,71 +209,38 @@ run_in_server_dir() {
   (cd "$SERVER_DIR" && "$@")
 }
 
-# build_server_with_frontend packs the frontends, and for a release the chosen environment's config
-# (argument 2) as manifest/config/config.yaml, into the Server binary, then compiles it with gf build for
-# the GOOS/GOARCH in argument 3. gf build stamps the version (-v), commit and UTC build time that
-# internal/library/buildinfo reads. Development builds pass no config: the local launcher points the
-# Server at its config directory instead. hack/config.yaml has no packSrc, so gf build packs nothing
-# else (it would otherwise pack the whole manifest, local development config included).
+# Pack only the two public frontends. The release tag selects the single runtime
+# config.yaml file mounted next to the executable. No deployment inputs enter this build.
 build_server_with_frontend() {
-  local description="$1" config_file="$2" target="$3" stage packed_file pack_sources release_version
+  local description="$1" target="$2" profile="$3" stage packed_file release_version extra=-trimpath
+  if [[ "$profile" == release ]]; then
+    extra+=" -tags=vogo_release"
+  fi
   packed_file="$SERVER_DIR/internal/packed/zz_build_pack_data.go"
   release_version="$(version)"
   validate_version "$release_version"
-  if "$DRY_RUN"; then
-    run_command "stage frontend for GoFrame resources" cp -R "$FRONTEND_DIST/." "<staging>/resource/public/admin/"
-    run_command "stage portal for GoFrame resources" cp -R "$PORTAL_DIST/." "<staging>/resource/public/portal/"
-    pack_sources="<staging>/resource"
-    if [[ -n "$config_file" ]]; then
-      run_command "stage Server config: $DEPLOY_ENV" cp "$config_file" "<staging>/manifest/config/config.yaml"
-      pack_sources="<staging>/manifest,<staging>/resource"
-    fi
-    run_command "pack frontend into Server with GoFrame" gf pack "$pack_sources" "<staging>/zz_build_pack_data.go" -n=packed
-    run_command "install generated Server resources" mv -f "<staging>/zz_build_pack_data.go" "$packed_file"
-    run_command "verify embedded frontend" env VOGO_VERIFY_PACKED_FRONTEND=1 go -C "$SERVER_DIR" test ./internal/packed -run TestEmbeddedProductFrontends -count=1
-    [[ -z "$config_file" ]] || run_command "verify embedded Server config" env VOGO_VERIFY_PACKED_CONFIG="$config_file" go -C "$SERVER_DIR" test ./internal/packed -run TestEmbeddedServerConfig -count=1
-    run_command "$description" run_in_server_dir env TZ=UTC gf build main.go -ew -s "${target%/*}" -a "${target#*/}" -v "$release_version" --extra=-trimpath -o "$SERVER_BIN"
-    return
-  fi
-  [[ -f "$FRONTEND_DIST/index.html" ]] || die "frontend build did not create $FRONTEND_DIST/index.html"
-  [[ -f "$PORTAL_DIST/index.html" ]] || die "portal build did not create $PORTAL_DIST/index.html"
   (
-    stage="$(mktemp -d)"
-    cleanup_pack() {
-      rm -f -- "$packed_file"
-      rm -rf -- "$stage"
-    }
-    trap cleanup_pack EXIT
-    cp -R "$SERVER_DIR/resource/." "$stage/resource/"
-    # Replace only this build's staging directories, so checked-in placeholders
-    # or locally copied resources cannot leak into the product artifacts.
-    rm -rf -- "$stage/resource/public/admin" "$stage/resource/public/portal"
-    mkdir -p "$stage/resource/public/admin" "$stage/resource/public/portal"
-    cp -R "$FRONTEND_DIST/." "$stage/resource/public/admin/"
-    cp -R "$PORTAL_DIST/." "$stage/resource/public/portal/"
-    pack_sources="$stage/resource"
-    if [[ -n "$config_file" ]]; then
-      mkdir -p "$stage/manifest/config"
-      run_command "stage Server config: $DEPLOY_ENV" cp "$config_file" "$stage/manifest/config/config.yaml"
-      pack_sources="$stage/manifest,$stage/resource"
+    if "$DRY_RUN"; then
+      stage="<staging>"
+    else
+      [[ ! -e "$packed_file" ]] || die "another resource build is in progress"
+      [[ -f "$FRONTEND_DIST/index.html" ]] || die "frontend build did not create $FRONTEND_DIST/index.html"
+      [[ -f "$PORTAL_DIST/index.html" ]] || die "portal build did not create $PORTAL_DIST/index.html"
+      stage="$(mktemp -d)"
+      cleanup_pack() {
+        rm -f -- "$packed_file"
+        rm -rf -- "$stage"
+      }
+      trap cleanup_pack EXIT
+      mkdir -p "$stage/resource/public/admin" "$stage/resource/public/portal"
     fi
-    run_command "pack frontend into Server with GoFrame" gf pack "$pack_sources" "$stage/zz_build_pack_data.go" -n=packed
+    run_command "stage frontend for GoFrame resources" cp -R "$FRONTEND_DIST/." "$stage/resource/public/admin/"
+    run_command "stage portal for GoFrame resources" cp -R "$PORTAL_DIST/." "$stage/resource/public/portal/"
+    run_command "pack frontend into Server with GoFrame" gf pack "$stage/resource" "$stage/zz_build_pack_data.go" -n=packed
     run_command "install generated Server resources" mv -f "$stage/zz_build_pack_data.go" "$packed_file"
     run_command "verify embedded frontend" env VOGO_VERIFY_PACKED_FRONTEND=1 go -C "$SERVER_DIR" test ./internal/packed -run TestEmbeddedProductFrontends -count=1
-    [[ -z "$config_file" ]] || run_command "verify embedded Server config" env VOGO_VERIFY_PACKED_CONFIG="$config_file" go -C "$SERVER_DIR" test ./internal/packed -run TestEmbeddedServerConfig -count=1
-    run_command "$description" run_in_server_dir env TZ=UTC gf build main.go -ew -s "${target%/*}" -a "${target#*/}" -v "$release_version" --extra=-trimpath -o "$SERVER_BIN"
+    run_command "$description" run_in_server_dir env TZ=UTC gf build main.go -ew -s "${target%/*}" -a "${target#*/}" -v "$release_version" --extra="$extra" -o "$SERVER_BIN"
   )
-}
-
-# select_deploy_environment picks the Server config packed by build/package: config.<env>.yaml in
-# SERVER_DEPLOY_DIR. Only that one file goes into the binary; other environments' configs never do.
-select_deploy_environment() {
-  local name="${1:-}"
-  [[ -n "$name" ]] || die "missing environment name: use 'build <env>' or 'package <env>' to pack $SERVER_DEPLOY_DIR/config.<env>.yaml"
-  [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "invalid environment name: $name (use letters, digits, '.', '_' and '-')"
-  DEPLOY_ENV="$name"
-  DEPLOY_CONFIG="$SERVER_DEPLOY_DIR/config.$name.yaml"
-  [[ -f "$DEPLOY_CONFIG" && -r "$DEPLOY_CONFIG" ]] || die "Server config for environment $name is missing: $DEPLOY_CONFIG"
 }
 
 # write_development_server_config copies the local config and points its Agent gateway at the
@@ -422,7 +383,7 @@ build_development_all() {
   prepare_development_pki
   run_command "build development frontend" pnpm --dir "$REPO_ROOT" --filter "$FRONTEND_PACKAGE" run build
   run_command "build development portal" pnpm --dir "$REPO_ROOT" --filter "$PORTAL_PACKAGE" run build
-  build_server_with_frontend "build development Server with embedded frontend" "" "$target_os/$target_arch"
+  build_server_with_frontend "build development Server with embedded frontend" "$target_os/$target_arch" develop
   run_command "build Agent bootstrap tool" go -C "$REPO_ROOT/apps/agent/bundle" build -trimpath -o "$DEV_TOOL_DIR/vogo-agent-pack" ./cmd/vogo-agent-pack
   while IFS= read -r agent_dir; do
     [[ -n "$agent_dir" ]] || continue
@@ -472,21 +433,31 @@ build_all() {
   local release_version build_id agent_dir
   release_version="$(version)"
   validate_version "$release_version"
-  [[ -n "$DEPLOY_CONFIG" ]] || die "missing environment name for the release build"
-  build_id="$DEPLOY_ENV-${release_version//[^[:alnum:]._-]/-}-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+  build_id="${release_version//[^[:alnum:]._-]/-}-$(date -u +%Y%m%dT%H%M%SZ)-$$"
   BUILD_DIR="$RELEASE_ROOT/builds/$build_id"
   SERVER_BIN="$BUILD_DIR/server/vogo-server"
   require_command go
   require_command pnpm
   require_command gf
-  run_command "prepare release directories" mkdir -p "$BUILD_DIR/server" "$BUILD_DIR/agents"
-  build_release_frontends
-  build_server_with_frontend "build Server with embedded frontend" "$DEPLOY_CONFIG" "$SERVER_RELEASE_TARGET"
+  (
+    local stage="<staging>"
+    if ! "$DRY_RUN"; then
+      stage="$(mktemp -d)"
+      trap 'rm -rf -- "$stage"' EXIT
+    fi
+    while IFS= read -r agent_dir; do
+      [[ -n "$agent_dir" ]] || continue
+      stage_agent_template "$agent_dir" "$stage/$(basename "$agent_dir")"
+    done < <(discover_agent_modules)
 
-  while IFS= read -r agent_dir; do
-    [[ -n "$agent_dir" ]] || continue
-    build_agent_templates "$release_version" "$agent_dir"
-  done < <(discover_agent_modules)
+    run_command "prepare release directories" mkdir -p "$BUILD_DIR/server" "$BUILD_DIR/agents"
+    build_release_frontends
+    build_server_with_frontend "build Server with embedded frontend" "$SERVER_RELEASE_TARGET" release
+    while IFS= read -r agent_dir; do
+      [[ -n "$agent_dir" ]] || continue
+      build_agent_templates "$release_version" "$agent_dir" "$stage/$(basename "$agent_dir")"
+    done < <(discover_agent_modules)
+  )
 
   run_command "copy runtime configuration guide" cp "$REPO_ROOT/scripts/vogo/README.md" "$BUILD_DIR/RUNNING.md"
   run_command "write release metadata" bash -c 'printf "%s\n" "$1" > "$2"' _ "$release_version" "$BUILD_DIR/VERSION"
@@ -499,22 +470,21 @@ build_release_frontends() {
   run_command "build portal" pnpm --dir "$REPO_ROOT" --filter "$PORTAL_PACKAGE" run build
 }
 
-# build_server_release builds only the Server (with both frontends and the chosen environment's config)
-# into dist/vogo/server/<env>/vogo-server: the release Server that `make build ENV=<env>` produces.
+# Build only the release Server with both embedded frontends for `make build`.
 build_server_release() {
   local release_version output_dir
   release_version="$(version)"
   validate_version "$release_version"
-  output_dir="$RELEASE_ROOT/server/$DEPLOY_ENV"
+  output_dir="$RELEASE_ROOT/server"
   SERVER_BIN="$output_dir/vogo-server"
   require_command go
   require_command pnpm
   require_command gf
   run_command "prepare Server output directory" mkdir -p "$output_dir"
   build_release_frontends
-  build_server_with_frontend "build Server with embedded frontend" "$DEPLOY_CONFIG" "$SERVER_RELEASE_TARGET"
+  build_server_with_frontend "build Server with embedded frontend" "$SERVER_RELEASE_TARGET" release
   run_command "write release metadata" bash -c 'printf "%s\n" "$1" > "$2"' _ "$release_version" "$output_dir/VERSION"
-  log "Server binary: $SERVER_BIN ($SERVER_RELEASE_TARGET, config $DEPLOY_CONFIG)"
+  log "Server binary: $SERVER_BIN ($SERVER_RELEASE_TARGET)"
 }
 
 package_all() {
@@ -737,15 +707,15 @@ fi
 
 case "${1:-}" in
   server)
-    select_deploy_environment "${2:-}"
+    [[ $# -eq 1 ]] || die "$1 takes no arguments"
     build_server_release
     ;;
   build)
-    select_deploy_environment "${2:-}"
+    [[ $# -eq 1 ]] || die "$1 takes no arguments"
     build_all
     ;;
   package)
-    select_deploy_environment "${2:-}"
+    [[ $# -eq 1 ]] || die "$1 takes no arguments"
     package_all
     ;;
   run|"")

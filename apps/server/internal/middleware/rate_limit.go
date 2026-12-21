@@ -9,6 +9,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/clientip"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/ratelimit"
 	systemopenapi "vogo/internal/service/system/openapi"
@@ -23,7 +24,7 @@ var rateLimitTenantScale = tenantRuntimeSvc.RateLimitScale
 
 // PublicRateLimit 是全局中间件，位于开放接口门禁之前：在校验凭据、查库之前按路由类别计数。
 // 开放接口的凭据先在进程内验签，伪造或改动过的凭据只按 IP 计入“没有有效凭据”的额度，不计到任何凭据名下。
-// 后台已登录接口交给 AdminRateLimit（需要先认证出租户和账号），这里只处理后台未登录的认证入口、其他 /api 路由，
+// 后台已登录接口交给 AdminRateLimit（需要先认证出租户和账号），除上传 IP 额度外这里只处理后台未登录的认证入口、其他 /api 路由，
 // 以及站点根路径下动态生成的站点文件（robots.txt、sitemap.xml）。
 func PublicRateLimit(r *ghttp.Request) {
 	method, route, ok := boundRoute(r)
@@ -32,6 +33,20 @@ func PublicRateLimit(r *ghttp.Request) {
 		return
 	}
 	class := ratelimit.ClassFor(method, route)
+	// 在认证和表单解析之前按可信来源限流；已注册上传路由不依赖客户端声明的内容类型。
+	upload := uploadClass(r, method, route, class)
+	if upload != "" {
+		limits, _ := ratelimit.LimitsFor(upload, ratelimit.CredentialNone)
+		scope, maxRequests := "source.api.upload", limits.PerUser
+		if ratelimit.IsAdminRoute(route) {
+			// 办公网络可共用出口，认证后继续按账号和租户收紧。
+			scope, maxRequests = "source."+string(upload), limits.PerTenant
+		}
+		ip := clientip.Bucket(bizctx.ClientIP(r.GetCtx()))
+		if !allowRateLimit(r, rateLimiter.AllowKey(r.GetCtx(), scope, ip, maxRequests, ratelimit.Window)) {
+			return
+		}
+	}
 	if class == ratelimit.ClassExempt || ratelimit.IsAdminRoute(route) && class != ratelimit.ClassAdminAuth {
 		r.Middleware.Next()
 		return
@@ -39,6 +54,12 @@ func PublicRateLimit(r *ghttp.Request) {
 	subject := ratelimit.Subject{ClientIP: bizctx.ClientIP(r.GetCtx())}
 	if class == ratelimit.ClassOpenAPI || class == ratelimit.ClassOpenStream {
 		subject.CredentialKind, subject.Credential = openAPICredential(r)
+		if upload != "" && subject.Credential != "" {
+			limits, _ := ratelimit.LimitsFor(upload, ratelimit.CredentialNone)
+			if !allowRateLimit(r, rateLimiter.AllowKey(r.GetCtx(), "credential."+string(upload), subject.Credential, limits.PerUser, ratelimit.Window)) {
+				return
+			}
+		}
 	}
 	enforceRateLimit(r, class, subject)
 }
@@ -59,18 +80,42 @@ func AdminRateLimit(r *ghttp.Request) {
 	if subject.TenantID != "" {
 		subject.TenantScale = rateLimitTenantScale(r.GetCtx(), subject.TenantID)
 	}
-	enforceRateLimit(r, ratelimit.ClassFor(method, route), subject)
+	class := ratelimit.ClassFor(method, route)
+	if upload := uploadClass(r, method, route, class); upload != "" && upload != class {
+		if !allowRateLimit(r, rateLimiter.Allow(r.GetCtx(), upload, subject)) {
+			return
+		}
+	}
+	enforceRateLimit(r, class, subject)
+}
+
+// uploadClass 对分片单独计数。新增加的 multipart 入口（含门户和开放 API）也先受上传频率限制。
+func uploadClass(r *ghttp.Request, method, route string, class ratelimit.Class) ratelimit.Class {
+	if class == ratelimit.ClassAdminChunk || class == ratelimit.ClassAdminUpload {
+		return class
+	}
+	mediaType, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";")
+	key := method + " " + normalizePermissionPath(route)
+	if uploadRoutes[key] || csvImportRoutes[key] || strings.EqualFold(strings.TrimSpace(mediaType), "multipart/form-data") {
+		return ratelimit.ClassAdminUpload
+	}
+	return ""
 }
 
 func enforceRateLimit(r *ghttp.Request, class ratelimit.Class, subject ratelimit.Subject) {
-	decision := rateLimiter.Allow(r.GetCtx(), class, subject)
-	if decision.Allowed {
+	if allowRateLimit(r, rateLimiter.Allow(r.GetCtx(), class, subject)) {
 		r.Middleware.Next()
-		return
+	}
+}
+
+func allowRateLimit(r *ghttp.Request, decision ratelimit.Decision) bool {
+	if decision.Allowed {
+		return true
 	}
 	seconds := int(math.Ceil(decision.RetryAfter.Seconds()))
 	r.Response.Header().Set("Retry-After", strconv.Itoa(max(1, seconds)))
 	r.SetError(inputerror.New(consts.CodeTooManyRequests, "access.too_many_requests"))
+	return false
 }
 
 // boundAPIRoute 返回本次请求匹配到的 /api 路由注册的方法和模板（如 GET /api/v1/configs/{appId}/{cluster}/{namespace}）。

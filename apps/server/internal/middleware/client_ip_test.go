@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"vogo/internal/library/requestorigin"
 	systemconfig "vogo/internal/service/system/config"
 )
 
@@ -43,12 +44,13 @@ func TestRequestSchemeUsesTheTrustedProxyConfiguration(t *testing.T) {
 	request := httptest.NewRequest("GET", "http://local", nil)
 	request.RemoteAddr = "10.0.0.1:1234"
 	request.Header.Set("X-Forwarded-Proto", "https")
+	request.Header.Set("Origin", "https://local")
 	useTrustedProxyCidrs(t, "10.0.0.0/24")
-	if got := RequestScheme(request); got != "https" {
+	if got := RequestScheme(request); got != "https" || !requestorigin.IsSameOrigin(request.WithContext(requestorigin.WithRequestScheme(request.Context(), got))) {
 		t.Fatalf("trusted proxy scheme = %q, want https", got)
 	}
 	useTrustedProxyCidrs(t)
-	if got := RequestScheme(request); got != "http" {
+	if got := RequestScheme(request); got != "http" || requestorigin.IsSameOrigin(request) || requestorigin.IsSameOrigin(request.WithContext(requestorigin.WithRequestScheme(request.Context(), got))) {
 		t.Fatalf("untrusted forwarded proto must be ignored, got %q", got)
 	}
 }

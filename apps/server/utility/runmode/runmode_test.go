@@ -27,7 +27,7 @@ func TestIsProductAcceptsBothSpellings(t *testing.T) {
 	}
 }
 
-// 运行模式由配置文件的 system.mode 决定，不读环境变量：发布包里打的是哪个环境的配置，就按那份配置的模式运行。
+// 运行模式由配置文件的 system.mode 决定，不读环境变量。发布版加载配置时另行限制只能使用生产模式。
 // 没写时按生产模式，打开全部生产检查；写错时启动失败，不能悄悄落到开发模式放开代码生成等开发功能。
 func TestFromConfigValue(t *testing.T) {
 	for value, want := range map[string]string{

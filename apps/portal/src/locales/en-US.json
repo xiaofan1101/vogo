@@ -30,6 +30,8 @@
     "genderFemale": "Female",
     "genderMale": "Male",
     "login": "Sign in",
+    "cookieRequired": "Unable to start a session. Use HTTPS and allow cookies for this site.",
+    "logoutUnconfirmed": "Signed out on this device, but the server did not confirm the logout",
     "logout": "Sign out",
     "member": "Member center",
     "memberId": "User ID",

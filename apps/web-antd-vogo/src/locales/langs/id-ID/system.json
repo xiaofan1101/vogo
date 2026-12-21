@@ -646,7 +646,7 @@
     "description": "Kemas semua data dan lampiran tenant ini menjadi satu file zip untuk diunduh, guna disimpan atau dimigrasikan ke sistem lain.",
     "noticeTitle": "Keterangan ekspor",
     "includes": "Berisi: data setiap tabel bisnis tenant ini (satu file JSONL per tabel, diambil dari snapshot pada saat yang sama), semua file lampiran yang belum dihapus, serta satu file keterangan README.md yang mencantumkan jumlah baris setiap tabel, kolom yang dihilangkan, dan lampiran yang hilang.",
-    "stripped": "Tidak berisi: kata sandi masuk, kunci autentikasi dua faktor, token dan kunci API, kredensial masuk pihak ketiga, kunci penyedia layanan dalam berbagai konfigurasi, dan informasi sensitif lainnya; kolom-kolom ini dihilangkan seluruhnya, dan nilai item konfigurasi terenkripsi dikosongkan.",
+    "stripped": "Tidak berisi: kata sandi masuk, kunci autentikasi dua faktor, token dan kunci API, kredensial masuk pihak ketiga, kunci penyedia layanan dalam berbagai konfigurasi, dan informasi sensitif lainnya; kolom-kolom ini dihilangkan seluruhnya, dan nilai item konfigurasi terenkripsi dikosongkan. Ekspor notifikasi anggota hanya mencakup pengumuman dari penjual dan catatan pengirimannya. Peringatan keamanan pribadi tidak disertakan.",
     "notBackup": "File ekspor digunakan untuk dilihat dan dimigrasikan, bukan cadangan, dan tidak dapat digunakan untuk memulihkan tenant.",
     "retention": "File ekspor disimpan selama {days} hari dan dihapus otomatis setelah kedaluwarsa; ekspor ulang jika diperlukan.",
     "limit": "Hanya boleh ada satu ekspor yang sedang berjalan pada satu waktu. Ekspor dijalankan di latar belakang dalam antrean, dan dapat diunduh dari daftar di bawah setelah selesai.",

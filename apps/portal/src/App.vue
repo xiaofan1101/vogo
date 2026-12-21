@@ -1,7 +1,8 @@
 <script lang="ts" setup>
-import { computed, onMounted } from 'vue';
+import { computed, onBeforeUnmount, onMounted } from 'vue';
 
 import { copy } from './copy';
+import { memberBrowser } from './member/browser-session';
 import { useMember } from './member/use-member';
 import { tenantInMaintenance } from './site/maintenance-notice';
 import { useSite } from './site/use-site';
@@ -17,6 +18,9 @@ const Layout = computed(() => templateRegistry[site.state.template].Layout);
  * 整个页面会被重新挂载，会员授权回调等一次性流程会丢失状态。
  */
 const ready = computed(() => site.state.loaded || Boolean(site.state.error));
+
+const stopSessionSync = memberBrowser.sync(() => window.location.reload());
+onBeforeUnmount(stopSessionSync);
 
 onMounted(() => {
   void site.load();

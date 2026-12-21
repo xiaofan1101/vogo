@@ -15,6 +15,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility/snowflake"
@@ -128,12 +129,16 @@ func DeleteLoginAlertNotices(ctx context.Context, tenantID string, userID int64)
 func InsertGalleryActor(t *testing.T, tenant string) int64 {
 	t.Helper()
 	id := snowflake.GenID()
-	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, status)
-		VALUES ($1, $2, $3, 'unusable-test-hash', '图库管理员', 1)`, id, tenant, fmt.Sprintf("gallery_actor_%d", id)); err != nil {
-		t.Fatal(err)
-	}
+	ct := CommittedTenant{ID: tenant}
+	ct.Commit(t, func(ctx context.Context, tx gdb.TX) error {
+		return pgmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: tenant,
+			Username: fmt.Sprintf("gallery_actor_%d", id), Password: "unusable-test-hash", RealName: "图库管理员", Status: consts.StatusEnabled}).Insert())
+	})
 	t.Cleanup(func() {
-		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.admin_user WHERE id=$1", id)
+		ct.Commit(t, func(ctx context.Context, tx gdb.TX) error {
+			_, err := dao.AdminUser.Ctx(ctx).TX(tx).Unscoped().Where(do.AdminUser{TenantId: tenant, Id: id}).Delete()
+			return err
+		})
 	})
 	return id
 }

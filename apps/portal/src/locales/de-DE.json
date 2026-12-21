@@ -30,6 +30,8 @@
     "genderFemale": "Weiblich",
     "genderMale": "Männlich",
     "login": "Anmelden",
+    "cookieRequired": "Die Sitzung konnte nicht gestartet werden. Verwenden Sie HTTPS und erlauben Sie Cookies für diese Website.",
+    "logoutUnconfirmed": "Auf diesem Gerät abgemeldet, aber der Server hat die Abmeldung nicht bestätigt",
     "logout": "Abmelden",
     "member": "Mitgliederbereich",
     "memberId": "Benutzer-ID",

@@ -7,6 +7,8 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/api/admin/common/auth/v1"
+	"vogo/internal/library/browsersession"
+	"vogo/internal/library/requestorigin"
 )
 
 func (c *ControllerV1) IdentityAuthorize(ctx context.Context, in *v1.IdentityAuthorizeReq) (*v1.IdentityAuthorizeRes, error) {
@@ -18,6 +20,6 @@ func (c *ControllerV1) IdentityAuthorize(ctx context.Context, in *v1.IdentityAut
 	if err != nil {
 		return nil, err
 	}
-	r.Cookie.SetHttpCookie(&http.Cookie{Name: identityBrowserCookie, Value: browser, Path: "/api/v1/admin/auth/identity", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 300})
+	r.Cookie.SetHttpCookie(&http.Cookie{Name: browsersession.Admin.CookieName(r.Request, "identity"), Value: browser, Path: "/", HttpOnly: true, Secure: !requestorigin.LocalHTTP(r.Request), SameSite: http.SameSiteLaxMode, MaxAge: 300})
 	return &v1.IdentityAuthorizeRes{Url: location}, nil
 }

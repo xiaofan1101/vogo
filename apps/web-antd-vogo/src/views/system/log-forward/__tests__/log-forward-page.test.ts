@@ -26,7 +26,7 @@ vi.mock('#/locales', () => ({
 vi.mock('#/api/request', () => ({ requestClient: {} }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('@vben/stores', () => ({
-  useAccessStore: () => ({ accessToken: '' }),
+  useAccessStore: () => ({ browserSession: '' }),
   useUserStore: () => ({ userInfo: { tenantId: mocks.tenantId } }),
 }));
 vi.mock('#/components/business-data-view.vue', () => ({

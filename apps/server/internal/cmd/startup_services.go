@@ -35,23 +35,16 @@ func startupConfigString(ctx context.Context, key string) (string, error) {
 	return value.String(), nil
 }
 
-// warnUnencryptedDatabaseConnections 在生产模式下对 sslmode=disable 的数据库连接打告警，不阻止启动：
-// 数据库与 Server 在同一台机器或同一私有网络（如 docker compose 内部网络）时不加密是常见做法。
-// 调用前必须已经通过 g.DB 取过实例，GoFrame 才会解析出连接配置。
+// warnUnencryptedDatabaseConnections 对生产环境显式关闭 TLS 的连接记录告警，不阻止启动。
 func warnUnencryptedDatabaseConnections(ctx context.Context, mode string) {
 	if !runmode.IsProduct(mode) {
 		return
 	}
-	for _, group := range []string{gdb.DefaultGroupName, "ddl"} {
-		nodes, err := gdb.GetConfigGroup(group)
-		if err != nil {
-			continue
-		}
-		for _, node := range nodes {
-			if sslDisabled(node.Extra) {
-				g.Log().Warningf(ctx, "数据库连接 database.%s 未加密（extra 未设置 sslmode 或设为 disable）：只有数据库与 Server 在同一台机器或同一私有网络时才可以这样配置，"+
-					"否则改为 sslmode=require 或 verify-full", group)
-			}
+	nodes, _ := gdb.GetConfigGroup(gdb.DefaultGroupName)
+	for _, node := range nodes {
+		if sslDisabled(node.Extra) {
+			g.Log().Warning(ctx, "database.default 的 TLS 已关闭，请确认部署网络提供等效保护")
+			return
 		}
 	}
 }

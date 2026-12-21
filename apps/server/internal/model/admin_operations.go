@@ -294,7 +294,7 @@ type ConfigSetting struct {
 	// Limit 是平台对租户值的约束（max/min/subset），没有实际约束时为空；PlatformValue 是约束依据的平台值。
 	Limit         string
 	PlatformValue string
-	// Locked 表示当前套餐不允许租户修改这一项（品牌设置），显示的是平台的值。
+	// Locked 表示配置由生产安全策略或套餐锁定，Value 是生效值。
 	Locked bool
 	// SecretSet 表示密文配置已经设置；密文配置的 Value 总是空，不返回内容。
 	SecretSet bool

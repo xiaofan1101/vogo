@@ -364,19 +364,29 @@ func TestRenderOpenAPIAllowsArbitraryJSONValuesInAnyMaps(t *testing.T) {
 	})
 }
 
-func TestRenderOpenAPIDocumentsLogoutAsOptionalBearer(t *testing.T) {
+func TestRenderOpenAPIDocumentsLogoutAsOptionalSession(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		doc := generatedOpenAPIDocument(t)
 		logout := operation(t, doc, "POST", "/api/v1/admin/auth/logout")
 		security := logout["security"].([]interface{})
 		t.Assert(len(security), 2)
 		t.Assert(len(security[0].(map[string]interface{})), 0)
-		t.Assert(security[1].(map[string]interface{})["bearerAuth"] != nil, true)
+		t.Assert(security[1].(map[string]interface{})["adminSession"] != nil, true)
 		t.Assert(strings.Contains(logout["description"].(string), "幂等"), true)
 
 		responses := nestedMap(t, logout, "responses")
 		t.Assert(responses["401"], nil)
-		t.Assert(responses["403"], nil)
+		t.AssertNE(responses["403"], nil)
+		for path, scheme := range map[string]string{
+			"/api/v1/admin/user/info":                       "adminSession",
+			"/api/v1/member/profile":                        "memberSession",
+			"/api/v1/configs/{appId}/{cluster}/{namespace}": "bearerAuth",
+		} {
+			op := operation(t, doc, "GET", path)
+			t.AssertNE(op["security"].([]interface{})[0].(map[string]interface{})[scheme], nil)
+		}
+		login := operation(t, doc, "POST", "/api/v1/admin/auth/login")
+		t.Assert(login["parameters"].([]interface{})[0].(map[string]interface{})["name"], "X-CSRF-Token")
 	})
 }
 

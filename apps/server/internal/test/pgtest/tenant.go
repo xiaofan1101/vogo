@@ -12,6 +12,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/lib/pq"
 
+	"vogo/internal/test/pgtest/pgdsn"
 	"vogo/utility/snowflake"
 )
 
@@ -56,27 +57,32 @@ func DropTenantPartitions(ctx context.Context, tenantID string) error {
 }
 
 func dropTenantSchema(ctx context.Context, schema string) (err error) {
+	if os.Getenv(RunDBTestsEnv) != "1" {
+		return pgdsn.ErrInvalidTarget
+	}
+	appDSN := os.Getenv(PostgresDSNEnv)
+	node, err := parsePostgresURL(appDSN)
+	if err != nil {
+		return err
+	}
 	db := g.DB()
 	if ownerDSN := os.Getenv(PartitionCleanupDSNEnv); ownerDSN != "" {
-		if os.Getenv(RunDBTestsEnv) != "1" {
-			return errors.New("partition cleanup requires PostgreSQL integration tests")
-		}
-		node, configErr := partitionCleanupNode(os.Getenv(PostgresDSNEnv), ownerDSN)
-		if configErr != nil {
-			return configErr
+		node, err = partitionCleanupNode(appDSN, ownerDSN)
+		if err != nil {
+			return err
 		}
 		db, err = gdb.New(node)
 		if err != nil {
-			return err
+			return pgdsn.ErrInvalidTarget
 		}
 		defer func() { err = errors.Join(err, db.Close(ctx)) }()
-		database, err := db.GetValue(ctx, "SELECT current_database()")
-		if err != nil {
-			return err
-		}
-		if database.String() != node.Name {
-			return errInvalidPostgresDSN
-		}
+	}
+	pool, err := db.Master()
+	if err != nil {
+		return pgdsn.ErrInvalidTarget
+	}
+	if err = pgdsn.Check(ctx, pool, node.Name, node.User, false); err != nil {
+		return err
 	}
 	marker, err := db.GetValue(ctx, `SELECT COALESCE(obj_description(oid, 'pg_namespace'), '') FROM pg_namespace WHERE nspname=$1`, schema)
 	if err != nil || marker.IsNil() {

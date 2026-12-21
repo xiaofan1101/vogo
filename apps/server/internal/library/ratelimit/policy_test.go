@@ -47,16 +47,41 @@ func TestRoutineAdminUsageStaysWithinLimits(t *testing.T) {
 	}
 }
 
-// 文件管理一次选中 500 个文件上传：前端 4 个并发依次上传，小文件一分钟内全部发出，都不能被限流。
-func TestBatchUploadOfManyFilesStaysWithinLimits(t *testing.T) {
+// 一次分片合并和一次普通上传都消耗一次整文件扫描额度，传输分片不消耗扫描额度。
+func TestUploadScanQuota(t *testing.T) {
 	counters := newLocalCounters()
 	now := time.Unix(1_700_000_000, 0)
 	subject := Subject{TenantID: "tenant_upload", UserID: 1}
-	class := ClassFor("POST", "/api/v1/admin/attachment/upload")
-	for file := range 500 {
-		if decision := counters.take(rulesFor(class, subject), now, Window); !decision.Allowed {
-			t.Fatalf("file %d (class %s) was rejected by the %s limit", file, class, decision.Dimension)
+	take := func(route string) Decision {
+		return counters.take(rulesFor(ClassFor("POST", "/api/v1/admin/"+route), subject), now, Window)
+	}
+	routes := []string{"attachment/upload", "member/avatar/upload", "user/avatar/upload", "gallery/create", "attachment/chunk/merge"}
+	for i := range 60 {
+		if d := take(routes[i%len(routes)]); !d.Allowed {
+			t.Fatalf("file %d: %+v", i, d)
 		}
+	}
+	for _, route := range routes {
+		if d := take(route); d.Allowed || d.Dimension != DimensionUser || d.RetryAfter <= 0 {
+			t.Fatalf("%s: %+v", route, d)
+		}
+	}
+	for range 600 {
+		if d := take("attachment/chunk/upload"); !d.Allowed {
+			t.Fatalf("chunk: %+v", d)
+		}
+	}
+	if take("attachment/chunk/upload").Allowed {
+		t.Fatal("chunk quota not enforced")
+	}
+	subject.UserID++
+	if !take(routes[0]).Allowed {
+		t.Fatal("separate users share a user quota")
+	}
+	subject.UserID--
+	now = now.Add(Window)
+	if !take(routes[0]).Allowed {
+		t.Fatal("quota did not recover")
 	}
 }
 
@@ -153,7 +178,8 @@ func TestTenantScaleMultipliesTheTenantLimit(t *testing.T) {
 		ClassAdminWrite:       {120, 1200},
 		ClassAdminCostlyRead:  {240, 2400},
 		ClassAdminBulkRead:    {60, 600},
-		ClassAdminUpload:      {600, 6000},
+		ClassAdminUpload:      {60, 600},
+		ClassAdminChunk:       {600, 6000},
 		ClassAdminCostlyWrite: {30, 300},
 		ClassAdminStream:      {30, 600},
 	}

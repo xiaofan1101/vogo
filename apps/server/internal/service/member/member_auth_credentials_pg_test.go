@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
 	"vogo/internal/library/memberoauth"
@@ -59,7 +60,7 @@ func TestOperationGrantRequiresTheReauthenticationSourceStillUsablePostgres(t *t
 		if err != nil {
 			return err
 		}
-		social, err := memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: fmt.Sprintf("grant-%d", m.Id)})
+		social, err := memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: fmt.Sprintf("grant-%d", m.Id)}, gtime.Now())
 		if err != nil {
 			return err
 		}
@@ -110,7 +111,7 @@ func TestUnbindUnlinksTheExternalIdentityAndEndsSessionsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		identity, err := memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: fmt.Sprintf("unbind-%d", m.Id)})
+		identity, err := memberAttachExternalTx(ctx, tx, "default", m, p, memberoauth.Identity{Subject: fmt.Sprintf("unbind-%d", m.Id)}, gtime.Now())
 		if err != nil {
 			return err
 		}

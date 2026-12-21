@@ -28,8 +28,15 @@ var tenantDataExportStrippedColumns = map[string]map[string]string{
 		"mfa_secret":         "backup.export_stripped_member_mfa_secret",
 		"mfa_recovery_codes": "backup.export_stripped_member_mfa_recovery_codes",
 	},
-	"shared.sys_login_log":                   {"device_hash": "backup.export_stripped_login_device_hash"},
-	"shared.tenant_member_login_log":         {"device_hash": "backup.export_stripped_member_login_device_hash"},
+	// 整包导出不会复核安全中心的异常登录权限，两类日志均保留普通登录记录，排除异常原因。
+	"shared.sys_login_log": {
+		"device_hash":  "backup.export_stripped_login_device_hash",
+		"alert_reason": "backup.export_stripped_login_alert_reason",
+	},
+	"shared.tenant_member_login_log": {
+		"device_hash":  "backup.export_stripped_member_login_device_hash",
+		"alert_reason": "backup.export_stripped_login_alert_reason",
+	},
 	"shared.open_api_token":                  {"secret_hash": "backup.export_stripped_open_api_token_secret_hash"},
 	"shared.agent_node":                      {"secret_hash": "backup.export_stripped_agent_node_credential_hash"},
 	"shared.agent_enrollment_ticket":         {"token_hash": "backup.export_stripped_agent_enrollment_token_hash"},

@@ -225,7 +225,7 @@ func (s *Service) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLo
 	}
 	sessionId := fmt.Sprintf("%d", snowflake.GenID())
 	// 服务端在线会话与访问令牌同时到期：没有刷新令牌，令牌过期后重新登录。
-	accessToken, sessionMaxAge, err := s.generateAccessToken(ctx, tx, user.Id, user.TenantId, user.Username, roleIds, sessionId, sessionVersion, user.PasswordChangeRequestID, user.ValidUntil)
+	accessToken, sessionMaxAge, err := s.generateAccessToken(ctx, tx, user.Id, user.TenantId, user.Username, sessionId, sessionVersion, user.PasswordChangeRequestID, user.ValidUntil)
 	if err != nil {
 		return nil, gerror.Wrap(err, "生成 AccessToken 失败")
 	}
@@ -284,7 +284,7 @@ func adminLoginAuditKey(err error) string {
 }
 
 // generateAccessToken 生成访问令牌并返回它的有效秒数（不超过账号有效期），在线会话按同一时长保存。
-func (s *Service) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, username string, roleIds []int64, sessionId string, sessionVersion, passwordChangeRequestID int64, validUntil *gtime.Time) (string, int, error) {
+func (s *Service) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, username, sessionId string, sessionVersion, passwordChangeRequestID int64, validUntil *gtime.Time) (string, int, error) {
 	minutes := s.configSvc.RuntimeIntForTenantTx(ctx, tx, tenantId, "auth.accessTokenExpireMinutes", 120)
 	if minutes <= 0 {
 		minutes = 120
@@ -293,7 +293,7 @@ func (s *Service) generateAccessToken(ctx context.Context, tx gdb.TX, userId int
 	if expireSeconds <= 0 {
 		return "", 0, systemaccess.AccountSessionUnavailableError(systemaccess.AccountEffectiveStatusExpired)
 	}
-	accessToken, err := token.GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, sessionVersion, passwordChangeRequestID, expireSeconds)
+	accessToken, err := token.GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, userId, tenantId, username, sessionId, sessionVersion, passwordChangeRequestID, expireSeconds)
 	return accessToken, expireSeconds, err
 }
 

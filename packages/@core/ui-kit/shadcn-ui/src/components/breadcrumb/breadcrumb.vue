@@ -100,7 +100,7 @@ function handleClick(path?: string) {
               </div>
             </BreadcrumbPage>
             <BreadcrumbSeparator
-              v-if="index < breadcrumbs.length - 1 && !item.isHome"
+              v-if="index < breadcrumbs.length - 1"
               class="shrink-0"
             />
           </BreadcrumbItem>

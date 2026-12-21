@@ -784,6 +784,15 @@ textarea {
   align-items: center;
 }
 
+/* 复选框不用表单输入框的宽度和高度。 */
+.form-grid input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+}
+
 .developer-facts {
   display: grid;
   grid-template-columns: max-content 1fr;

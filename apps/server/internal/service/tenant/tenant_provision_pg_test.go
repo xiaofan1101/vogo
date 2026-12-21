@@ -557,6 +557,61 @@ func claimOwn(t *testing.T, ctx context.Context, tenantID string) entity.TenantP
 	return job
 }
 
+// 别的 Server 正在建租户时排队等它提交，不算失败（以前等满 5 秒就失败一次，三次以后要人工重试）。排队期间套餐照常能改，
+// 轮到以后按改过的套餐建。
+func TestTenantProvisionQueuesBehindAnotherTenantsPartitionsPostgres(t *testing.T) {
+	pgtest.RequireDB(t)
+	ctx := platformAdminContext()
+	pkg := newProvisionPackage(t, ctx)
+	tenantID := queueProvision(t, ctx, provisionInput(newProvisionTenantID("queue"), pkg)).Id
+
+	const roleList = 2020
+
+	// 另一个租户的分区都挂上了，事务还没提交。
+	building := newProvisionTenantID("building")
+	builder, err := g.DB().Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = builder.Rollback() }()
+	if _, err = builder.Exec("INSERT INTO public.tenant (id, name, status) VALUES ($1, $1, 1)", building); err != nil {
+		t.Fatal(err)
+	}
+	if err = tenancy.EnsureTenantPartitionsTx(ctx, builder, building); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error, 1)
+	go func() { done <- Default().ProcessProvisions(ctx) }()
+	select {
+	case err = <-done:
+		t.Fatalf("the tenant must wait in line while another one is being built, got %v", err)
+	case <-time.After(6 * time.Second): // 超过分区函数自己等父表锁的 5 秒
+	}
+	if row := readProvision(t, tenantID); row == nil || row.State != tenantProvisionRunning || row.Attempts != 1 {
+		t.Fatalf("waiting in line must not use up another attempt, got %+v", row)
+	}
+	editCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if _, err = g.DB().Exec(editCtx, "UPDATE public.tenant_package SET menu_ids=$2::jsonb WHERE id=$1",
+		pkg, fmt.Sprintf("[%d,%d]", restoreTestMenuID, roleList)); err != nil {
+		t.Fatalf("the package must stay editable while the tenant waits in line: %v", err)
+	}
+
+	if err = builder.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if err = <-done; err != nil {
+		t.Fatal(err)
+	}
+	if row := readProvision(t, tenantID); row != nil {
+		t.Fatalf("the tenant must be built once the other one is done, got %+v", row)
+	}
+	if n := provisionCount(t, "SELECT count(*) FROM shared.admin_menu WHERE tenant_id=$1 AND auth_code='system:role:list'", tenantID); n != 1 {
+		t.Fatalf("the tenant must be built from the package as it is after the wait, got %d", n)
+	}
+}
+
 // 两个处理者同时领同一行：别人锁着的行直接跳过不等；同时处理时只有一个建成。
 func TestTwoProcessorsBuildAQueuedTenantOncePostgres(t *testing.T) {
 	pgtest.RequireDB(t)

@@ -48,6 +48,7 @@
   "operlog.actions.delete": "Supprimer",
   "operlog.actions.deliveries": "Historique d'envoi",
   "operlog.actions.dept": "Modifier le département",
+  "operlog.actions.departments": "Liste des départements",
   "operlog.actions.detail": "Voir les détails",
   "operlog.actions.diagnostics": "Diagnostic des performances",
   "operlog.actions.disable": "Désactiver l'authentification à deux facteurs",

@@ -48,6 +48,7 @@
   "operlog.actions.delete": "Excluir",
   "operlog.actions.deliveries": "Registros de entrega",
   "operlog.actions.dept": "Alterar departamento",
+  "operlog.actions.departments": "Lista de departamentos",
   "operlog.actions.detail": "Ver detalhes",
   "operlog.actions.diagnostics": "Diagnóstico de desempenho",
   "operlog.actions.disable": "Desativar autenticação de dois fatores",

@@ -48,6 +48,7 @@
   "operlog.actions.delete": "Elimina",
   "operlog.actions.deliveries": "Cronologia di consegna",
   "operlog.actions.dept": "Cambia reparto",
+  "operlog.actions.departments": "Elenco reparti",
   "operlog.actions.detail": "Visualizza dettagli",
   "operlog.actions.diagnostics": "Diagnostica delle prestazioni",
   "operlog.actions.disable": "Disabilita autenticazione a due fattori",

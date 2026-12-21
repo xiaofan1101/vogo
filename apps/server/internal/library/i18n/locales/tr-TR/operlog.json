@@ -48,6 +48,7 @@
   "operlog.actions.delete": "Sil",
   "operlog.actions.deliveries": "Teslim kayıtları",
   "operlog.actions.dept": "Departmanı değiştir",
+  "operlog.actions.departments": "Departman listesi",
   "operlog.actions.detail": "Ayrıntıları görüntüle",
   "operlog.actions.diagnostics": "Performans tanılama",
   "operlog.actions.disable": "İki faktörlü kimlik doğrulamayı kapat",

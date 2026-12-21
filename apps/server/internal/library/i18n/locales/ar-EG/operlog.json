@@ -48,6 +48,7 @@
   "operlog.actions.delete": "حذف",
   "operlog.actions.deliveries": "سجلات التسليم",
   "operlog.actions.dept": "تعديل القسم",
+  "operlog.actions.departments": "قائمة الأقسام",
   "operlog.actions.detail": "عرض التفاصيل",
   "operlog.actions.diagnostics": "تشخيص الأداء",
   "operlog.actions.disable": "إيقاف المصادقة الثنائية",

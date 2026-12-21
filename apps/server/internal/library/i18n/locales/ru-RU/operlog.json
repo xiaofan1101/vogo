@@ -48,6 +48,7 @@
   "operlog.actions.delete": "Удаление",
   "operlog.actions.deliveries": "История доставки",
   "operlog.actions.dept": "Изменение отдела",
+  "operlog.actions.departments": "Список отделов",
   "operlog.actions.detail": "Просмотр сведений",
   "operlog.actions.diagnostics": "Диагностика производительности",
   "operlog.actions.disable": "Отключение двухфакторной аутентификации",

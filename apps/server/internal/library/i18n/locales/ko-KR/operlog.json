@@ -48,6 +48,7 @@
   "operlog.actions.delete": "삭제",
   "operlog.actions.deliveries": "전송 기록",
   "operlog.actions.dept": "부서 조정",
+  "operlog.actions.departments": "부서 목록",
   "operlog.actions.detail": "상세 보기",
   "operlog.actions.diagnostics": "성능 진단",
   "operlog.actions.disable": "2단계 인증 해제",

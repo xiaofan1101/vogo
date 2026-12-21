@@ -5,5 +5,7 @@
   "tenancy.tenant_expired": "Il tenant è scaduto. Rinnovarlo prima di continuare.",
   "tenancy.tenant_id_invalid": "L'ID del tenant può contenere solo lettere minuscole, cifre e trattini bassi e deve avere da 1 a 32 caratteri.",
   "tenancy.tenant_mismatch": "L'ID del tenant non corrisponde alle credenziali di accesso.",
-  "tenancy.tenant_in_maintenance": "Questo tenant è in manutenzione: puoi visualizzare i dati ma non modificarli."
+  "tenancy.tenant_in_maintenance": "Questo tenant è in manutenzione: puoi visualizzare i dati ma non modificarli.",
+  "tenancy.maintenance_writes_running": "Il tenant ha ancora modifiche in corso che non sono terminate entro {seconds} secondi, quindi la manutenzione non è stata avviata. Riprova più tardi.",
+  "tenancy.platform_maintenance_writes_running": "Alcuni tenant hanno ancora modifiche in corso che non sono terminate entro {seconds} secondi, quindi la manutenzione della piattaforma non è stata avviata. Riprova più tardi."
 }

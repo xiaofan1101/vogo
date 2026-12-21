@@ -40,7 +40,7 @@ func ContendWithHeldLocks(ctx context.Context, hold func(ctx context.Context, tx
 			contenderErr = contender()
 		}()
 		// 轮询要用外层上下文、走另一个连接：在持锁的事务里查 pg_stat_activity 只会反复读到事务开始时的快照。
-		return waitForLockWaiter(ctx, holder.Int(), done)
+		return WaitForLockWaiter(ctx, holder.Int(), done)
 	})
 	if started {
 		// hold 的事务已经结束，contender 不会再被它挡住。
@@ -49,8 +49,9 @@ func ContendWithHeldLocks(ctx context.Context, hold func(ctx context.Context, tx
 	return contenderErr, err
 }
 
-// waitForLockWaiter 等到有会话排在 holder 会话持有的锁后面，或者 done 先结束（请求没有等锁就做完了）。
-func waitForLockWaiter(ctx context.Context, holder int, done <-chan struct{}) error {
+// WaitForLockWaiter 等到有会话排在 holder 会话（pg_backend_pid）持有的锁后面，或者 done 先结束（请求没有等锁就做完了）。
+// 要用不带事务的上下文调用，走另一个连接。
+func WaitForLockWaiter(ctx context.Context, holder int, done <-chan struct{}) error {
 	deadline := time.Now().Add(lockWaitTimeout)
 	for time.Now().Before(deadline) {
 		select {

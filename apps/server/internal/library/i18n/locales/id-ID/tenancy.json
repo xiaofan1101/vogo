@@ -5,5 +5,7 @@
   "tenancy.tenant_expired": "Tenant Anda telah kedaluwarsa. Perpanjang sebelum melanjutkan.",
   "tenancy.tenant_id_invalid": "ID tenant hanya boleh berisi huruf kecil, angka, dan garis bawah, dengan panjang 1 hingga 32 karakter.",
   "tenancy.tenant_mismatch": "ID tenant tidak cocok dengan kredensial masuk Anda.",
-  "tenancy.tenant_in_maintenance": "Tenant sedang pemeliharaan: data bisa dilihat tetapi tidak bisa diubah."
+  "tenancy.tenant_in_maintenance": "Tenant sedang pemeliharaan: data bisa dilihat tetapi tidak bisa diubah.",
+  "tenancy.maintenance_writes_running": "Tenant masih memiliki perubahan yang berjalan dan tidak selesai dalam {seconds} detik, jadi pemeliharaan tidak dimulai. Coba lagi nanti.",
+  "tenancy.platform_maintenance_writes_running": "Beberapa tenant masih memiliki perubahan yang berjalan dan tidak selesai dalam {seconds} detik, jadi pemeliharaan platform tidak dimulai. Coba lagi nanti."
 }

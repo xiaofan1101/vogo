@@ -24,7 +24,8 @@ import (
 //   - 请求：每个请求本来就要读一次租户信息（后台的请求事务在 middleware.TenantResolver；会员门户、开放接口和后台不走请求事务的
 //     接口改数据前都要经 WithTenantContext 开租户事务，在 GetTenantScope），在那条查询里用 MaintenanceColumn 一起带出是否在维护中，
 //     不另外查库、不缓存；写请求（bizctx.WriteRequest）遇到维护中的租户用 RejectMaintenanceWrite 拒绝。维护的进入和解除提交后，
-//     各 Server 的下一个请求就看到。
+//     各 Server 的下一个请求就看到。读租户信息之后才开始的维护由写锁兜住：写请求开租户事务时拿写锁再查一次，开启维护时先等
+//     进行中的写事务结束（见 maintenance_write_lock.go）。
 //   - 后台任务：选租户时用 NotInMaintenanceCondition 或 ListWritableTenantScopes 排除维护中的租户，解除后下一轮自动继续。
 
 // inMaintenanceCondition 是「column 这个租户在维护中」的 SQL 条件：单独设了维护，或者平台整体维护中且不是平台租户。

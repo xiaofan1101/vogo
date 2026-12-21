@@ -110,7 +110,9 @@ func TenantResolver(r *ghttp.Request) {
 	}
 
 	err = runInRequestTransaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if err := tenancy.SetTenantScopeTx(ctx, tx, tenantId); err != nil {
+		// 写请求在这里拿维护写锁并重查维护状态：维护在上面读租户信息之后才开始时，这里按维护拒绝。
+		ctx, err := tenancy.EnterTenantScopeTx(ctx, tx, tenantId)
+		if err != nil {
 			return err
 		}
 		r.SetCtx(ctx)
@@ -119,10 +121,19 @@ func TenantResolver(r *ghttp.Request) {
 	})
 	if err != nil {
 		if r.GetError() == nil {
-			r.SetError(tenantResolverInternalError(ctx, "设置租户隔离失败", err))
+			r.SetError(requestTransactionError(ctx, err))
 		}
 		return
 	}
+}
+
+// requestTransactionError 是请求事务在处理器之前失败时返回给调用方的报错：按编码创建的报错（租户维护中）原样返回，
+// 其余是设置租户隔离失败，只在日志里记原因。
+func requestTransactionError(ctx context.Context, err error) error {
+	if _, ok := inputerror.Message(err); ok {
+		return err
+	}
+	return tenantResolverInternalError(ctx, "设置租户隔离失败", err)
 }
 
 // readOnlyAllowedRoutes 是已过期（只读）租户仍可执行的写操作：申请续费和取消自己的续费申请，否则只读的租户无法自助续费；

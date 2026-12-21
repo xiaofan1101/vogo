@@ -5,5 +5,7 @@
   "tenancy.tenant_expired": "Tenant đã hết hạn. Vui lòng gia hạn rồi thao tác.",
   "tenancy.tenant_id_invalid": "ID tenant chỉ được chứa chữ cái thường, chữ số và dấu gạch dưới, độ dài từ 1 đến 32 ký tự.",
   "tenancy.tenant_mismatch": "Mã định danh tenant không khớp với thông tin xác thực đăng nhập.",
-  "tenancy.tenant_in_maintenance": "Tenant đang bảo trì: chỉ có thể xem dữ liệu, không thể sửa."
+  "tenancy.tenant_in_maintenance": "Tenant đang bảo trì: chỉ có thể xem dữ liệu, không thể sửa.",
+  "tenancy.maintenance_writes_running": "Tenant vẫn còn thay đổi đang thực hiện và chưa xong trong {seconds} giây nên chưa bắt đầu bảo trì. Vui lòng thử lại sau.",
+  "tenancy.platform_maintenance_writes_running": "Một số tenant vẫn còn thay đổi đang thực hiện và chưa xong trong {seconds} giây nên chưa bắt đầu bảo trì toàn nền tảng. Vui lòng thử lại sau."
 }

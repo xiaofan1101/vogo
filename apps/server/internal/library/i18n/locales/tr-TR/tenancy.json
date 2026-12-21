@@ -5,5 +5,7 @@
   "tenancy.tenant_expired": "Kiracınızın süresi doldu. Devam etmeden önce yenileyin.",
   "tenancy.tenant_id_invalid": "Kiracı kimliği yalnızca küçük harf, rakam ve alt çizgi içerebilir ve 1 ile 32 karakter arasında olmalıdır.",
   "tenancy.tenant_mismatch": "Kiracı kimliği giriş kimlik bilgilerinizle uyuşmuyor.",
-  "tenancy.tenant_in_maintenance": "Bu kiracı bakımda: verileri görüntüleyebilirsiniz ancak değiştiremezsiniz."
+  "tenancy.tenant_in_maintenance": "Bu kiracı bakımda: verileri görüntüleyebilirsiniz ancak değiştiremezsiniz.",
+  "tenancy.maintenance_writes_running": "Kiracının {seconds} saniye içinde bitmeyen, süren değişiklikleri var; bu yüzden bakım başlatılmadı. Daha sonra yeniden deneyin.",
+  "tenancy.platform_maintenance_writes_running": "Bazı kiracıların {seconds} saniye içinde bitmeyen, süren değişiklikleri var; bu yüzden platform bakımı başlatılmadı. Daha sonra yeniden deneyin."
 }

@@ -5,5 +5,7 @@
   "tenancy.tenant_expired": "Your tenant has expired. Renew it before continuing.",
   "tenancy.tenant_id_invalid": "The tenant ID can only contain lowercase letters, digits, and underscores, with 1 to 32 characters.",
   "tenancy.tenant_mismatch": "The tenant ID does not match your sign-in credentials.",
-  "tenancy.tenant_in_maintenance": "This tenant is under maintenance: you can view data but cannot change it."
+  "tenancy.tenant_in_maintenance": "This tenant is under maintenance: you can view data but cannot change it.",
+  "tenancy.maintenance_writes_running": "The tenant still has changes in progress that did not finish within {seconds} seconds, so maintenance was not started. Try again later.",
+  "tenancy.platform_maintenance_writes_running": "Some tenants still have changes in progress that did not finish within {seconds} seconds, so platform maintenance was not started. Try again later."
 }

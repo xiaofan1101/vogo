@@ -5,5 +5,7 @@
   "tenancy.tenant_expired": "Ihr Mandant ist abgelaufen. Bitte verlängern Sie ihn, bevor Sie fortfahren.",
   "tenancy.tenant_id_invalid": "Die Mandanten-ID darf nur Kleinbuchstaben, Ziffern und Unterstriche enthalten und muss 1 bis 32 Zeichen lang sein.",
   "tenancy.tenant_mismatch": "Die Mandantenkennung stimmt nicht mit Ihren Anmeldedaten überein.",
-  "tenancy.tenant_in_maintenance": "Der Mandant ist in Wartung: Daten können angesehen, aber nicht geändert werden."
+  "tenancy.tenant_in_maintenance": "Der Mandant ist in Wartung: Daten können angesehen, aber nicht geändert werden.",
+  "tenancy.maintenance_writes_running": "Beim Mandanten laufen noch Änderungen, die nicht innerhalb von {seconds} Sekunden abgeschlossen wurden. Die Wartung wurde nicht gestartet. Versuchen Sie es später erneut.",
+  "tenancy.platform_maintenance_writes_running": "Bei einigen Mandanten laufen noch Änderungen, die nicht innerhalb von {seconds} Sekunden abgeschlossen wurden. Die Plattformwartung wurde nicht gestartet. Versuchen Sie es später erneut."
 }

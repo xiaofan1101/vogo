@@ -10,11 +10,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/guid"
 
 	"vogo/internal/consts"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/test/pgtest"
 )
 
@@ -46,23 +48,32 @@ func serveRestoreGuard(t *testing.T) string {
 
 func restoreGuardRequest(t *testing.T, method, url, tenantID string) middlewareResponse {
 	t.Helper()
-	request, err := http.NewRequest(method, url, nil)
+	result, err := sendRestoreGuardRequest(method, url, tenantID)
 	if err != nil {
 		t.Fatal(err)
+	}
+	return result
+}
+
+// sendRestoreGuardRequest 同 restoreGuardRequest，出错时返回错误，可以在别的协程里调用。
+func sendRestoreGuardRequest(method, url, tenantID string) (middlewareResponse, error) {
+	request, err := http.NewRequest(method, url, nil)
+	if err != nil {
+		return middlewareResponse{}, err
 	}
 	request.Header.Set("X-Tenant-Id", tenantID)
 	response, err := (&http.Client{Timeout: 5 * time.Second}).Do(request)
 	if err != nil {
-		t.Fatal(err)
+		return middlewareResponse{}, err
 	}
 	defer response.Body.Close()
 	body, err := io.ReadAll(response.Body)
 	if err != nil {
-		t.Fatal(err)
+		return middlewareResponse{}, err
 	}
 	result := middlewareResponse{status: response.StatusCode, body: string(body)}
 	_ = json.Unmarshal(body, &result)
-	return result
+	return result, nil
 }
 
 // 租户在维护中时后台只能看、不能改：这个租户的写请求按 tenancy.tenant_in_maintenance 拒绝，读请求和解锁这类放行的接口照常，
@@ -125,5 +136,37 @@ func TestTenantResolverRejectsWritesDuringPlatformMaintenancePostgres(t *testing
 	}
 	if got := restoreGuardRequest(t, http.MethodPost, url+"/record", tenantID); got.body != "ok" {
 		t.Fatalf("writes must work again as soon as the platform maintenance ends: %d %q", got.status, got.body)
+	}
+}
+
+// 写请求读租户信息时维护还没开始、开请求事务时维护正在开启：请求排在开启维护的事务后面，等维护提交后按维护拒绝
+// （tenancy.tenant_in_maintenance，不是租户解析失败），不会在维护开始之后写入。读请求不排队，照常返回。
+func TestTenantResolverRejectsAWriteThatWaitedForMaintenanceToStartPostgres(t *testing.T) {
+	configureAdminAuth(t)
+	tenantID := pgtest.NewTenant(t)
+	url := serveRestoreGuard(t)
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_maintenance WHERE tenant_id=$1", tenantID)
+	})
+	var write middlewareResponse
+	writeErr, err := pgtest.ContendWithHeldLocks(context.Background(), func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.LockTenantWritesTx(ctx, tx, tenantID, time.Second); err != nil {
+			return err
+		}
+		if read := restoreGuardRequest(t, http.MethodGet, url+"/record", tenantID); read.body != "ok" {
+			t.Errorf("a read must not wait while maintenance is starting: %d %q", read.status, read.body)
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO public.tenant_maintenance (tenant_id, started_by_name) VALUES ($1, 'admin')`, tenantID)
+		return err
+	}, func() error {
+		var err error
+		write, err = sendRestoreGuardRequest(http.MethodPost, url+"/record", tenantID)
+		return err
+	})
+	if err != nil || writeErr != nil {
+		t.Fatalf("hold=%v write=%v", err, writeErr)
+	}
+	if write.Code != consts.CodeNoPermission || write.Reason != "tenancy.tenant_in_maintenance" {
+		t.Fatalf("a write that waited for maintenance to start must be rejected as in maintenance: %d %q", write.status, write.body)
 	}
 }

@@ -65,6 +65,14 @@ func init() {
 			req.as = &c.env().tenant
 			req.query = usageQuery(sweepTenantApp)
 		},
+		// 选项：只填必填项时列配置应用，填满时列某个配置应用下的环境。
+		"GET /admin/open-api/options": func(c *caseCtx, req *request) {
+			req.as = &c.env().tenant
+			req.query = map[string]any{"kind": "app"}
+			if c.variant == variantFull {
+				req.query = map[string]any{"kind": "environment", "keyword": portalConfigEnv, "parentId": openAPIScope(c).appID}
+			}
+		},
 		"GET /admin/open-api/apis/doc": func(c *caseCtx, req *request) {
 			req.as = &c.env().tenant
 			req.query = map[string]any{"code": systemopenapi.OpenAPIConfigRead}

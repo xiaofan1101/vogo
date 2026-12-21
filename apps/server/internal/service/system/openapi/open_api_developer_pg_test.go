@@ -118,6 +118,11 @@ func TestDeveloperPortalFlowPostgres(t *testing.T) {
 		if err := New().SaveDeveloperProfile(ctx, other, model.OpenAPIDeveloperProfileInput{DisplayName: "Other", Agreed: true, AgreementVersion: profile.CurrentAgreementVersion}); err != nil {
 			return err
 		}
+		// 审批人按开发者名称筛应用时用的选项。
+		options, err := New().Options(ctx, "developer", "Partner", 0)
+		if err != nil || len(options) != 1 || options[0].Name != "Partner" {
+			return fmt.Errorf("developer options = %+v (err=%v), want only Partner", options, err)
+		}
 		if _, err := New().DeveloperApp(ctx, other, appID); err == nil {
 			return errors.New("a developer read another developer's app")
 		}
@@ -283,6 +288,7 @@ func TestAppLimitsRejectBeyondTheMinuteRateAndDailyQuotaPostgres(t *testing.T) {
 
 // 到期提醒：30 天内到期的 Token 发一封，同一档不重发；进入 7 天内再发一封。
 func TestExpiringTokenRemindersPostgres(t *testing.T) {
+	mails := captureMails(t)
 	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
 		if err := f.register(ctx); err != nil {
 			return err
@@ -299,8 +305,12 @@ func TestExpiringTokenRemindersPostgres(t *testing.T) {
 		if err != nil || len(due) != 1 || due[0].threshold != expiryRemind30 || due[0].receiver != "ops@example.com" {
 			return fmt.Errorf("30-day reminder = %+v (err=%v)", due, err)
 		}
-		if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: f.tenant, Id: f.token}).Data(do.OpenApiToken{ExpiryReminded: expiryRemind30}).Update(); err != nil {
+		// 发出 30 天这一档的提醒并记下，同一档不重发。
+		if err := notifyTenantExpiringTokens(ctx, f.tenant); err != nil {
 			return err
+		}
+		if got := mails(); len(got) != 1 || got[0] != "ops@example.com|openapi.mail_expiry_subject" {
+			return fmt.Errorf("expiry mails = %v", got)
 		}
 		if due, err = expiringTokensTx(ctx, tx, f.tenant, time.Now()); err != nil || len(due) != 0 {
 			return fmt.Errorf("the 30-day reminder repeated: %+v (err=%v)", due, err)

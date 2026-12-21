@@ -33,4 +33,4 @@
 | 2026-12-20 | [代码生成器：表单控件与生成选项一次补齐](2026-12-20-code-generator-controls.md) | 已实施（8 个阶段及复核修正，2026-12-20） |
 | 2026-12-20 | [接口目录改用 gf gen ctrl 规范（按资源拆子模块）](2026-12-20-gf-gen-ctrl-layout.md) | 已实施（2026-12-20），Claude 验收通过 |
 | 2026-12-20 | [antd 提示和确认框跟随主题与文字方向](2026-12-20-antd-static-feedback.md) | 已实施（2026-12-20），Claude 验收通过 |
-| 2026-12-21 | [开放 API：应用、开发者门户与调用日志（模式一）](2026-12-21-open-api-developer-apps.md) | 已实施，在分支 `feat/open-api-apps` 上，未合并 |
+| 2026-12-21 | [开放 API：应用、开发者门户与调用日志（模式一）](2026-12-21-open-api-developer-apps.md) | 已实施，2026-12-22 合并到 `feat/goframe` |

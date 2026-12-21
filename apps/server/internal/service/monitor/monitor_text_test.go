@@ -27,21 +27,36 @@ func storedInBothLanguages(t *testing.T, key string, params i18n.Params) (zh, en
 
 func TestMonitorAlertSummaryIsRenderedForTheViewer(t *testing.T) {
 	rule := entity.MonitorAlertRule{Metric: "host.cpu_percent", Comparator: ">=", Threshold: 80}
-	key, params := monitorAlertSummary(rule, 91.23456, false)
+	key, params := monitorAlertSummary(rule, monitorAlertObservation{Value: 91.23456}, false)
 	zh, en := storedInBothLanguages(t, key, params)
 	if zh != "host.cpu_percent >= 80.0000，当前值 91.2346" || en != "host.cpu_percent >= 80.0000, current value 91.2346" {
 		t.Fatalf("new incident summary zh=%q en=%q", zh, en)
 	}
-	key, params = monitorAlertSummary(rule, 95, true)
+	key, params = monitorAlertSummary(rule, monitorAlertObservation{Value: 95}, true)
 	zh, en = storedInBothLanguages(t, key, params)
 	if zh != "host.cpu_percent 当前值 95.0000" || en != "host.cpu_percent current value 95.0000" {
 		t.Fatalf("repeated incident summary zh=%q en=%q", zh, en)
 	}
 }
 
+// 按节点取值的指标写明是哪个节点超了阈值：十台 Server 里一台 CPU 超了，运维要能直接看出是哪台，不用去大盘逐个翻。
+func TestMonitorAlertSummaryNamesTheNodeThatCrossedTheThreshold(t *testing.T) {
+	rule := entity.MonitorAlertRule{Metric: "host.cpu_percent", Comparator: ">=", Threshold: 80}
+	key, params := monitorAlertSummary(rule, monitorAlertObservation{InstanceId: "server-b", Value: 97}, false)
+	zh, en := storedInBothLanguages(t, key, params)
+	if zh != "host.cpu_percent >= 80.0000，节点 server-b 当前值 97.0000" || en != "host.cpu_percent >= 80.0000, node server-b current value 97.0000" {
+		t.Fatalf("new incident summary zh=%q en=%q", zh, en)
+	}
+	key, params = monitorAlertSummary(rule, monitorAlertObservation{InstanceId: "server-c", Value: 99}, true)
+	zh, en = storedInBothLanguages(t, key, params)
+	if zh != "host.cpu_percent 节点 server-c 当前值 99.0000" || en != "host.cpu_percent node server-c current value 99.0000" {
+		t.Fatalf("repeated incident summary zh=%q en=%q", zh, en)
+	}
+}
+
 // 站内信存编码，正文是事件摘要；邮件、Webhook 按默认语言（中文）发出同一段文字。
 func TestMonitorAlertNoticeStoresKeysAndSendsDefaultLanguageOutside(t *testing.T) {
-	key, params := monitorAlertSummary(entity.MonitorAlertRule{Metric: "redis.available", Comparator: "=", Threshold: 0}, 0, false)
+	key, params := monitorAlertSummary(entity.MonitorAlertRule{Metric: "redis.available", Comparator: "=", Threshold: 0}, monitorAlertObservation{}, false)
 	incident := entity.MonitorAlertIncident{Summary: key, TextParams: i18n.ParamsJSON(params)}
 	text := monitorAlertText(incident)
 	zh, en := storedInBothLanguages(t, text.ContentKey, text.Params)

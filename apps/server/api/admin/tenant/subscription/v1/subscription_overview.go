@@ -18,9 +18,9 @@ type OverviewRes struct {
 	MonthlyPriceCents int64           `json:"monthlyPriceCents"`
 	Currency          string          `json:"currency"`
 	Modules           []Module        `json:"modules"`
-	Status            int             `json:"status" dc:"租户状态：1 正常 2 停用 3 已过期 4 宽限期"`
+	Status            int             `json:"status" dc:"租户状态：1 正常 2 停用 3 已过期（到期后的宽限期内也是这个状态）"`
 	Lifecycle         string          `json:"lifecycle" dc:"active 正常、expiring 即将到期（7 天内）、expired 已过期（只读）、disabled 已停用"`
-	ReadOnly          bool            `json:"readOnly" dc:"已过期和宽限期只读，只能查看和申请续费"`
+	ReadOnly          bool            `json:"readOnly" dc:"已过期（含宽限期内）只读，只能查看和申请续费"`
 	ExpireAt          string          `json:"expireAt" dc:"到期时间（UTC，RFC3339），空表示长期有效"`
 	RemainingDays     *int            `json:"remainingDays" dc:"剩余天数，向上取整；长期有效时为 null，已过期为 0"`
 	GraceDays         int             `json:"graceDays"`

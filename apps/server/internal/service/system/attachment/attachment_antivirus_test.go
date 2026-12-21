@@ -30,6 +30,7 @@ import (
 	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/uploadtest"
 	"vogo/utility/snowflake"
+	"vogo/utility/tenantslots"
 )
 
 // fakeUploadScanner 代替 clamd：记录收到的文件内容，返回预设的结论。
@@ -322,4 +323,53 @@ func TestOversizedCSVStopsBeforeScanning(t *testing.T) {
 			t.Fatalf("oversized CSV must be rejected before scan and import: scans=%d err=%v", len(scanner.scanned), err)
 		}
 	})
+}
+
+// 后台合并大文件时扫描名额被同租户的上传占满：等名额空出来再扫，不立即失败（立即失败的话上传变成「已暂停」，
+// 只能手动点继续）。上传请求本身照旧立即拒绝，不在进程内排队。
+func TestBackgroundMergeWaitsForAScanSlot(t *testing.T) {
+	const tenant = "scan-slot-wait"
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant})
+	var held []func()
+	for range 4 {
+		release, err := uploadScanSlots.Acquire(tenant, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		held = append(held, release)
+	}
+	t.Cleanup(func() {
+		for _, release := range held {
+			release()
+		}
+	})
+	if _, err := acquireUploadScanSlot(ctx); !errors.Is(err, tenantslots.ErrTenantBusy) {
+		t.Fatalf("an upload request got %v, want it refused at once", err)
+	}
+
+	type result struct {
+		release func()
+		err     error
+	}
+	acquired := make(chan result, 1)
+	go func() {
+		release, err := acquireUploadScanSlot(withScanSlotWait(ctx))
+		acquired <- result{release, err}
+	}()
+	select {
+	case got := <-acquired:
+		t.Fatalf("the merge got %+v while every slot was taken, want it waiting", got)
+	case <-time.After(2 * uploadScanSlotRetryInterval):
+	}
+	held[0]()
+	held = held[1:]
+	select {
+	case got := <-acquired:
+		if got.err != nil {
+			t.Fatalf("the merge failed with %v after a slot was freed", got.err)
+		}
+		got.release()
+	case <-time.After(5 * time.Second):
+		t.Fatal("the merge did not take the freed slot")
+	}
 }

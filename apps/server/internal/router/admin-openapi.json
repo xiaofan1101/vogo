@@ -28082,7 +28082,7 @@
             "type": "array"
           },
           "readOnly": {
-            "description": "已过期和宽限期只读，只能查看和申请续费",
+            "description": "已过期（含宽限期内）只读，只能查看和申请续费",
             "type": "boolean"
           },
           "remainingDays": {
@@ -28099,7 +28099,7 @@
             "type": "array"
           },
           "status": {
-            "description": "租户状态：1 正常 2 停用 3 已过期 4 宽限期",
+            "description": "租户状态：1 正常 2 停用 3 已过期（到期后的宽限期内也是这个状态）",
             "format": "int32",
             "type": "integer"
           },
@@ -77462,7 +77462,7 @@
         "tags": [
           "租户管理"
         ],
-        "x-permission": "tenant:detail",
+        "x-permission": "tenant:detail,tenant:edit",
         "x-request-type": "GetOneReq",
         "x-response-type": "GetOneRes"
       }

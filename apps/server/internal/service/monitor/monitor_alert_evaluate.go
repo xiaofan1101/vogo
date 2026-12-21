@@ -115,7 +115,7 @@ func evaluateMonitorAlertRuleTx(ctx context.Context, tx gdb.TX, rule entity.Moni
 		return err
 	}
 	newIncident := incident.Id == 0
-	summaryKey, summaryParams := monitorAlertSummary(rule, value, !newIncident)
+	summaryKey, summaryParams := monitorAlertSummary(rule, observation, !newIncident)
 	if newIncident {
 		incident = entity.MonitorAlertIncident{Id: snowflake.GenID(), TenantId: rule.TenantId, RuleId: rule.Id, DedupeKey: dedupeKey,
 			Metric: rule.Metric, Status: "firing", CurrentValue: value, ThresholdValue: rule.Threshold,
@@ -125,7 +125,7 @@ func evaluateMonitorAlertRuleTx(ctx context.Context, tx gdb.TX, rule entity.Moni
 			RuleId: incident.RuleId, DedupeKey: incident.DedupeKey, Metric: incident.Metric, Status: incident.Status,
 			CurrentValue: incident.CurrentValue, ThresholdValue: incident.ThresholdValue, StartedAt: incident.StartedAt,
 			LastSeenAt: incident.LastSeenAt, OccurrenceCount: incident.OccurrenceCount, Summary: incident.Summary, TextParams: incident.TextParams,
-			Detail: gjson.New(map[string]any{"metric": rule.Metric, "value": value})}).Insert(); err != nil {
+			Detail: gjson.New(map[string]any{"metric": rule.Metric, "value": value, "instance_id": observation.InstanceId})}).Insert(); err != nil {
 			return err
 		}
 	} else {
@@ -156,14 +156,25 @@ func evaluateMonitorAlertRuleTx(ctx context.Context, tx gdb.TX, rule entity.Moni
 }
 
 // monitorAlertSummary 返回告警事件摘要的编码和参数：新事件写明规则条件和当前值，再次命中只更新当前值。
+// 按节点取值的指标（主机类、数据库、Redis）写明是哪个节点，几个节点同时命中时是最严重的那个。
 // 阈值和当前值保留 4 位小数，存成文字，渲染时原样代入。
-func monitorAlertSummary(rule entity.MonitorAlertRule, value float64, repeated bool) (string, i18n.Params) {
-	current := fmt.Sprintf("%.4f", value)
-	if repeated {
-		return monitorAlertSummaryRepeatKey, i18n.Params{"metric": rule.Metric, "value": current}
+func monitorAlertSummary(rule entity.MonitorAlertRule, observation monitorAlertObservation, repeated bool) (string, i18n.Params) {
+	params := i18n.Params{"metric": rule.Metric, "value": fmt.Sprintf("%.4f", observation.Value)}
+	if observation.InstanceId != "" {
+		params["node"] = observation.InstanceId
 	}
-	return monitorAlertSummaryKey, i18n.Params{"metric": rule.Metric, "comparator": rule.Comparator,
-		"threshold": fmt.Sprintf("%.4f", rule.Threshold), "value": current}
+	if repeated {
+		if observation.InstanceId != "" {
+			return monitorAlertSummaryRepeatNodeKey, params
+		}
+		return monitorAlertSummaryRepeatKey, params
+	}
+	params["comparator"] = rule.Comparator
+	params["threshold"] = fmt.Sprintf("%.4f", rule.Threshold)
+	if observation.InstanceId != "" {
+		return monitorAlertSummaryNodeKey, params
+	}
+	return monitorAlertSummaryKey, params
 }
 
 // monitorAlertObservation 是一次评估取到的一个指标值。主机类和数据库、Redis 可用性按节点各取一个，InstanceId 是节点标识；

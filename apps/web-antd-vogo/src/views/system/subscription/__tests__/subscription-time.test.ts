@@ -57,7 +57,7 @@ describe('subscription time display', () => {
       expireAt: EXPIRE_AT,
       graceDays: 7,
       graceEndsAt: GRACE_ENDS_AT,
-      lifecycle: 'grace',
+      lifecycle: 'expired',
       modules: [],
       monthlyPriceCents: 1000,
       offlinePaymentInstruction: '',

@@ -71,8 +71,10 @@ var monitorAlertChannels = map[string]struct{}{"inbox": {}, "email": {}, "webhoo
 
 // 告警事件摘要存编码和参数（指标、比较符、阈值、当前值），读出时按查看人的语言渲染。
 const (
-	monitorAlertSummaryKey       = "monitor.alert_summary"
-	monitorAlertSummaryRepeatKey = "monitor.alert_summary_repeat"
+	monitorAlertSummaryKey           = "monitor.alert_summary"
+	monitorAlertSummaryNodeKey       = "monitor.alert_summary_node"
+	monitorAlertSummaryRepeatKey     = "monitor.alert_summary_repeat"
+	monitorAlertSummaryRepeatNodeKey = "monitor.alert_summary_repeat_node"
 )
 
 // 规则停用、删除时取消投递写进投递记录的原因。

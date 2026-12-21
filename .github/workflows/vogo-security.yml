@@ -47,7 +47,10 @@ jobs:
           set -euo pipefail
           go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
           govulncheck -version
-          for dir in apps/server apps/agent/{bundle,client,scriptspec,task}; do
+          # 逐个检查 apps/agent 下的全部 Go 模块，新增的 Agent 模块自动纳入，不用改这里。
+          mapfile -t agent_modules < <(find apps/agent -mindepth 2 -maxdepth 4 -name go.mod -exec dirname {} \; | sort)
+          [[ ${#agent_modules[@]} -gt 0 ]] || { echo "no Go module found under apps/agent" >&2; exit 1; }
+          for dir in apps/server "${agent_modules[@]}"; do
             echo "::group::$dir"
             (cd "$dir" && go version && govulncheck ./...)
             echo "::endgroup::"

@@ -2,6 +2,8 @@ package notification
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -198,6 +200,34 @@ func TestStuckTenantDoesNotHoldUpOtherTenantsDeliveriesPostgres(t *testing.T) {
 	}
 	if stuckStatus := deliveryStatus(t, stale); stuckStatus != "sending" {
 		t.Errorf("the stuck tenant's delivery became %s; the fixture no longer holds that tenant up", stuckStatus)
+	}
+}
+
+// KMS 暂时连不上（主密钥都用不了）：投递内容恢复后就能解开，不能标成失败；整轮停下，排队的投递都留着等下一轮。
+func TestDeliveryWaitsWhileTheMasterKeyIsUnavailablePostgres(t *testing.T) {
+	ct := bizfixture.NewCommittedTenant(t)
+	deliveries := queueEmailDeliveries(t, ct, 2)
+	previous := decryptDeliveryPayload
+	decryptDeliveryPayload = func(context.Context, string, int64, string, map[string]any) (map[string]any, error) {
+		return nil, fmt.Errorf("%w: %w", envelope.ErrDataKeyUnavailable, errors.New("kms: connection refused"))
+	}
+	t.Cleanup(func() { decryptDeliveryPayload = previous })
+	sent := 0
+	err := NewNotificationCenterService().drainTenantDeliveries(context.Background(), ct.ID, func(context.Context, entity.NotificationDelivery, model.NotificationChannelInput, map[string]any) (string, error) {
+		sent++
+		return "sent", nil
+	})
+	// 整轮处理的报错只带脱敏后的原因文字，不保留原错误，这里只看这一轮是否停下。
+	if err == nil {
+		t.Fatal("the run went on while the master key was unavailable, want it stopped")
+	}
+	if sent != 0 {
+		t.Fatalf("sent %d deliveries whose content could not be decrypted", sent)
+	}
+	for _, id := range deliveries {
+		if status, reason := deliveryStatusAndError(t, id); status != "queued" || reason != "" {
+			t.Fatalf("delivery %d = %s (%s), want it still queued for the next run", id, status, reason)
+		}
 	}
 }
 

@@ -127,12 +127,15 @@ func TestPlatformTargetNoticeAlsoSendsEmailAndSMSPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.log_forward_cursor (target_id,tenant_id,log_type,last_time,last_id) VALUES ($1,$2,'operation',NOW(),42)`, id, tenant); err != nil {
 		t.Fatal(err)
 	}
-	if err := New().BatchSetEnabled(ctx, []int64{id}, false); err != nil {
-		t.Fatal(err)
+	// 和接口一样在请求事务里停用：停用通知是提交后动作，它给每个租户发邮件短信时又登记一个提交后动作。
+	for range 2 {
+		requestCtx, runAfterCommit := tenancy.WithAfterCommitHooks(ctx)
+		if err := New().BatchSetEnabled(requestCtx, []int64{id}, false); err != nil {
+			t.Fatal(err)
+		}
+		runAfterCommit(requestCtx)
 	}
-	if err := New().BatchSetEnabled(ctx, []int64{id}, false); err != nil {
-		t.Fatal(err)
-	}
+	waitNoticeOutbound(t)
 	mu.Lock()
 	defer mu.Unlock()
 	if len(emails) != 1 || emails[0] != "forward-admin@example.com" {

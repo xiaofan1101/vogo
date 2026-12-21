@@ -47,8 +47,8 @@ func noticeText(target entity.LogForwardTarget, event string) inbox.SystemText {
 	return inbox.SystemText{TitleKey: "inbox.log_forward_" + event + "_title", ContentKey: "inbox.log_forward_" + event + "_content", Params: params}
 }
 
-// notifyTenant 给租户的全部管理员各发一条站内信；同一事件只发一次。第一次收到这条站内信的管理员，
-// 在请求事务提交后另发邮件和短信（dispatchNoticeOutbound）。
+// notifyTenant 给租户的全部管理员各发一条站内信；同一事件只发一次。站内信在自己的事务里写好提交，第一次收到
+// 这条站内信的管理员另发邮件和短信，交给发送协程（queueNoticeOutbound），不等发完。
 func notifyTenant(ctx context.Context, target entity.LogForwardTarget, tenantID, event string) error {
 	var firstNotified []noticeContact
 	tenantName := ""
@@ -80,9 +80,7 @@ func notifyTenant(ctx context.Context, target entity.LogForwardTarget, tenantID,
 	if err != nil || len(firstNotified) == 0 {
 		return err
 	}
-	tenancy.AfterCommit(ctx, func(ctx context.Context) {
-		dispatchNoticeOutbound(ctx, target, tenantID, tenantName, event, firstNotified)
-	})
+	queueNoticeOutbound(ctx, noticeOutboundJob{target: target, tenantID: tenantID, tenantName: tenantName, event: event, contacts: firstNotified})
 	return nil
 }
 

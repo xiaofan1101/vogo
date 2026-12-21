@@ -80,6 +80,7 @@ skills-lock.json
 # Agent runtime credentials generated during local debugging.
 /apps/agent/*/manifest/config/credentials/
 /apps/server/internal/packed/zz_build_pack_data.go
+/apps/server/internal/packed/zz_build_pack_data.go.lock
 /apps/agent/*/internal/packed/zz_build_pack_data.go
 .atomcode
 datalog

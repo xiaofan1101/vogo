@@ -3,10 +3,12 @@ package logforward
 import (
 	"context"
 	"strings"
+	"sync"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gctx"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -125,6 +127,47 @@ func loadPlatformNoticeChannels(ctx context.Context) (noticeOutboundChannels, er
 
 func noticeChannelUsable(config model.NotificationChannelInput) bool {
 	return config.Status == consts.StatusEnabled && notificationchannel.ValidateNotificationChannel(config) == nil
+}
+
+// noticeOutboundQueueSize 是排队等发的站外通知（一个租户一次事件一条）上限。满了不等，跳过这一条的邮件短信并记日志，
+// 站内信已经写好。
+const noticeOutboundQueueSize = 256
+
+// noticeOutboundJob 是一条待发的站外通知：一个租户的一次事件，发给其中第一次收到站内信的管理员。
+type noticeOutboundJob struct {
+	target     entity.LogForwardTarget
+	tenantID   string
+	tenantName string
+	event      string
+	contacts   []noticeContact
+}
+
+var (
+	noticeOutboundQueue = make(chan noticeOutboundJob, noticeOutboundQueueSize)
+	noticeOutboundStart sync.Once
+	// noticeOutboundPending 是已排队、还没发完的条数，测试用它等队列发完。
+	noticeOutboundPending sync.WaitGroup
+)
+
+// queueNoticeOutbound 把站外通知交给本节点的发送协程，不等发送：邮件单次最长 10 秒、短信要请求网关，在推送程序里
+// 逐个发会拖住所有外发、让推送租约过期；在请求里发会让停用、删除目标的请求等所有租户的邮件短信发完。
+// 发送协程一条一条发，不会一下子并发几百封。站外通知只尽力发送（失败只记日志），进程退出时还没发的不补发。
+func queueNoticeOutbound(ctx context.Context, job noticeOutboundJob) {
+	noticeOutboundStart.Do(func() { go runNoticeOutbound() })
+	noticeOutboundPending.Add(1)
+	select {
+	case noticeOutboundQueue <- job:
+	default:
+		noticeOutboundPending.Done()
+		g.Log().Warningf(withoutForward(ctx), "日志外发通知: 待发的邮件短信太多，这一条只发站内信 tenant=%s target=%d event=%s", job.tenantID, job.target.Id, job.event)
+	}
+}
+
+func runNoticeOutbound() {
+	for job := range noticeOutboundQueue {
+		dispatchNoticeOutbound(gctx.New(), job.target, job.tenantID, job.tenantName, job.event, job.contacts)
+		noticeOutboundPending.Done()
+	}
 }
 
 // dispatchNoticeOutbound 给第一次收到站内信的管理员发邮件和短信。在事务提交之后调用：短信服务不在事务里发送。

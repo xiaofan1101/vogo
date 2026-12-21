@@ -6,6 +6,7 @@ import (
 	"io"
 	"mime/multipart"
 	"sync"
+	"time"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -45,8 +46,48 @@ func configuredUploadScanner(ctx context.Context) (antivirus.Scanner, error) {
 }
 
 // 单节点最多同时扫描 8 份文件，每租户 4 份，对应管理端批量上传的并发数。
-// 名额不足立即拒绝，避免请求在进程内排队并占用存储连接。
+// 名额不足时上传请求立即拒绝，避免请求在进程内排队并占用存储连接；后台合并大文件时等名额（acquireUploadScanSlot）。
 var uploadScanSlots = tenantslots.New(8, 4)
+
+const (
+	// uploadScanSlotRetryInterval 是后台合并等扫描名额时的重试间隔。
+	uploadScanSlotRetryInterval = 500 * time.Millisecond
+	// uploadScanSlotWaitLimit 是后台合并最多等多久扫描名额：比最长的扫描时限（300 秒）长，名额被几份慢扫描占着时也能等到；
+	// 超过后按名额不足失败，记录改回可继续。合并期间心跳照常，不会被当成中断的合并接手。
+	uploadScanSlotWaitLimit = 10 * time.Minute
+)
+
+type scanSlotWaitKey struct{}
+
+// withScanSlotWait 标记后台合并：扫描名额满时等名额空出来，不立即失败。合并没有人在等响应，立即失败的话
+// 上传变成「已暂停」，只能手动点继续；同时拖进几个小文件和一个大文件就会碰上。
+func withScanSlotWait(ctx context.Context) context.Context {
+	return context.WithValue(ctx, scanSlotWaitKey{}, true)
+}
+
+// acquireUploadScanSlot 取一个扫描名额，返回释放函数。上传请求取不到立即返回错误；后台合并（withScanSlotWait）
+// 按 uploadScanSlotRetryInterval 重试，最多等 uploadScanSlotWaitLimit。
+func acquireUploadScanSlot(ctx context.Context) (func(), error) {
+	tenant := bizctx.TenantIDOrDefault(ctx)
+	release, err := uploadScanSlots.Acquire(tenant, "")
+	if err == nil || ctx.Value(scanSlotWaitKey{}) == nil {
+		return release, err
+	}
+	deadline := time.Now().Add(uploadScanSlotWaitLimit)
+	ticker := time.NewTicker(uploadScanSlotRetryInterval)
+	defer ticker.Stop()
+	for time.Now().Before(deadline) {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-ticker.C:
+		}
+		if release, err = uploadScanSlots.Acquire(tenant, ""); err == nil {
+			return release, nil
+		}
+	}
+	return nil, err
+}
 
 // OpenScannedImport 按表单解析出的实际文件大小校验，不能把请求体预留的表单余量用来扩大文件上限。
 // 只有扫描通过后才从头交给 CSV 解析器。调用方关闭返回的文件。
@@ -82,7 +123,7 @@ func (s *Service) scanFile(ctx context.Context, name string, size int64, open fu
 	if scanner == nil {
 		return nil
 	}
-	release, err := uploadScanSlots.Acquire(bizctx.TenantIDOrDefault(ctx), "")
+	release, err := acquireUploadScanSlot(ctx)
 	if err != nil {
 		return inputerror.New(consts.CodeTooManyRequests, "access.too_many_requests")
 	}

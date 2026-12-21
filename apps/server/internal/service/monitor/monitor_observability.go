@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -257,23 +256,44 @@ func (s *MonitorService) SlowRoutes(ctx context.Context, input *model.MonitorRan
 	return output, nil
 }
 
+// HostTrend 按时间段列出每个节点：一个节点一个时间段一行（时间段同请求趋势，24 小时档每小时一段），没有样本的不列。
+// 各项取这一段里采集完整的样本的峰值（采集不完整的样本不可信，告警取值也这样）；这一段里有一次采集不完整就记为不可用，
+// 数据库、Redis 有一次不可用就记为不可用，说明取最近一条有说明的样本。不按「最新若干条样本」截断：每台 Server
+// 每分钟各采一条，节点一多，截断后「24 小时」只剩最近几十分钟。
 func (s *MonitorService) HostTrend(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorHostTrendOutput, error) {
 	spec := resolveMonitorRange(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorHostTrendOutput{Range: spec.Name, Items: []model.MonitorHostTrendItem{}}
 	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var rows []monitorHostSampleRow
-		limit := spec.MaxPoints * 4
-		if limit < 120 {
-			limit = 120
-		}
-		if err := tx.Model("public."+dao.MonitorHostSample.Table()).Ctx(ctx).
-			Where("sampled_at >= ? AND sampled_at < ?", spec.Since, spec.Until).
-			Fields(monitorHostSampleFields).
-			Order("sampled_at DESC").Limit(limit).Scan(&rows); err != nil {
+		// 和请求趋势一样逐个时间段按索引取范围聚合，不对整段数据按 date_bin(...) 分组排序。
+		query := fmt.Sprintf(`
+			WITH points AS (
+				SELECT at, GREATEST(at, $1::timestamptz) AS lo, LEAST(at + INTERVAL '%[1]s', $2::timestamptz) AS hi
+				  FROM generate_series(date_bin(INTERVAL '%[1]s', $1::timestamptz, TIMESTAMPTZ '1970-01-01'), $2::timestamptz, INTERVAL '%[1]s') AS at
+			)
+			SELECT p.at AS sampled_at, s.instance_id, s.available, s.cpu_percent, s.memory_percent, s.disk_percent,
+			       s.process_cpu_percent, s.process_memory_bytes, s.database_available, s.redis_available,
+			       COALESCE(s.message, '') AS message, COALESCE(s.text_params, '{}'::jsonb) AS text_params
+			  FROM points p
+			 CROSS JOIN LATERAL (
+				SELECT instance_id, bool_and(available) AS available,
+				       COALESCE(MAX(cpu_percent) FILTER (WHERE available), 0) AS cpu_percent,
+				       COALESCE(MAX(memory_percent) FILTER (WHERE available), 0) AS memory_percent,
+				       COALESCE(MAX(disk_percent) FILTER (WHERE available), 0) AS disk_percent,
+				       COALESCE(MAX(process_cpu_percent) FILTER (WHERE available), 0) AS process_cpu_percent,
+				       COALESCE(MAX(process_memory_bytes) FILTER (WHERE available), 0) AS process_memory_bytes,
+				       bool_and(database_available) AS database_available, bool_and(redis_available) AS redis_available,
+				       (array_agg(message ORDER BY sampled_at DESC) FILTER (WHERE message <> ''))[1] AS message,
+				       (array_agg(text_params ORDER BY sampled_at DESC) FILTER (WHERE message <> ''))[1] AS text_params
+				  FROM public.monitor_host_sample
+				 WHERE sampled_at >= p.lo AND sampled_at < p.hi
+				 GROUP BY instance_id
+			 ) s
+			 ORDER BY p.at, s.instance_id`, spec.Interval)
+		if err := tx.Ctx(ctx).Raw(query, spec.Since, spec.Until).Scan(&rows); err != nil {
 			return err
 		}
-		sort.Slice(rows, func(i, j int) bool { return timeFromGTime(rows[i].SampledAt).Before(timeFromGTime(rows[j].SampledAt)) })
 		for _, row := range rows {
 			output.Items = append(output.Items, row.item(ctx))
 		}

@@ -209,26 +209,48 @@ run_in_server_dir() {
   (cd "$SERVER_DIR" && "$@")
 }
 
+# acquire_pack_lock records this build's process id next to the generated resource file. A build
+# killed with SIGKILL or a power loss never runs its EXIT trap and leaves both files behind: when the
+# recorded process is gone they are leftovers and are removed; only a live process means another build.
+acquire_pack_lock() {
+  local packed_file="$1" lock_file="$2" owner
+  if (set -C; printf '%s\n' "$$" >"$lock_file") 2>/dev/null; then
+    if [[ -e "$packed_file" ]]; then
+      log "removing $packed_file left by an interrupted build"
+      rm -f -- "$packed_file"
+    fi
+    return
+  fi
+  owner="$(cat -- "$lock_file" 2>/dev/null || true)"
+  if [[ "$owner" =~ ^[0-9]+$ ]] && kill -0 "$owner" 2>/dev/null; then
+    die "another resource build is in progress (pid $owner, lock $lock_file)"
+  fi
+  log "removing resources left by an interrupted build (pid ${owner:-unknown})"
+  rm -f -- "$lock_file" "$packed_file"
+  (set -C; printf '%s\n' "$$" >"$lock_file") 2>/dev/null || die "another resource build is in progress (lock $lock_file)"
+}
+
 # Pack only the two public frontends. The release tag selects the single runtime
 # config.yaml file mounted next to the executable. No deployment inputs enter this build.
 build_server_with_frontend() {
-  local description="$1" target="$2" profile="$3" stage packed_file release_version extra=-trimpath
+  local description="$1" target="$2" profile="$3" stage packed_file lock_file release_version extra=-trimpath
   if [[ "$profile" == release ]]; then
     extra+=" -tags=vogo_release"
   fi
   packed_file="$SERVER_DIR/internal/packed/zz_build_pack_data.go"
+  lock_file="$packed_file.lock"
   release_version="$(version)"
   validate_version "$release_version"
   (
     if "$DRY_RUN"; then
       stage="<staging>"
     else
-      [[ ! -e "$packed_file" ]] || die "another resource build is in progress"
       [[ -f "$FRONTEND_DIST/index.html" ]] || die "frontend build did not create $FRONTEND_DIST/index.html"
       [[ -f "$PORTAL_DIST/index.html" ]] || die "portal build did not create $PORTAL_DIST/index.html"
+      acquire_pack_lock "$packed_file" "$lock_file"
       stage="$(mktemp -d)"
       cleanup_pack() {
-        rm -f -- "$packed_file"
+        rm -f -- "$packed_file" "$lock_file"
         rm -rf -- "$stage"
       }
       trap cleanup_pack EXIT

@@ -15,6 +15,30 @@ export function referencePath(item: ReferenceApi.Item) {
   return item.path?.map(referenceLabel).join(' / ') || referenceLabel(item);
 }
 
+/** 引用选项接口一次最多按多少个编号查。 */
+const REFERENCE_IDS_PER_REQUEST = 100;
+
+/**
+ * 按编号到引用选项接口查名称，给远程下拉（useRemoteOptions 的 resolveOptions）补上已选记录的名称。
+ * label 把后端返回的识别字段拼成和下拉选项一样的文字。
+ */
+export function referenceOptionsResolver(
+  table: string,
+  label: (item: ReferenceApi.Item) => string = referenceLabel,
+): (values: string[]) => Promise<{ label: string; value: string }[]> {
+  return async (values) => {
+    const options: { label: string; value: string }[] = [];
+    for (let i = 0; i < values.length; i += REFERENCE_IDS_PER_REQUEST) {
+      const data = await getReferenceOptionsApi({
+        table,
+        ids: values.slice(i, i + REFERENCE_IDS_PER_REQUEST),
+      });
+      options.push(...data.items.map((item) => ({ label: label(item), value: item.id })));
+    }
+    return options;
+  };
+}
+
 type ReferenceValue = null | string | string[] | undefined;
 function ids(value: ReferenceValue) {
   return (Array.isArray(value) ? value : [value]).filter((id): id is string => !!id && id !== '0');

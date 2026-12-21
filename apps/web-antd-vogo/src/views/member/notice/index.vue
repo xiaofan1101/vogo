@@ -34,6 +34,7 @@ import { useFieldAccess } from '#/composables/use-field-access';
 import { useListExport } from '#/composables/use-list-export';
 import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
+import { referenceOptionsResolver } from '#/composables/use-reference-labels';
 import { useRemoteOptions } from '#/composables/use-remote-options';
 import {
   useTableBatchSelection,
@@ -106,7 +107,7 @@ const memberSearch = useRemoteOptions(async (keyword) => {
     status: 1,
   });
   return data.items.map((item) => ({ label: `${item.username} (${item.userId})`, value: item.id }));
-});
+}, referenceOptionsResolver('tenant_member'));
 const targetOptions = computed(() =>
   form.targetType === 'groups'
     ? groups.value.map((item) => ({ label: item.name, value: item.id }))
@@ -241,6 +242,8 @@ function edit(record?: MemberApi.NoticeItem) {
         },
   );
   open.value = true;
+  // 编辑时选中的会员可能不在下拉第一页：补上名称，不只显示编号。
+  if (form.targetType === 'members') void memberSearch.resolve(form.targetIds);
 }
 
 async function save() {

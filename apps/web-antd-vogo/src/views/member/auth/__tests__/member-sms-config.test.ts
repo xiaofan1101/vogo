@@ -10,6 +10,7 @@ import Configuration from '../index.vue';
 
 const api = vi.hoisted(() => ({ config: vi.fn(), save: vi.fn(), manage: true }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ name: 'MemberAuth' }) }));
+vi.mock('#/api/core/reference', () => ({ getReferenceOptionsApi: vi.fn() }));
 vi.mock('@vben/access', () => ({
   useAccess: () => ({
     hasAccessByCodes: (codes: string[]) =>

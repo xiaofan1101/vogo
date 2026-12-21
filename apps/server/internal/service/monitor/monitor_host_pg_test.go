@@ -132,3 +132,50 @@ func TestMonitorOverviewListsTheLatestSampleOfEachNodePostgres(t *testing.T) {
 		t.Errorf("a node silent for two hours is still listed: %+v", stale)
 	}
 }
+
+// 主机趋势按时间段列出每个节点：24 小时档一个节点每小时一行，各项取这一小时采集完整的样本的峰值，这一小时有一次采集不完整
+// 就记为不可用。防的是只取最新的若干条样本：每台 Server 每分钟各采一条，节点一多，「24 小时趋势」只剩最近几十分钟，
+// 早些时候的节点整段看不到。
+func TestHostTrendListsEveryNodeAcrossTheWholeRangePostgres(t *testing.T) {
+	tenant := pgtest.NewTenant(t)
+	nodes := testHostNodes(t, "trend-node", 2)
+	now := time.Now().UTC()
+	earlier := now.Add(-20 * time.Hour).Truncate(time.Hour)
+	samples := []hostSample{
+		{nodes[1], earlier.Add(10 * time.Minute), true, 30, 40, 50, true, true},
+		{nodes[1], earlier.Add(20 * time.Minute), true, 60, 20, 50, true, true},
+		{nodes[1], earlier.Add(30 * time.Minute), false, 99, 99, 99, false, true},
+	}
+	const recentMinutes = 150
+	for minute := range recentMinutes {
+		samples = append(samples, hostSample{nodes[0], now.Add(-time.Duration(minute) * time.Minute), true, 10, 10, 10, true, true})
+	}
+	if err := g.DB().Transaction(context.Background(), func(ctx context.Context, tx gdb.TX) error {
+		insertHostSamples(ctx, t, tx, samples)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	trend, err := Default().HostTrend(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant}), &model.MonitorRangeInput{Range: "24h"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var earlierRows []model.MonitorHostTrendItem
+	recentRows := 0
+	for _, item := range trend.Items {
+		switch item.InstanceId {
+		case nodes[1]:
+			earlierRows = append(earlierRows, item)
+		case nodes[0]:
+			recentRows++
+		}
+	}
+	if len(earlierRows) != 1 || earlierRows[0].CpuPercent != 60 || earlierRows[0].MemoryPercent != 40 || earlierRows[0].Available || earlierRows[0].DatabaseAvailable {
+		t.Errorf("the node sampled 20 hours ago = %+v, want one row with the hour's peaks of complete samples (cpu 60, memory 40), unavailable, database down", earlierRows)
+	}
+	// 最近 150 分钟的样本落在 3 到 4 个整点时段里，每段一行。
+	if recentRows < 3 || recentRows > 4 {
+		t.Errorf("the node sampled every minute has %d rows, want one per hour", recentRows)
+	}
+}

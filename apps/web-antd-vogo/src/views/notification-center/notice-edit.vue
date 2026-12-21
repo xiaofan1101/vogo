@@ -5,7 +5,6 @@ import type {
   NotificationTemplate,
 } from '#/api/notification-center';
 import type { NoticeApi } from '#/api/notification-center/notice';
-import type { UserApi } from '#/api/system/user';
 
 import { computed, nextTick, ref, watch } from 'vue';
 
@@ -19,13 +18,14 @@ import {
   getNotificationTemplatesApi,
 } from '#/api/notification-center';
 import { createNoticeApi, updateNoticeApi } from '#/api/notification-center/notice';
-import { getUserListApi } from '#/api/system/user';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
+import { referenceOptionsResolver } from '#/composables/use-reference-labels';
 import { useRemoteOptions } from '#/composables/use-remote-options';
 import { $t } from '#/locales';
 import { validateEditorForm } from '#/utils/validate-editor-form';
+import { searchNoticeUsers } from '#/views/notification-center/notice-users';
 import TemplatePreview from '#/views/notification-center/template-preview.vue';
 
 defineOptions({ name: 'NoticeEdit' });
@@ -73,19 +73,14 @@ const templateFields = computed(
 );
 const confirmLoading = ref(false);
 const formRef = ref();
-// 接收用户先列前 100 个，输入关键字再到后端搜：用户多于 100 个时后面的也能选到。
-const userSearch = useRemoteOptions(async (keyword) => {
-  const users = await getUserListApi({
-    page: 1,
-    pageSize: 100,
-    status: 1,
-    username: keyword || undefined,
-  });
-  return users.items.map((user: UserApi.Item) => ({
-    label: `${user.realName || user.username} (${user.username})`,
-    value: user.id,
-  }));
-});
+// 接收用户先列前 100 个，输入关键字再到后端搜（按用户名和姓名，见 searchNoticeUsers）。
+const userSearch = useRemoteOptions(
+  searchNoticeUsers(),
+  referenceOptionsResolver('admin_user', (item) => {
+    const username = item.fields.username || item.id;
+    return `${item.fields.real_name || username} (${username})`;
+  }),
+);
 const userOptions = computed(() => userSearch.optionsWith(formState.value.targetIds ?? []));
 const formState = ref<NoticeApi.EditParams>({
   title: '',
@@ -145,7 +140,10 @@ watch(open, async (val) => {
   // 否则「编辑」会不带 id 保存成一条新公告。
   formState.value = noticeFormState(props.record);
   await nextTick();
-  if (canListUsers.value) await userSearch.search();
+  if (canListUsers.value) {
+    await userSearch.search();
+    await userSearch.resolve(formState.value.targetIds ?? []);
+  }
   if (canUseTemplates.value) await loadMessageTemplates();
   if (canSendExternal.value) {
     const templateData = await getNotificationTemplatesApi();

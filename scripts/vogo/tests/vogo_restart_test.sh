@@ -154,15 +154,30 @@ run_fixture() {
   bash "$launcher" "$@" </dev/null
 }
 
-# A running Server build may own the generated file. Refuse to replace or clean it.
+# A running Server build owns the generated file while its process (recorded in the lock) is alive.
+# Refuse to replace or clean it.
 server_pack="$project/apps/server/internal/packed/zz_build_pack_data.go"
+server_pack_lock="$server_pack.lock"
+sleep 300 &
+busy_build=$!
 printf 'busy build\n' > "$server_pack"
+printf '%s\n' "$busy_build" > "$server_pack_lock"
 if run_fixture > "$fixture/busy.log" 2>&1; then
   fail 'concurrent Server build should fail'
 fi
 grep -q 'another resource build is in progress' "$fixture/busy.log" || fail 'missing build conflict'
 [[ "$(<"$server_pack")" == 'busy build' ]] || fail 'another build lost its resource file'
-rm -- "$server_pack"
+kill "$busy_build" 2>/dev/null || true
+wait "$busy_build" 2>/dev/null || true
+
+# A build killed with SIGKILL or a power loss leaves the file and its lock behind. Once the recorded
+# process is gone they are leftovers: the next build removes them instead of failing for good.
+if ! run_fixture > "$fixture/leftover.log" 2>&1; then
+  cat "$fixture/leftover.log" >&2
+  fail 'a build after an interrupted one should succeed'
+fi
+grep -q 'removing resources left by an interrupted build' "$fixture/leftover.log" || fail 'leftover resources were not reported'
+[[ ! -e "$server_pack" && ! -e "$server_pack_lock" ]] || fail 'the interrupted build left resources behind'
 
 seed_agent_pack() {
   printf 'previous generated resource\n' > "$project/apps/agent/task/internal/packed/zz_build_pack_data.go"

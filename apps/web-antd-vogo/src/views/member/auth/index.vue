@@ -33,6 +33,7 @@ import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
 import TableRowActions from '#/components/table-row-actions.vue';
+import { referenceOptionsResolver } from '#/composables/use-reference-labels';
 import { useRemoteOptions } from '#/composables/use-remote-options';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
@@ -62,15 +63,18 @@ const grantOpen = ref(false);
 const open = ref(false);
 const rows = ref<MemberProviderConfig[]>([]);
 // 短信模板和授权租户的下拉先列第一页，输入关键字再到后端搜：一次只取一页时，后面的记录选不到。
-const templateSearch = useRemoteOptions(async (keyword) => {
-  const r = await getSmsTemplateListApi({
-    keyword: keyword || undefined,
-    page: 1,
-    pageSize: 100,
-    status: 1,
-  });
-  return r.items.map((x) => ({ value: x.id, label: `${x.name} (${x.code})` }));
-});
+const templateSearch = useRemoteOptions(
+  async (keyword) => {
+    const r = await getSmsTemplateListApi({
+      keyword: keyword || undefined,
+      page: 1,
+      pageSize: 100,
+      status: 1,
+    });
+    return r.items.map((x) => ({ value: x.id, label: `${x.name} (${x.code})` }));
+  },
+  referenceOptionsResolver('sms_template', (item) => `${item.fields.name} (${item.fields.code})`),
+);
 const tenantSearch = useRemoteOptions(async (keyword) => {
   const r = await getTenantListApi({ name: keyword || undefined, page: 1, pageSize: 100 });
   return r.items.map((x) => ({ value: x.id, label: `${x.name} (${x.id})` }));
@@ -78,7 +82,9 @@ const tenantSearch = useRemoteOptions(async (keyword) => {
 const templates = computed(() =>
   templateSearch.optionsWith(sms.value?.templateId ? [sms.value.templateId] : []),
 );
-const tenants = computed(() => tenantSearch.options.value);
+const tenants = computed(() =>
+  tenantSearch.optionsWith(appGrant.tenantId ? [appGrant.tenantId] : []),
+);
 const appGrant = reactive({ appId: '', tenantId: '', enabled: true });
 const form = ref<MemberProviderSave>({});
 const sms = ref<MemberSMSConfig>();
@@ -142,6 +148,9 @@ async function load() {
         getMemberSMSConfigApi().then((r) => {
           sms.value = r;
           prefixes.value = r.allowedPrefixes.join(', ');
+          // 已选的模板可能不在下拉第一页（只列前 100 个启用的）：补上名称，不只显示编号。
+          if (r.templateId && hasAccessByCodes(['sms:template:list']))
+            void templateSearch.resolve([r.templateId]);
         }),
       );
     if (!platform.value && can('list'))
@@ -344,7 +353,7 @@ onMounted(() => {
           </a-form-item>
           <a-form-item :label="t('template')" :tooltip="t('smsTemplateHint')">
             <a-select
-              v-if="templates.length"
+              v-if="templateSearch.hasOptions.value"
               v-model:value="sms.templateId"
               :filter-option="false"
               :loading="templateSearch.loading.value"
@@ -565,7 +574,7 @@ onMounted(() => {
       <a-form layout="vertical">
         <a-form-item :label="t('tenant')">
           <a-select
-            v-if="tenants.length"
+            v-if="tenantSearch.hasOptions.value"
             v-model:value="appGrant.tenantId"
             :filter-option="false"
             :loading="tenantSearch.loading.value"

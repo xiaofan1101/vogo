@@ -46,6 +46,9 @@ const (
 // 一个租户的大量待发消息或很慢的网关不会长期占住名额。测试改成很短的值来验证预算生效。
 var notificationTenantBudget = 30 * time.Second
 
+// decryptDeliveryPayload 解开投递内容；测试换成返回指定错误的函数，模拟 KMS 暂时连不上。
+var decryptDeliveryPayload = envelope.DecryptJSONObject
+
 // notificationDispatcher 按租户调度外部渠道投递：每个租户同一时间只有一个投递在跑。某个租户把网关配成不响应的地址，
 // 只占住它自己的名额，其他租户照常投递。
 var notificationDispatcher = tenantdispatch.New("notification delivery", notificationDispatchConcurrency)
@@ -173,13 +176,14 @@ func (s *NotificationCenterService) processOne(ctx context.Context, tenant strin
 		}
 		_, config, err = notificationchannel.NotificationChannelTx(ctx, tx, tenant, row.Channel)
 		if err == nil {
-			payload, err = envelope.DecryptJSONObject(ctx, tenant, row.Id, notificationchannel.NotificationPayloadPurpose, row.Payload.Map())
+			payload, err = decryptDeliveryPayload(ctx, tenant, row.Id, notificationchannel.NotificationPayloadPurpose, row.Payload.Map())
 		}
-		if err == nil || errors.Is(err, envelope.ErrMasterKeyMissing) {
-			// 没配主密钥时所有投递都解不开，整轮停下等配好，不把排队的投递一条条标成失败。
+		if err == nil || !deliveryContentUnreadable(err) {
+			// 没配主密钥、KMS 暂时连不上、本节点还没有主密钥文件、查库失败：后面的投递一样解不开，整轮停下等恢复，
+			// 不把排队的投递一条条标成失败。
 			return err
 		}
-		// 这一条（或这个渠道的配置）解不开：标成失败（可以在投递记录里重试），接着领下一条。整个事务回滚的话
+		// 这一条（或这个渠道的配置）确定解不开：标成失败（可以在投递记录里重试），接着领下一条。整个事务回滚的话
 		// 它还是排队状态，下一秒按编号又先领到它，后面的通知全被堵住。
 		unreadable = err
 		row.Status = "failed"
@@ -272,3 +276,9 @@ func nextNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) (
 }
 
 var smsSvc = smsservice.New()
+
+// deliveryContentUnreadable 判断渠道配置或投递内容是不是确定解不开（信封损坏、被篡改、换了绑定对象、算法不认识）：
+// 这种重试也解不开。其余错误（没配主密钥、KMS 暂时连不上、本节点没有主密钥文件等）恢复后就能解开，不算。
+func deliveryContentUnreadable(err error) bool {
+	return errors.Is(err, envelope.ErrMalformed) || errors.Is(err, envelope.ErrUnsupported)
+}

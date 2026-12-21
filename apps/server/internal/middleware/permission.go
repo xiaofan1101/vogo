@@ -528,7 +528,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/platform/package/sync":   {codes: []string{"tenant:package:sync"}},
 
 	"GET /admin/platform/tenant/list":          {codes: []string{"tenant:list"}},
-	"GET /admin/platform/tenant/detail":        {codes: []string{"tenant:detail"}},
+	"GET /admin/platform/tenant/detail":        {codes: []string{"tenant:detail", "tenant:edit"}},
 	"GET /admin/platform/tenant/stats":         {codes: []string{"tenant:stats"}},
 	"GET /admin/platform/tenant/renew-records": {codes: []string{"tenant:renew-record:list"}},
 

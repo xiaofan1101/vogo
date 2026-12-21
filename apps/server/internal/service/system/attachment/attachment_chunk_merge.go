@@ -139,6 +139,7 @@ func (s *Service) launchChunkMerge(ctx context.Context, tenantId string, uploadI
 var errChunkMergeCrashed = inputerror.Internal("upload.chunk_merge_crashed")
 
 func (s *Service) mergeChunkUpload(ctx context.Context, tenantId string, uploadId, token int64) {
+	ctx = withScanSlotWait(ctx)
 	err := func() (err error) {
 		stop := keepChunkMergeAlive(ctx, tenantId, uploadId, token)
 		defer stop()

@@ -18,7 +18,12 @@
     "runningExecutions": "En ejecución",
     "successRate": "Tasa de éxito de hoy",
     "title": "Resumen",
-    "todayExecutions": "Ejecuciones de hoy"
+    "todayExecutions": "Ejecuciones de hoy",
+    "trend": "Ejecuciones de hoy por hora",
+    "recent": "Incidencias recientes de hoy",
+    "ranking": "5 tareas con más incidencias hoy",
+    "rateHint": "Éxitos ÷ (éxitos + fallos + tiempos de espera agotados)",
+    "oldest": "Mayor espera"
   },
   "configuration": {
     "block": "Estrategia de bloqueo predeterminada",
@@ -33,7 +38,9 @@
     "saved": "Configuración de Task Agent guardada",
     "settings": "Configuración remota (JSON)",
     "settingsHint": "Se entrega por revisión a través del canal de configuración. Las claves de primer nivel se limitan a diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, solo servidor), handlers, http y runtime. Configure maxConcurrency arriba; el Agent sigue aplicando sus límites de seguridad integrados.",
-    "title": "Configuración de Task Agent"
+    "title": "Configuración de Task Agent",
+    "nodes": "Ver nodos",
+    "noNodes": "Sin nodos"
   },
   "jobs": {
     "addDependency": "Añadir dependencia padre",
@@ -88,7 +95,7 @@
     "title": "Tareas",
     "trigger": "Ejecutar ahora",
     "triggerConfirm": "¿Ejecutar ahora la tarea «{name}»?",
-    "triggerParams": "Parámetros de activación (JSON)",
+    "triggerParams": "Parámetros de activación (JSON solo para auditoría, no se envían a scripts ni a solicitudes HTTP)",
     "triggered": "Ejecución {id} creada",
     "script": "Script integrado",
     "scriptPlaceholder": "Elija un script integrado que ofrecen los agentes de este entorno",
@@ -107,7 +114,18 @@
     "addHeader": "Añadir encabezado",
     "removeHeader": "Quitar",
     "httpBody": "Cuerpo",
-    "secretReenter": "Cambió el entorno, el script, sus parámetros o el host: los valores cifrados guardados no se reutilizarán, vuelva a introducirlos"
+    "secretReenter": "Cambió el entorno, el script, sus parámetros o el host: los valores cifrados guardados no se reutilizarán, vuelva a introducirlos",
+    "enableToTrigger": "Activa la tarea para ejecutarla",
+    "neverTriggered": "Aún no se ha activado",
+    "lastExecutionStatus": "Última ejecución",
+    "lastSuccessAt": "Último éxito",
+    "matchAgents": "Verificar agentes compatibles",
+    "matchedAgents": "Agentes en línea compatibles · {count}",
+    "scheduleIssueAt": "Hora programada omitida",
+    "scheduleIssue": "Motivo de no ejecución",
+    "waitCompletion": "Esperando el fin de la ejecución anterior",
+    "fixedDelayHint": "El retraso comienza al finalizar la ejecución anterior.",
+    "fixedIntervalHint": "Los intervalos comienzan al guardar una tarea activa o al activarla más tarde."
   },
   "editor": {
     "alert": "Fiabilidad y dependencias",
@@ -136,7 +154,7 @@
     "progress": "Progreso",
     "pollingFallback": "Sondeo alternativo",
     "retry": "Reintentar",
-    "retryConfirm": "¿Crear un reintento a partir de esta ejecución?",
+    "retryConfirm": "¿Reintentar con la configuración actual de la tarea?",
     "retryCreated": "Ejecución de reintento {id} creada",
     "result": "Resultado de la ejecución",
     "shards": "Fragmentos",
@@ -150,7 +168,14 @@
     "startedRange": "Intervalo de inicio",
     "title": "Ejecuciones",
     "triggerType": "Tipo de activación",
-    "waitingLogs": "Esperando registros"
+    "waitingLogs": "Esperando registros",
+    "queuedMs": "Tiempo en cola",
+    "retryOf": "Reintento de",
+    "errorsOnly": "Solo errores",
+    "followLogs": "Desplazamiento automático",
+    "reused": "Se recuperó la ejecución existente {id}",
+    "detailFailed": "No se pudieron cargar los detalles de la ejecución",
+    "logsFailed": "No se pudieron cargar los registros de ejecución"
   },
   "alertRules": {
     "add": "Nueva regla",
@@ -183,7 +208,7 @@
     "execution": "ID de ejecución",
     "job": "Tarea",
     "receiver": "Destinatario",
-    "retry": "Reintentar",
+    "retry": "Reenviar",
     "retryConfirm": "¿Volver a poner en cola esta entrega de alerta fallida?",
     "retryCount": "Número de reintentos",
     "retryQueued": "Entrega de alerta fallida puesta de nuevo en cola",
@@ -264,7 +289,9 @@
     "sent": "Enviada",
     "skipped": "Omitida",
     "succeeded": "Correcta",
-    "timed_out": "Tiempo agotado"
+    "timed_out": "Tiempo agotado",
+    "active": "En curso",
+    "abnormal": "Fallo o tiempo agotado"
   },
   "validation": {
     "agentSelectorLimit": "El selector de Agent admite como máximo {pairs} pares; las claves no pueden estar vacías y deben tener como máximo {keyBytes} bytes, y los valores como máximo {valueBytes} bytes",
@@ -294,5 +321,12 @@
     "secretValue": "Introduzca un valor para el parámetro cifrado {name}",
     "secretLimit": "Como máximo {max} parámetros cifrados",
     "httpUrl": "Introduzca la URL de la solicitud"
+  },
+  "issue": {
+    "deferred": "Límite alcanzado, aplazado al próximo ciclo",
+    "misfire": "Horario perdido y omitido por política",
+    "quota": "Omitido por exceder la cuota",
+    "unavailable": "Desactivado por tarea o entorno no disponible",
+    "error": "Error de programación"
   }
 }

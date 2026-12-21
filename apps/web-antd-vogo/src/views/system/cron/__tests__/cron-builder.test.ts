@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCronExpression, DEFAULT_CRON_RULE } from '../cron-builder';
+import { buildCronExpression, DEFAULT_CRON_RULE } from '#/utils/cron-builder';
 
 describe('cron expression builder', () => {
   it('builds six-field expressions with a seconds column', () => {

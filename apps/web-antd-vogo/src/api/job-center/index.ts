@@ -64,6 +64,12 @@ export namespace JobCenterApi {
   }
 
   export interface OverviewResult {
+    todayFrom: string;
+    todayTo: string;
+    queuedExecutionCount: number;
+    todayTimedOutCount: number;
+    trend: { from: string; to: string; total: number; abnormal: number }[];
+    failureRanking: { jobId: string; jobName: string; failures: number }[];
     agentCount: number;
     enabledJobCount: number;
     jobCount: number;
@@ -154,6 +160,10 @@ export namespace JobCenterApi {
     id: string;
     intervalSeconds: number;
     lastTriggeredAt: string;
+    scheduleIssue?: '' | 'deferred' | 'error' | 'misfire' | 'quota' | 'unavailable';
+    scheduleIssueAt?: string;
+    lastExecutionStatus: '' | ExecutionStatus;
+    lastSuccessAt: string;
     name: string;
     nextTriggerAt: string;
     routeStrategy: RouteStrategy;
@@ -213,11 +223,24 @@ export namespace JobCenterApi {
     updatedAt: string;
   }
 
+  export interface MatchAgentsParams {
+    environmentId: string;
+    handlerType: HandlerType;
+    agentSelector: Record<string, string>;
+    script?: string;
+    paramNames?: string[];
+  }
+
   export interface TriggerResult {
+    reused: boolean;
     executionId: string;
   }
 
   export interface Execution {
+    createdAt: string;
+    parentExecutionId?: string;
+    queuedMs: number;
+    canRetry: boolean;
     durationMs: number;
     error: string;
     failedShards: number;
@@ -237,10 +260,13 @@ export namespace JobCenterApi {
   }
 
   export interface ExecutionListParams extends PageParams {
+    createdFrom?: string;
+    createdTo?: string;
+    executionId?: string;
     jobId?: string;
     startedFrom?: string;
     startedTo?: string;
-    status?: ExecutionStatus;
+    status?: 'abnormal' | 'active' | ExecutionStatus;
     triggerType?: ExecutionTriggerType;
     /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
     exactTotal?: boolean;
@@ -288,7 +314,6 @@ export namespace JobCenterApi {
     attempts: ExecutionAttempt[];
     result: Record<string, unknown>;
     shards: ExecutionShard[];
-    triggerParams: Record<string, unknown>;
   }
 
   export interface ExecutionLog {
@@ -388,10 +413,22 @@ const endpoints = {
   jobUpdate: '/admin/job-center/jobs/update',
   jobStatus: '/admin/job-center/jobs/status',
   jobTrigger: '/admin/job-center/jobs/trigger',
+  jobPreviewCron: '/admin/job-center/jobs/preview-cron',
+  jobMatchAgents: '/admin/job-center/jobs/match-agents',
   overview: '/admin/job-center/overview',
   taskEnvironmentOptions: '/admin/job-center/environments/options',
   taskEnvironmentScripts: '/admin/job-center/environments/scripts',
 } as const;
+
+export async function previewJobCronApi(cronExpression: string, timezone: string) {
+  return requestClient.get<{ times: string[] }>(endpoints.jobPreviewCron, {
+    params: { cronExpression, timezone },
+  });
+}
+
+export async function matchJobAgentsApi(params: JobCenterApi.MatchAgentsParams) {
+  return requestClient.post<{ matched: number }>(endpoints.jobMatchAgents, params);
+}
 
 export async function getJobCenterOverviewApi() {
   return requestClient.get<JobCenterApi.OverviewResult>(endpoints.overview);

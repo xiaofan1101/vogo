@@ -13,5 +13,5 @@ func (c *ControllerV1) Trigger(ctx context.Context, req *v1.TriggerReq) (*v1.Tri
 	if err != nil {
 		return nil, err
 	}
-	return &v1.TriggerRes{ExecutionId: data.ExecutionId}, nil
+	return &v1.TriggerRes{ExecutionId: data.ExecutionId, Reused: data.Reused}, nil
 }

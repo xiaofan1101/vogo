@@ -55,7 +55,26 @@ type TaskAgentConfigurationUpdateInput struct {
 	Settings       map[string]any
 }
 
+type ExecutionBucket struct {
+	From     string
+	To       string
+	Total    int
+	Abnormal int
+}
+
+type FailureRank struct {
+	JobId    int64
+	JobName  string
+	Failures int
+}
+
 type OverviewOutput struct {
+	TodayFrom             string
+	TodayTo               string
+	QueuedExecutionCount  int
+	TodayTimedOutCount    int
+	Trend                 []ExecutionBucket
+	FailureRanking        []FailureRank
 	JobCount              int
 	EnabledJobCount       int
 	AgentCount            int
@@ -76,6 +95,10 @@ type JobListInput struct {
 }
 
 type JobItem struct {
+	ScheduleIssue       string
+	ScheduleIssueAt     *gtime.Time
+	LastExecutionStatus string
+	LastSuccessAt       *gtime.Time
 	model.AuditInfo
 	Id                int64
 	EnvironmentId     int64
@@ -168,10 +191,14 @@ type JobTriggerInput struct {
 }
 
 type JobTriggerOutput struct {
+	Reused      bool
 	ExecutionId int64
 }
 
 type ExecutionListInput struct {
+	ExecutionId int64
+	CreatedFrom string
+	CreatedTo   string
 	PageInput
 	JobId       int64
 	Status      string
@@ -181,22 +208,26 @@ type ExecutionListInput struct {
 }
 
 type ExecutionItem struct {
-	Id            int64
-	JobId         int64
-	JobCode       string
-	JobName       string
-	HandlerType   string
-	TriggerType   string
-	Status        string
-	Progress      int
-	TotalShards   int
-	SuccessShards int
-	FailedShards  int
-	ScheduledAt   *gtime.Time
-	StartedAt     *gtime.Time
-	FinishedAt    *gtime.Time
-	DurationMs    int64
-	Error         string
+	CanRetry          bool
+	ParentExecutionId int64
+	CreatedAt         *gtime.Time
+	QueuedMs          int64
+	Id                int64
+	JobId             int64
+	JobCode           string
+	JobName           string
+	HandlerType       string
+	TriggerType       string
+	Status            string
+	Progress          int
+	TotalShards       int
+	SuccessShards     int
+	FailedShards      int
+	ScheduledAt       *gtime.Time
+	StartedAt         *gtime.Time
+	FinishedAt        *gtime.Time
+	DurationMs        int64
+	Error             string
 }
 
 type ExecutionListOutput struct {
@@ -237,10 +268,9 @@ type ExecutionAttemptItem struct {
 
 type ExecutionDetailOutput struct {
 	ExecutionItem
-	TriggerParams json.RawMessage
-	Result        json.RawMessage
-	Shards        []ExecutionShardItem
-	Attempts      []ExecutionAttemptItem
+	Result   json.RawMessage
+	Shards   []ExecutionShardItem
+	Attempts []ExecutionAttemptItem
 }
 
 type ExecutionShardAttemptsInput struct {
@@ -368,4 +398,13 @@ type AlertEventListOutput struct {
 type JobScriptItem struct {
 	Spec       scriptspec.Spec
 	AgentCount int
+}
+
+// AgentMatchInput 只带匹配节点所需的信息，不包含 HTTP 请求或脚本参数值。
+type AgentMatchInput struct {
+	EnvironmentId int64
+	HandlerType   string
+	AgentSelector map[string]string
+	Script        string
+	ParamNames    []string
 }

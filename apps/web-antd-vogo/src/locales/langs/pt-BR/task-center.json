@@ -18,7 +18,12 @@
     "runningExecutions": "Em execução",
     "successRate": "Taxa de sucesso de hoje",
     "title": "Visão geral das tarefas",
-    "todayExecutions": "Execuções de hoje"
+    "todayExecutions": "Execuções de hoje",
+    "trend": "Execuções por hora hoje",
+    "recent": "Problemas recentes de hoje",
+    "ranking": "5 tarefas com mais problemas hoje",
+    "rateHint": "Sucessos ÷ (sucessos + falhas + tempo esgotado)",
+    "oldest": "Maior espera"
   },
   "configuration": {
     "block": "Estratégia de bloqueio padrão",
@@ -33,7 +38,9 @@
     "saved": "Configuração do Task Agent salva",
     "settings": "Configurações remotas (JSON)",
     "settingsHint": "Entregues por revisão pelo canal de configuração. As chaves de nível superior se limitam a diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, somente no Server), handlers, http e runtime. Configure maxConcurrency acima; o Agent continua aplicando seus limites de segurança embutidos.",
-    "title": "Configuração do Task Agent"
+    "title": "Configuração do Task Agent",
+    "nodes": "Ver nós",
+    "noNodes": "Nenhum nó"
   },
   "jobs": {
     "addDependency": "Adicionar dependência pai",
@@ -88,7 +95,7 @@
     "title": "Tarefas",
     "trigger": "Executar agora",
     "triggerConfirm": "Executar a tarefa “{name}” agora?",
-    "triggerParams": "Parâmetros de acionamento (JSON)",
+    "triggerParams": "Parâmetros de disparo (JSON apenas para auditoria, não enviados a scripts nem a solicitações HTTP)",
     "triggered": "Execução {id} criada",
     "script": "Script integrado",
     "scriptPlaceholder": "Escolha um script integrado oferecido pelos agentes deste ambiente",
@@ -107,7 +114,18 @@
     "addHeader": "Adicionar cabeçalho",
     "removeHeader": "Remover",
     "httpBody": "Corpo",
-    "secretReenter": "O ambiente, o script, seus parâmetros ou o host mudaram: os valores criptografados salvos não serão reutilizados, informe-os novamente"
+    "secretReenter": "O ambiente, o script, seus parâmetros ou o host mudaram: os valores criptografados salvos não serão reutilizados, informe-os novamente",
+    "enableToTrigger": "Ative a tarefa para executá-la",
+    "neverTriggered": "Nunca acionada",
+    "lastExecutionStatus": "Última execução",
+    "lastSuccessAt": "Último sucesso",
+    "matchAgents": "Verificar agentes compatíveis",
+    "matchedAgents": "Agentes online compatíveis · {count}",
+    "scheduleIssueAt": "Horário agendado perdido",
+    "scheduleIssue": "Motivo da não execução",
+    "waitCompletion": "Aguardando o fim da execução anterior",
+    "fixedDelayHint": "O atraso começa ao fim da execução anterior.",
+    "fixedIntervalHint": "Os intervalos começam quando você salva uma tarefa ativa ou a ativa mais tarde."
   },
   "editor": {
     "alert": "Confiabilidade e dependências",
@@ -136,7 +154,7 @@
     "progress": "Progresso",
     "pollingFallback": "Consulta periódica alternativa",
     "retry": "Tentar novamente",
-    "retryConfirm": "Criar uma nova tentativa a partir desta execução?",
+    "retryConfirm": "Tentar novamente com a configuração atual da tarefa?",
     "retryCreated": "Nova tentativa {id} criada",
     "result": "Resultado da execução",
     "shards": "Fragmentos",
@@ -150,7 +168,14 @@
     "startedRange": "Intervalo de início",
     "title": "Registros de execução",
     "triggerType": "Tipo de acionamento",
-    "waitingLogs": "Aguardando logs"
+    "waitingLogs": "Aguardando logs",
+    "queuedMs": "Tempo na fila",
+    "retryOf": "Nova tentativa de",
+    "errorsOnly": "Apenas erros",
+    "followLogs": "Rolagem automática",
+    "reused": "Execução existente {id} recuperada",
+    "detailFailed": "Falha ao carregar os detalhes da execução",
+    "logsFailed": "Falha ao carregar os logs da execução"
   },
   "alertRules": {
     "add": "Nova regra",
@@ -183,7 +208,7 @@
     "execution": "ID da execução",
     "job": "Tarefa",
     "receiver": "Destinatário",
-    "retry": "Tentar novamente",
+    "retry": "Reenviar",
     "retryConfirm": "Recolocar na fila este envio de alerta com falha?",
     "retryCount": "Número de tentativas",
     "retryQueued": "Envio de alerta com falha recolocado na fila",
@@ -264,7 +289,9 @@
     "sent": "Enviada",
     "skipped": "Ignorada",
     "succeeded": "Concluída com sucesso",
-    "timed_out": "Tempo esgotado"
+    "timed_out": "Tempo esgotado",
+    "active": "Em andamento",
+    "abnormal": "Falha ou tempo esgotado"
   },
   "validation": {
     "agentSelectorLimit": "O seletor do Agent permite no máximo {pairs} pares; as chaves não podem ser vazias e devem ter no máximo {keyBytes} bytes, e os valores no máximo {valueBytes} bytes",
@@ -294,5 +321,12 @@
     "secretValue": "Informe um valor para o parâmetro criptografado {name}",
     "secretLimit": "No máximo {max} parâmetros criptografados",
     "httpUrl": "Informe a URL da requisição"
+  },
+  "issue": {
+    "deferred": "Limite atingido, adiado para o próximo ciclo",
+    "misfire": "Horário perdido e ignorado pela política",
+    "quota": "Ignorado por exceder a cota",
+    "unavailable": "Desativado por indisponibilidade da tarefa ou do ambiente",
+    "error": "Falha no agendamento"
   }
 }

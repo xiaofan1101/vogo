@@ -13,6 +13,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/envelope"
+	"vogo/internal/library/observability"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -227,6 +228,7 @@ func (s *Service) triggerJobTx(
 	}
 	if existing.Id > 0 {
 		output.ExecutionId = existing.Id
+		output.Reused = true
 		return output, nil
 	}
 	// 单列结果按值数组读取；Scan 到 []int64 会得到零值 ID，覆盖策略随后会去结算不存在的执行。
@@ -324,6 +326,9 @@ func (s *Service) triggerJobTx(
 	}
 	if _, err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).Data(data).Insert(); err != nil {
 		return nil, err
+	}
+	if scheduledAt != nil {
+		observability.ObserveJobCreation(time.Since(*scheduledAt))
 	}
 	if executionStatus == jobmodel.ExecutionStatusSkipped {
 		shardID, attemptID := snowflake.GenID(), snowflake.GenID()

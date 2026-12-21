@@ -85,7 +85,8 @@ func serveExecutionLogStream(ctx context.Context, r *ghttp.Request, events <-cha
 }
 
 func toAPIExecutionItem(item jobmodel.ExecutionItem) executionv1.Item {
-	return executionv1.Item{Id: item.Id, JobId: item.JobId, JobCode: item.JobCode, JobName: item.JobName, HandlerType: item.HandlerType, TriggerType: item.TriggerType,
+	return executionv1.Item{CanRetry: item.CanRetry, ParentExecutionId: item.ParentExecutionId, CreatedAt: viewtime.Format(item.CreatedAt), QueuedMs: item.QueuedMs,
+		Id: item.Id, JobId: item.JobId, JobCode: item.JobCode, JobName: item.JobName, HandlerType: item.HandlerType, TriggerType: item.TriggerType,
 		Status: item.Status, Progress: item.Progress, TotalShards: item.TotalShards, SuccessShards: item.SuccessShards, FailedShards: item.FailedShards,
 		ScheduledAt: viewtime.Format(item.ScheduledAt), StartedAt: viewtime.Format(item.StartedAt), FinishedAt: viewtime.Format(item.FinishedAt), DurationMs: item.DurationMs, Error: item.Error}
 }

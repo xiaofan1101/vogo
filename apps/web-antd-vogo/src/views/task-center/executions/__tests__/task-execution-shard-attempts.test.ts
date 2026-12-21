@@ -88,7 +88,6 @@ async function mountDrawer() {
     ],
     result: {},
     shards: [shardOf('S-A', 0, 25), shardOf('S-B', 1, 1)],
-    triggerParams: {},
   });
   api.logs.mockResolvedValue({ hasMore: false, items: [], nextCursor: '', terminal: true });
   const open = ref(false);

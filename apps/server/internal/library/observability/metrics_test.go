@@ -276,3 +276,46 @@ func TestEncryptionProbeMetrics(t *testing.T) {
 		t.Fatalf("probe steps %v, last successful time %v", steps, last)
 	}
 }
+
+func TestJobSchedulerMetricsCountAttemptsWithoutTenantLabels(t *testing.T) {
+	registry := installTestMetrics(t)
+	snapshot := func() map[string]float64 {
+		t.Helper()
+		families, err := registry.Gather()
+		if err != nil {
+			t.Fatal(err)
+		}
+		values := map[string]float64{}
+		for _, family := range families {
+			name := family.GetName()
+			if !strings.HasPrefix(name, "vogo_job_scheduler_") {
+				continue
+			}
+			for _, metric := range family.Metric {
+				if len(metric.Label) > 0 {
+					t.Fatalf("调度指标意外包含动态标签: %s", name)
+				}
+				if metric.Histogram != nil {
+					values[name] = metric.GetHistogram().GetSampleSum()
+				} else {
+					values[name] = metric.GetCounter().GetValue()
+				}
+			}
+		}
+		return values
+	}
+	before := snapshot()
+	ObserveJobScheduleDelay(1500 * time.Millisecond)
+	ObserveJobScheduleDelay(-time.Second)
+	RecordJobScheduleDeferred(3)
+	RecordJobQuotaSkipped(2)
+	ObserveJobCreation(2 * time.Second)
+	ObserveJobClaimWait(3 * time.Second)
+	ObserveJobClaimWait(-time.Second)
+	after := snapshot()
+	for name, want := range map[string]float64{"vogo_job_scheduler_delay_seconds": 1.5, "vogo_job_scheduler_creation_seconds": 2, "vogo_job_scheduler_claim_wait_seconds": 3, "vogo_job_scheduler_deferred_total": 3, "vogo_job_scheduler_quota_skipped_total": 2} {
+		if got := after[name] - before[name]; got != want {
+			t.Fatalf("%s: got %v want %v", name, got, want)
+		}
+	}
+}

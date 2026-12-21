@@ -18,7 +18,12 @@
     "runningExecutions": "In Ausführung",
     "successRate": "Erfolgsquote heute",
     "title": "Aufgabenübersicht",
-    "todayExecutions": "Ausführungen heute"
+    "todayExecutions": "Ausführungen heute",
+    "trend": "Heutige Ausführungen pro Stunde",
+    "recent": "Letzte Probleme heute",
+    "ranking": "5 Jobs mit den meisten Problemen heute",
+    "rateHint": "Erfolgreich ÷ (erfolgreich + fehlgeschlagen + Zeitüberschreitungen)",
+    "oldest": "Längste Wartezeit"
   },
   "configuration": {
     "block": "Standard-Blockierungsstrategie",
@@ -33,7 +38,9 @@
     "saved": "Task-Agent-Konfiguration gespeichert",
     "settings": "Remote-Konfiguration (JSON)",
     "settingsHint": "Der Server liefert die Konfiguration nach revision über die config-Dauerverbindung aus. Auf oberster Ebene werden nur diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, nur vom Server verwendet), handlers, http und runtime unterstützt; konfigurieren Sie maxConcurrency über das Feld oben. Der Agent prüft weiterhin die im Binary integrierten Sicherheitsobergrenzen.",
-    "title": "Task-Agent-Konfiguration"
+    "title": "Task-Agent-Konfiguration",
+    "nodes": "Knoten",
+    "noNodes": "Keine Knoten"
   },
   "jobs": {
     "addDependency": "Abhängigkeit von übergeordneter Aufgabe hinzufügen",
@@ -88,7 +95,7 @@
     "title": "Aufgaben",
     "trigger": "Jetzt ausführen",
     "triggerConfirm": "Möchten Sie die Aufgabe „{name}“ jetzt ausführen?",
-    "triggerParams": "Auslöseparameter (JSON)",
+    "triggerParams": "Auslöseparameter (JSON nur für Audits, keine Weitergabe an Skripte oder HTTP-Anfragen)",
     "triggered": "Ausführung {id} erstellt",
     "script": "Integriertes Skript",
     "scriptPlaceholder": "Ein von den Agents dieser Umgebung bereitgestelltes Skript wählen",
@@ -107,7 +114,18 @@
     "addHeader": "Header hinzufügen",
     "removeHeader": "Entfernen",
     "httpBody": "Body",
-    "secretReenter": "Laufzeitumgebung, Skript, Skriptparameter oder Anfrage-Host geändert: gespeicherte verschlüsselte Werte werden nicht übernommen, bitte neu eingeben"
+    "secretReenter": "Laufzeitumgebung, Skript, Skriptparameter oder Anfrage-Host geändert: gespeicherte verschlüsselte Werte werden nicht übernommen, bitte neu eingeben",
+    "enableToTrigger": "Aufgabe vor dem Ausführen aktivieren",
+    "neverTriggered": "Noch nicht ausgelöst",
+    "lastExecutionStatus": "Letzte Ausführung",
+    "lastSuccessAt": "Letzter Erfolg",
+    "matchAgents": "Passende Agents prüfen",
+    "matchedAgents": "Passende Online-Agents · {count}",
+    "scheduleIssueAt": "Verpasster Termin",
+    "scheduleIssue": "Grund für den Ausfall",
+    "waitCompletion": "Warten auf das Ende des letzten Laufs",
+    "fixedDelayHint": "Die Wartezeit beginnt nach Ende des letzten Laufs.",
+    "fixedIntervalHint": "Die Intervalle beginnen beim Speichern einer aktiven Aufgabe oder beim späteren Aktivieren."
   },
   "editor": {
     "alert": "Zuverlässigkeit und Abhängigkeiten",
@@ -136,7 +154,7 @@
     "progress": "Fortschritt",
     "pollingFallback": "Fallback auf Polling",
     "retry": "Wiederholen",
-    "retryConfirm": "Möchten Sie auf Basis dieser Ausführung eine Wiederholung erstellen?",
+    "retryConfirm": "Mit den aktuellen Aufgabeneinstellungen erneut ausführen?",
     "retryCreated": "Wiederholungsausführung {id} erstellt",
     "result": "Ausführungsergebnis",
     "shards": "Shard-Details",
@@ -150,7 +168,14 @@
     "startedRange": "Startzeitraum",
     "title": "Ausführungen",
     "triggerType": "Auslöseart",
-    "waitingLogs": "Warte auf Protokollausgabe"
+    "waitingLogs": "Warte auf Protokollausgabe",
+    "queuedMs": "Wartezeit",
+    "retryOf": "Wiederholung von",
+    "errorsOnly": "Nur Fehler",
+    "followLogs": "Automatisch scrollen",
+    "reused": "Vorhandene Ausführung {id} zurückgegeben",
+    "detailFailed": "Ausführungsdetails konnten nicht geladen werden",
+    "logsFailed": "Protokolle konnten nicht geladen werden"
   },
   "alertRules": {
     "add": "Regel hinzufügen",
@@ -183,7 +208,7 @@
     "execution": "Ausführungs-ID",
     "job": "Aufgabe",
     "receiver": "Empfänger",
-    "retry": "Erneut versuchen",
+    "retry": "Erneut zustellen",
     "retryConfirm": "Möchten Sie diesen fehlgeschlagenen Alarm erneut zustellen?",
     "retryCount": "Anzahl Wiederholungen",
     "retryQueued": "Fehlgeschlagener Alarm wurde erneut eingereiht",
@@ -264,7 +289,9 @@
     "sent": "Gesendet",
     "skipped": "Übersprungen",
     "succeeded": "Erfolgreich",
-    "timed_out": "Zeitüberschreitung"
+    "timed_out": "Zeitüberschreitung",
+    "active": "In Bearbeitung",
+    "abnormal": "Fehler oder Zeitüberschreitung"
   },
   "validation": {
     "agentSelectorLimit": "Der Agent-Label-Selektor erlaubt höchstens {pairs} Schlüssel-Wert-Paare; Schlüssel dürfen nicht leer sein und höchstens {keyBytes} Byte lang sein, Werte höchstens {valueBytes} Byte",
@@ -294,5 +321,12 @@
     "secretValue": "Bitte einen Wert für den verschlüsselten Parameter {name} angeben",
     "secretLimit": "Höchstens {max} verschlüsselte Parameter",
     "httpUrl": "Bitte die Anfrage-URL angeben"
+  },
+  "issue": {
+    "deferred": "Limit erreicht, auf nächste Runde verschoben",
+    "misfire": "Versäumter Termin gemäß Regel übersprungen",
+    "quota": "Kontingent überschritten, übersprungen",
+    "unavailable": "Deaktiviert, da Aufgabe oder Umgebung nicht verfügbar",
+    "error": "Planung fehlgeschlagen"
   }
 }

@@ -37,6 +37,7 @@ func newMetricsRegistry(res *resource.Resource) (*prometheus.Registry, *gmetricP
 	registry := prometheus.NewRegistry()
 	for _, collector := range []prometheus.Collector{
 		probeOK, probeLastSuccess,
+		jobScheduleDelay, jobScheduleCreation, jobClaimWait, jobScheduleDeferred, jobQuotaSkipped,
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 	} {
@@ -124,5 +125,54 @@ func RecordEncryptionProbe(p envelope.ProbeResult) {
 	}
 	if p.Status == envelope.ProbeOK {
 		probeLastSuccess.Set(float64(p.At.Unix()))
+	}
+}
+
+// 仅统计调度决定，不包含任务名、租户 ID 等动态标签。租户内的当前队列长度由任务概览按权限读取。
+var (
+	jobScheduleDelay = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "vogo_job_scheduler_delay_seconds",
+		Help:    "Time from the earliest due timestamp of a job to its scheduling attempt.",
+		Buckets: []float64{0.1, 0.5, 1, 2, 5, 10, 30, 60, 300, 1800, 3600},
+	})
+	jobScheduleCreation = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name: "vogo_job_scheduler_creation_seconds", Help: "Time from a scheduled trigger to insertion of its execution.",
+		Buckets: []float64{0.01, 0.05, 0.1, 0.5, 1, 2, 5, 10, 30, 60, 300, 1800, 3600},
+	})
+	jobClaimWait = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name: "vogo_job_scheduler_claim_wait_seconds", Help: "Time from attempt availability to successful assignment.",
+		Buckets: []float64{0.01, 0.05, 0.1, 0.5, 1, 2, 5, 10, 30, 60, 300, 1800, 3600, 86400},
+	})
+	jobScheduleDeferred = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "vogo_job_scheduler_deferred_total",
+		Help: "Due jobs in a selected batch deferred by the tenant scheduling budget.",
+	})
+	jobQuotaSkipped = prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "vogo_job_scheduler_quota_skipped_total",
+		Help: "Scheduled triggers skipped because of quota, including remaining catch-up triggers.",
+	})
+)
+
+func ObserveJobScheduleDelay(delay time.Duration) {
+	jobScheduleDelay.Observe(max(0, delay.Seconds()))
+}
+
+func ObserveJobCreation(delay time.Duration) {
+	jobScheduleCreation.Observe(max(0, delay.Seconds()))
+}
+
+func ObserveJobClaimWait(wait time.Duration) {
+	jobClaimWait.Observe(max(0, wait.Seconds()))
+}
+
+func RecordJobScheduleDeferred(count int) {
+	if count > 0 {
+		jobScheduleDeferred.Add(float64(count))
+	}
+}
+
+func RecordJobQuotaSkipped(count int) {
+	if count > 0 {
+		jobQuotaSkipped.Add(float64(count))
 	}
 }

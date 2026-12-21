@@ -12,6 +12,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/clusterevent"
+	"vogo/internal/library/observability"
 	"vogo/internal/library/safelog"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -138,10 +139,16 @@ func (s *Service) scheduleDueJobsTx(ctx context.Context, tx gdb.TX, tenantID str
 			continue
 		}
 		if budget.exhausted(time.Now()) {
+			// 只标记本轮已锁定的行，同一批次再次延期时不反复写入。
+			if err := markDeferredJobsTx(ctx, tx, tenantID, jobs[index:]); err != nil {
+				return err
+			}
+			observability.RecordJobScheduleDeferred(len(jobs) - index)
 			g.Log().Warningf(ctx, "任务中心租户调度预算已用尽，剩余到期任务留到下一轮 tenant=%s created=%d deferred=%d",
 				tenantID, budget.created, len(jobs)-index)
 			break
 		}
+		observability.ObserveJobScheduleDelay(time.Since(job.NextTriggerAt.Time))
 		// 每个到期任务在自己的保存点里调度：出错只回滚这个任务，记下原始错误并推迟到它的下一次触发，不回滚整个租户。
 		if err := tx.Transaction(ctx, func(jobCtx context.Context, jobTx gdb.TX) error {
 			return s.scheduleDueJobTx(jobCtx, jobTx, tenantID, job, now, config, &budget)
@@ -154,6 +161,22 @@ func (s *Service) scheduleDueJobsTx(ctx context.Context, tx gdb.TX, tenantID str
 	return nil
 }
 
+func markDeferredJobsTx(ctx context.Context, tx gdb.TX, tenantID string, jobs []dueJobRow) error {
+	ids := make([]int64, 0, len(jobs))
+	for _, job := range jobs {
+		if job.TenantId == tenantID && job.NextTriggerAt != nil {
+			ids = append(ids, job.Id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := tx.Model(dao.JobDefinition.Table()).Ctx(ctx).Where("tenant_id", tenantID).WhereIn("id", ids).
+		Where("(schedule_issue <> 'deferred' OR schedule_issue_at IS DISTINCT FROM next_trigger_at)").
+		Data("schedule_issue", "deferred", "schedule_issue_at", gdb.Raw("next_trigger_at")).Update()
+	return err
+}
+
 // scheduleDueJobTx 按调度计划触发一个到期任务并推进它的下次触发时间。
 func (s *Service) scheduleDueJobTx(ctx context.Context, tx gdb.TX, tenantID string, job dueJobRow, now time.Time, config runtimeConfig, budget *schedulerTenantBudget) error {
 	spec := ScheduleSpec{Type: job.ScheduleType, CronExpression: job.CronExpression, IntervalSeconds: job.IntervalSeconds, Timezone: job.Timezone}
@@ -164,17 +187,25 @@ func (s *Service) scheduleDueJobTx(ctx context.Context, tx gdb.TX, tenantID stri
 	if job.ScheduleType == jobmodel.ScheduleTypeFixedDelay && len(due) > 1 {
 		due = due[:1]
 	}
+	// 计划推进与诊断同一事务提交。成功触发会覆盖旧问题，手动执行不影响自动计划。
+	issue := ""
+	var issueAt *time.Time
+	if len(due) == 0 && !job.NextTriggerAt.Time.After(now) {
+		issue, issueAt = "misfire", &job.NextTriggerAt.Time
+	}
 	if job.ScheduleType == jobmodel.ScheduleTypeFixedDelay && len(due) > 0 {
-		if _, err = tx.ExecContext(ctx, `UPDATE job_definition SET next_trigger_at=NULL,updated_at=NOW()
+		if _, err = tx.ExecContext(ctx, `UPDATE job_definition SET next_trigger_at=NULL,schedule_issue='',schedule_issue_at=NULL,updated_at=NOW()
 			WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id); err != nil {
 			return err
 		}
 	}
 	quarantined, triggered := false, 0
-	for _, scheduledAt := range due {
+	for index, scheduledAt := range due {
 		requestID := schedulerRequestID(job.Id, scheduledAt)
 		if _, err = s.triggerJobTx(ctx, tx, tenantID, job.Id, job.ScheduleType, requestID, map[string]any{}, 0, 0, &scheduledAt, true); err != nil {
 			if isJobQuotaExceeded(err) {
+				issue, issueAt = "quota", &scheduledAt
+				observability.RecordJobQuotaSkipped(len(due) - index)
 				// 配额是租户级的瞬时状态，跳过本次（及本轮剩余补跑）而不隔离任务。
 				g.Log().Warningf(ctx, "任务中心调度触发超出配额，已跳过 tenant=%s job=%d scheduledAt=%s reason=%s",
 					tenantID, job.Id, scheduledAt.UTC().Format(time.RFC3339), err.Error())
@@ -182,8 +213,8 @@ func (s *Service) scheduleDueJobTx(ctx context.Context, tx gdb.TX, tenantID stri
 			}
 			if shouldSkipScheduledTriggerError(err) {
 				if _, quarantineErr := tx.ExecContext(ctx, `UPDATE job_definition
-					SET next_trigger_at=NULL,status='disabled',updated_at=NOW()
-					WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id); quarantineErr != nil {
+					SET next_trigger_at=NULL,status='disabled',schedule_issue='unavailable',schedule_issue_at=$3,updated_at=NOW()
+                    WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id, scheduledAt); quarantineErr != nil {
 					return quarantineErr
 				}
 				quarantined = true
@@ -196,8 +227,8 @@ func (s *Service) scheduleDueJobTx(ctx context.Context, tx gdb.TX, tenantID stri
 	}
 	// 固定延时任务没有成功触发（例如超出配额）时没有执行会在结束后回填下次时间，这里按计划推进。
 	if shouldAdvanceScheduledJob(quarantined, job.ScheduleType, triggered) {
-		_, err = tx.ExecContext(ctx, `UPDATE job_definition SET next_trigger_at=$3,updated_at=NOW()
-			WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id, next)
+		_, err = tx.ExecContext(ctx, `UPDATE job_definition SET next_trigger_at=$3,schedule_issue=$4,schedule_issue_at=$5,updated_at=NOW()
+            WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id, next, issue, issueAt)
 		if err != nil {
 			return err
 		}
@@ -214,7 +245,8 @@ func skipFailedScheduledJobTx(ctx context.Context, tx gdb.TX, tenantID string, j
 	if value, err := NextScheduledAt(spec, now); err == nil && !value.IsZero() {
 		next = value
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE job_definition SET next_trigger_at=$3,updated_at=NOW() WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id, next)
+	_, err := tx.ExecContext(ctx, `UPDATE job_definition SET next_trigger_at=$3,schedule_issue='error',schedule_issue_at=$4,updated_at=NOW()
+        WHERE tenant_id=$1 AND id=$2`, tenantID, job.Id, next, job.NextTriggerAt)
 	return err
 }
 

@@ -65,7 +65,6 @@ describe('task execution detail drawer', () => {
       attempts: [],
       result: {},
       shards: [shardOf('S-A', 0), shardOf('S-B', 1)],
-      triggerParams: {},
     });
     api.logs.mockResolvedValue({ hasMore: false, items: [], nextCursor: '', terminal: true });
     let answerFirst: (value: JobCenterApi.ExecutionShardResult) => void = () => {};

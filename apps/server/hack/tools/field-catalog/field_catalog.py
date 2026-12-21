@@ -50,7 +50,7 @@ OVERRIDES = {
 # These are dedicated authority/protocol tools, not ordinary data fields.
 EXCLUDED_PREFIXES = ['/admin/oper-log/modules','/admin/dept/members','/admin/dept/member-primary','/admin/dept/member-associate','/admin/role/members/','/admin/reference/options','/admin/dict-data/options','/admin/config/settings','/admin/attachment/usage','/admin/attachment/references','/admin/attachment/chunk/','/admin/storage-config/','/admin/cron/handlers','/admin/cron/preview','/admin/cron/log/confirm','/admin/member/oauth/','/admin/member/sms-login/','/admin/identity-source/','/admin/flow-center/','/admin/notification-center/','/admin/open-api/','/admin/role/workspace','/admin/role/scope-preview','/admin/platform/backup/download','/admin/platform/backup/export','/admin/platform/backup/restore','/admin/auth/','/admin/user/info','/admin/user/change-password','/admin/user/preferences','/admin/menu/all','/admin/deleted-data/','/admin/system/migration','/admin/migration/','/admin/queue/','/admin/storage/','/admin/monitor/overview','/admin/monitor/server','/admin/online/','/admin/dashboard/']
 EXCLUDED_PREFIXES += ['/admin/platform/tenant/admins','/admin/platform/tenant/admin-password/','/admin/platform/tenant/provision/','/admin/platform/tenant/purged/','/admin/lock-screen/','/admin/platform/agent-manager/gateway-certificate','/admin/platform/commerce/payment/config','/admin/platform/commerce/payment/channel-list','/admin/monitor/alert-rules/test-channel']
-STRUCTURAL = {'canReorder','id','ids','tenantId','page','pageSize','total','totalCapped','confirmRequired','confirmed','items','item','children','records','record','detail','data','success','message','resource','resources','targetTenantId','revision','version','catalogVersion','expectedVersion','expectedDraftVersion','draftVersion','keepSecret','keepReceivers','activation','arch','os','validityMinutes','replace','reset','removeMissing','deleteBatchId','deleteParentId','isBuiltin','isPlatformSuperAdmin','hasChildren','parentId','pid','treePath','level','enabledActions','searchableFields','effectiveStatus','validityState','retainedPerNamespace','editable','tenantBaseline'}
+STRUCTURAL = {'canReorder','reused','id','ids','tenantId','page','pageSize','total','totalCapped','confirmRequired','confirmed','items','item','children','records','record','detail','data','success','message','resource','resources','targetTenantId','revision','version','catalogVersion','expectedVersion','expectedDraftVersion','draftVersion','keepSecret','keepReceivers','activation','arch','os','validityMinutes','replace','reset','removeMissing','deleteBatchId','deleteParentId','isBuiltin','isPlatformSuperAdmin','hasChildren','parentId','pid','treePath','level','enabledActions','searchableFields','effectiveStatus','validityState','retainedPerNamespace','editable','tenantBaseline'}
 AUTHORITY = {'identitySourceId','localLoginEnabled','fieldPermissions','menuIds','roleIds','deptScopeIds','deptIds','dataScope','mustChangePassword','lockedUntil','isLocked','mfaEnabled'}
 SECRET = {'password','passwordHash','secretHash','token','accessToken','refreshToken','privateKey','privateKeyCiphertext','apiTokenHash','sessionVersion','clientSecret','secretKey','apiKey','secret','accessKeySecret','sealedPrivateKey','privateKeyPem','apiV3Key','appAuthToken','callbackSecret','alipayPublicKey','platformPublicKey','clientKey','clientCert'}
 AUDIT = {'createdAt','updatedAt','deletedAt','createdBy','updatedBy','deletedBy','createdByName','updatedByName','deletedByName'}
@@ -273,6 +273,10 @@ for path, methods in SPEC['paths'].items():
      inputs[prop]=add_field(owner,prop,writable=True)
     continue
    if prop in STRUCTURAL or prop in CONTROL:continue
+   if key=='POST /admin/job-center/jobs/match-agents':
+    field='handlerParams' if prop in {'paramNames','script'} else prop
+    queries[prop]=add_field(owner,field)
+    continue
    if method=='get' or path.endswith(('/list','/search','/options')):
     field={'createdFrom':'createdAt','createdTo':'createdAt','beginTime':'createdAt','endTime':'createdAt','lockedState':'lockedUntil','roleId':'roleIds','deptScopeId':'deptScopeIds'}.get(prop,prop)
     if owner=='security:login-log' and prop in ('beginTime','endTime'):field='loginTime'
@@ -281,6 +285,7 @@ for path, methods in SPEC['paths'].items():
     bound=re.fullmatch(r'(.+?)(From|To)',field)
     if field==prop and bound and snake(prop) not in columns and snake(bound[1]) in columns:field=bound[1]
     # The operation-log module filter narrows the title column (module - action); the target filter matches target ids.
+    if key=='GET /admin/job-center/executions' and prop in {'startedFrom','startedTo'}:field='startedAt'
     if key=='GET /admin/oper-log/list' and prop=='module':field='title'
     if key=='GET /admin/oper-log/list' and prop=='target':field='targetIds'
     queries[prop]=add_field(owner,field)
@@ -369,6 +374,16 @@ for owner,info in RESOURCES.items():
   if key in {'snapshot','diff','configurations','configuration','itemsSnapshot','beforeData','afterData','contentSnapshot'}:
    source_owner='config-center:item' if owner.startswith('config-center:') else 'job-center:job' if owner.startswith('job-center:') else owner
    sources += [source_owner+'.'+f['code'] for f in RESOURCES[source_owner]['fields'] if f['output'] and not f['fixedReason'] and f['code']!=key and f['code'] not in {'snapshot','diff','beforeData','afterData'}]
+  if owner=='job-center:job':
+   if key=='lastExecutionStatus':sources+=['job-center:execution.status','job-center:execution.createdAt']
+   if key=='scheduleIssue':sources+=['job-center:job.status','job-center:job.triggerType']
+   if key=='scheduleIssueAt':sources+=['job-center:job.scheduleIssue','job-center:job.nextTriggerAt']
+   if key=='lastSuccessAt':sources+=['job-center:execution.status','job-center:execution.finishedAt']
+   if key=='matched':sources+=['agent-manager:node.status','job-center:job.agentSelector','job-center:job.handlerType']
+   if key=='times':sources+=['job-center:job.cronExpression','job-center:job.timezone']
+  if owner=='job-center:execution':
+   if key=='queuedMs':sources+=['job-center:execution.createdAt','job-center:execution.startedAt','job-center:execution.finishedAt']
+   if key=='canRetry':sources+=['job-center:execution.status','job-center:job.handlerType']
   if owner.startswith('job-center:') and key in {'handlerParams','params','payload'} and owner!='job-center:job':sources.append('job-center:job.handlerParams')
   if owner=='config-center:item' and key in {'appName','environment','cluster','namespace'}:
    source_owner,source_field={'appName':('config-center:app','name'),'environment':('config-center:environment','code'),'cluster':('config-center:cluster','code'),'namespace':('config-center:namespace','name')}[key]
@@ -421,7 +436,11 @@ for aliases in physical.values():
 # Aggregate projections expose their source columns only when those columns are
 # visible. Totals without a hidden grouping value retain normal row-scope rules.
 AGGREGATES={
- 'GET /admin/job-center/overview':('job-center:job',{'enabledJobCount':'job-center:job.status','runningExecutionCount':'job-center:execution.status','todayExecutionCount':'job-center:execution.createdAt','todaySuccessCount':'job-center:execution.status','todayFailedCount':'job-center:execution.status','onlineAgentCount':'agent-manager:node.status'}),
+ 'GET /admin/job-center/overview':('job-center:job',{'enabledJobCount':'job-center:job.status','runningExecutionCount':'job-center:execution.status','todayExecutionCount':'job-center:execution.createdAt','todaySuccessCount':'job-center:execution.status','todayFailedCount':'job-center:execution.status',
+   'todayTimedOutCount':'job-center:execution.status','queuedExecutionCount':'job-center:execution.status',
+   'failureRanking':'job-center:execution.status','failureRanking[].jobName':'job-center:execution.jobName',
+   'failureRanking[].jobId':'job-center:execution.jobId','trend':'job-center:execution.createdAt',
+   'trend[].abnormal':'job-center:execution.status','onlineAgentCount':'agent-manager:node.status'}),
  'GET /admin/dashboard/stats':('system:user',{'registerTrend':'system:user.createdAt','activeTrend':'security:login-log.loginTime','overview.todayLoginCount':'security:login-log.loginTime'}),
  'GET /admin/monitor/overview':('monitor:request',{'summary.errorRate':'monitor:request.errorCount','summary.p95Ms':'monitor:request.p95Ms','summary.slowCount':'monitor:request.slowCount','summary.activeMemberCount':'member:login-log.createdAt','summary.firingAlertCount':'monitor:alert-incident.status'}),
 }

@@ -46,4 +46,6 @@ type JobDefinition struct {
 	UpdatedAt            *gtime.Time `json:"updated_at"             orm:"updated_at"             description:""`
 	DeletedAt            *gtime.Time `json:"deleted_at"             orm:"deleted_at"             description:""`
 	DeleteBatchId        int64       `json:"delete_batch_id"        orm:"delete_batch_id"        description:"所属主记录删除批次；独立删除为空"`
+	ScheduleIssue        string      `json:"schedule_issue"         orm:"schedule_issue"         description:"尚未解决的自动调度问题：延期、错过计划、配额不足、不可用或调度失败"`
+	ScheduleIssueAt      *gtime.Time `json:"schedule_issue_at"      orm:"schedule_issue_at"      description:"未触发的计划时间，成功调度或重设计划时清空"`
 }

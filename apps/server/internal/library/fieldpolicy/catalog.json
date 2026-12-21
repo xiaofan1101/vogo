@@ -1310,7 +1310,9 @@
         "created_at",
         "updated_at",
         "deleted_at",
-        "delete_batch_id"
+        "delete_batch_id",
+        "schedule_issue",
+        "schedule_issue_at"
       ],
       "owner": "job-center:job",
       "table": "job_definition"
@@ -19528,6 +19530,36 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "lastExecutionStatus",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "最近执行状态",
+          "nameEn": "Last execution status",
+          "output": true,
+          "sensitive": false,
+          "sources": ["job-center:execution.createdAt", "job-center:execution.status"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "lastSuccessAt",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "最近成功时间",
+          "nameEn": "Last success at",
+          "output": true,
+          "sensitive": false,
+          "sources": ["job-center:execution.finishedAt", "job-center:execution.status"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "lastTriggeredAt",
           "column": "last_triggered_at",
           "columnPath": [],
@@ -19539,6 +19571,25 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "matched",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "匹配的在线 Agent 数",
+          "nameEn": "Matched",
+          "output": true,
+          "sensitive": false,
+          "sources": [
+            "agent-manager:node.status",
+            "job-center:job.agentSelector",
+            "job-center:job.handlerType"
+          ],
           "writable": false
         },
         {
@@ -19791,6 +19842,36 @@
           "writable": true
         },
         {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "scheduleIssue",
+          "column": "schedule_issue",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "未触发原因",
+          "nameEn": "Schedule issue",
+          "output": true,
+          "sensitive": false,
+          "sources": ["job-center:job.status", "job-center:job.triggerType"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "scheduleIssueAt",
+          "column": "schedule_issue_at",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "未触发的计划时间",
+          "nameEn": "Schedule issue at",
+          "output": true,
+          "sensitive": false,
+          "sources": ["job-center:job.nextTriggerAt", "job-center:job.scheduleIssue"],
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly", "editable"],
           "code": "secretParams",
           "column": "secret_params",
@@ -19849,6 +19930,21 @@
           "sensitive": false,
           "sources": [],
           "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "times",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "计划触发时间",
+          "nameEn": "Times",
+          "output": true,
+          "sensitive": false,
+          "sources": ["job-center:job.cronExpression", "job-center:job.timezone"],
+          "writable": false
         },
         {
           "allowedModes": ["hidden", "readonly", "editable"],
@@ -20269,6 +20365,21 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "canRetry",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "允许重试",
+          "nameEn": "Can retry",
+          "output": true,
+          "sensitive": false,
+          "sources": ["job-center:execution.status", "job-center:job.handlerType"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "dispatchedAt",
           "column": "",
           "columnPath": [],
@@ -20428,6 +20539,21 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "parentExecutionId",
+          "column": "parent_execution_id",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "父执行记录",
+          "nameEn": "Parent execution id",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "progress",
           "column": "progress",
           "columnPath": [],
@@ -20439,6 +20565,25 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "queuedMs",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "排队耗时（毫秒）",
+          "nameEn": "Queued ms",
+          "output": true,
+          "sensitive": false,
+          "sources": [
+            "job-center:execution.createdAt",
+            "job-center:execution.finishedAt",
+            "job-center:execution.startedAt"
+          ],
           "writable": false
         },
         {
@@ -20692,34 +20837,6 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
-          "code": "startedFrom",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "开始时间下限",
-          "nameEn": "Started from",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "startedTo",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "开始时间上限",
-          "nameEn": "Started to",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
           "code": "status",
           "column": "status",
           "columnPath": [],
@@ -20765,21 +20882,6 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
-          "code": "triggerParams",
-          "column": "trigger_params",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "触发参数",
-          "nameEn": "Trigger params",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
           "code": "triggerType",
           "column": "trigger_type",
           "columnPath": [],
@@ -20788,6 +20890,21 @@
           "group": "business",
           "name": "触发方式",
           "nameEn": "Trigger type",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "createdAt",
+          "column": "created_at",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "audit",
+          "name": "创建时间",
+          "nameEn": "Created at",
           "output": true,
           "sensitive": false,
           "sources": [],
@@ -20803,20 +20920,6 @@
           "group": "fixed",
           "name": "请求取消时间",
           "nameEn": "Cancel requested at",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "createdAt",
-          "column": "created_at",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "创建时间",
-          "nameEn": "Created at",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -20859,20 +20962,6 @@
           "group": "fixed",
           "name": "记录 ID",
           "nameEn": "Id",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "parentExecutionId",
-          "column": "parent_execution_id",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "父执行记录",
-          "nameEn": "Parent execution id",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -20971,6 +21060,20 @@
           "group": "fixed",
           "name": "触发标识",
           "nameEn": "Trigger key",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "triggerParams",
+          "column": "trigger_params",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "触发参数",
+          "nameEn": "Trigger params",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -31394,6 +31497,8 @@
       "inputs": {},
       "operation": "jobcenter.execution.GetList",
       "outputs": {
+        "items[].canRetry": "job-center:execution.canRetry",
+        "items[].createdAt": "job-center:execution.createdAt",
         "items[].durationMs": "job-center:execution.durationMs",
         "items[].error": "job-center:execution.error",
         "items[].failedShards": "job-center:execution.failedShards",
@@ -31402,7 +31507,9 @@
         "items[].jobCode": "job-center:execution.jobCode",
         "items[].jobId": "job-center:execution.jobId",
         "items[].jobName": "job-center:execution.jobName",
+        "items[].parentExecutionId": "job-center:execution.parentExecutionId",
         "items[].progress": "job-center:execution.progress",
+        "items[].queuedMs": "job-center:execution.queuedMs",
         "items[].scheduledAt": "job-center:execution.scheduledAt",
         "items[].startedAt": "job-center:execution.startedAt",
         "items[].status": "job-center:execution.status",
@@ -31411,10 +31518,13 @@
         "items[].triggerType": "job-center:execution.triggerType"
       },
       "queries": {
+        "createdFrom": "job-center:execution.createdAt",
+        "createdTo": "job-center:execution.createdAt",
         "exactTotal": "job-center:execution.exactTotal",
+        "executionId": "job-center:execution.executionId",
         "jobId": "job-center:execution.jobId",
-        "startedFrom": "job-center:execution.startedFrom",
-        "startedTo": "job-center:execution.startedTo",
+        "startedFrom": "job-center:execution.startedAt",
+        "startedTo": "job-center:execution.startedAt",
         "status": "job-center:execution.status",
         "triggerType": "job-center:execution.triggerType"
       },
@@ -31435,6 +31545,8 @@
         "attempts[].shardId": "job-center:execution.attempts.shardId",
         "attempts[].startedAt": "job-center:execution.attempts.startedAt",
         "attempts[].status": "job-center:execution.attempts.status",
+        "canRetry": "job-center:execution.canRetry",
+        "createdAt": "job-center:execution.createdAt",
         "durationMs": "job-center:execution.durationMs",
         "error": "job-center:execution.error",
         "failedShards": "job-center:execution.failedShards",
@@ -31443,7 +31555,9 @@
         "jobCode": "job-center:execution.jobCode",
         "jobId": "job-center:execution.jobId",
         "jobName": "job-center:execution.jobName",
+        "parentExecutionId": "job-center:execution.parentExecutionId",
         "progress": "job-center:execution.progress",
+        "queuedMs": "job-center:execution.queuedMs",
         "result": "job-center:execution.result",
         "scheduledAt": "job-center:execution.scheduledAt",
         "shards[].agentId": "job-center:execution.shards.agentId",
@@ -31461,7 +31575,6 @@
         "status": "job-center:execution.status",
         "successShards": "job-center:execution.successShards",
         "totalShards": "job-center:execution.totalShards",
-        "triggerParams": "job-center:execution.triggerParams",
         "triggerType": "job-center:execution.triggerType"
       },
       "queries": {},
@@ -31551,10 +31664,14 @@
         "items[].environmentName": "job-center:job.environmentName",
         "items[].handlerType": "job-center:job.handlerType",
         "items[].intervalSeconds": "job-center:job.intervalSeconds",
+        "items[].lastExecutionStatus": "job-center:job.lastExecutionStatus",
+        "items[].lastSuccessAt": "job-center:job.lastSuccessAt",
         "items[].lastTriggeredAt": "job-center:job.lastTriggeredAt",
         "items[].name": "job-center:job.name",
         "items[].nextTriggerAt": "job-center:job.nextTriggerAt",
         "items[].routeStrategy": "job-center:job.routeStrategy",
+        "items[].scheduleIssue": "job-center:job.scheduleIssue",
+        "items[].scheduleIssueAt": "job-center:job.scheduleIssueAt",
         "items[].status": "job-center:job.status",
         "items[].timezone": "job-center:job.timezone",
         "items[].triggerType": "job-center:job.triggerType",
@@ -31617,16 +31734,36 @@
       "recordKey": "",
       "resource": "job-center:job"
     },
+    "GET /admin/job-center/jobs/preview-cron": {
+      "inputs": {},
+      "operation": "jobcenter.job.PreviewCron",
+      "outputs": {
+        "times": "job-center:job.times"
+      },
+      "queries": {
+        "cronExpression": "job-center:job.cronExpression",
+        "timezone": "job-center:job.timezone"
+      },
+      "recordKey": "",
+      "resource": "job-center:job"
+    },
     "GET /admin/job-center/overview": {
       "inputs": {},
       "operation": "aggregate",
       "outputs": {
         "enabledJobCount": "job-center:job.status",
+        "failureRanking": "job-center:execution.status",
+        "failureRanking[].jobId": "job-center:execution.jobId",
+        "failureRanking[].jobName": "job-center:execution.jobName",
         "onlineAgentCount": "agent-manager:node.status",
+        "queuedExecutionCount": "job-center:execution.status",
         "runningExecutionCount": "job-center:execution.status",
         "todayExecutionCount": "job-center:execution.createdAt",
         "todayFailedCount": "job-center:execution.status",
-        "todaySuccessCount": "job-center:execution.status"
+        "todaySuccessCount": "job-center:execution.status",
+        "todayTimedOutCount": "job-center:execution.status",
+        "trend": "job-center:execution.createdAt",
+        "trend[].abnormal": "job-center:execution.status"
       },
       "queries": {},
       "recordKey": "",
@@ -34342,6 +34479,22 @@
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
+      "resource": "job-center:job"
+    },
+    "POST /admin/job-center/jobs/match-agents": {
+      "inputs": {},
+      "operation": "jobcenter.job.MatchAgents",
+      "outputs": {
+        "matched": "job-center:job.matched"
+      },
+      "queries": {
+        "agentSelector": "job-center:job.agentSelector",
+        "environmentId": "job-center:job.environmentId",
+        "handlerType": "job-center:job.handlerType",
+        "paramNames": "job-center:job.handlerParams",
+        "script": "job-center:job.handlerParams"
+      },
+      "recordKey": "",
       "resource": "job-center:job"
     },
     "POST /admin/job-center/jobs/status": {

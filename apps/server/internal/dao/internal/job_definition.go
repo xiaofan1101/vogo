@@ -56,6 +56,8 @@ type JobDefinitionColumns struct {
 	UpdatedAt            string //
 	DeletedAt            string //
 	DeleteBatchId        string // 所属主记录删除批次；独立删除为空
+	ScheduleIssue        string // 尚未解决的自动调度问题：延期、错过计划、配额不足、不可用或调度失败
+	ScheduleIssueAt      string // 未触发的计划时间，成功调度或重设计划时清空
 }
 
 // jobDefinitionColumns holds the columns for the table job_definition.
@@ -95,6 +97,8 @@ var jobDefinitionColumns = JobDefinitionColumns{
 	UpdatedAt:            "updated_at",
 	DeletedAt:            "deleted_at",
 	DeleteBatchId:        "delete_batch_id",
+	ScheduleIssue:        "schedule_issue",
+	ScheduleIssueAt:      "schedule_issue_at",
 }
 
 // NewJobDefinitionDao creates and returns a new DAO object for table data access.

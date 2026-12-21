@@ -13,6 +13,8 @@ import JobEditorDrawer from '../editor-drawer.vue';
 
 const api = vi.hoisted(() => ({
   codes: [] as string[],
+  preview: vi.fn(),
+  match: vi.fn(),
   detail: vi.fn(),
   save: vi.fn(),
   scripts: vi.fn(),
@@ -24,6 +26,8 @@ vi.mock('@vben/access', () => ({
   }),
 }));
 vi.mock('#/api/job-center', () => ({
+  previewJobCronApi: api.preview,
+  matchJobAgentsApi: api.match,
   getJobDetailApi: api.detail,
   getTaskEnvironmentScriptsApi: api.scripts,
   createJobApi: api.save,
@@ -194,6 +198,8 @@ function savedJob() {
 let messageWarning: MockInstance<typeof message.warning>;
 beforeEach(() => {
   api.save.mockResolvedValue({});
+  api.preview.mockResolvedValue({ times: ['2026-12-02T02:00:00+08:00'] });
+  api.match.mockResolvedValue({ matched: 2 });
   api.scripts.mockResolvedValue({ items: [echoScript] });
   vi.spyOn(message, 'success').mockImplementation(() => ({}) as never);
   messageWarning = vi.spyOn(message, 'warning').mockImplementation(() => ({}) as never);
@@ -208,6 +214,66 @@ afterEach(() => {
 });
 
 describe('task job editor', () => {
+  it('previews the generated Cron expression in the selected zone and clears stale results', async () => {
+    await openNewJobEditor();
+    await openTab('task-center.editor.schedule');
+    document.querySelector<HTMLButtonElement>('[data-test="cron-generator-toggle"]')!.click();
+    await flush();
+    document.querySelector<HTMLButtonElement>('[data-test="cron-generator-apply"]')!.click();
+    await flush();
+    expect(api.preview).toHaveBeenCalledWith('0 0 2 * * *', getCurrentTimezone());
+    expect(document.body.textContent).toContain('2026-12-02 02:00:00');
+    await typeInto(formItem('task-center.jobs.timezone').querySelector('input')!, 'UTC');
+    expect(document.body.textContent).not.toContain('2026-12-02 02:00:00');
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
+  it('shows five relative trigger times for a fixed interval and updates them before saving', async () => {
+    await openNewJobEditor();
+    await openTab('task-center.editor.schedule');
+    await chooseOption(
+      formItem('task-center.jobs.scheduleType'),
+      'task-center.options.schedule.fixed_interval',
+    );
+    const offsets = () =>
+      formItem('task-center.jobs.intervalSeconds').textContent?.match(/\+\d+ s/g);
+    expect(offsets()).toEqual(['+60 s', '+120 s', '+180 s', '+240 s', '+300 s']);
+    await typeNumber('task-center.jobs.intervalSeconds', '15');
+    expect(offsets()).toEqual(['+15 s', '+30 s', '+45 s', '+60 s', '+75 s']);
+    expect(api.preview).not.toHaveBeenCalled();
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
+  it('explains delay after completion without inventing future run times', async () => {
+    await openNewJobEditor();
+    await openTab('task-center.editor.schedule');
+    await chooseOption(
+      formItem('task-center.jobs.scheduleType'),
+      'task-center.options.schedule.fixed_delay',
+    );
+    expect(formItem('task-center.jobs.intervalSeconds').textContent).toContain(
+      'task-center.jobs.fixedDelayHint',
+    );
+    expect(document.body.textContent).not.toContain('system.texts.nextRuns');
+    expect(api.preview).not.toHaveBeenCalled();
+  });
+  it('matches HTTP agents without sending the request URL, body or headers', async () => {
+    await openNewJobEditor();
+    await fillHttpUrl();
+    const selector = formItem('task-center.jobs.agentSelector').querySelector('textarea')!;
+    await typeInto(selector, '{"rack":"A"}');
+    document.querySelector<HTMLButtonElement>('[data-test="match-agents"]')!.click();
+    await flush();
+    expect(api.match).toHaveBeenCalledWith({
+      environmentId: 'env-prod',
+      handlerType: 'http',
+      agentSelector: { rack: 'A' },
+    });
+    expect(document.body.textContent).toContain('task-center.jobs.matchedAgents');
+    await typeInto(selector, '{}');
+    expect(document.body.textContent).not.toContain('task-center.jobs.matchedAgents');
+  });
+
   it('routes a new job to the first runtime environment and saves its Agent label selector', async () => {
     await openNewJobEditor();
     await fillRequiredBasics();

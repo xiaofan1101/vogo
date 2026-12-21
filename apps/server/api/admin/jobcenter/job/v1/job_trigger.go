@@ -12,5 +12,6 @@ type TriggerReq struct {
 }
 
 type TriggerRes struct {
+	Reused      bool  `json:"reused" dc:"同一请求已创建执行，本次返回已有记录"`
 	ExecutionId int64 `json:"executionId,string"`
 }

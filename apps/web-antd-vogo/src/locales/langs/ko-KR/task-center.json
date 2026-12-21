@@ -18,7 +18,12 @@
     "runningExecutions": "실행 중",
     "successRate": "오늘 성공률",
     "title": "작업 개요",
-    "todayExecutions": "오늘 실행"
+    "todayExecutions": "오늘 실행",
+    "trend": "오늘의 시간별 실행 수",
+    "recent": "오늘 발생한 최근 오류",
+    "ranking": "오늘 오류가 많은 작업 상위 5개",
+    "rateHint": "성공 ÷ (성공 + 실패 + 시간 초과)",
+    "oldest": "가장 오래 대기 중"
   },
   "configuration": {
     "block": "기본 차단 전략",
@@ -33,7 +38,9 @@
     "saved": "Task Agent 설정을 저장했습니다",
     "settings": "원격 설정(JSON)",
     "settingsHint": "Server는 revision에 따라 config 장기 연결로 설정을 전달합니다. 최상위에는 diagnosticIntervalSeconds(5–3600), diagnosticRetentionDays(1–365, Server에서만 사용), handlers, http, runtime만 지원합니다. maxConcurrency는 위의 필드로 설정하세요. Agent는 여전히 바이너리에 내장된 안전 상한을 검증합니다.",
-    "title": "Task Agent 설정"
+    "title": "Task Agent 설정",
+    "nodes": "노드 보기",
+    "noNodes": "노드 없음"
   },
   "jobs": {
     "addDependency": "상위 작업 의존성 추가",
@@ -88,7 +95,7 @@
     "title": "작업 관리",
     "trigger": "즉시 실행",
     "triggerConfirm": "작업 '{name}'을(를) 즉시 실행하시겠습니까?",
-    "triggerParams": "트리거 매개변수(JSON)",
+    "triggerParams": "트리거 매개변수(감사 전용 JSON, 스크립트나 HTTP 요청에는 전달되지 않음)",
     "triggered": "실행 기록 {id}을(를) 생성했습니다",
     "script": "내장 스크립트",
     "scriptPlaceholder": "이 실행 환경의 Agent가 제공하는 내장 스크립트 선택",
@@ -107,7 +114,18 @@
     "addHeader": "헤더 추가",
     "removeHeader": "삭제",
     "httpBody": "본문",
-    "secretReenter": "실행 환경, 스크립트, 스크립트 매개변수 또는 요청 호스트가 바뀌어 저장된 암호화 값은 다시 쓰이지 않습니다. 다시 입력하세요"
+    "secretReenter": "실행 환경, 스크립트, 스크립트 매개변수 또는 요청 호스트가 바뀌어 저장된 암호화 값은 다시 쓰이지 않습니다. 다시 입력하세요",
+    "enableToTrigger": "작업을 활성화한 후 실행할 수 있습니다",
+    "neverTriggered": "아직 트리거되지 않음",
+    "lastExecutionStatus": "최근 실행 상태",
+    "lastSuccessAt": "마지막 성공 시간",
+    "matchAgents": "일치하는 노드 확인",
+    "matchedAgents": "일치하는 온라인 Agent {count}개",
+    "scheduleIssueAt": "실행되지 않은 예약 시각",
+    "scheduleIssue": "미실행 사유",
+    "waitCompletion": "이전 실행 종료 대기 중",
+    "fixedDelayHint": "이전 실행이 끝난 후 지정한 초만큼 기다립니다.",
+    "fixedIntervalHint": "활성화된 작업을 저장하거나 나중에 작업을 활성화한 시점부터 일정한 간격으로 실행합니다."
   },
   "editor": {
     "alert": "안정성 및 의존성",
@@ -136,7 +154,7 @@
     "progress": "진행률",
     "pollingFallback": "폴링으로 대체",
     "retry": "다시 시도",
-    "retryConfirm": "이번 실행을 기반으로 재시도를 생성하시겠습니까?",
+    "retryConfirm": "현재 작업 설정으로 다시 시도할까요?",
     "retryCreated": "재시도 실행 {id}을(를) 생성했습니다",
     "result": "실행 결과",
     "shards": "샤드 상세",
@@ -150,7 +168,14 @@
     "startedRange": "시작 시간 범위",
     "title": "실행 기록",
     "triggerType": "트리거 방식",
-    "waitingLogs": "로그 출력 대기 중"
+    "waitingLogs": "로그 출력 대기 중",
+    "queuedMs": "대기 시간",
+    "retryOf": "원본 실행",
+    "errorsOnly": "오류만 표시",
+    "followLogs": "자동 스크롤",
+    "reused": "기존 실행 기록 {id}을 반환했습니다",
+    "detailFailed": "실행 세부 정보를 불러오지 못했습니다",
+    "logsFailed": "실행 로그를 불러오지 못했습니다"
   },
   "alertRules": {
     "add": "규칙 추가",
@@ -183,7 +208,7 @@
     "execution": "실행 ID",
     "job": "작업",
     "receiver": "수신자",
-    "retry": "다시 시도",
+    "retry": "다시 전송",
     "retryConfirm": "이 실패한 경보를 다시 전송하시겠습니까?",
     "retryCount": "재시도 횟수",
     "retryQueued": "실패한 경보를 다시 대기열에 넣었습니다",
@@ -264,7 +289,9 @@
     "sent": "발송됨",
     "skipped": "건너뜀",
     "succeeded": "성공",
-    "timed_out": "시간 초과"
+    "timed_out": "시간 초과",
+    "active": "진행 중",
+    "abnormal": "실패 또는 시간 초과"
   },
   "validation": {
     "agentSelectorLimit": "Agent 레이블 선택기는 최대 {pairs}개의 키-값 쌍을 가질 수 있으며, 키는 비워 둘 수 없고 {keyBytes}바이트 이하, 값은 {valueBytes}바이트 이하여야 합니다",
@@ -294,5 +321,12 @@
     "secretValue": "암호화 매개변수 {name}의 값을 입력하세요",
     "secretLimit": "암호화 매개변수는 최대 {max}개입니다",
     "httpUrl": "요청 URL을 입력하세요"
+  },
+  "issue": {
+    "deferred": "처리 한도로 다음 주기로 연기",
+    "misfire": "예약 시간 경과로 정책에 따라 건너뜀",
+    "quota": "할당량 초과로 건너뜀",
+    "unavailable": "작업 또는 환경을 사용할 수 없어 비활성화됨",
+    "error": "예약 실패"
   }
 }

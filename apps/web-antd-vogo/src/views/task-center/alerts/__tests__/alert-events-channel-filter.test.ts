@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import EventsPanel from '../events-panel.vue';
 
-const api = vi.hoisted(() => ({ events: vi.fn(), rules: vi.fn() }));
+const api = vi.hoisted(() => ({ events: vi.fn(), rules: vi.fn(), push: vi.fn() }));
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: api.push }) }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/api/job-center', () => ({
@@ -48,6 +49,7 @@ function formItem(host: HTMLElement, label: string) {
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
+  history.replaceState(null, '');
   vi.clearAllMocks();
 });
 
@@ -73,6 +75,24 @@ describe('task alert delivery channel filter', () => {
     await flush();
 
     expect(api.events).toHaveBeenLastCalledWith(expect.objectContaining({ channel: 'inbox' }));
+  });
+
+  it('opens the exact execution from an alert without redelivering it', async () => {
+    api.rules.mockResolvedValue({ items: [], total: 0 });
+    api.events.mockResolvedValue({
+      items: [{ id: '1', executionId: '9000000000313000001', status: 'failed', channel: 'inbox' }],
+      total: 1,
+    });
+    const host = await mountPanel();
+    const link = [...host.querySelectorAll<HTMLButtonElement>('tbody button')].find(
+      (button) => button.textContent?.trim() === '9000000000313000001',
+    );
+    expect(link).toBeDefined();
+    link?.click();
+    expect(api.push).toHaveBeenCalledWith({
+      path: '/task-center/executions',
+      query: { executionId: '9000000000313000001' },
+    });
   });
 
   it('names the channel of each delivery record the same way as the filter', async () => {

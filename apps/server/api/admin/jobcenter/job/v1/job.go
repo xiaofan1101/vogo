@@ -17,6 +17,10 @@ type DependencyInput struct {
 }
 
 type Item struct {
+	ScheduleIssue       string `json:"scheduleIssue" dc:"最近未解决的调度问题：deferred、misfire、quota、unavailable 或 error，仅有执行查看权限时可见"`
+	ScheduleIssueAt     string `json:"scheduleIssueAt" dc:"未触发的计划时间"`
+	LastExecutionStatus string `json:"lastExecutionStatus"`
+	LastSuccessAt       string `json:"lastSuccessAt"`
 	jobcenterapi.AuditInfo
 	Id                int64  `json:"id,string"`
 	EnvironmentId     int64  `json:"environmentId,string"`

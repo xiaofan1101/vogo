@@ -1,7 +1,8 @@
 <script lang="ts" setup>
 import type { AgentManagerApi } from '#/api/agent-manager';
 
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 import { useAccess } from '@vben/access';
 import { formatDateTime } from '@vben/utils';
@@ -42,7 +43,10 @@ const environments = ref<AgentManagerApi.RuntimeEnvironmentOption[]>([]);
 const connections = ref<AgentManagerApi.AgentConnection[]>([]);
 const errorMessage = ref('');
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const route = useRoute();
+const router = useRouter();
 const filters = reactive({
+  agentType: undefined as AgentManagerApi.AgentType | undefined,
   environmentId: undefined as string | undefined,
   keyword: '',
   status: undefined as AgentManagerApi.NodeStatus | undefined,
@@ -174,6 +178,7 @@ async function loadData() {
       Promise<{ items: AgentManagerApi.AgentConnection[] }> | undefined,
     ] = [
       getAgentNodesApi({
+        agentType: applied.value.agentType,
         environmentId: applied.value.environmentId,
         keyword: applied.value.keyword || undefined,
         ...sorting.params,
@@ -206,12 +211,26 @@ const { sorting, applied, refresh, search } = useListQuery({
   clearSelection: clearBatchSelection,
 });
 
-function reset() {
+function applyEntry() {
   sorting.reset();
-  filters.environmentId = undefined;
+  filters.environmentId =
+    typeof route.query.environmentId === 'string' ? route.query.environmentId : undefined;
+  filters.agentType = route.query.agentType === 'task' ? 'task' : undefined;
   filters.keyword = '';
   filters.status = undefined;
-  search();
+  return search();
+}
+watch(
+  () => route.fullPath,
+  () => {
+    if (route.path === '/agent-manager/nodes') void applyEntry();
+  },
+);
+function reset() {
+  if (route.query.environmentId || route.query.agentType) {
+    return router.replace({ path: route.path });
+  }
+  return applyEntry();
 }
 
 function tableChange(page: { current: number; pageSize: number }) {
@@ -271,7 +290,7 @@ onMounted(async () => {
   } finally {
     loading.value = false;
   }
-  await loadData();
+  await applyEntry();
 });
 
 useFieldAccess('agent-manager:node');
@@ -370,6 +389,16 @@ useFieldAccess('agent-manager:node');
         row-key="id"
         @change="tableChange"
       >
+        <template #emptyText>
+          <a-empty
+            v-if="!loading && !errorMessage"
+            :description="
+              applied.agentType && !applied.status && !applied.keyword
+                ? $t('task-center.configuration.noNodes')
+                : undefined
+            "
+          />
+        </template>
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'name'">{{ record.name || '—' }}</template>
           <template v-else-if="column.dataIndex === 'machineId'">

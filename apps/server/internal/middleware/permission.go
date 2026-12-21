@@ -300,6 +300,8 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/job-center/agent-configurations/status": {codes: []string{"job-center:configuration:manage"}},
 	"GET /admin/job-center/jobs":                         {codes: []string{"job-center:job:list"}},
 	"GET /admin/job-center/jobs/options":                 {codes: []string{"job-center:job:list", "job-center:execution:list", "job-center:alert:list"}},
+	"GET /admin/job-center/jobs/preview-cron":            {codes: []string{"job-center:job:add", "job-center:job:edit"}},
+	"POST /admin/job-center/jobs/match-agents":           {codes: []string{"job-center:job:add", "job-center:job:edit"}},
 	"GET /admin/job-center/jobs/detail":                  {codes: []string{"job-center:job:edit"}},
 
 	"POST /admin/job-center/jobs/create":              {codes: []string{"job-center:job:add"}},

@@ -14,6 +14,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/library/observability"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -62,7 +63,8 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 		return []jobmodel.AgentAssignment{}, nil
 	}
 	type candidate struct {
-		Id int64 `json:"id"`
+		AvailableAt *gtime.Time `json:"available_at"`
+		Id          int64       `json:"id"`
 	}
 	activeStatuses := []string{jobmodel.ExecutionStatusDispatching, jobmodel.ExecutionStatusRunning, jobmodel.ExecutionStatusCancelling}
 	agentLabels := "{}"
@@ -74,7 +76,7 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 	claimable, claimableArgs := agentCanClaimCondition(s.agentOnlineSince(time.Now()))
 	for claimIndex := 0; claimIndex < limit; claimIndex++ {
 		var candidate candidate
-		if err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).As("a").Fields("a.id").
+		if err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).As("a").Fields("a.id,a.available_at").
 			InnerJoin(dao.JobExecutionShard.Table()+" s", "s.id=a.shard_id AND s.tenant_id=a.tenant_id").
 			InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id").
 			Where("EXISTS (SELECT 1 FROM agent_node n WHERE n.id=? AND "+claimable+")", append([]any{identity.AgentRecordId}, claimableArgs...)...).
@@ -185,6 +187,9 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 			Where(do.JobExecution{Id: row.ExecutionId, TenantId: identity.TenantId, Status: jobmodel.ExecutionStatusQueued}).
 			Data(do.JobExecution{Status: jobmodel.ExecutionStatusDispatching}).Update(); err != nil {
 			return nil, err
+		}
+		if candidate.AvailableAt != nil {
+			observability.ObserveJobClaimWait(now.Sub(candidate.AvailableAt.Time))
 		}
 		assignments = append(assignments, jobmodel.AgentAssignment{
 			ExecutionId: row.ExecutionId, JobId: row.JobId, ShardId: row.ShardId, AttemptId: row.AttemptId,

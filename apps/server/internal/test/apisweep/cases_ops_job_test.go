@@ -109,6 +109,19 @@ func opsJobLoggedExecution(c *caseCtx) string {
 
 func init() {
 	registerCases(map[string]caseFunc{
+		"GET /admin/job-center/jobs/preview-cron": func(c *caseCtx, req *request) {
+			req.query["cronExpression"] = "0 */10 * * * *"
+			if c.variant == variantFull {
+				req.query["timezone"] = "Asia/Shanghai"
+			}
+		},
+		"POST /admin/job-center/jobs/match-agents": func(c *caseCtx, req *request) {
+			fx := opsJobFixtureOf(c)
+			req.body = map[string]any{"environmentId": fx.envID, "handlerType": "http"}
+			if c.variant == variantFull {
+				req.body["agentSelector"] = map[string]string{"region": "test"}
+			}
+		},
 		"GET /admin/job-center/executions/detail": func(c *caseCtx, req *request) {
 			req.query["id"] = opsJobFixtureOf(c).executionID
 		},

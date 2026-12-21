@@ -79,6 +79,7 @@ var inputBoundExemptions = mergeInputBoundExemptions(
 	},
 	// ---- api/admin/jobcenter ----
 	map[string]string{
+		"api/admin/jobcenter/job/v1.MatchAgentsReq.AgentSelector": "预览和保存共用 validateJobAgentSelector（service/jobcenter/validation.go），最多 20 对、键非空且不超过 128 字节、值不超过 512 字节",
 		"api/admin/jobcenter/job/v1.Fields.AgentSelector": "标签 max-length:20 限制键值对条数；服务层 validateJobAgentSelector（service/jobcenter/validation.go）" +
 			"再限制最多 20 对（maxJobAgentSelectorPairs）、键非空且不超过 128 字节、值不超过 512 字节",
 		"api/admin/jobcenter/job/v1.Fields.HandlerParams": "服务层 validateHandlerParams（service/jobcenter/validation.go）要求 JSON 序列化后不超过 256 KiB（maxHandlerParamsBytes），" +

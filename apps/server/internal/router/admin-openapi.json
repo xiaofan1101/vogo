@@ -9276,9 +9276,23 @@
       },
       "vogo.api.admin.jobcenter.execution.v1.GetListReq": {
         "properties": {
+          "createdFrom": {
+            "description": "创建时间下界，包含",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "description": "创建时间上界，不包含",
+            "maxLength": 40,
+            "type": "string"
+          },
           "exactTotal": {
             "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
+          },
+          "executionId": {
+            "minimum": 1,
+            "type": "string"
           },
           "jobId": {
             "type": "string"
@@ -9305,6 +9319,7 @@
             "type": "string"
           },
           "status": {
+            "description": "active 为分发中、运行中和取消中，abnormal 为失败和超时",
             "enum": [
               "queued",
               "dispatching",
@@ -9314,7 +9329,9 @@
               "timed_out",
               "cancelling",
               "cancelled",
-              "skipped"
+              "skipped",
+              "active",
+              "abnormal"
             ],
             "type": "string"
           },
@@ -9372,6 +9389,13 @@
             },
             "type": "array"
           },
+          "canRetry": {
+            "description": "是否可按当前任务定义重试",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string"
+          },
           "durationMs": {
             "format": "int64",
             "type": "integer"
@@ -9402,8 +9426,16 @@
           "jobName": {
             "type": "string"
           },
+          "parentExecutionId": {
+            "type": "string"
+          },
           "progress": {
             "format": "int32",
+            "type": "integer"
+          },
+          "queuedMs": {
+            "description": "从创建到首次开始，未开始时计算到结束或当前时间，单位毫秒",
+            "format": "int64",
             "type": "integer"
           },
           "result": {
@@ -9433,10 +9465,6 @@
             "format": "int32",
             "type": "integer"
           },
-          "triggerParams": {
-            "additionalProperties": true,
-            "type": "object"
-          },
           "triggerType": {
             "type": "string"
           }
@@ -9445,6 +9473,13 @@
       },
       "vogo.api.admin.jobcenter.execution.v1.Item": {
         "properties": {
+          "canRetry": {
+            "description": "是否可按当前任务定义重试",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string"
+          },
           "durationMs": {
             "format": "int64",
             "type": "integer"
@@ -9475,8 +9510,16 @@
           "jobName": {
             "type": "string"
           },
+          "parentExecutionId": {
+            "type": "string"
+          },
           "progress": {
             "format": "int32",
+            "type": "integer"
+          },
+          "queuedMs": {
+            "description": "从创建到首次开始，未开始时计算到结束或当前时间，单位毫秒",
+            "format": "int64",
             "type": "integer"
           },
           "scheduledAt": {
@@ -9610,6 +9653,10 @@
         "properties": {
           "executionId": {
             "type": "string"
+          },
+          "reused": {
+            "description": "同一请求已创建执行，本次返回已有记录",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -10162,6 +10209,12 @@
             "format": "int32",
             "type": "integer"
           },
+          "lastExecutionStatus": {
+            "type": "string"
+          },
+          "lastSuccessAt": {
+            "type": "string"
+          },
           "lastTriggeredAt": {
             "type": "string"
           },
@@ -10172,6 +10225,14 @@
             "type": "string"
           },
           "routeStrategy": {
+            "type": "string"
+          },
+          "scheduleIssue": {
+            "description": "最近未解决的调度问题：deferred、misfire、quota、unavailable 或 error，仅有执行查看权限时可见",
+            "type": "string"
+          },
+          "scheduleIssueAt": {
+            "description": "未触发的计划时间",
             "type": "string"
           },
           "status": {
@@ -10191,6 +10252,56 @@
           },
           "updatedByName": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.jobcenter.job.v1.MatchAgentsReq": {
+        "properties": {
+          "agentSelector": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxLength": 20,
+            "type": "object"
+          },
+          "environmentId": {
+            "type": "string"
+          },
+          "handlerType": {
+            "enum": [
+              "http",
+              "python",
+              "go"
+            ],
+            "type": "string"
+          },
+          "paramNames": {
+            "description": "仅脚本参数名，包含加密参数名，不接收参数值",
+            "items": {
+              "maxLength": 64,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "script": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "environmentId",
+          "handlerType"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.jobcenter.job.v1.MatchAgentsRes": {
+        "properties": {
+          "matched": {
+            "description": "符合环境、心跳、能力、标签和脚本要求的节点数，不考虑瞬时空闲槽位",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -10218,6 +10329,34 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/vogo.api.admin.jobcenter.job.v1.Option"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.jobcenter.job.v1.PreviewCronReq": {
+        "properties": {
+          "cronExpression": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "timezone": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "cronExpression"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.jobcenter.job.v1.PreviewCronRes": {
+        "properties": {
+          "times": {
+            "description": "按任务时区展示，含 UTC 偏移",
+            "items": {
+              "type": "string"
             },
             "type": "array"
           }
@@ -10284,6 +10423,10 @@
         "properties": {
           "executionId": {
             "type": "string"
+          },
+          "reused": {
+            "description": "同一请求已创建执行，本次返回已有记录",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -10555,6 +10698,40 @@
         },
         "type": "object"
       },
+      "vogo.api.admin.jobcenter.overview.v1.ExecutionBucket": {
+        "properties": {
+          "abnormal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.jobcenter.overview.v1.FailureRank": {
+        "properties": {
+          "failures": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "jobName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "vogo.api.admin.jobcenter.overview.v1.OverviewReq": {
         "properties": {},
         "type": "object"
@@ -10569,11 +10746,22 @@
             "format": "int32",
             "type": "integer"
           },
+          "failureRanking": {
+            "description": "今日失败和超时合计前五，仅有执行记录查看权限时返回",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.jobcenter.overview.v1.FailureRank"
+            },
+            "type": "array"
+          },
           "jobCount": {
             "format": "int32",
             "type": "integer"
           },
           "onlineAgentCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "queuedExecutionCount": {
             "format": "int32",
             "type": "integer"
           },
@@ -10589,9 +10777,28 @@
             "format": "int32",
             "type": "integer"
           },
+          "todayFrom": {
+            "description": "系统时区当日创建时间起点，含",
+            "type": "string"
+          },
           "todaySuccessCount": {
             "format": "int32",
             "type": "integer"
+          },
+          "todayTimedOutCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "todayTo": {
+            "description": "系统时区次日创建时间起点，不含",
+            "type": "string"
+          },
+          "trend": {
+            "description": "今日每小时创建的执行数、失败和超时合计",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.jobcenter.overview.v1.ExecutionBucket"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -56282,6 +56489,35 @@
           },
           {
             "in": "query",
+            "name": "executionId",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "description": "创建时间下界，包含",
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "description": "创建时间上界，不包含",
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "jobId",
             "required": false,
             "schema": {
@@ -56293,6 +56529,7 @@
             "name": "status",
             "required": false,
             "schema": {
+              "description": "active 为分发中、运行中和取消中，abnormal 为失败和超时",
               "enum": [
                 "queued",
                 "dispatching",
@@ -56302,7 +56539,9 @@
                 "timed_out",
                 "cancelling",
                 "cancelled",
-                "skipped"
+                "skipped",
+                "active",
+                "abnormal"
               ],
               "type": "string"
             }
@@ -57610,6 +57849,108 @@
         "x-response-type": "GetOneRes"
       }
     },
+    "/api/v1/admin/job-center/jobs/match-agents": {
+      "post": {
+        "operationId": "jobcenter.job.MatchAgents",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.jobcenter.job.v1.MatchAgentsReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.jobcenter.job.v1.MatchAgentsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "按任务配置统计可匹配的在线 Agent",
+        "tags": [
+          "任务中心"
+        ],
+        "x-permission": "job-center:job:add,job-center:job:edit",
+        "x-request-type": "MatchAgentsReq",
+        "x-response-type": "MatchAgentsRes"
+      }
+    },
     "/api/v1/admin/job-center/jobs/options": {
       "get": {
         "operationId": "jobcenter.job.Options",
@@ -57689,6 +58030,107 @@
         "x-permission": "job-center:job:list,job-center:execution:list,job-center:alert:list",
         "x-request-type": "OptionsReq",
         "x-response-type": "OptionsRes"
+      }
+    },
+    "/api/v1/admin/job-center/jobs/preview-cron": {
+      "get": {
+        "operationId": "jobcenter.job.PreviewCron",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cronExpression",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "timezone",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.jobcenter.job.v1.PreviewCronRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "预览任务 Cron 的下五次触发时间",
+        "tags": [
+          "任务中心"
+        ],
+        "x-permission": "job-center:job:add,job-center:job:edit",
+        "x-request-type": "PreviewCronReq",
+        "x-response-type": "PreviewCronRes"
       }
     },
     "/api/v1/admin/job-center/jobs/status": {

@@ -17,6 +17,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/test/bizfixture"
 )
 
@@ -355,6 +356,37 @@ func TestShardingBroadcastCountsOnlyAgentsWithTheScriptPostgres(t *testing.T) {
 		}
 		if route != "sharding_broadcast" || len(agents) != 1 || agents[0] != withScript {
 			return fmt.Errorf("sharding broadcast picked %v (%s), want only the agent with the script %d", agents, route, withScript)
+		}
+		return nil
+	})
+}
+
+func TestAgentPreviewRespectsScriptAndParameterPermissionsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		env, err := insertTaskEnvironmentTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if _, err = insertScriptAgentTx(ctx, tx, env, "v1", []scriptspec.Spec{testEchoScript}); err != nil {
+			return err
+		}
+		input := jobmodel.AgentMatchInput{EnvironmentId: env, HandlerType: "python", Script: testEchoScript.Name, ParamNames: []string{"message", "password"}}
+		count, err := Default().MatchAgents(ctx, input)
+		if err != nil {
+			return err
+		}
+		if count != 1 {
+			t.Fatal("带加密参数名的脚本应该匹配")
+		}
+		input.ParamNames = []string{"password"}
+		if count, err = Default().MatchAgents(ctx, input); err != nil || count != 0 {
+			t.Fatalf("缺少必填参数时不应匹配: %d %v", count, err)
+		}
+		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"job-center:job:add"}); err != nil {
+			return err
+		}
+		if _, err = Default().MatchAgents(ctx, input); err == nil {
+			t.Fatal("没有脚本管理权限时不应匹配脚本")
 		}
 		return nil
 	})

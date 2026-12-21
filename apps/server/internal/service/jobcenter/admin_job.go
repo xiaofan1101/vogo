@@ -288,7 +288,7 @@ func (s *Service) JobList(ctx context.Context, input jobmodel.JobListInput) (*jo
 	order := listfilter.Order(ctx, "job", "j.", "j.created_at DESC, j.id DESC")
 	err = pgmodel.OrderedPage(model, "j.id", order, input.Page, input.PageSize).
 		Fields(`j.id,j.runtime_environment_id AS environment_id,COALESCE(r.name,'') AS environment_name,j.code,j.name,j.schedule_type,j.cron_expression,j.timezone,j.interval_seconds,
-		j.handler_type,j.route_strategy,j.block_strategy,j.api_trigger_enabled,j.status,j.next_trigger_at,j.last_triggered_at,
+		j.handler_type,j.route_strategy,j.block_strategy,j.api_trigger_enabled,j.status,j.next_trigger_at,j.last_triggered_at,j.schedule_issue,j.schedule_issue_at,
 		j.created_by,j.updated_by,j.created_at,j.updated_at`).
 		Scan(&items)
 	if err == nil {
@@ -296,7 +296,48 @@ func (s *Service) JobList(ctx context.Context, input jobmodel.JobListInput) (*jo
 			return &item.AuditInfo
 		})
 	}
+	if err == nil && len(items) > 0 {
+		err = fillJobExecutionHistory(ctx, tenantId, items)
+	}
 	return &jobmodel.JobListOutput{Items: items, Total: total}, err
+}
+
+// 只查询这一页任务的可见执行快照，任务当前所属部门不能代替历史数据范围。
+func fillJobExecutionHistory(ctx context.Context, tenantID string, items []jobmodel.JobItem) error {
+	allowed, err := canListExecutions(ctx)
+	if err != nil || !allowed {
+		for i := range items {
+			items[i].ScheduleIssue = ""
+			items[i].ScheduleIssueAt = nil
+		}
+		return err
+	}
+	byID := make(map[int64]*jobmodel.JobItem, len(items))
+	ids := make([]int64, 0, len(items))
+	for i := range items {
+		ids = append(ids, items[i].Id)
+		byID[items[i].Id] = &items[i]
+	}
+	query, err := applyExecutionSnapshotDataScope(ctx, dao.JobExecution.Ctx(ctx).As("e").Where("e.tenant_id", tenantID).WhereIn("e.job_id", ids), "e")
+	if err != nil {
+		return err
+	}
+	var rows []struct {
+		JobId         int64
+		Status        string
+		LastSuccessAt *gtime.Time
+	}
+	if err = query.Fields(`DISTINCT ON (e.job_id) e.job_id,e.status,
+        MAX(e.finished_at) FILTER (WHERE e.status='succeeded') OVER (PARTITION BY e.job_id) AS last_success_at`).
+		Order("e.job_id,e.created_at DESC,e.id DESC").Scan(&rows); err != nil {
+		return err
+	}
+	for _, row := range rows {
+		item := byID[row.JobId]
+		item.LastExecutionStatus = row.Status
+		item.LastSuccessAt = row.LastSuccessAt
+	}
+	return nil
 }
 
 func (s *Service) JobDetail(ctx context.Context, id int64) (*jobmodel.JobDetailOutput, error) {
@@ -550,6 +591,9 @@ func (s *Service) JobUpdate(ctx context.Context, input jobmodel.JobUpdateInput) 
 			Status: normalizeStatus(input.Enabled), UpdatedBy: userId,
 		}
 
+		if err = clearScheduleIssueTx(txCtx, tx, tenantId, input.Id, nextTriggerAt == nil); err != nil {
+			return err
+		}
 		if _, err = tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: input.Id, TenantId: tenantId}).Data(data).Update(); err != nil {
 			return err
 		}
@@ -690,6 +734,11 @@ func (s *Service) JobStatus(ctx context.Context, ids []int64, enabled bool) erro
 				}
 				next = gtime.NewFromTime(value)
 			}
+			if row.ScheduleIssue != "" || (next == nil && row.NextTriggerAt != nil) {
+				if err = clearScheduleIssueTx(txCtx, tx, tenantId, id, next == nil); err != nil {
+					return err
+				}
+			}
 			result, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: id, TenantId: tenantId}).
 				Data(do.JobDefinition{Status: normalizeStatus(enabled), NextTriggerAt: next, UpdatedBy: userId}).Update()
 			if err != nil {
@@ -701,6 +750,18 @@ func (s *Service) JobStatus(ctx context.Context, ids []int64, enabled bool) erro
 		}
 		return nil
 	})
+}
+
+// 重设调度时在原行锁内显式清空时间。生成的 DO 会忽略 nil 的时间指针。
+func clearScheduleIssueTx(ctx context.Context, tx gdb.TX, tenantID string, jobID int64, unscheduled bool) error {
+	model := tx.Model(dao.JobDefinition.Table()).Ctx(ctx).Where(do.JobDefinition{Id: jobID, TenantId: tenantID})
+	if unscheduled {
+		_, err := model.Where("(schedule_issue <> '' OR next_trigger_at IS NOT NULL)").
+			Data("schedule_issue", "", "schedule_issue_at", gdb.Raw("NULL"), "next_trigger_at", gdb.Raw("NULL")).Update()
+		return err
+	}
+	_, err := model.Where("schedule_issue <> ''").Data("schedule_issue", "", "schedule_issue_at", gdb.Raw("NULL")).Update()
+	return err
 }
 
 // jobScheduleState 是任务的调度是否生效及其规则；只有它变化时，保存任务才相当于“设置调度”。

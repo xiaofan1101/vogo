@@ -1526,8 +1526,16 @@ CREATE TABLE shared.job_definition (
     CONSTRAINT chk_job_definition_limits CHECK (timeout_seconds >= 0 AND retry_count >= 0 AND retry_interval_seconds >= 0 AND shard_count BETWEEN 1 AND 1000 AND max_concurrency > 0),
     CONSTRAINT chk_job_definition_json CHECK (jsonb_typeof(handler_params) = 'object' AND jsonb_typeof(secret_params) = 'object' AND jsonb_typeof(agent_selector) = 'object'),
     CONSTRAINT chk_job_definition_status CHECK (status IN ('disabled', 'enabled')),
-    delete_batch_id bigint
+    delete_batch_id bigint,
+    schedule_issue character varying(24) NOT NULL DEFAULT '',
+    schedule_issue_at timestamp with time zone,
+    CONSTRAINT chk_job_definition_schedule_issue CHECK (
+        (schedule_issue = '' AND schedule_issue_at IS NULL) OR
+        (schedule_issue IN ('deferred', 'misfire', 'quota', 'unavailable', 'error') AND schedule_issue_at IS NOT NULL)
+    )
 ) PARTITION BY LIST (tenant_id);
+COMMENT ON COLUMN shared.job_definition.schedule_issue IS '尚未解决的自动调度问题：延期、错过计划、配额不足、不可用或调度失败';
+COMMENT ON COLUMN shared.job_definition.schedule_issue_at IS '未触发的计划时间，成功调度或重设计划时清空';
 COMMENT ON COLUMN shared.job_definition.delete_batch_id IS '所属主记录删除批次；独立删除为空';
 COMMENT ON COLUMN shared.job_definition.handler_params IS '不加密的任务配置：Python、Go 任务是脚本名称、参数和加密参数名（secretParams），HTTP 任务是地址、方法、请求头、请求体和加密请求头名（secretHeaders）';
 COMMENT ON COLUMN shared.job_definition.secret_params IS '填写人勾选加密的参数值（名称到值），用平台主密钥信封加密，绑定租户和任务编号；执行快照不存';

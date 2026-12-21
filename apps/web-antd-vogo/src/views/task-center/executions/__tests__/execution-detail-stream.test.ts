@@ -29,7 +29,7 @@ function detailOf(
   status: JobCenterApi.Execution['status'],
   result: Record<string, unknown> = {},
 ): JobCenterApi.ExecutionDetail {
-  return { ...execution, attempts: [], result, shards: [], status, triggerParams: {} };
+  return { ...execution, attempts: [], result, shards: [], status };
 }
 
 function logOf(shardIndex: number, attemptNo: number, seq: string): JobCenterApi.ExecutionLog {
@@ -114,6 +114,54 @@ afterEach(() => {
 });
 
 describe('task execution detail live updates', () => {
+  it.each(['detail', 'logs'] as const)('retries only the failed %s request', async (part) => {
+    api.detail.mockResolvedValue(detailOf('running'));
+    api.logs.mockResolvedValue(logPage([logOf(0, 1, '1')], 'cursor', false));
+    api[part].mockRejectedValueOnce(new Error('timeout'));
+    await openDrawer();
+    expect(document.body.textContent).toContain(`task-center.executions.${part}Failed`);
+    expect(document.querySelector('.ant-typography-copy')).not.toBeNull();
+    expect(logLines()).toHaveLength(part === 'detail' ? 1 : 0);
+    document.querySelector<HTMLButtonElement>('.ant-alert button')!.click();
+    await vi.advanceTimersByTimeAsync(1100);
+    await flush();
+    expect(api[part]).toHaveBeenCalledTimes(2);
+    expect(api[part === 'logs' ? 'detail' : 'logs']).toHaveBeenCalledTimes(1);
+    expect(logLines()).toHaveLength(1);
+    expect(document.body.textContent).not.toContain(`task-center.executions.${part}Failed`);
+  });
+  it('filters retained logs without discarding incoming pages while scrolling is paused', async () => {
+    api.detail.mockResolvedValue(detailOf('running'));
+    api.logs
+      .mockResolvedValueOnce(
+        logPage([logOf(0, 1, '1'), { ...logOf(1, 1, '2'), level: 'error' }], 'first', false),
+      )
+      .mockResolvedValueOnce(logPage([{ ...logOf(1, 1, '3'), stream: 'stderr' }], 'second', false));
+    await openDrawer();
+    const viewer = document.querySelector<HTMLElement>('.log-viewer')!;
+    Object.defineProperty(viewer, 'scrollHeight', { value: 320 });
+    const controls = document.querySelectorAll<HTMLInputElement>(
+      '.log-filters input[type=checkbox]',
+    );
+    controls[1]!.click();
+    controls[0]!.click();
+    await flush();
+    expect(logLines()).toHaveLength(1);
+    subscriptions[0]!.onSnapshot();
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(logLines()).toHaveLength(2);
+    expect(viewer.scrollTop).not.toBe(320);
+    const keyword = document.querySelector<HTMLInputElement>('.log-filters input.ant-input')!;
+    keyword.value = 'LINE 1:1:3';
+    keyword.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    expect(logLines()).toHaveLength(1);
+    expect(logLines()[0]).toContain('line 1:1:3');
+    controls[1]!.click();
+    await flush();
+    expect(viewer.scrollTop).toBe(320);
+  });
+
   it('refreshes detail and new logs on pushed changes at most once per second', async () => {
     api.detail
       .mockResolvedValueOnce(detailOf('running'))

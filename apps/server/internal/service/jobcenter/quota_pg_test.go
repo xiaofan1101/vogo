@@ -128,6 +128,9 @@ func TestScheduledCatchUpSkipsWhenTenantQuotaIsFullPostgres(t *testing.T) {
 		if count != 0 {
 			return fmt.Errorf("scheduler created %d catch-up executions beyond the quota", count)
 		}
+		if row.ScheduleIssue != "quota" || row.ScheduleIssueAt == nil || !row.ScheduleIssueAt.Before(gtime.New(now)) {
+			t.Fatalf("补跑受限应标记第一条未触发的计划: %s %v", row.ScheduleIssue, row.ScheduleIssueAt)
+		}
 		if row.Status != jobmodel.StatusEnabled || row.NextTriggerAt == nil || !row.NextTriggerAt.After(gtime.New(now)) {
 			return fmt.Errorf("quota skip must keep the job enabled and advance it, got status=%s next=%v", row.Status, row.NextTriggerAt)
 		}

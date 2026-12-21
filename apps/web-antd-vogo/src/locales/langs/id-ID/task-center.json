@@ -18,7 +18,12 @@
     "runningExecutions": "Sedang dijalankan",
     "successRate": "Tingkat keberhasilan hari ini",
     "title": "Ringkasan tugas",
-    "todayExecutions": "Eksekusi hari ini"
+    "todayExecutions": "Eksekusi hari ini",
+    "trend": "Eksekusi per jam hari ini",
+    "recent": "Masalah terbaru hari ini",
+    "ranking": "5 tugas dengan masalah terbanyak hari ini",
+    "rateHint": "Berhasil ÷ (berhasil + gagal + waktu habis)",
+    "oldest": "Menunggu terlama"
   },
   "configuration": {
     "block": "Strategi pemblokiran default",
@@ -33,7 +38,9 @@
     "saved": "Konfigurasi Task Agent disimpan",
     "settings": "Konfigurasi jarak jauh (JSON)",
     "settingsHint": "Server mengirimkannya per revision melalui koneksi panjang config. Tingkat teratas hanya mendukung diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, hanya digunakan Server), handlers, http, dan runtime; konfigurasikan maxConcurrency melalui kolom di atas, dan Agent tetap memvalidasi batas keamanan bawaan biner.",
-    "title": "Konfigurasi Task Agent"
+    "title": "Konfigurasi Task Agent",
+    "nodes": "Lihat simpul",
+    "noNodes": "Belum ada simpul"
   },
   "jobs": {
     "addDependency": "Tambah dependensi tugas induk",
@@ -88,7 +95,7 @@
     "title": "Manajemen tugas",
     "trigger": "Jalankan sekarang",
     "triggerConfirm": "Yakin ingin menjalankan tugas “{name}” sekarang?",
-    "triggerParams": "Parameter pemicu (JSON)",
+    "triggerParams": "Parameter pemicu (JSON hanya untuk audit, tidak dikirim ke skrip atau permintaan HTTP)",
     "triggered": "Catatan eksekusi {id} telah dibuat",
     "script": "Skrip bawaan",
     "scriptPlaceholder": "Pilih skrip bawaan yang disediakan Agent di lingkungan ini",
@@ -107,7 +114,18 @@
     "addHeader": "Tambah header",
     "removeHeader": "Hapus",
     "httpBody": "Body",
-    "secretReenter": "Lingkungan, skrip, parameter skrip, atau host berubah, nilai terenkripsi yang tersimpan tidak dipakai lagi, isi ulang"
+    "secretReenter": "Lingkungan, skrip, parameter skrip, atau host berubah, nilai terenkripsi yang tersimpan tidak dipakai lagi, isi ulang",
+    "enableToTrigger": "Aktifkan tugas agar dapat dijalankan",
+    "neverTriggered": "Belum pernah dipicu",
+    "lastExecutionStatus": "Eksekusi terakhir",
+    "lastSuccessAt": "Terakhir berhasil",
+    "matchAgents": "Periksa agen yang cocok",
+    "matchedAgents": "Agen daring yang cocok · {count}",
+    "scheduleIssueAt": "Jadwal yang terlewat",
+    "scheduleIssue": "Alasan tidak berjalan",
+    "waitCompletion": "Menunggu proses sebelumnya selesai",
+    "fixedDelayHint": "Jeda dimulai saat proses sebelumnya selesai.",
+    "fixedIntervalHint": "Interval dihitung sejak tugas aktif disimpan atau tugas diaktifkan nanti."
   },
   "editor": {
     "alert": "Keandalan dan dependensi",
@@ -136,7 +154,7 @@
     "progress": "Progres",
     "pollingFallback": "Beralih ke polling",
     "retry": "Coba lagi",
-    "retryConfirm": "Yakin ingin membuat percobaan ulang berdasarkan eksekusi ini?",
+    "retryConfirm": "Coba lagi dengan konfigurasi tugas saat ini?",
     "retryCreated": "Eksekusi percobaan ulang {id} telah dibuat",
     "result": "Hasil eksekusi",
     "shards": "Detail shard",
@@ -150,7 +168,14 @@
     "startedRange": "Rentang waktu mulai",
     "title": "Riwayat eksekusi",
     "triggerType": "Cara pemicuan",
-    "waitingLogs": "Menunggu output log"
+    "waitingLogs": "Menunggu output log",
+    "queuedMs": "Waktu antre",
+    "retryOf": "Percobaan ulang dari",
+    "errorsOnly": "Hanya kesalahan",
+    "followLogs": "Gulir otomatis",
+    "reused": "Eksekusi yang ada {id} dikembalikan",
+    "detailFailed": "Gagal memuat detail eksekusi",
+    "logsFailed": "Gagal memuat log eksekusi"
   },
   "alertRules": {
     "add": "Tambah aturan",
@@ -183,7 +208,7 @@
     "execution": "ID eksekusi",
     "job": "Tugas",
     "receiver": "Penerima",
-    "retry": "Coba lagi",
+    "retry": "Kirim ulang",
     "retryConfirm": "Yakin ingin mengirim ulang peringatan yang gagal ini?",
     "retryCount": "Jumlah percobaan ulang",
     "retryQueued": "Peringatan yang gagal telah dimasukkan kembali ke antrean",
@@ -264,7 +289,9 @@
     "sent": "Terkirim",
     "skipped": "Dilewati",
     "succeeded": "Berhasil",
-    "timed_out": "Waktu habis"
+    "timed_out": "Waktu habis",
+    "active": "Sedang berlangsung",
+    "abnormal": "Gagal atau waktu habis"
   },
   "validation": {
     "agentSelectorLimit": "Pemilih label Agent maksimal {pairs} pasangan kunci-nilai; kunci tidak boleh kosong dan tidak melebihi {keyBytes} byte, nilai tidak melebihi {valueBytes} byte",
@@ -294,5 +321,12 @@
     "secretValue": "Isi nilai parameter terenkripsi {name}",
     "secretLimit": "Maksimal {max} parameter terenkripsi",
     "httpUrl": "Isi URL permintaan"
+  },
+  "issue": {
+    "deferred": "Batas tercapai, ditunda ke siklus berikutnya",
+    "misfire": "Jadwal terlewat, dilewati sesuai kebijakan",
+    "quota": "Dilewati karena kuota habis",
+    "unavailable": "Dinonaktifkan karena tugas atau lingkungan tidak tersedia",
+    "error": "Penjadwalan gagal"
   }
 }

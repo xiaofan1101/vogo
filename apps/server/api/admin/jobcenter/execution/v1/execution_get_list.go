@@ -9,8 +9,11 @@ import (
 type GetListReq struct {
 	g.Meta `path:"/executions" method:"get" tags:"任务中心" summary:"执行记录列表"`
 	jobcenterapi.PageParams
+	ExecutionId int64  `json:"executionId,string" v:"min:1#job.execution_id_required"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid" dc:"创建时间下界，包含"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid" dc:"创建时间上界，不包含"`
 	JobId       int64  `json:"jobId,string"`
-	Status      string `json:"status" v:"in:queued,dispatching,running,succeeded,failed,timed_out,cancelling,cancelled,skipped#common.status_invalid"`
+	Status      string `json:"status" v:"in:queued,dispatching,running,succeeded,failed,timed_out,cancelling,cancelled,skipped,active,abnormal#common.status_invalid" dc:"active 为分发中、运行中和取消中，abnormal 为失败和超时"`
 	TriggerType string `json:"triggerType" v:"in:cron,fixed_interval,fixed_delay,manual,api,parent,retry#job.trigger_type_invalid"`
 	StartedFrom string `json:"startedFrom" v:"max-length:40#common.created_from_invalid"`
 	StartedTo   string `json:"startedTo" v:"max-length:40#common.created_to_invalid"`

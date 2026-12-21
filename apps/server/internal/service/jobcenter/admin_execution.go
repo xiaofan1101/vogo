@@ -14,12 +14,12 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
-	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/viewtime"
 )
 
@@ -36,8 +36,23 @@ const (
 )
 
 // executionItemFields 是执行列表和详情共用的字段；错误文本在 SQL 里截断，避免读出整段长文本。
-var executionItemFields = fmt.Sprintf(`e.id,e.job_id,e.job_code,e.job_name,e.definition_snapshot->>'handlerType' AS handler_type,e.trigger_type,e.status,e.progress,e.total_shards,e.success_shards,e.failed_shards,
+var executionItemFields = fmt.Sprintf(`e.id,e.job_id,e.parent_execution_id,e.created_at,
+        GREATEST(0,(EXTRACT(EPOCH FROM (COALESCE(e.started_at,e.finished_at,NOW())-e.created_at))*1000)::bigint) AS queued_ms,
+        e.job_code,e.job_name,e.definition_snapshot->>'handlerType' AS handler_type,e.trigger_type,e.status,e.progress,e.total_shards,e.success_shards,e.failed_shards,
 		e.scheduled_at,e.started_at,e.finished_at,CASE WHEN e.started_at IS NULL THEN 0 ELSE (EXTRACT(EPOCH FROM (COALESCE(e.finished_at,NOW())-e.started_at))*1000)::bigint END AS duration_ms,LEFT(e.error_message,%d) AS error`, maxListedErrorRunes)
+
+func filterExecutionStatus(model *gdb.Model, status string) *gdb.Model {
+	switch status {
+	case "":
+		return model
+	case "active":
+		return model.WhereIn("e.status", []string{"dispatching", "running", "cancelling"})
+	case "abnormal":
+		return model.WhereIn("e.status", []string{jobmodel.ExecutionStatusFailed, jobmodel.ExecutionStatusTimedOut})
+	default:
+		return model.Where("e.status", status)
+	}
+}
 
 func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionListInput) (*jobmodel.ExecutionListOutput, error) {
 	// 页面列表：总数只数到上限，只能翻看前面这些。
@@ -45,7 +60,11 @@ func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionLis
 	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
 		return nil, err
 	}
-	createdAt, err := listfilter.ParseInclusiveTimeRange(input.StartedFrom, input.StartedTo)
+	createdAt, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	startedAt, err := listfilter.ParseInclusiveTimeRange(input.StartedFrom, input.StartedTo)
 	if err != nil {
 		return nil, err
 	}
@@ -55,12 +74,14 @@ func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionLis
 	if err != nil {
 		return nil, err
 	}
+	if input.ExecutionId > 0 {
+		model = model.Where("e.id", input.ExecutionId)
+	}
 	if input.JobId > 0 {
 		model = model.Where("e.job_id", input.JobId)
 	}
-	if input.Status != "" {
-		model = model.Where("e.status", input.Status)
-	}
+	model = filterExecutionStatus(model, input.Status)
+	model = startedAt.Apply(model, "e.started_at")
 	if input.TriggerType != "" {
 		model = model.Where("e.trigger_type", input.TriggerType)
 	}
@@ -70,12 +91,66 @@ func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionLis
 		return nil, err
 	}
 	items := make([]jobmodel.ExecutionItem, 0)
+	// 概览首条、排队列表和导出共用同一排序；创建时间相同以 ID 区分。
+	order := "e.created_at DESC,e.id DESC"
+	if input.Status == jobmodel.ExecutionStatusQueued {
+		order = "e.created_at ASC,e.id ASC"
+	}
 	err = model.Fields(executionItemFields).
-		Order("e.created_at DESC,e.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&items)
+		Order(order).Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&items)
+	if err == nil {
+		err = fillRetryAccess(ctx, items)
+	}
 	for index := range items {
 		items[index].Error = executionErrorText(ctx, items[index].Error)
 	}
 	return &jobmodel.ExecutionListOutput{Items: items, Total: total, TotalCapped: totalCapped}, err
+}
+
+func retryableStatus(status string) bool {
+	return status == jobmodel.ExecutionStatusFailed || status == jobmodel.ExecutionStatusTimedOut || status == jobmodel.ExecutionStatusCancelled
+}
+
+// 重试看当前任务的权限和处理器类型。按页批量查，已删除和无权访问的任务不可重试。
+// 按钮仅作提示，执行重试时仍由 ExecutionRetry 在事务中重新鉴权。
+func fillRetryAccess(ctx context.Context, items []jobmodel.ExecutionItem) error {
+	ids := make([]int64, 0, len(items))
+	for _, item := range items {
+		if retryableStatus(item.Status) {
+			ids = append(ids, item.JobId)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	uid := userIdFromContext(ctx)
+	allowed, err := systemaccess.HasAnyAccessCode(ctx, uid, []string{"job-center:execution:retry"})
+	if err != nil || !allowed {
+		return err
+	}
+	scripts, err := systemaccess.HasAnyAccessCode(ctx, uid, []string{"job-center:job:script"})
+	if err != nil {
+		return err
+	}
+	query, err := applyJobDataScope(ctx, dao.JobDefinition.Ctx(ctx).As("j").Where("j.tenant_id", tenantIdFromContext(ctx)).WhereIn("j.id", ids), "j")
+	if err != nil {
+		return err
+	}
+	if !scripts {
+		query = query.Where("j.handler_type", "http")
+	}
+	values, err := query.Fields("j.id").Array()
+	if err != nil {
+		return err
+	}
+	permitted := make(map[int64]bool, len(values))
+	for _, id := range values {
+		permitted[id.Int64()] = true
+	}
+	for i, item := range items {
+		items[i].CanRetry = retryableStatus(item.Status) && permitted[item.JobId]
+	}
+	return nil
 }
 
 // executionErrorText 按查看人的语言显示执行、分片和尝试的 error_message：系统写的原因存编码（见 scheduler.go），
@@ -108,21 +183,18 @@ func (s *Service) ExecutionDetail(ctx context.Context, id int64) (*jobmodel.Exec
 	if err != nil {
 		return nil, err
 	}
-	item.Error = executionErrorText(ctx, item.Error)
-	output := &jobmodel.ExecutionDetailOutput{ExecutionItem: *item, TriggerParams: json.RawMessage(`{}`), Result: json.RawMessage(`{}`), Shards: []jobmodel.ExecutionShardItem{}, Attempts: []jobmodel.ExecutionAttemptItem{}}
-	var payload struct {
-		TriggerParams *gjson.Json `json:"trigger_params"`
-		Result        *gjson.Json `json:"result"`
-	}
-	if err = optionalScanError(dao.JobExecution.Ctx(ctx).Fields("trigger_params,result").Where(do.JobExecution{Id: id, TenantId: tenantIdFromContext(ctx)}).Scan(&payload)); err != nil {
+	items := []jobmodel.ExecutionItem{*item}
+	if err = fillRetryAccess(ctx, items); err != nil {
 		return nil, err
 	}
-	if payload.TriggerParams != nil {
-		plainTriggerParams, decryptErr := envelope.DecryptJSONObject(ctx, tenantIdFromContext(ctx), item.JobId, PurposeTriggerParams, payload.TriggerParams.Map())
-		if decryptErr != nil {
-			return nil, decryptErr
-		}
-		output.TriggerParams = json.RawMessage(gjson.New(plainTriggerParams).MustToJson())
+	item = &items[0]
+	item.Error = executionErrorText(ctx, item.Error)
+	output := &jobmodel.ExecutionDetailOutput{ExecutionItem: *item, Result: json.RawMessage(`{}`), Shards: []jobmodel.ExecutionShardItem{}, Attempts: []jobmodel.ExecutionAttemptItem{}}
+	var payload struct {
+		Result *gjson.Json `json:"result"`
+	}
+	if err = optionalScanError(dao.JobExecution.Ctx(ctx).Fields("result").Where(do.JobExecution{Id: id, TenantId: tenantIdFromContext(ctx)}).Scan(&payload)); err != nil {
+		return nil, err
 	}
 	if payload.Result != nil {
 		output.Result = json.RawMessage(payload.Result.MustToJson())
@@ -232,7 +304,7 @@ func (s *Service) ExecutionRetry(ctx context.Context, input jobmodel.ExecutionAc
 	if err != nil {
 		return nil, err
 	}
-	if item.Status != jobmodel.ExecutionStatusFailed && item.Status != jobmodel.ExecutionStatusTimedOut && item.Status != jobmodel.ExecutionStatusCancelled {
+	if !retryableStatus(item.Status) {
 		return nil, businessError("job.execution_retry_not_allowed")
 	}
 	tenantId := tenantIdFromContext(ctx)

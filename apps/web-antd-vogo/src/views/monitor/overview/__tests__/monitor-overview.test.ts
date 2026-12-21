@@ -13,7 +13,6 @@ import {
   buildTrendPoints,
   formatMetric,
   hostSampleState,
-  latestHostSamples,
   recentIncidents,
   sortModules,
   trendStatistics,
@@ -25,7 +24,6 @@ const api = vi.hoisted(() => ({
   overview: vi.fn(),
   trend: vi.fn(),
   modules: vi.fn(),
-  hosts: vi.fn(),
   alerts: vi.fn(),
   detail: vi.fn(),
   ack: vi.fn(),
@@ -60,7 +58,6 @@ vi.mock('#/api/monitor/operations', () => ({
   getMonitorOverviewApi: api.overview,
   getRequestTrendApi: api.trend,
   getRequestModulesApi: api.modules,
-  getHostTrendApi: api.hosts,
   getAlertIncidentListApi: api.alerts,
   getAlertIncidentDetailApi: api.detail,
   acknowledgeAlertIncidentApi: api.ack,
@@ -122,7 +119,11 @@ const incident = (
     lastSeenAt: new Date(at).toISOString(),
     createdAt: new Date(at).toISOString(),
   }) as MonitorOperationsApi.AlertIncidentItem;
-const overviewData = (count = 42, range = '24h') => ({
+const overviewData = (
+  count = 42,
+  range = '24h',
+  hosts: MonitorOperationsApi.HostTrendItem[] = [hostSample('vogo-1')],
+) => ({
   range,
   since: new Date(start).toISOString(),
   until: new Date(start + 24 * 3_600_000).toISOString(),
@@ -134,10 +135,10 @@ const overviewData = (count = 42, range = '24h') => ({
     activeMemberCount: 0,
     onlineAdminCount: 2,
     pendingTaskCount: 0,
-    unavailableServices: 0,
     firingAlertCount: 1,
     telemetryDropped: 0,
   },
+  hosts,
 });
 const cleanup: (() => void)[] = [];
 async function flush() {
@@ -187,7 +188,6 @@ beforeEach(() => {
       moduleRow(name, 20 - index),
     ),
   });
-  api.hosts.mockResolvedValue({ items: [hostSample('vogo-1')] });
   api.alerts.mockImplementation(async ({ status }) => ({
     items: status === 'firing' ? [incident('alert-1')] : [],
     total: status === 'firing' ? 1 : 0,
@@ -241,17 +241,8 @@ describe('monitoring data semantics', () => {
     expect(result.find((item) => item.at === bucketAt)?.requests).toBe(10);
     expect(result.map((item) => item.requests)).toEqual([null, 10, null]);
   });
-  it('keeps each instance latest sample and distinguishes stale, unavailable and unknown', () => {
-    const items = latestHostSamples([
-      hostSample('b', start),
-      hostSample('a', start),
-      hostSample('a', start + 60_000),
-    ]);
-    expect(items.map((item) => [item.instanceId, item.at])).toEqual([
-      ['a', new Date(start + 60_000).toISOString()],
-      ['b', new Date(start).toISOString()],
-    ]);
-    expect(hostSampleState(items[1], start + 6 * 60_000)).toBe('stale');
+  it('distinguishes stale, unavailable and unknown host samples', () => {
+    expect(hostSampleState(hostSample('a', start), start + 6 * 60_000)).toBe('stale');
     expect(hostSampleState(undefined, start)).toBe('unknown');
     expect(hostSampleState({ ...hostSample('a', start), available: false }, start)).toBe(
       'unavailable',
@@ -279,7 +270,7 @@ describe('dashboard loading', () => {
     const state = dashboard();
     await state.load('7d');
     expect(api.overview).toHaveBeenCalledWith('7d');
-    expect(api.hosts).toHaveBeenCalledWith('1h');
+    expect(state.hosts.value.data?.map((item) => item.instanceId)).toEqual(['vogo-1']);
     expect(api.trend).not.toHaveBeenCalled();
     expect(api.modules).not.toHaveBeenCalled();
     expect(api.alerts).not.toHaveBeenCalled();
@@ -290,7 +281,7 @@ describe('dashboard loading', () => {
     api.permissions.clear();
     const state = dashboard();
     await state.load('24h');
-    for (const fn of [api.overview, api.hosts, api.trend, api.modules, api.alerts])
+    for (const fn of [api.overview, api.trend, api.modules, api.alerts])
       expect(fn).not.toHaveBeenCalled();
   });
   it('isolates a failed panel and clears its old data', async () => {
@@ -365,7 +356,6 @@ describe('dashboard interactions', () => {
   });
   it('shows unknown host health and unavailable metrics after request failures', async () => {
     api.overview.mockRejectedValue(new Error('offline'));
-    api.hosts.mockRejectedValue(new Error('offline'));
     const root = await mount();
     expect(root.textContent).toContain(labels.healthUnknown);
     expect(root.textContent).toContain(labels.overviewFailed);
@@ -375,16 +365,38 @@ describe('dashboard interactions', () => {
     expect(root.querySelector('.monitor-table')).not.toBeNull();
   });
   it('shows sparse and empty states without fabricating latency', async () => {
-    api.overview.mockResolvedValue(overviewData(0));
+    api.overview.mockResolvedValue(overviewData(0, '24h', []));
     api.modules.mockResolvedValue({ items: [] });
     api.trend.mockResolvedValue({ items: [] });
     api.alerts.mockResolvedValue({ items: [] });
-    api.hosts.mockResolvedValue({ items: [] });
     const root = await mount();
     expect(root.textContent).toContain(labels.noRequests);
     expect(root.textContent).toContain(labels.noEvents);
     expect(root.querySelector('[data-metric="p95"] .monitor-value')?.textContent).toContain('—');
     expect(root.querySelector('[data-testid="trend-chart"]')).toBeNull();
     expect(root.textContent).toContain(labels.healthUnknown);
+  });
+  it('shows every node from the overview and flags the cluster when any node has a dependency down', async () => {
+    api.overview.mockResolvedValue(
+      overviewData(42, '24h', [
+        { ...hostSample('node-a'), diskPercent: 12 },
+        { ...hostSample('node-b'), diskPercent: 91, databaseAvailable: false },
+      ]),
+    );
+    const root = await mount();
+    // The first node is shown, but the header reflects node-b's database outage.
+    expect(root.textContent).toContain(labels.healthUnavailable);
+    expect(root.querySelector('.monitor-host .ant-select')?.textContent).toContain('node-a');
+    root
+      .querySelector('.monitor-host .ant-select-selector')
+      ?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    document.querySelector<HTMLElement>('.ant-select-item-option[title="node-b"]')?.click();
+    await flush();
+    expect(root.querySelector('.monitor-host .ant-select')?.textContent).toContain('node-b');
+    expect(root.textContent).toContain('91%');
+    button(root, labels.viewResources)?.click();
+    await flush();
+    expect(root.querySelector('.monitor-detail')?.textContent).toContain('node-b');
   });
 });

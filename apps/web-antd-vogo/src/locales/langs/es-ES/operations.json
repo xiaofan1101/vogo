@@ -118,8 +118,7 @@
     "route": "Ruta",
     "slowCount": "Solicitudes lentas",
     "slowRoutes": "Clasificación de rutas lentas",
-    "telemetryDropped": "Muestras descartadas",
-    "unavailableServices": "Dependencias no disponibles"
+    "telemetryDropped": "Muestras descartadas"
   },
   "alert": {
     "acknowledge": "Confirmar",

@@ -428,7 +428,6 @@
       "tenant_expire_check": "Check tenant expiry",
       "tenant_expire_notify": "Tenant expiry reminders",
       "attachment_delete_queue": "Process attachment deletions",
-      "monitor_collect": "Collect host metrics",
       "monitor_alert_evaluate": "Evaluate system alerts",
       "export_task_process": "Process export tasks",
       "ops_retention_cleanup": "Clean up operations data",

@@ -43,8 +43,6 @@
   "cron.seed.export_task_process_remark": "Mengambil dan memproses tugas ekspor tenant yang tertunda.",
   "cron.seed.monitor_alert_evaluate": "Evaluasi peringatan sistem",
   "cron.seed.monitor_alert_evaluate_remark": "Mengevaluasi aturan telemetri dan host serta memajukan siklus hidup peringatan.",
-  "cron.seed.monitor_collect": "Sampling pemantauan host",
-  "cron.seed.monitor_collect_remark": "Menyimpan sampel kesehatan host dan dependensi setiap menit.",
   "cron.seed.ops_retention_cleanup": "Pembersihan riwayat operasional",
   "cron.seed.ops_retention_cleanup_remark": "Membersihkan telemetri kedaluwarsa, sampel pemantauan, item antrean yang selesai, log tugas sistem, instans offline, file ekspor, ekspor data tenant yang kedaluwarsa, dan rilis konfigurasi yang melebihi jumlah retensi.",
   "cron.seed.orphan_integrity_scan": "Pemindaian integritas data",

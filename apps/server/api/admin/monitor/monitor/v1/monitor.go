@@ -111,16 +111,15 @@ type SlowRequestItem struct {
 }
 
 type MonitorOverviewSummary struct {
-	RequestCount        int64   `json:"requestCount"`
-	ErrorRate           float64 `json:"errorRate"`
-	P95Ms               float64 `json:"p95Ms"`
-	SlowCount           int64   `json:"slowCount"`
-	ActiveMemberCount   int64   `json:"activeMemberCount"`
-	OnlineAdminCount    int     `json:"onlineAdminCount"`
-	PendingTaskCount    int64   `json:"pendingTaskCount"`
-	UnavailableServices int     `json:"unavailableServices"`
-	FiringAlertCount    int64   `json:"firingAlertCount"`
-	TelemetryDropped    uint64  `json:"telemetryDropped"`
+	RequestCount      int64   `json:"requestCount"`
+	ErrorRate         float64 `json:"errorRate"`
+	P95Ms             float64 `json:"p95Ms"`
+	SlowCount         int64   `json:"slowCount"`
+	ActiveMemberCount int64   `json:"activeMemberCount"`
+	OnlineAdminCount  int     `json:"onlineAdminCount"`
+	PendingTaskCount  int64   `json:"pendingTaskCount"`
+	FiringAlertCount  int64   `json:"firingAlertCount"`
+	TelemetryDropped  uint64  `json:"telemetryDropped"`
 }
 
 type MonitorHostTrendItem struct {

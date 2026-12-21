@@ -118,8 +118,7 @@
     "route": "Tuyến",
     "slowCount": "Số yêu cầu chậm",
     "slowRoutes": "Xếp hạng API chậm",
-    "telemetryDropped": "Số mẫu bị loại bỏ",
-    "unavailableServices": "Phụ thuộc không khả dụng"
+    "telemetryDropped": "Số mẫu bị loại bỏ"
   },
   "alert": {
     "acknowledge": "Xác nhận",

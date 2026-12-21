@@ -428,7 +428,6 @@
       "tenant_expire_check": "Controlla scadenza dei tenant",
       "tenant_expire_notify": "Promemoria di scadenza dei tenant",
       "attachment_delete_queue": "Elabora la coda di eliminazione allegati",
-      "monitor_collect": "Raccogli metriche dell'host",
       "monitor_alert_evaluate": "Valuta avvisi di sistema",
       "export_task_process": "Elabora attività di esportazione",
       "ops_retention_cleanup": "Pulisci dati operativi conservati",

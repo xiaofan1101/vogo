@@ -118,8 +118,7 @@
     "route": "Маршрут",
     "slowCount": "Число медленных запросов",
     "slowRoutes": "Рейтинг медленных интерфейсов",
-    "telemetryDropped": "Отброшенные замеры",
-    "unavailableServices": "Недоступные зависимости"
+    "telemetryDropped": "Отброшенные замеры"
   },
   "alert": {
     "acknowledge": "Подтвердить",

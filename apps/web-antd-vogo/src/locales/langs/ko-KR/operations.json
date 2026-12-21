@@ -118,8 +118,7 @@
     "route": "라우트",
     "slowCount": "느린 요청 수",
     "slowRoutes": "느린 API 순위",
-    "telemetryDropped": "삭제된 샘플 수",
-    "unavailableServices": "사용할 수 없는 의존성"
+    "telemetryDropped": "삭제된 샘플 수"
   },
   "alert": {
     "acknowledge": "확인",

@@ -15,7 +15,6 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
-	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -38,13 +37,6 @@ type monitorAggregateRow struct {
 	DurationMax  int64 `json:"duration_max"`
 	// Histogram 是 telemetryHistogramSQL 算出的耗时分布（JSON 数组），用 parseTelemetryHistogram 解析。
 	Histogram string `json:"histogram"`
-}
-
-func optionalMonitorSampleError(err error) error {
-	if pgmodel.IsNoRows(err) {
-		return nil
-	}
-	return err
 }
 
 func resolveMonitorRange(value string, now time.Time) monitorRangeSpec {
@@ -112,27 +104,9 @@ func (s *MonitorService) Overview(ctx context.Context, input *model.MonitorRange
 		}
 		output.Summary.PendingTaskCount = operational.Pending
 		output.Summary.FiringAlertCount = operational.Firing
-		var latest struct {
-			Id                int64 `json:"id"`
-			DatabaseAvailable bool  `json:"database_available"`
-			RedisAvailable    bool  `json:"redis_available"`
-			Available         bool  `json:"available"`
-		}
-		if err = optionalMonitorSampleError(tx.Model("public." + dao.MonitorHostSample.Table()).Ctx(ctx).
-			Fields("id,available,database_available,redis_available").
-			Order("sampled_at DESC").Limit(1).Scan(&latest)); err != nil {
+		output.Hosts, err = latestMonitorHostSamplesTx(ctx, tx, spec.Until.Add(-monitorHostNodeLookback))
+		if err != nil {
 			return err
-		}
-		if latest.Id > 0 {
-			if !latest.Available {
-				output.Summary.UnavailableServices++
-			}
-			if !latest.DatabaseAvailable {
-				output.Summary.UnavailableServices++
-			}
-			if !latest.RedisAvailable {
-				output.Summary.UnavailableServices++
-			}
 		}
 		return nil
 	}); err != nil {
@@ -288,43 +262,76 @@ func (s *MonitorService) HostTrend(ctx context.Context, input *model.MonitorRang
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorHostTrendOutput{Range: spec.Name, Items: []model.MonitorHostTrendItem{}}
 	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		var rows []struct {
-			SampledAt          *gtime.Time `json:"sampled_at"`
-			InstanceId         string      `json:"instance_id"`
-			Available          bool        `json:"available"`
-			CpuPercent         float64     `json:"cpu_percent"`
-			MemoryPercent      float64     `json:"memory_percent"`
-			DiskPercent        float64     `json:"disk_percent"`
-			ProcessCpuPercent  float64     `json:"process_cpu_percent"`
-			ProcessMemoryBytes int64       `json:"process_memory_bytes"`
-			DatabaseAvailable  bool        `json:"database_available"`
-			RedisAvailable     bool        `json:"redis_available"`
-			Message            string      `json:"message"`
-			TextParams         string      `json:"text_params"`
-		}
+		var rows []monitorHostSampleRow
 		limit := spec.MaxPoints * 4
 		if limit < 120 {
 			limit = 120
 		}
 		if err := tx.Model("public."+dao.MonitorHostSample.Table()).Ctx(ctx).
 			Where("sampled_at >= ? AND sampled_at < ?", spec.Since, spec.Until).
-			Fields("sampled_at,instance_id,available,cpu_percent,memory_percent,disk_percent,process_cpu_percent,process_memory_bytes,database_available,redis_available,message,text_params").
+			Fields(monitorHostSampleFields).
 			Order("sampled_at DESC").Limit(limit).Scan(&rows); err != nil {
 			return err
 		}
 		sort.Slice(rows, func(i, j int) bool { return timeFromGTime(rows[i].SampledAt).Before(timeFromGTime(rows[j].SampledAt)) })
 		for _, row := range rows {
-			output.Items = append(output.Items, model.MonitorHostTrendItem{At: viewtime.Format(row.SampledAt), InstanceId: row.InstanceId,
-				Available: row.Available, CpuPercent: row.CpuPercent, MemoryPercent: row.MemoryPercent, DiskPercent: row.DiskPercent,
-				ProcessCpuPercent: row.ProcessCpuPercent, ProcessMemory: row.ProcessMemoryBytes,
-				DatabaseAvailable: row.DatabaseAvailable, RedisAvailable: row.RedisAvailable,
-				Message: i18n.Stored(ctx, row.Message, row.TextParams)})
+			output.Items = append(output.Items, row.item(ctx))
 		}
 		return nil
 	}); err != nil {
 		return nil, err
 	}
 	return output, nil
+}
+
+const (
+	// monitorHostNodeLookback：总览只列这段时间里上报过样本的节点，停掉的节点过了这段时间不再显示。
+	monitorHostNodeLookback = time.Hour
+	// monitorHostNodeLimit 是总览最多列出的节点数。
+	monitorHostNodeLimit = 100
+	// monitorHostSampleFields 是趋势和总览读样本的列，和 monitorHostSampleRow 对应。
+	monitorHostSampleFields = "sampled_at,instance_id,available,cpu_percent,memory_percent,disk_percent,process_cpu_percent,process_memory_bytes,database_available,redis_available,message,text_params"
+)
+
+type monitorHostSampleRow struct {
+	SampledAt          *gtime.Time `json:"sampled_at"`
+	InstanceId         string      `json:"instance_id"`
+	Available          bool        `json:"available"`
+	CpuPercent         float64     `json:"cpu_percent"`
+	MemoryPercent      float64     `json:"memory_percent"`
+	DiskPercent        float64     `json:"disk_percent"`
+	ProcessCpuPercent  float64     `json:"process_cpu_percent"`
+	ProcessMemoryBytes int64       `json:"process_memory_bytes"`
+	DatabaseAvailable  bool        `json:"database_available"`
+	RedisAvailable     bool        `json:"redis_available"`
+	Message            string      `json:"message"`
+	TextParams         string      `json:"text_params"`
+}
+
+func (row monitorHostSampleRow) item(ctx context.Context) model.MonitorHostTrendItem {
+	return model.MonitorHostTrendItem{At: viewtime.Format(row.SampledAt), InstanceId: row.InstanceId,
+		Available: row.Available, CpuPercent: row.CpuPercent, MemoryPercent: row.MemoryPercent, DiskPercent: row.DiskPercent,
+		ProcessCpuPercent: row.ProcessCpuPercent, ProcessMemory: row.ProcessMemoryBytes,
+		DatabaseAvailable: row.DatabaseAvailable, RedisAvailable: row.RedisAvailable,
+		Message: i18n.Stored(ctx, row.Message, row.TextParams)}
+}
+
+// latestMonitorHostSamplesTx 返回 since 以来上报过样本的节点各自最新的一条，按节点标识排序：每台 Server 各自采集，
+// 总览按节点分别显示，不只看全表最新的一条。
+func latestMonitorHostSamplesTx(ctx context.Context, tx gdb.TX, since time.Time) ([]model.MonitorHostTrendItem, error) {
+	var rows []monitorHostSampleRow
+	if err := tx.Ctx(ctx).Raw(`SELECT DISTINCT ON (instance_id) `+monitorHostSampleFields+`
+		  FROM public.monitor_host_sample
+		 WHERE sampled_at >= $1
+		 ORDER BY instance_id, sampled_at DESC
+		 LIMIT $2`, since, monitorHostNodeLimit).Scan(&rows); err != nil {
+		return nil, err
+	}
+	items := make([]model.MonitorHostTrendItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, row.item(ctx))
+	}
+	return items, nil
 }
 
 // telemetryHistogramSQL 返回把 column（每行的耗时分布数组，第 i 个数是落在 telemetryDurationUpperBounds 第 i 档的请求数）

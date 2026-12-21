@@ -73,17 +73,6 @@ export function buildTrendPoints(
   return result;
 }
 
-export function latestHostSamples(items: MonitorOperationsApi.HostTrendItem[]) {
-  const instances = new Map<string, MonitorOperationsApi.HostTrendItem>();
-  for (const item of items) {
-    if (!item.instanceId || !Number.isFinite(Date.parse(item.at))) continue;
-    const existing = instances.get(item.instanceId);
-    if (!existing || Date.parse(item.at) > Date.parse(existing.at))
-      instances.set(item.instanceId, item);
-  }
-  return [...instances.values()].toSorted((a, b) => a.instanceId.localeCompare(b.instanceId));
-}
-
 export function hostSampleState(
   sample: MonitorOperationsApi.HostTrendItem | undefined,
   now: number,

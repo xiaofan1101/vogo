@@ -118,8 +118,7 @@
     "route": "ルート",
     "slowCount": "低速リクエスト数",
     "slowRoutes": "低速 API ランキング",
-    "telemetryDropped": "破棄されたサンプル数",
-    "unavailableServices": "利用できない依存サービス"
+    "telemetryDropped": "破棄されたサンプル数"
   },
   "alert": {
     "acknowledge": "確認",

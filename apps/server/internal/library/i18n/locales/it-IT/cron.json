@@ -43,8 +43,6 @@
   "cron.seed.export_task_process_remark": "Acquisisce ed elabora le attività di esportazione dei tenant in attesa.",
   "cron.seed.monitor_alert_evaluate": "Valutazione degli avvisi di sistema",
   "cron.seed.monitor_alert_evaluate_remark": "Valuta le regole di telemetria e degli host e fa avanzare il ciclo di vita degli avvisi.",
-  "cron.seed.monitor_collect": "Campionamento del monitoraggio degli host",
-  "cron.seed.monitor_collect_remark": "Salva globalmente, ogni minuto, campioni dello stato di salute degli host e delle dipendenze.",
   "cron.seed.ops_retention_cleanup": "Pulizia dei dati storici operativi",
   "cron.seed.ops_retention_cleanup_remark": "Ripulisce telemetria scaduta, campioni di monitoraggio, elementi della coda in stato finale, log delle attività di sistema, istanze offline, file di esportazione, file di esportazione dati dei tenant scaduti e rilasci di configurazione oltre il numero da conservare.",
   "cron.seed.orphan_integrity_scan": "Controllo dell'integrità dei dati",

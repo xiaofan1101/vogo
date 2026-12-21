@@ -43,8 +43,6 @@
   "cron.seed.export_task_process_remark": "يستلم مهام التصدير المعلّقة للمستأجرين ويعالجها",
   "cron.seed.monitor_alert_evaluate": "تقييم تنبيهات النظام",
   "cron.seed.monitor_alert_evaluate_remark": "يقيّم قواعد القياس عن بُعد والمضيف ويدفع دورة حياة التنبيه",
-  "cron.seed.monitor_collect": "جمع عيّنات مراقبة المضيف",
-  "cron.seed.monitor_collect_remark": "يحفظ عيّنات سلامة المضيف والتبعيات كل دقيقة على مستوى النظام",
   "cron.seed.ops_retention_cleanup": "تنظيف البيانات التاريخية للتشغيل",
   "cron.seed.ops_retention_cleanup_remark": "ينظّف بيانات القياس عن بُعد وعيّنات المراقبة المنتهية، وعناصر قوائم الانتظار المنتهية، وسجلات مهام النظام، والمثيلات غير المتصلة، وملفات التصدير، وملفات تصدير بيانات المستأجرين المنتهية، وسجلات نشر الإعدادات التي تتجاوز العدد المحتفظ به",
   "cron.seed.orphan_integrity_scan": "فحص سلامة البيانات",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -40,7 +41,7 @@ func (s *MonitorService) EvaluateAlerts(ctx context.Context) error {
 		}
 		for _, rule := range rules {
 			if err := tenancy.WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
-				return evaluateMonitorAlertRuleTx(ctx, tx, rule)
+				return evaluateMonitorAlertRuleTx(ctx, tx, rule, time.Now().UTC())
 			}); err != nil {
 				errs = append(errs, inputerror.Wrap(err, "monitor.alert_rule_evaluate_failed", i18n.Params{"rule": rule.Id}))
 			}
@@ -76,18 +77,19 @@ func monitorAlertNotificationDue(newIncident, silenced bool, lastNotifiedAt *tim
 	return now.Sub(*lastNotifiedAt) >= time.Duration(cooldownSeconds)*time.Second
 }
 
-func evaluateMonitorAlertRuleTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule) error {
-	now := time.Now().UTC()
-	value, available, err := monitorAlertMetricValueTx(ctx, tx, rule, now)
+// evaluateMonitorAlertRuleTx 在 now 时刻评估一条规则：取指标值、累计连续命中，命中够了建告警事件或更新已有事件并按冷却时间通知。
+func evaluateMonitorAlertRuleTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule, now time.Time) error {
+	observations, err := monitorAlertObservationsTx(ctx, tx, rule, now)
 	if err != nil {
 		return err
 	}
-	if !available {
+	if len(observations) == 0 {
 		_, err = dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: rule.Id, TenantId: rule.TenantId}).
 			Data(do.MonitorAlertRule{LastEvaluatedAt: gtime.NewFromTime(now)}).Update()
 		return err
 	}
-	matched := compareMonitorAlertValue(value, rule.Threshold, rule.Comparator)
+	observation, matched := pickMonitorAlertObservation(observations, rule.Threshold, rule.Comparator)
+	value := observation.Value
 	hits, ready := nextMonitorAlertHits(rule.CurrentHits, rule.ConsecutiveHits, matched)
 	if !matched {
 		if _, err = dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: rule.Id, TenantId: rule.TenantId}).
@@ -164,6 +166,87 @@ func monitorAlertSummary(rule entity.MonitorAlertRule, value float64, repeated b
 		"threshold": fmt.Sprintf("%.4f", rule.Threshold), "value": current}
 }
 
+// monitorAlertObservation 是一次评估取到的一个指标值。主机类和数据库、Redis 可用性按节点各取一个，InstanceId 是节点标识；
+// 其他指标只有一个值，InstanceId 为空。
+type monitorAlertObservation struct {
+	InstanceId string
+	Value      float64
+}
+
+// monitorHostAlertMinLookback 是主机类、依赖类指标至少要看的样本时长：两个采集间隔。规则窗口设成 1 分钟时，采样时刻和评估时刻
+// 挨得近（或节点之间时钟差几秒），窗口里可能刚好没有某个在线节点的样本，这个节点就会被漏掉、连续命中被清零。
+const monitorHostAlertMinLookback = 2 * monitorHostSampleInterval
+
+var (
+	monitorHostAlertFields       = map[string]string{"host.cpu_percent": "cpu_percent", "host.memory_percent": "memory_percent", "host.disk_percent": "disk_percent"}
+	monitorDependencyAlertFields = map[string]string{"database.available": "database_available", "redis.available": "redis_available"}
+)
+
+// monitorAlertObservationsTx 返回这条规则本次要比较的值，没有数据时为空。主机类和依赖类指标每个节点一个值（每台 Server
+// 各自采集自己的样本），其他指标一个值。
+func monitorAlertObservationsTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule, now time.Time) ([]monitorAlertObservation, error) {
+	if field, ok := monitorHostAlertFields[rule.Metric]; ok {
+		// 每个节点取窗口内采集完整的样本里的最大值：采集不完整的样本（available=false）不可信。
+		return monitorNodeAlertObservationsTx(ctx, tx, fmt.Sprintf(`SELECT instance_id, MAX(%s)::float8 AS value
+			FROM public.monitor_host_sample WHERE sampled_at >= $1 AND available = true
+			GROUP BY instance_id ORDER BY instance_id`, field), monitorHostAlertSince(rule, now))
+	}
+	if field, ok := monitorDependencyAlertFields[rule.Metric]; ok {
+		// 每个节点取窗口内最新的一条：1 是可用，0 是不可用，不管这条样本的主机指标是否采集完整。停止上报的节点过了窗口不再参与。
+		return monitorNodeAlertObservationsTx(ctx, tx, fmt.Sprintf(`SELECT DISTINCT ON (instance_id) instance_id,
+			CASE WHEN %s THEN 1 ELSE 0 END::float8 AS value
+			FROM public.monitor_host_sample WHERE sampled_at >= $1
+			ORDER BY instance_id, sampled_at DESC`, field), monitorHostAlertSince(rule, now))
+	}
+	value, available, err := monitorAlertMetricValueTx(ctx, tx, rule, now)
+	if err != nil || !available {
+		return nil, err
+	}
+	return []monitorAlertObservation{{Value: value}}, nil
+}
+
+// monitorHostAlertSince 是主机类、依赖类指标取样本的起点：规则窗口，不足 monitorHostAlertMinLookback 时按它算。
+func monitorHostAlertSince(rule entity.MonitorAlertRule, now time.Time) time.Time {
+	lookback := time.Duration(rule.WindowMinutes) * time.Minute
+	if lookback < monitorHostAlertMinLookback {
+		lookback = monitorHostAlertMinLookback
+	}
+	return now.Add(-lookback)
+}
+
+func monitorNodeAlertObservationsTx(ctx context.Context, tx gdb.TX, query string, since time.Time) ([]monitorAlertObservation, error) {
+	var rows []struct {
+		InstanceId string  `json:"instance_id"`
+		Value      float64 `json:"value"`
+	}
+	if err := tx.Ctx(ctx).Raw(query, since).Scan(&rows); err != nil {
+		return nil, err
+	}
+	observations := make([]monitorAlertObservation, 0, len(rows))
+	for _, row := range rows {
+		observations = append(observations, monitorAlertObservation{InstanceId: row.InstanceId, Value: row.Value})
+	}
+	return observations, nil
+}
+
+// pickMonitorAlertObservation 判断是否命中：任一个值满足条件就算命中（任一节点超过阈值就告警），返回离阈值最远的那个，
+// 几个节点同时命中时报最严重的；一样远时取排在前面的。都不满足时 matched 为 false。
+func pickMonitorAlertObservation(observations []monitorAlertObservation, threshold float64, comparator string) (monitorAlertObservation, bool) {
+	var picked monitorAlertObservation
+	matched := false
+	for _, observation := range observations {
+		if !compareMonitorAlertValue(observation.Value, threshold, comparator) {
+			continue
+		}
+		if !matched || math.Abs(observation.Value-threshold) > math.Abs(picked.Value-threshold) {
+			picked = observation
+		}
+		matched = true
+	}
+	return picked, matched
+}
+
+// monitorAlertMetricValueTx 取主机类、依赖类以外的指标值；available 为 false 表示窗口内没有数据。
 func monitorAlertMetricValueTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule, now time.Time) (float64, bool, error) {
 	since := now.Add(-time.Duration(rule.WindowMinutes) * time.Minute)
 	switch rule.Metric {
@@ -185,34 +268,6 @@ func monitorAlertMetricValueTx(ctx context.Context, tx gdb.TX, rule entity.Monit
 			return 0, false, err
 		}
 		return telemetryPercentile(histogram, .95), histogramCount(histogram) > 0, nil
-	case "host.cpu_percent", "host.memory_percent", "host.disk_percent":
-		field := map[string]string{"host.cpu_percent": "cpu_percent", "host.memory_percent": "memory_percent", "host.disk_percent": "disk_percent"}[rule.Metric]
-		var row struct {
-			Value *float64 `json:"value"`
-		}
-		query := fmt.Sprintf("SELECT MAX(%s)::float8 AS value FROM public.monitor_host_sample WHERE sampled_at >= $1 AND available=true", field)
-		if err := tx.Ctx(ctx).Raw(query, since).Scan(&row); err != nil {
-			return 0, false, err
-		}
-		if row.Value == nil {
-			return 0, false, nil
-		}
-		return *row.Value, true, nil
-	case "database.available", "redis.available":
-		field := map[string]string{"database.available": "database_available", "redis.available": "redis_available"}[rule.Metric]
-		// 原样执行这条 SQL：经 Raw(...).Scan 取一行时 GoFrame 会再补一个 LIMIT 1，和这里的 LIMIT 1 叠在一起成了语法错误。
-		query := fmt.Sprintf("SELECT %s FROM public.monitor_host_sample ORDER BY sampled_at DESC LIMIT 1", field)
-		available, err := tx.Ctx(ctx).GetValue(query)
-		if err != nil {
-			return 0, false, err
-		}
-		if available.IsNil() {
-			return 0, false, nil
-		}
-		if available.Bool() {
-			return 1, true, nil
-		}
-		return 0, true, nil
 	case "telemetry.dropped":
 		return float64(DefaultTelemetry().Dropped()), true, nil
 	case "cron.failed_count":

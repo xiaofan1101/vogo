@@ -428,7 +428,6 @@
       "tenant_expire_check": "檢查租戶到期",
       "tenant_expire_notify": "租戶到期提醒",
       "attachment_delete_queue": "處理附件刪除佇列",
-      "monitor_collect": "採集主機指標",
       "monitor_alert_evaluate": "評估系統告警",
       "export_task_process": "處理匯出任務",
       "ops_retention_cleanup": "清理維運保留資料",

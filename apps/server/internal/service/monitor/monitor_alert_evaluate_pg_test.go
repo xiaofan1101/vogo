@@ -16,15 +16,21 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// evaluateRuleOnce 按定时评估的做法读出规则当前的状态，在租户事务里评估一次。
+// evaluateRuleOnce 按定时评估的做法读出规则当前的状态，在租户事务里按当前时间评估一次。
 func evaluateRuleOnce(t *testing.T, tenant string, ruleID int64) {
+	t.Helper()
+	evaluateRuleAt(t, tenant, ruleID, time.Now().UTC())
+}
+
+// evaluateRuleAt 同 evaluateRuleOnce，评估时刻是 now。
+func evaluateRuleAt(t *testing.T, tenant string, ruleID int64, now time.Time) {
 	t.Helper()
 	err := tenancy.WithTenantContext(context.Background(), tenant, func(ctx context.Context, tx gdb.TX) error {
 		var rule entity.MonitorAlertRule
 		if err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{TenantId: tenant, Id: ruleID}).Scan(&rule); err != nil {
 			return err
 		}
-		return evaluateMonitorAlertRuleTx(ctx, tx, rule)
+		return evaluateMonitorAlertRuleTx(ctx, tx, rule, now)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -147,5 +153,66 @@ func TestAlertRuleWithoutMetricDataOnlyMarksEvaluatedPostgres(t *testing.T) {
 	}
 	if deliveries.Int() != 0 {
 		t.Fatalf("an evaluation without data queued %d deliveries, want none", deliveries.Int())
+	}
+}
+
+// 每台 Server 每分钟各写一条样本：一台磁盘满了、另一台正常时，每次评估都看得到满的那台，连续命中照常累计，够次数就告警，
+// 报满的那台的值；两台都正常时不命中，命中次数清零、事件恢复。防的是混着算或只看某一台：满的那台被正常那台的样本盖住，
+// 连续命中断断续续，告警发不出去。
+func TestHostAlertFiresWhenAnyNodeExceedsTheThresholdPostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	nodes := testHostNodes(t, "alert-node", 2)
+	input := monitorAlertRuleInput("任一节点磁盘满", "inbox", fmt.Sprint(tenant.user))
+	input.Metric, input.Comparator, input.Threshold, input.WindowMinutes, input.ConsecutiveHits = "host.disk_percent", ">", 90, 1, 2
+	ruleID, err := Default().AlertRuleCreate(tenant.ctx, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 采样表全站共用：评估时刻放到远在库里所有采样之后（也和其他测试用的远期时刻错开），窗口里就只有这里写入的采样。
+	start := time.Date(2300, 1, 1, 0, 0, 0, 0, time.UTC)
+	sampleAndEvaluate := func(minute int, diskA, diskB float64) {
+		t.Helper()
+		at := start.Add(time.Duration(minute) * time.Minute)
+		if err := g.DB().Transaction(context.Background(), func(ctx context.Context, tx gdb.TX) error {
+			insertHostSamples(ctx, t, tx, []hostSample{
+				{nodes[0], at, true, 10, 10, diskA, true, true},
+				{nodes[1], at, true, 10, 10, diskB, true, true},
+			})
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		evaluateRuleAt(t, tenant.id, ruleID, at.Add(5*time.Second))
+	}
+	state := func() (hits int, incidents []gdb.Record) {
+		t.Helper()
+		value, err := g.DB().GetValue(context.Background(), "SELECT current_hits FROM shared.monitor_alert_rule WHERE id=$1", ruleID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, err := g.DB().GetAll(context.Background(), "SELECT status,current_value FROM shared.monitor_alert_incident WHERE tenant_id=$1 AND rule_id=$2", tenant.id, ruleID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value.Int(), rows
+	}
+
+	sampleAndEvaluate(0, 40, 50)
+	if hits, incidents := state(); hits != 0 || len(incidents) != 0 {
+		t.Fatalf("both nodes below the threshold: hits=%d incidents=%v, want no hit", hits, incidents)
+	}
+	sampleAndEvaluate(1, 95, 50)
+	if hits, incidents := state(); hits != 1 || len(incidents) != 0 {
+		t.Fatalf("one node over the threshold once: hits=%d incidents=%v, want one hit and no incident yet", hits, incidents)
+	}
+	sampleAndEvaluate(2, 96, 50)
+	if hits, incidents := state(); hits != 2 || len(incidents) != 1 || incidents[0]["status"].String() != "firing" || incidents[0]["current_value"].Float64() != 96 {
+		t.Fatalf("one node over the threshold twice in a row: hits=%d incidents=%v, want a firing incident at 96", hits, incidents)
+	}
+	// 1 分钟的窗口按 2 分钟取，两分钟后满的那台的样本才全部出窗口。
+	sampleAndEvaluate(3, 40, 50)
+	sampleAndEvaluate(4, 40, 50)
+	if hits, incidents := state(); hits != 0 || len(incidents) != 1 || incidents[0]["status"].String() != "resolved" {
+		t.Fatalf("both nodes recovered: hits=%d incidents=%v, want hits cleared and the incident resolved", hits, incidents)
 	}
 }

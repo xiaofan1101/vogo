@@ -428,7 +428,6 @@
       "tenant_expire_check": "Comprobar caducidad de inquilinos",
       "tenant_expire_notify": "Recordatorios de caducidad de inquilinos",
       "attachment_delete_queue": "Procesar eliminaciones de adjuntos",
-      "monitor_collect": "Recoger métricas de los hosts",
       "monitor_alert_evaluate": "Evaluar alertas del sistema",
       "export_task_process": "Procesar tareas de exportación",
       "ops_retention_cleanup": "Limpiar datos de operaciones",

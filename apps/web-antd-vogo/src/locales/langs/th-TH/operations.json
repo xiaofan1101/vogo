@@ -118,8 +118,7 @@
     "route": "เส้นทาง",
     "slowCount": "จำนวนคำขอที่ช้า",
     "slowRoutes": "อันดับ API ที่ช้า",
-    "telemetryDropped": "จำนวนตัวอย่างที่ถูกทิ้ง",
-    "unavailableServices": "บริการที่พึ่งพาซึ่งไม่พร้อมใช้งาน"
+    "telemetryDropped": "จำนวนตัวอย่างที่ถูกทิ้ง"
   },
   "alert": {
     "acknowledge": "รับทราบ",

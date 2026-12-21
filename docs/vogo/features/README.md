@@ -36,6 +36,7 @@
 - [开放 API 管理](system/api-management.md)：对外接口的注册、分组和调用 Token
 - [配置中心](system/config-center.md)：应用、环境、发布和客户端读取配置
 - [定时任务持久调度](system/cron-scheduler.md)：多实例下定时任务的调度、领取和中断恢复
+- [主机监控采样与告警](system/service-monitor.md)：每台 Server 各自采集主机样本，告警和监控大盘按节点工作
 - [流程中心](system/flow-center.md)：审批流程的定义、发起、办理和权限
 - [日志外发](system/log-forwarding.md)：把日志推送到 Kafka、Elasticsearch / OpenSearch、Splunk 或 HTTP
 - [通知中心](system/notification-center.md)：站内通知、公告和八种外发渠道、短信网关

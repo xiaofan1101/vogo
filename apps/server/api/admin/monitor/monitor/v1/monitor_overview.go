@@ -16,4 +16,6 @@ type OverviewRes struct {
 	Since   string                 `json:"since"`
 	Until   string                 `json:"until"`
 	Summary MonitorOverviewSummary `json:"summary"`
+	// Hosts 是最近 1 小时上报过样本的各节点最新的一条样本（每台 Server 各自采集），按节点标识排序。
+	Hosts []MonitorHostTrendItem `json:"hosts"`
 }

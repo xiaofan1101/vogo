@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gctx"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/shirou/gopsutil/v4/cpu"
 	"github.com/shirou/gopsutil/v4/disk"
@@ -21,17 +22,26 @@ import (
 	"vogo/internal/library/safelog"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemconfig "vogo/internal/service/system/config"
 	"vogo/utility/snowflake"
 )
 
+const (
+	// monitorHostSampleInterval 是每台 Server 采集自己主机样本的间隔。
+	monitorHostSampleInterval = time.Minute
+	// monitorHostSampleTimeout 是一次采集（含数据库、Redis 探测和写入）最长的用时，超时放弃这一次，下一个间隔照常再采。
+	monitorHostSampleTimeout = 30 * time.Second
+	// monitorDefaultInstanceId 是取不到主机名时样本记的节点标识。
+	monitorDefaultInstanceId = "vogo"
+	// monitorInstanceIdMaxLength 是样本表 instance_id 列的长度上限。
+	monitorInstanceIdMaxLength = 128
+)
+
 type monitorHostSnapshot struct {
-	InstanceId string
-	SampledAt  time.Time
-	Host       model.HostInfo
-	Process    model.ProcessInfo
-	Database   model.DatabaseInfo
-	Redis      model.RedisInfo
+	SampledAt time.Time
+	Host      model.HostInfo
+	Process   model.ProcessInfo
+	Database  model.DatabaseInfo
+	Redis     model.RedisInfo
 	// HostIssues、ProcessIssues 是采集不到的项（编码）：接口按请求语言渲染成 Host.Message、Process.Message，写进样本时存编码。
 	HostIssues    i18n.List
 	ProcessIssues i18n.List
@@ -57,13 +67,22 @@ func monitorAvailability(ctx context.Context, issues i18n.List) (bool, string) {
 	return false, i18n.T(ctx, key, params)
 }
 
-func collectMonitorHostSnapshot(ctx context.Context, includeDependencies bool) monitorHostSnapshot {
+// monitorInstanceId 是本机样本的节点标识：主机名（容器里是容器或 Pod 的主机名）。不读后台配置：后台配置所有节点共用，
+// 配了会把各节点的样本记成同一个节点。
+func monitorInstanceId() string {
 	hostname, _ := os.Hostname()
-	instanceId := strings.TrimSpace(configSvc.RuntimeStringForTenant(ctx, "default", "monitor.instanceId", hostname))
-	if instanceId == "" {
-		instanceId = "vogo"
+	hostname = strings.TrimSpace(hostname)
+	if hostname == "" {
+		return monitorDefaultInstanceId
 	}
-	snapshot := monitorHostSnapshot{InstanceId: instanceId, SampledAt: time.Now().UTC()}
+	if len(hostname) > monitorInstanceIdMaxLength {
+		return hostname[:monitorInstanceIdMaxLength]
+	}
+	return hostname
+}
+
+func collectMonitorHostSnapshot(ctx context.Context, includeDependencies bool) monitorHostSnapshot {
+	snapshot := monitorHostSnapshot{SampledAt: time.Now().UTC()}
 	var hostIssues i18n.List
 
 	if percentages, err := cpu.PercentWithContext(ctx, 0, false); err == nil && len(percentages) > 0 {
@@ -136,14 +155,44 @@ func collectMonitorHostSnapshot(ctx context.Context, includeDependencies bool) m
 	return snapshot
 }
 
-// CollectHostSamples collects and stores one global sample for this Server instance.
-func (s *MonitorService) CollectHostSamples(ctx context.Context) error {
+// StartHostSampling 启动本进程的主机采样：每台 Server 各自采集自己的样本，启动时先采一次，之后每分钟一次，
+// ctx 结束（进程退出）时停止。
+func (s *MonitorService) StartHostSampling(ctx context.Context) {
+	s.samplingOnce.Do(func() {
+		go s.runHostSampling(ctx, monitorInstanceId(), monitorHostSampleInterval)
+	})
+}
+
+func (s *MonitorService) runHostSampling(ctx context.Context, instanceId string, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		s.collectHostSampleOnce(ctx, instanceId)
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// collectHostSampleOnce 采一次样本并写入；失败只记日志，下一个间隔照常再采。进程退出打断的这一次不记。
+func (s *MonitorService) collectHostSampleOnce(ctx context.Context, instanceId string) {
+	sampleCtx, cancel := context.WithTimeout(gctx.WithCtx(ctx), monitorHostSampleTimeout)
+	defer cancel()
+	if err := s.collectHostSample(sampleCtx, instanceId); err != nil && ctx.Err() == nil {
+		g.Log().Errorf(sampleCtx, "采集主机监控样本失败 instance=%s error=%s", instanceId, safelog.DiagnosticError(err))
+	}
+}
+
+// collectHostSample 采集本机的一条样本，记在节点 instanceId 名下，写进全局表 public.monitor_host_sample。
+func (s *MonitorService) collectHostSample(ctx context.Context, instanceId string) error {
 	// 样本里的说明存编码和参数，趋势接口按查看人的语言渲染。
 	snapshot := collectMonitorHostSnapshot(ctx, true)
 	message, params := monitorIssues(append(append(i18n.List{}, snapshot.HostIssues...), snapshot.ProcessIssues...))
 	_, err := g.DB().Ctx(ctx).Model("public." + dao.MonitorHostSample.Table()).Data(do.MonitorHostSample{
 		Id:                   snowflake.GenID(),
-		InstanceId:           snapshot.InstanceId,
+		InstanceId:           instanceId,
 		SampledAt:            gtime.NewFromTime(snapshot.SampledAt),
 		Available:            snapshot.Host.Available && snapshot.Process.Available,
 		CpuPercent:           snapshot.Host.CpuPercent,
@@ -165,13 +214,3 @@ func (s *MonitorService) CollectHostSamples(ctx context.Context) error {
 	}).Insert()
 	return err
 }
-
-func CollectHostSamplesCron(ctx context.Context) error {
-	if err := Default().CollectHostSamples(ctx); err != nil {
-		g.Log().Errorf(ctx, "采集主机监控样本失败 error=%s", safelog.DiagnosticError(err))
-		return err
-	}
-	return nil
-}
-
-var configSvc = systemconfig.New()

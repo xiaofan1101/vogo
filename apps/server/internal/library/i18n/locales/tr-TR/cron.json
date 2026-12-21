@@ -43,8 +43,6 @@
   "cron.seed.export_task_process_remark": "Bekleyen kiracı dışa aktarma görevlerini alır ve işler.",
   "cron.seed.monitor_alert_evaluate": "Sistem alarmı değerlendirme",
   "cron.seed.monitor_alert_evaluate_remark": "Telemetri ve ana makine kurallarını değerlendirir ve alarm yaşam döngüsünü ilerletir.",
-  "cron.seed.monitor_collect": "Ana makine izleme örneklemesi",
-  "cron.seed.monitor_collect_remark": "Ana makine ve bağımlılık sağlık örneklerini platform genelinde her dakika kaydeder.",
   "cron.seed.ops_retention_cleanup": "Operasyon geçmişi temizleme",
   "cron.seed.ops_retention_cleanup_remark": "Süresi dolmuş telemetriyi, izleme örneklerini, son durumdaki kuyruk öğelerini, sistem görevi günlüklerini, çevrimdışı örnekleri, dışa aktarma dosyalarını, süresi dolmuş kiracı veri dışa aktarma dosyalarını ve saklama sayısını aşan yapılandırma yayın kayıtlarını temizler.",
   "cron.seed.orphan_integrity_scan": "Veri bütünlüğü taraması",

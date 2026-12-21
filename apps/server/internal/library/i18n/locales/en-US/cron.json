@@ -43,8 +43,6 @@
   "cron.seed.export_task_process_remark": "Claims and processes pending tenant export tasks.",
   "cron.seed.monitor_alert_evaluate": "System alert evaluation",
   "cron.seed.monitor_alert_evaluate_remark": "Evaluates telemetry and host rules and advances the alert lifecycle.",
-  "cron.seed.monitor_collect": "Host monitoring sampling",
-  "cron.seed.monitor_collect_remark": "Saves host and dependency health samples every minute.",
   "cron.seed.ops_retention_cleanup": "Operations history cleanup",
   "cron.seed.ops_retention_cleanup_remark": "Cleans up expired telemetry, monitoring samples, finished queue items, system job logs, offline instances, export files, expired tenant data exports, and config releases beyond the retention count.",
   "cron.seed.orphan_integrity_scan": "Data integrity scan",

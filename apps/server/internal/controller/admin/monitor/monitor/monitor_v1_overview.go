@@ -16,6 +16,7 @@ func (c *ControllerV1) Overview(ctx context.Context, req *v1.OverviewReq) (*v1.O
 	return &v1.OverviewRes{Range: output.Range, Since: output.Since, Until: output.Until,
 		Summary: v1.MonitorOverviewSummary{RequestCount: summary.RequestCount, ErrorRate: summary.ErrorRate, P95Ms: summary.P95Ms,
 			SlowCount: summary.SlowCount, ActiveMemberCount: summary.ActiveMemberCount, OnlineAdminCount: summary.OnlineAdminCount,
-			PendingTaskCount: summary.PendingTaskCount, UnavailableServices: summary.UnavailableServices,
-			FiringAlertCount: summary.FiringAlertCount, TelemetryDropped: summary.TelemetryDropped}}, nil
+			PendingTaskCount: summary.PendingTaskCount, FiringAlertCount: summary.FiringAlertCount,
+			TelemetryDropped: summary.TelemetryDropped},
+		Hosts: hostSampleItems(output.Hosts)}, nil
 }

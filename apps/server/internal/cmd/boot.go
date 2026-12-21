@@ -104,11 +104,13 @@ func run(ctx context.Context) error {
 	return nil
 }
 
-// startBackgroundServices 启动后台任务：运行配置刷新、监控、身份源同步、通知投递、会员身份 worker、退款对账、备份、
+// startBackgroundServices 启动后台任务：运行配置刷新、请求遥测和本机主机采样、身份源同步、通知投递、会员身份 worker、退款对账、备份、
 // 建租户、流程、日志外发、定时任务引擎、任务中心和 Agent Manager。正式启动和测试入口 StartBackgroundForTest 共用。
 func startBackgroundServices(ctx context.Context) error {
 	configSvc.StartRuntimeRefresh(ctx)
 	monitorservice.DefaultTelemetry().Start(ctx)
+	// 每台 Server 各自每分钟采集自己的主机样本，不走集群定时任务（那样每分钟只有一台在采）。
+	monitorservice.Default().StartHostSampling(ctx)
 	identitySourceSvc.Start(ctx)
 	notificationCenterSvc.Start(ctx)
 	memberAuthSvc.StartWorker(ctx)

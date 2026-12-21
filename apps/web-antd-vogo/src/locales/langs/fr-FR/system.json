@@ -428,7 +428,6 @@
       "tenant_expire_check": "Vérifier l'expiration des locataires",
       "tenant_expire_notify": "Rappel d'expiration des locataires",
       "attachment_delete_queue": "Traiter la file de suppression des pièces jointes",
-      "monitor_collect": "Collecter les indicateurs des hôtes",
       "monitor_alert_evaluate": "Évaluer les alertes système",
       "export_task_process": "Traiter les tâches d'exportation",
       "ops_retention_cleanup": "Nettoyer les données d'exploitation conservées",

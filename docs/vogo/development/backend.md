@@ -475,7 +475,7 @@ Input、Output 放 `internal/model`，按指针传入。
 - `OrderDesc`、`OrderAsc` 一次只传一列：`OrderDesc("a,b")` 拼出 `ORDER BY a,b DESC`，只有最后一列倒序。多列写 `OrderDesc("a").OrderDesc("b")`（`internal/test/repocheck/order_columns_test.go` 检查）。
 - `Data` 只传 `do` 对象，不传 `g.Map` 或 `map`；`do` 里不写 `CreatedAt`、`UpdatedAt`、`DeletedAt`。
 - ORM `Scan` 不扫进标量；`Raw(...).Value()` 不执行带 `RETURNING` 的语句（需要返回值用 `Scan` 或 `Query`）。
-- `Raw(...)` 取单行（`Scan` 进结构体、`One`、`Value`）时 GoFrame 会在末尾再补一个 `LIMIT 1`，SQL 自己也写了 `LIMIT` 就叠成语法错误。这类语句用 `tx.GetValue`、`tx.GetOne` 原样执行（见 `service/monitor/monitor_alert_evaluate.go` 的 `monitorAlertMetricValueTx`）。
+- `Raw(...)` 取单行（`Scan` 进结构体、`One`、`Value`）时 GoFrame 会在末尾再补一个 `LIMIT 1`，SQL 自己也写了 `LIMIT` 就叠成语法错误。这类语句用 `tx.GetValue`、`tx.GetOne` 原样执行；扫进切片（`Scan(&rows)`）不会补。
 - 事务里所有 ORM 和 Raw SQL 绑定同一个 `tx`，不混用 `g.DB()`。
 - 修改接口定义后在 `apps/server` 运行 `make ctrl`（GoFrame CLI v2.10.7 的 `gf gen ctrl` 默认模式），补齐生成的占位实现。删除或改名时手动移除失效的方法文件。再运行一次应无新增文件和内容变化。
 - `gf gen dao` 只在表结构变化后运行，流程见[数据库开发规范](database.md)。升级 GoFrame 用 `make up`（`gf up -a`，同时升级命令行工具并自动修复代码）；Agent 的 task 模块在 `apps/agent/task` 下运行 `gf up -f`。

@@ -428,7 +428,6 @@
       "tenant_expire_check": "テナントの有効期限チェック",
       "tenant_expire_notify": "テナントの有効期限通知",
       "attachment_delete_queue": "添付ファイル削除キューの処理",
-      "monitor_collect": "ホストメトリクスの収集",
       "monitor_alert_evaluate": "システムアラートの評価",
       "export_task_process": "エクスポートタスクの処理",
       "ops_retention_cleanup": "運用保持データのクリーンアップ",

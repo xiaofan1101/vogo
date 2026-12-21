@@ -70,7 +70,6 @@
   "CmsSite": "官網設定",
   "APIManagement": "API 管理",
   "APIRegistry": "API 註冊",
-  "APITokens": "API Token",
   "NotificationCenter": "通知中心",
   "NotificationDeliveries": "通知投遞",
   "NotificationChannels": "管道設定",
@@ -98,5 +97,7 @@
   "LoginPolicy": "安全策略",
   "IpAccess": "存取控制",
   "NetworkSecurity": "網路安全",
-  "ServerEncryption": "加密主金鑰"
+  "ServerEncryption": "加密主金鑰",
+  "APIApps": "應用",
+  "APICallLogs": "調用日誌"
 }

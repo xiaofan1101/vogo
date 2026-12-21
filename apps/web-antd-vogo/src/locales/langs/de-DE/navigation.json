@@ -70,7 +70,6 @@
   "CmsSite": "Website-Einstellungen",
   "APIManagement": "API-Verwaltung",
   "APIRegistry": "API-Registrierung",
-  "APITokens": "API-Token",
   "NotificationCenter": "Benachrichtigungen",
   "NotificationDeliveries": "Benachrichtigungszustellungen",
   "NotificationChannels": "Kanaleinstellungen",
@@ -98,5 +97,7 @@
   "LoginPolicy": "Sicherheitsrichtlinie",
   "IpAccess": "Zugriffskontrolle",
   "NetworkSecurity": "Netzwerksicherheit",
-  "ServerEncryption": "Verschlüsselungs-Hauptschlüssel"
+  "ServerEncryption": "Verschlüsselungs-Hauptschlüssel",
+  "APIApps": "Apps",
+  "APICallLogs": "Aufrufprotokolle"
 }

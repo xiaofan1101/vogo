@@ -7,7 +7,6 @@
   "features": "İşlev yetkileri",
   "data": "Veri yetkileri",
   "fields": "Alan yetkileri",
-  "api": "API yetkileri",
   "back": "Geri",
   "close": "Kapat",
   "save": "Kaydet",
@@ -17,7 +16,7 @@
   "discard": "Değişiklikleri at",
   "noChanges": "Kaydedilmemiş değişiklik yok",
   "unsavedChanges": "Kaydedilecek değişiklikler",
-  "takesEffect": "Dört yetki türü birlikte kaydedilir; bir sonraki istek en güncel yetkilendirmeyi kullanır",
+  "takesEffect": "Tüm izinler birlikte kaydedilir ve sonraki istekte uygulanır.",
   "functionMenus": "Menü dizini",
   "chooseFunctionPage": "Menü sayfası seçin",
   "toggleFunctionMenu": "{name} öğesini genişlet veya daralt",
@@ -46,19 +45,8 @@
   "disabledMenu": "Menü devre dışı",
   "notOwned": "Yetkinizin dışında",
   "noResults": "Eşleşen sonuç yok",
-  "openServices": "Açık hizmetler",
-  "credentialAndRole": "Kimlik bilgisi ve rol birlikte geçerlidir",
-  "credentialRule": "API yönetimi'nde bir belirteç oluşturup bu role bağlayın; API'ler kaydedilmiş, gruplanmış ve etkinleştirilmiş olmalıdır, çağrı kapsamı yine belirtecin iş kapsamıyla sınırlıdır.",
-  "apiDescription": "Harici uygulamaların API çağrı izinlerini hizmete göre yönetin",
-  "allowedCalls": "Çağrılmasına izin verilenler",
-  "findAPIs": "API adı, yol veya yetki kodu bul",
-  "allowCall": "Çağrıya izin ver",
   "granted": "Yetki verildi",
   "notGranted": "Yetki verilmedi",
-  "details": "Ayrıntıları görüntüle",
-  "permissionCode": "Yetki kodu",
-  "apiRevocation": "Rol devre dışı bırakıldığında, silindiğinde, süresi dolduğunda veya izin geri alındığında, bağlı kimlik bilgileriyle yapılan sonraki çağrılar da reddedilir.",
-  "externalBoundary": "Yalnızca harici uygulamalar için açıkça yayınlanan API'ler burada yönetilir; yönetim paneli ön yüzünün kullandığı API'ler işlev yetkileriyle yönetilir.",
   "businessResources": "İş kaynakları",
   "findResource": "Modül, kaynak veya alan bul",
   "fieldDescription": "Alanların görünürlüğünü ve izin verilen iş düzenlemelerini yapılandırın",
@@ -133,8 +121,7 @@
     "basic": "Rol bilgilerini ve geçerlilik süresini yönetin.",
     "features": "Soldaki menü hiyerarşisinden bir sayfa seçin, sağda bu sayfanın giriş ve işlem yetkilerini yapılandırın.",
     "data": "Bu rolün hangi kayıtlara erişebileceğini yapılandırın. Veri kapsamı işlev veya alan yetkilerini değiştirmez.",
-    "fields": "Kaynağa göre hangi bilgilerin görüntülenebileceğini ve hangilerinin değiştirilebileceğini ayarlayın. İşlev yetkileri ve veri kapsamı aynı anda geçerlidir.",
-    "api": "Yalnızca harici uygulamaların çağırdığı API'leri yönetin. Yönetim paneli sayfalarının kullandığı API'ler işlev yetkilerine aittir."
+    "fields": "Kaynağa göre hangi bilgilerin görüntülenebileceğini ve hangilerinin değiştirilebileceğini ayarlayın. İşlev yetkileri ve veri kapsamı aynı anda geçerlidir."
   },
   "basicFields": {
     "name": "Rol adı",
@@ -145,27 +132,6 @@
     "validFrom": "Geçerlilik başlangıcı",
     "validUntil": "Geçerlilik bitişi",
     "dataScope": "Temel veri kapsamı"
-  },
-  "services": {
-    "all": "Tüm hizmetler",
-    "config": "Yapılandırma hizmeti",
-    "job": "Görev hizmeti"
-  },
-  "kinds": {
-    "read": "Oku",
-    "subscribe": "Abone ol",
-    "execute": "Yürüt"
-  },
-  "credentials": {
-    "config": "Yapılandırma merkezi erişim belirteci (Bearer)",
-    "job": "Görev tetikleme kimlik bilgisi (Bearer)",
-    "api": "Birleşik API belirteci"
-  },
-  "apiPurpose": {
-    "read": "Yetki verilen ad alanlarındaki yayınlanmış yapılandırmaları okur.",
-    "raw": "Uygulamanın gereksinimine göre yetki kapsamındaki özgün biçimli dosyaları okur.",
-    "subscribe": "Yapılandırma değişikliği bildirimlerine abone olur; okumak için yine ayrı izin gerekir.",
-    "trigger": "Bağlı görevi çağırır; durum, eş güçlülük ve görev kapsamı kısıtlamalarına uyar."
   },
   "set": {
     "hidden": "Gizli yap",

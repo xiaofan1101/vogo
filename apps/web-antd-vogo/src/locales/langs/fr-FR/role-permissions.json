@@ -7,7 +7,6 @@
   "features": "Autorisations fonctionnelles",
   "data": "Périmètre des données",
   "fields": "Autorisations de champ",
-  "api": "Autorisations API",
   "back": "Retour",
   "close": "Fermer",
   "save": "Enregistrer",
@@ -17,7 +16,7 @@
   "discard": "Abandonner les modifications",
   "noChanges": "Aucune modification non enregistrée",
   "unsavedChanges": "Modifications à enregistrer",
-  "takesEffect": "Les quatre types d'autorisation sont enregistrés ensemble ; la requête suivante utilise les autorisations les plus récentes",
+  "takesEffect": "Toutes les autorisations sont enregistrées ensemble et appliquées dès la prochaine requête.",
   "functionMenus": "Arborescence des menus",
   "chooseFunctionPage": "Choisir une page de menu",
   "toggleFunctionMenu": "Développer ou réduire {name}",
@@ -46,19 +45,8 @@
   "disabledMenu": "Menu désactivé",
   "notOwned": "Au-delà de vos autorisations",
   "noResults": "Aucun résultat correspondant",
-  "openServices": "Services ouverts",
-  "credentialAndRole": "L'identifiant d'accès et le rôle s'appliquent conjointement",
-  "credentialRule": "Créez un jeton dans la gestion des API et associez-le à ce rôle ; l'API doit être enregistrée, rattachée à un groupe et activée, et le périmètre d'appel reste limité par le périmètre métier du jeton.",
-  "apiDescription": "Gérer par service les droits d'appel d'API des applications externes",
-  "allowedCalls": "Appels autorisés",
-  "findAPIs": "Rechercher par nom d'API, chemin ou code d'autorisation",
-  "allowCall": "Autoriser l'appel",
   "granted": "Autorisé",
   "notGranted": "Non autorisé",
-  "details": "Voir les détails",
-  "permissionCode": "Code d'autorisation",
-  "apiRevocation": "Lorsque le rôle est désactivé, supprimé ou expiré, ou que l'autorisation est retirée, les appels ultérieurs des identifiants d'accès associés sont également refusés.",
-  "externalBoundary": "Seules les API explicitement publiées pour les applications externes sont gérées ici ; les API du frontend du back-office relèvent des autorisations fonctionnelles.",
   "businessResources": "Ressources métier",
   "findResource": "Rechercher un module, une ressource ou un champ",
   "fieldDescription": "Configurer la visibilité des champs et les modifications métier autorisées",
@@ -133,8 +121,7 @@
     "basic": "Gérez les informations du rôle et sa période de validité.",
     "features": "À gauche, sélectionnez une page dans l'arborescence des menus ; à droite, configurez l'accès et les autorisations d'opération de cette page.",
     "data": "Configurez les enregistrements accessibles à ce rôle. Le périmètre des données ne modifie ni les autorisations fonctionnelles ni les autorisations de champ.",
-    "fields": "Définissez par ressource les informations consultables et modifiables. Les autorisations fonctionnelles et le périmètre des données s'appliquent conjointement.",
-    "api": "Gère uniquement les API appelées par les applications externes. Les API utilisées par les pages du back-office relèvent des autorisations fonctionnelles."
+    "fields": "Définissez par ressource les informations consultables et modifiables. Les autorisations fonctionnelles et le périmètre des données s'appliquent conjointement."
   },
   "basicFields": {
     "name": "Nom du rôle",
@@ -145,27 +132,6 @@
     "validFrom": "Date d'entrée en vigueur",
     "validUntil": "Date d'expiration",
     "dataScope": "Périmètre de données de base"
-  },
-  "services": {
-    "all": "Tous les services",
-    "config": "Service de configuration",
-    "job": "Service de tâches"
-  },
-  "kinds": {
-    "read": "Lecture",
-    "subscribe": "Abonnement",
-    "execute": "Exécution"
-  },
-  "credentials": {
-    "config": "Jeton d'accès au centre de configuration (Bearer)",
-    "job": "Identifiant de déclenchement de tâche (Bearer)",
-    "api": "Jeton API unifié"
-  },
-  "apiPurpose": {
-    "read": "Lire la configuration publiée dans les espaces de noms autorisés.",
-    "raw": "Lire, selon les besoins de l'application, les fichiers au format brut dans le périmètre autorisé.",
-    "subscribe": "S'abonner aux notifications de modification de configuration ; la lecture nécessite une autorisation distincte.",
-    "trigger": "Appeler la tâche associée, dans le respect des contrôles d'état, d'idempotence et de périmètre de la tâche."
   },
   "set": {
     "hidden": "Masquer",

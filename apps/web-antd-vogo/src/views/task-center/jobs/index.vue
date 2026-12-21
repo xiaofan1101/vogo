@@ -235,7 +235,7 @@ function remove(record: JobCenterApi.Job) {
 
 const apiRouter = useRouter();
 function showApiCredential() {
-  void apiRouter.push('/api-management/tokens');
+  void apiRouter.push('/api-management/apps');
 }
 
 function scheduleText(record: JobCenterApi.Job) {
@@ -263,7 +263,7 @@ function moreActions(record: JobCenterApi.Job) {
   return [
     {
       key: 'list',
-      access: 'open-api:token:list',
+      access: 'open-api:app:list',
       label: $t('api-management.openManagement'),
       run: () => showApiCredential(),
       visible: Boolean(

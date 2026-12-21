@@ -59,7 +59,6 @@ function permissionPanel<T extends Component>(loader: AsyncComponentLoader<T>) {
 const FunctionPermissions = permissionPanel(() => import('./function-permissions.vue'));
 const DataPermissions = permissionPanel(() => import('./data-permissions.vue'));
 const FieldPermissions = permissionPanel(() => import('./field-permissions.vue'));
-const APIPermissions = permissionPanel(() => import('./api-permissions.vue'));
 const access = useFieldAccess('system:role');
 const text = (key: string) => $t(`role-permissions.${key}`);
 const { token } = theme.useToken();
@@ -83,7 +82,7 @@ const loading = ref(false);
 const saving = ref(false);
 const previewOpen = ref(false);
 const tab = ref<PermissionSection>('basic');
-const tabs: PermissionSection[] = ['basic', 'features', 'data', 'fields', 'api'];
+const tabs: PermissionSection[] = ['basic', 'features', 'data', 'fields'];
 type ValidityMode = 'limited' | 'permanent';
 const validityMode = ref<ValidityMode>('permanent');
 const futureDateRangePresets = computed(() => createFutureDateRangePresets());
@@ -482,13 +481,6 @@ function changeValue(change: PermissionChange, value: string) {
               :value="draft.fieldPermissions"
               :disabled="protectedRole || saving"
               @change="(fieldPermissions) => update({ fieldPermissions })"
-            />
-            <APIPermissions
-              v-else-if="tab === 'api'"
-              :apis="workspace.apis"
-              :value="draft.apiPermissions"
-              :disabled="saving"
-              @change="(apiPermissions) => update({ apiPermissions })"
             />
           </KeepAlive>
         </div>

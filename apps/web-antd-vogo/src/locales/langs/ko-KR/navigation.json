@@ -70,7 +70,6 @@
   "CmsSite": "공식 사이트 설정",
   "APIManagement": "API 관리",
   "APIRegistry": "API 등록",
-  "APITokens": "API 토큰",
   "NotificationCenter": "알림 센터",
   "NotificationDeliveries": "알림 전송",
   "NotificationChannels": "채널 설정",
@@ -98,5 +97,7 @@
   "LoginPolicy": "보안 정책",
   "IpAccess": "접근 제어",
   "NetworkSecurity": "네트워크 보안",
-  "ServerEncryption": "암호화 마스터 키"
+  "ServerEncryption": "암호화 마스터 키",
+  "APIApps": "앱",
+  "APICallLogs": "호출 로그"
 }

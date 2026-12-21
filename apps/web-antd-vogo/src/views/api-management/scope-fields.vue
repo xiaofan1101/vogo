@@ -1,43 +1,78 @@
 <script setup lang="ts">
-import type { APIOption, APIScope } from '#/api/open-api';
+import type { APIOption, APIScope, APIScopeNames } from '#/api/open-api';
+import type { RemoteOption } from '#/composables/use-remote-options';
 
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 
 import { getAPIBindingOptionsApi } from '#/api/open-api';
+import { useRemoteOptions } from '#/composables/use-remote-options';
 import { $t } from '#/locales';
+
 defineOptions({ name: 'APIBusinessScope' });
-const props = defineProps<{ kind?: string; publicMode?: boolean; value: APIScope }>();
+/** codes 是要授权的接口：只显示这些接口用得到的范围；不传时配置和任务都显示。names 是已选对象的名称，回显用。 */
+const props = defineProps<{
+  codes?: string[];
+  names?: APIScopeNames;
+  publicMode?: boolean;
+  value: APIScope;
+}>();
 const emit = defineEmits<{ change: [APIScope] }>();
-const apps = ref<APIOption[]>([]);
-const environments = ref<APIOption[]>([]);
-const namespaces = ref<APIOption[]>([]);
-const jobs = ref<APIOption[]>([]);
 const t = (key: string) => $t(`api-management.${key}`);
-const options = (items: APIOption[]) => items.map((item) => ({ label: item.name, value: item.id }));
-const requests: Record<string, number> = {};
-function optionTarget(kind: string) {
-  if (kind === 'app') return apps;
-  if (kind === 'environment') return environments;
-  if (kind === 'namespace') return namespaces;
-  return jobs;
+const toOptions = (items: APIOption[]): RemoteOption[] =>
+  items.map((item) => ({ label: item.name, value: item.id }));
+const chosen = (value: string) => (value && value !== '0' ? [value] : []);
+// 已选对象可能不在第一页搜索结果里：按服务端给的名称补上，查不到名称（对象已删除）时显示编号。
+const resolver =
+  (value: () => string, name: () => string | undefined) => async (values: string[]) => {
+    const label = name();
+    return values.includes(value()) && label ? [{ label, value: value() }] : [];
+  };
+// 按类型搜一页可选对象。
+async function searchOptions(kind: string, keyword: string, parent = '0') {
+  const { items } = await getAPIBindingOptionsApi(kind, keyword, parent);
+  return toOptions(items);
 }
-function optionParent(kind: string) {
-  if (kind === 'environment') return props.value.configAppId;
-  if (kind === 'namespace') return props.value.configEnvironmentId;
-  return '0';
-}
-async function load(kind: string, keyword = '') {
-  const target = optionTarget(kind);
-  const parent = optionParent(kind);
-  if ((kind === 'environment' || kind === 'namespace') && (!parent || parent === '0')) {
-    target.value = [];
-    return;
-  }
-  const sequence = (requests[kind] ?? 0) + 1;
-  requests[kind] = sequence;
-  const result = await getAPIBindingOptionsApi(kind, keyword, parent);
-  if (requests[kind] === sequence) target.value = result.items;
-}
+
+const apps = useRemoteOptions(
+  (keyword) => searchOptions('app', keyword),
+  resolver(
+    () => props.value.configAppId,
+    () => props.names?.configAppName,
+  ),
+);
+const environments = useRemoteOptions(
+  async (keyword) => {
+    const parent = props.value.configAppId;
+    if (!parent || parent === '0') return [];
+    return searchOptions('environment', keyword, parent);
+  },
+  resolver(
+    () => props.value.configEnvironmentId,
+    () => props.names?.configEnvironmentName,
+  ),
+);
+const namespaces = useRemoteOptions(async (keyword) => {
+  const parent = props.value.configEnvironmentId;
+  if (!parent || parent === '0') return [];
+  return searchOptions('namespace', keyword, parent);
+});
+const jobs = useRemoteOptions(
+  (keyword) => searchOptions('job', keyword),
+  resolver(
+    () => props.value.jobId,
+    () => props.names?.jobName,
+  ),
+);
+const { optionsWith: appOptions, search: searchApps } = apps;
+const { optionsWith: environmentOptions, search: searchEnvironments } = environments;
+const { optionsWith: namespaceOptions, search: searchNamespaces } = namespaces;
+const { optionsWith: jobOptions, search: searchJobs } = jobs;
+
+const showConfig = computed(
+  () => !props.codes || props.codes.some((code) => code.startsWith('openapi:config:')),
+);
+const showJob = computed(() => !props.codes || props.codes.includes('openapi:job:trigger'));
+
 function update(key: keyof APIScope, value: string | string[] | undefined) {
   const next = { ...props.value, [key]: value ?? '0' };
   if (key === 'configAppId') {
@@ -45,32 +80,47 @@ function update(key: keyof APIScope, value: string | string[] | undefined) {
     next.namespaceScopes = [];
   }
   if (key === 'configEnvironmentId') next.namespaceScopes = [];
+  if (key === 'namespaceScopes') next.namespaceScopes = (value as string[] | undefined) ?? [];
   emit('change', next as APIScope);
+}
+function loadConfig() {
+  void apps.resolve(chosen(props.value.configAppId));
+  void environments.resolve(chosen(props.value.configEnvironmentId));
+  void searchApps();
+  void searchEnvironments();
+  void searchNamespaces();
+}
+function loadJobs() {
+  void jobs.resolve(chosen(props.value.jobId));
+  void searchJobs();
 }
 watch(
   () => props.value.configAppId,
-  () => load('environment'),
+  () => void searchEnvironments(),
 );
 watch(
   () => props.value.configEnvironmentId,
-  () => load('namespace'),
+  () => void searchNamespaces(),
 );
-onMounted(async () => {
-  await Promise.all([load('app'), load('job'), load('environment'), load('namespace')]);
+watch(showConfig, (visible) => visible && loadConfig());
+watch(showJob, (visible) => visible && loadJobs());
+onMounted(() => {
+  if (showConfig.value) loadConfig();
+  if (showJob.value) loadJobs();
 });
 </script>
 <template>
   <div class="api-scope-fields">
-    <template v-if="!kind || kind.startsWith('openapi:config:')">
+    <template v-if="showConfig">
       <a-form-item :label="t('app')">
         <a-select
           :value="value.configAppId === '0' ? undefined : value.configAppId"
           allow-clear
           show-search
           :filter-option="false"
-          :options="options(apps)"
+          :options="appOptions(chosen(value.configAppId))"
           :placeholder="t('selectApp')"
-          @search="load('app', $event)"
+          @search="searchApps"
           @change="update('configAppId', $event as string)"
         />
       </a-form-item>
@@ -81,9 +131,9 @@ onMounted(async () => {
           allow-clear
           show-search
           :filter-option="false"
-          :options="options(environments)"
+          :options="environmentOptions(chosen(value.configEnvironmentId))"
           :placeholder="t('selectEnvironment')"
-          @search="load('environment', $event)"
+          @search="searchEnvironments"
           @change="update('configEnvironmentId', $event as string)"
         />
       </a-form-item>
@@ -96,26 +146,22 @@ onMounted(async () => {
           mode="tags"
           :disabled="!value.configEnvironmentId || value.configEnvironmentId === '0'"
           :filter-option="false"
-          :options="options(namespaces)"
+          :options="namespaceOptions(value.namespaceScopes)"
           :placeholder="t('selectNamespaces')"
-          @search="load('namespace', $event)"
+          @search="searchNamespaces"
           @change="update('namespaceScopes', $event as string[])"
         />
       </a-form-item>
     </template>
-    <a-form-item
-      v-if="!kind || kind === 'openapi:job:trigger'"
-      :label="t('job')"
-      :extra="t('jobScopeHelp')"
-    >
+    <a-form-item v-if="showJob" :label="t('job')" :extra="t('jobScopeHelp')">
       <a-select
         :value="value.jobId === '0' ? undefined : value.jobId"
         allow-clear
         show-search
         :filter-option="false"
-        :options="options(jobs)"
+        :options="jobOptions(chosen(value.jobId))"
         :placeholder="t('selectJob')"
-        @search="load('job', $event)"
+        @search="searchJobs"
         @change="update('jobId', $event as string)"
       />
     </a-form-item>

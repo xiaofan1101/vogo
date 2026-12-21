@@ -70,7 +70,6 @@
   "CmsSite": "Website",
   "APIManagement": "API management",
   "APIRegistry": "API registry",
-  "APITokens": "API tokens",
   "NotificationCenter": "Notifications",
   "NotificationDeliveries": "Notification deliveries",
   "NotificationChannels": "Notification channels",
@@ -98,5 +97,7 @@
   "LoginPolicy": "Security policy",
   "IpAccess": "Access control",
   "NetworkSecurity": "Network security",
-  "ServerEncryption": "Encryption Master Key"
+  "ServerEncryption": "Encryption Master Key",
+  "APIApps": "Apps",
+  "APICallLogs": "Call logs"
 }

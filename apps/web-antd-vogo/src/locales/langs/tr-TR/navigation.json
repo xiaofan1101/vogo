@@ -70,7 +70,6 @@
   "CmsSite": "Web sitesi",
   "APIManagement": "API yönetimi",
   "APIRegistry": "API kaydı",
-  "APITokens": "API belirteçleri",
   "NotificationCenter": "Bildirimler",
   "NotificationDeliveries": "Bildirim teslimi",
   "NotificationChannels": "Kanal ayarları",
@@ -98,5 +97,7 @@
   "LoginPolicy": "Güvenlik ilkeleri",
   "IpAccess": "Erişim denetimi",
   "NetworkSecurity": "Ağ güvenliği",
-  "ServerEncryption": "Şifreleme ana anahtarı"
+  "ServerEncryption": "Şifreleme ana anahtarı",
+  "APIApps": "Uygulamalar",
+  "APICallLogs": "Çağrı günlükleri"
 }

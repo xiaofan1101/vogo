@@ -70,7 +70,6 @@
   "CmsSite": "Trang web",
   "APIManagement": "Quản lý API",
   "APIRegistry": "Đăng ký API",
-  "APITokens": "Token API",
   "NotificationCenter": "Thông báo",
   "NotificationDeliveries": "Lượt gửi thông báo",
   "NotificationChannels": "Kênh thông báo",
@@ -98,5 +97,7 @@
   "LoginPolicy": "Chính sách bảo mật",
   "IpAccess": "Kiểm soát truy cập",
   "NetworkSecurity": "Bảo mật mạng",
-  "ServerEncryption": "Khóa chính mã hóa"
+  "ServerEncryption": "Khóa chính mã hóa",
+  "APIApps": "Ứng dụng",
+  "APICallLogs": "Nhật ký gọi"
 }

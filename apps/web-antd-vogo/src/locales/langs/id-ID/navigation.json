@@ -70,7 +70,6 @@
   "CmsSite": "Pengaturan situs web",
   "APIManagement": "Manajemen API",
   "APIRegistry": "Registri API",
-  "APITokens": "Token API",
   "NotificationCenter": "Notifikasi",
   "NotificationDeliveries": "Pengiriman notifikasi",
   "NotificationChannels": "Konfigurasi kanal",
@@ -98,5 +97,7 @@
   "LoginPolicy": "Kebijakan keamanan",
   "IpAccess": "Kontrol akses",
   "NetworkSecurity": "Keamanan jaringan",
-  "ServerEncryption": "Kunci master enkripsi"
+  "ServerEncryption": "Kunci master enkripsi",
+  "APIApps": "Aplikasi",
+  "APICallLogs": "Log panggilan"
 }

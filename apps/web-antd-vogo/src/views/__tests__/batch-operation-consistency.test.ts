@@ -100,7 +100,8 @@ describe('table batch operation consistency', () => {
       'views/task-center/configuration/index.vue',
       'views/task-center/jobs/index.vue',
       'views/tenant/package/index.vue',
-      'views/api-management/management.vue',
+      'views/api-management/apis/index.vue',
+      'views/api-management/apps/index.vue',
       'views/security/online/index.vue',
     ];
 
@@ -119,6 +120,7 @@ describe('table batch operation consistency', () => {
       'views/system/post/members.vue',
       'views/system/config/changes.vue',
       'views/config-center/releases/index.vue',
+      'views/api-management/logs/index.vue',
       'views/member/balance-log/index.vue',
       'views/member/checkin/index.vue',
       'views/member/login-log/index.vue',

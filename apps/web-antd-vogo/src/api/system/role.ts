@@ -14,7 +14,6 @@ export namespace RoleApi {
     dataScope: number;
     deptIds?: string[];
     fieldPermissions: string[];
-    apiPermissions?: string[];
     validFrom?: string;
     validUntil?: string;
     status: number;
@@ -38,7 +37,6 @@ export namespace RoleApi {
     dataScope?: number;
     deptIds?: string[];
     fieldPermissions?: string[];
-    apiPermissions?: string[];
     version?: string;
     catalogVersion?: string;
     validFrom?: string;
@@ -86,19 +84,6 @@ export namespace RoleApi {
     name: string;
     assignable: boolean;
   }
-  /** 开放 API；serviceName、name 由服务端按界面语言翻译或选好。 */
-  export interface OpenAPI {
-    serviceName?: string;
-    registered?: boolean;
-    enabled?: boolean;
-    code: string;
-    service: string;
-    name: string;
-    method: string;
-    path: string;
-    kind: string;
-    credential: string;
-  }
   export interface Workspace {
     canGrantAllData: boolean;
     role: Item;
@@ -108,7 +93,6 @@ export namespace RoleApi {
     menus: PermissionMenu[];
     departments: PermissionDept[];
     fields: FieldPermissionResource[];
-    apis: OpenAPI[];
   }
 }
 

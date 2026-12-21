@@ -46,7 +46,6 @@ beforeEach(() => {
     menus: [],
     fields: [],
     departments: [],
-    apis: [],
   });
 });
 afterEach(() => {
@@ -194,7 +193,6 @@ describe('role edit drawer', () => {
         status: 1,
         dataScope: 4,
         fieldPermissions: ['system:user.phone:hidden'],
-        apiPermissions: ['openapi:config:read'],
         deptIds: ['10'],
       },
       version: 'role-v1',
@@ -204,7 +202,6 @@ describe('role edit drawer', () => {
       menus: [],
       fields: [],
       departments: [],
-      apis: [],
     };
     mocks.get.mockResolvedValue(workspace);
     const { button } = await mountWorkspace();
@@ -223,7 +220,6 @@ describe('role edit drawer', () => {
         deptIds: ['10'],
         dataScope: 4,
         fieldPermissions: ['system:user.phone:hidden'],
-        apiPermissions: ['openapi:config:read'],
         version: 'role-v1',
         catalogVersion: 'catalog-v1',
       }),
@@ -231,15 +227,12 @@ describe('role edit drawer', () => {
   });
 });
 
-describe('role workspace with no registered API', () => {
-  it('renders an empty API tab and allows switching pages with an empty API catalog', async () => {
+describe('role workspace navigation', () => {
+  it('switches tabs and leaves the page without a prompt when nothing changed', async () => {
     const { host, router, errors, button } = await mountWorkspace();
     expect(errors).toEqual([]);
-    button(roleLabels.api, '.workspace-tabs button').click();
+    button(roleLabels.fields, '.workspace-tabs button').click();
     await flush();
-    await vi.waitFor(() =>
-      expect(document.body.textContent).toContain(apiLabels.registrationRequired),
-    );
     expect(errors).toEqual([]);
     const confirm = vi.spyOn(Modal, 'confirm');
     await router.push('/flow');
@@ -249,7 +242,7 @@ describe('role workspace with no registered API', () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 
-  it('still protects unsaved role edits when the API catalog is empty', async () => {
+  it('still protects unsaved role edits', async () => {
     const { router, errors, button } = await mountWorkspace();
     expect(errors).toEqual([]);
     button(roleLabels.basic, '.workspace-tabs button').click();

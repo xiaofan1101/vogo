@@ -7,7 +7,6 @@
   "features": "Autorizzazioni funzionali",
   "data": "Autorizzazioni sui dati",
   "fields": "Autorizzazioni sui campi",
-  "api": "Autorizzazioni API",
   "back": "Indietro",
   "close": "Chiudi",
   "save": "Salva",
@@ -17,7 +16,7 @@
   "discard": "Scarta modifiche",
   "noChanges": "Nessuna modifica non salvata",
   "unsavedChanges": "Modifiche da salvare",
-  "takesEffect": "I quattro tipi di autorizzazione vengono salvati insieme; dalla richiesta successiva si applicano le autorizzazioni aggiornate",
+  "takesEffect": "Tutti i permessi vengono salvati insieme e applicati dalla richiesta successiva.",
   "functionMenus": "Struttura dei menu",
   "chooseFunctionPage": "Selezionare una pagina di menu",
   "toggleFunctionMenu": "Espandi o comprimi {name}",
@@ -46,19 +45,8 @@
   "disabledMenu": "Menu disabilitato",
   "notOwned": "Oltre le Sue autorizzazioni",
   "noResults": "Nessun risultato corrispondente",
-  "openServices": "Servizi aperti",
-  "credentialAndRole": "Credenziale e ruolo si applicano insieme",
-  "credentialRule": "Creare un token in Gestione API e associarlo a questo ruolo; le API devono essere registrate, raggruppate e abilitate e l'ambito delle chiamate resta limitato dall'ambito di business del token.",
-  "apiDescription": "Gestire per servizio le autorizzazioni di chiamata alle API delle applicazioni esterne",
-  "allowedCalls": "Chiamate consentite",
-  "findAPIs": "Cerca per nome dell'API, percorso o codice di autorizzazione",
-  "allowCall": "Consenti chiamata",
   "granted": "Autorizzato",
   "notGranted": "Non autorizzato",
-  "details": "Visualizza dettagli",
-  "permissionCode": "Codice di autorizzazione",
-  "apiRevocation": "Se il ruolo viene disabilitato, eliminato, scade o perde l'autorizzazione, anche le chiamate successive delle credenziali già associate vengono rifiutate.",
-  "externalBoundary": "Qui si gestiscono solo le API pubblicate esplicitamente per applicazioni esterne; le API del frontend del pannello restano gestite dalle autorizzazioni funzionali.",
   "businessResources": "Risorse di business",
   "findResource": "Cerca modulo, risorsa o campo",
   "fieldDescription": "Configurare la visibilità dei campi e le modifiche di business consentite",
@@ -133,8 +121,7 @@
     "basic": "Gestire i dati del ruolo e il periodo di validità.",
     "features": "A sinistra selezionare una pagina nella gerarchia dei menu, a destra configurare l'accesso e le operazioni della pagina corrente.",
     "data": "Configurare a quali record può accedere questo ruolo. L'ambito dei dati non modifica le autorizzazioni funzionali né quelle sui campi.",
-    "fields": "Impostare per risorsa quali informazioni sono visibili e quali modificabili. Autorizzazioni funzionali e ambito dei dati si applicano contemporaneamente.",
-    "api": "Gestire solo le API chiamate da applicazioni esterne. Le API usate dalle pagine del pannello sono gestite dalle autorizzazioni funzionali."
+    "fields": "Impostare per risorsa quali informazioni sono visibili e quali modificabili. Autorizzazioni funzionali e ambito dei dati si applicano contemporaneamente."
   },
   "basicFields": {
     "name": "Nome del ruolo",
@@ -145,27 +132,6 @@
     "validFrom": "Valido dal",
     "validUntil": "Valido fino al",
     "dataScope": "Ambito dei dati di base"
-  },
-  "services": {
-    "all": "Tutti i servizi",
-    "config": "Servizio di configurazione",
-    "job": "Servizio attività"
-  },
-  "kinds": {
-    "read": "Lettura",
-    "subscribe": "Sottoscrizione",
-    "execute": "Esecuzione"
-  },
-  "credentials": {
-    "config": "Token di accesso al Centro di configurazione (Bearer)",
-    "job": "Credenziale di avvio delle attività (Bearer)",
-    "api": "Token API unificato"
-  },
-  "apiPurpose": {
-    "read": "Legge la configurazione pubblicata nei namespace autorizzati.",
-    "raw": "Legge, secondo le esigenze dell'applicazione, i file in formato originale entro l'ambito autorizzato.",
-    "subscribe": "Sottoscrive le notifiche di modifica della configurazione; la lettura richiede un'autorizzazione separata.",
-    "trigger": "Avvia l'attività associata rispettando i vincoli di stato, idempotenza e ambito dell'attività."
   },
   "set": {
     "hidden": "Imposta come nascosto",

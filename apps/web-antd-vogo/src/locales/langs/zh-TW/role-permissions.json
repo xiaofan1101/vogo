@@ -7,7 +7,6 @@
   "features": "功能權限",
   "data": "資料權限",
   "fields": "欄位權限",
-  "api": "API 權限",
   "back": "返回",
   "close": "關閉",
   "save": "儲存",
@@ -17,7 +16,7 @@
   "discard": "捨棄變更",
   "noChanges": "目前沒有未儲存的變更",
   "unsavedChanges": "待儲存變更",
-  "takesEffect": "統一儲存四類權限，下次請求即使用最新授權",
+  "takesEffect": "統一儲存三類權限，下次請求使用最新授權",
   "functionMenus": "選單目錄",
   "chooseFunctionPage": "選擇選單頁面",
   "toggleFunctionMenu": "展開或收合 {name}",
@@ -46,19 +45,8 @@
   "disabledMenu": "選單已停用",
   "notOwned": "超出您的權限",
   "noResults": "沒有符合的結果",
-  "openServices": "開放服務",
-  "credentialAndRole": "憑據與角色共同生效",
-  "credentialRule": "在 API 管理中建立 Token 並綁定此角色；API 必須已註冊、分組和啟用，呼叫範圍仍受 Token 的業務範圍限制。",
-  "apiDescription": "依服務管理外部應用程式的 API 呼叫權限",
-  "allowedCalls": "允許呼叫",
-  "findAPIs": "尋找 API 名稱、路徑或權限碼",
-  "allowCall": "允許呼叫",
   "granted": "已授權",
   "notGranted": "未授權",
-  "details": "檢視詳情",
-  "permissionCode": "權限碼",
-  "apiRevocation": "角色停用、刪除、過期或撤銷權限後，已綁定憑據的後續呼叫也會被拒絕。",
-  "externalBoundary": "只管理明確發布給外部應用程式的 API，後台前端 API 仍由功能權限管理。",
   "businessResources": "業務資源",
   "findResource": "尋找模組、資源或欄位",
   "fieldDescription": "設定欄位的可見性及合法的業務修改能力",
@@ -133,8 +121,7 @@
     "basic": "維護角色資料和有效期限。",
     "features": "左側依選單層級選擇頁面，右側設定目前頁面的入口與操作權限。",
     "data": "設定此角色能存取哪些紀錄。資料範圍不會改變功能或欄位權限。",
-    "fields": "依資源設定哪些資訊可檢視、哪些可修改。功能權限與資料範圍同時生效。",
-    "api": "只管理供外部應用程式呼叫的 API。後台管理頁面使用的 API 由功能權限管理。"
+    "fields": "依資源設定哪些資訊可檢視、哪些可修改。功能權限與資料範圍同時生效。"
   },
   "basicFields": {
     "name": "角色名稱",
@@ -145,27 +132,6 @@
     "validFrom": "生效時間",
     "validUntil": "失效時間",
     "dataScope": "基礎資料範圍"
-  },
-  "services": {
-    "all": "全部服務",
-    "config": "設定服務",
-    "job": "任務服務"
-  },
-  "kinds": {
-    "read": "讀取",
-    "subscribe": "訂閱",
-    "execute": "執行"
-  },
-  "credentials": {
-    "config": "設定中心存取權杖（Bearer）",
-    "job": "任務觸發憑據（Bearer）",
-    "api": "統一 API Token"
-  },
-  "apiPurpose": {
-    "read": "讀取授權命名空間內已發布的設定。",
-    "raw": "依應用程式要求讀取授權範圍內的原始格式檔案。",
-    "subscribe": "訂閱設定變更通知，讀取仍需另行授權。",
-    "trigger": "呼叫綁定的任務，並遵守狀態、冪等和任務範圍限制。"
   },
   "set": {
     "hidden": "設為隱藏",

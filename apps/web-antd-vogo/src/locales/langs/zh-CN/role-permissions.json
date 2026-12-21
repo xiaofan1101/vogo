@@ -7,7 +7,6 @@
   "features": "功能权限",
   "data": "数据权限",
   "fields": "字段权限",
-  "api": "API 权限",
   "back": "返回",
   "close": "关闭",
   "save": "保存",
@@ -17,7 +16,7 @@
   "discard": "放弃变更",
   "noChanges": "暂无未保存的变更",
   "unsavedChanges": "待保存变更",
-  "takesEffect": "统一保存四类权限，下次请求使用最新授权",
+  "takesEffect": "统一保存三类权限，下次请求使用最新授权",
   "functionMenus": "菜单目录",
   "chooseFunctionPage": "选择菜单页面",
   "toggleFunctionMenu": "展开或收起 {name}",
@@ -46,19 +45,8 @@
   "disabledMenu": "菜单已停用",
   "notOwned": "超出你的权限",
   "noResults": "没有匹配结果",
-  "openServices": "开放服务",
-  "credentialAndRole": "凭证与角色共同生效",
-  "credentialRule": "在 API 管理中创建 Token 并绑定此角色；接口须已注册、分组和启用，调用范围仍受 Token 的业务范围限制。",
-  "apiDescription": "按服务管理外部应用的接口调用许可",
-  "allowedCalls": "允许调用",
-  "findAPIs": "查找接口名称、路径或权限码",
-  "allowCall": "允许调用",
   "granted": "已授权",
   "notGranted": "未授权",
-  "details": "查看详情",
-  "permissionCode": "权限码",
-  "apiRevocation": "角色停用、删除、过期或撤销许可后，已有绑定凭证的后续调用也会被拒绝。",
-  "externalBoundary": "只管理明确发布给外部应用的接口，后台前端接口仍由功能权限管理。",
   "businessResources": "业务资源",
   "findResource": "查找模块、资源或字段",
   "fieldDescription": "配置字段可见性及合法业务修改能力",
@@ -133,8 +121,7 @@
     "basic": "维护角色资料和有效期。",
     "features": "左侧按菜单层级选择页面，右侧配置当前页面的入口与操作权限。",
     "data": "配置这个角色能访问哪些记录。数据范围不会改变功能或字段权限。",
-    "fields": "按资源设置哪些信息可查看、哪些可修改。功能权限与数据范围同时生效。",
-    "api": "只管理供外部应用调用的接口。后台管理页面使用的接口归功能权限管理。"
+    "fields": "按资源设置哪些信息可查看、哪些可修改。功能权限与数据范围同时生效。"
   },
   "basicFields": {
     "name": "角色名称",
@@ -145,27 +132,6 @@
     "validFrom": "生效时间",
     "validUntil": "失效时间",
     "dataScope": "基础数据范围"
-  },
-  "services": {
-    "all": "全部服务",
-    "config": "配置服务",
-    "job": "任务服务"
-  },
-  "kinds": {
-    "read": "读取",
-    "subscribe": "订阅",
-    "execute": "执行"
-  },
-  "credentials": {
-    "config": "配置中心接入令牌（Bearer）",
-    "job": "任务触发凭证（Bearer）",
-    "api": "统一 API Token"
-  },
-  "apiPurpose": {
-    "read": "读取授权命名空间内的已发布配置。",
-    "raw": "按应用要求读取授权范围内的原始格式文件。",
-    "subscribe": "订阅配置变更通知，读取仍需独立许可。",
-    "trigger": "调用绑定任务，并遵守状态、幂等和任务范围限制。"
   },
   "set": {
     "hidden": "设为隐藏",

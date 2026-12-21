@@ -70,7 +70,6 @@
   "CmsSite": "Веб-сайт",
   "APIManagement": "Управление API",
   "APIRegistry": "Реестр API",
-  "APITokens": "Токены API",
   "NotificationCenter": "Уведомления",
   "NotificationDeliveries": "Доставка уведомлений",
   "NotificationChannels": "Каналы уведомлений",
@@ -98,5 +97,7 @@
   "LoginPolicy": "Политика безопасности",
   "IpAccess": "Контроль доступа",
   "NetworkSecurity": "Сетевая безопасность",
-  "ServerEncryption": "Мастер-ключ шифрования"
+  "ServerEncryption": "Мастер-ключ шифрования",
+  "APIApps": "Приложения",
+  "APICallLogs": "Журнал вызовов"
 }

@@ -129,7 +129,7 @@ let messageWarning: MockInstance<typeof message.warning>;
 beforeEach(() => {
   api.access.clear();
   api.access.add('job-center:job:trigger');
-  api.access.add('open-api:token:list');
+  api.access.add('open-api:app:list');
   api.environments.mockResolvedValue({
     items: [
       {
@@ -222,6 +222,6 @@ describe('task job list', () => {
 
     await click('api-management.openManagement', exposed);
 
-    expect(api.push).toHaveBeenCalledWith('/api-management/tokens');
+    expect(api.push).toHaveBeenCalledWith('/api-management/apps');
   });
 });

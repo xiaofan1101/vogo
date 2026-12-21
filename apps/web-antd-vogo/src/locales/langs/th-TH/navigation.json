@@ -70,7 +70,6 @@
   "CmsSite": "การตั้งค่าเว็บไซต์",
   "APIManagement": "การจัดการ API",
   "APIRegistry": "การลงทะเบียน API",
-  "APITokens": "API Token",
   "NotificationCenter": "การแจ้งเตือน",
   "NotificationDeliveries": "การส่งการแจ้งเตือน",
   "NotificationChannels": "การตั้งค่าช่องทาง",
@@ -98,5 +97,7 @@
   "LoginPolicy": "นโยบายความปลอดภัย",
   "IpAccess": "ควบคุมการเข้าถึง",
   "NetworkSecurity": "ความปลอดภัยเครือข่าย",
-  "ServerEncryption": "คีย์หลักสำหรับการเข้ารหัส"
+  "ServerEncryption": "คีย์หลักสำหรับการเข้ารหัส",
+  "APIApps": "แอป",
+  "APICallLogs": "บันทึกการเรียกใช้"
 }

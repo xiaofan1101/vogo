@@ -49,7 +49,6 @@ describe('role permission drafts', () => {
     const source = {
       menuIds: ['1', '2'],
       role: {
-        apiPermissions: ['api:a'],
         code: 'auditor',
         dataScope: 2,
         deptIds: ['9'],
@@ -64,7 +63,6 @@ describe('role permission drafts', () => {
     } as RoleApi.Workspace;
 
     expect(copyDraftFromWorkspace(source, ' 副本')).toEqual({
-      apiPermissions: ['api:a'],
       code: 'auditor_copy',
       dataScope: 2,
       deptIds: ['9'],

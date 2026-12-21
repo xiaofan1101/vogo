@@ -70,7 +70,6 @@
   "CmsSite": "Sito web",
   "APIManagement": "Gestione API",
   "APIRegistry": "Registro API",
-  "APITokens": "Token API",
   "NotificationCenter": "Notifiche",
   "NotificationDeliveries": "Consegne delle notifiche",
   "NotificationChannels": "Canali di notifica",
@@ -98,5 +97,7 @@
   "LoginPolicy": "Criteri di sicurezza",
   "IpAccess": "Controllo accessi",
   "NetworkSecurity": "Sicurezza di rete",
-  "ServerEncryption": "Chiave master di cifratura"
+  "ServerEncryption": "Chiave master di cifratura",
+  "APIApps": "App",
+  "APICallLogs": "Log delle chiamate"
 }

@@ -212,8 +212,10 @@ func TestDataExportArchiveContainsTablesAttachmentsAndNoSecretsPostgres(t *testi
 	}
 	f.exec(t, `INSERT INTO shared.admin_user (id,tenant_id,username,password,real_name,status,mfa_secret,mfa_enabled_at)
 		VALUES ($1,$2,$3,$4,'带密钥的账号',1,$5,NOW())`, snowflake.GenID(), f.tenant, fmt.Sprintf("secret_%d", snowflake.GenID()), secrets[0], secrets[1])
-	f.exec(t, `INSERT INTO shared.open_api_token (id,tenant_id,name,token_key,secret_hash,role_id) VALUES ($1,$2,'导出测试令牌',$3,$4,1)`,
-		snowflake.GenID(), f.tenant, fmt.Sprintf("tk%d", snowflake.GenID()), secrets[2])
+	exportApp := snowflake.GenID()
+	f.exec(t, `INSERT INTO shared.open_api_app (id,tenant_id,name,owner_type,status) VALUES ($1,$2,'导出测试应用','tenant','active')`, exportApp, f.tenant)
+	f.exec(t, `INSERT INTO shared.open_api_token (id,tenant_id,app_id,name,token_key,secret_hash) VALUES ($1,$2,$3,'导出测试令牌',$4,$5)`,
+		snowflake.GenID(), f.tenant, exportApp, fmt.Sprintf("tk%d", snowflake.GenID()), secrets[2])
 	f.exec(t, `INSERT INTO shared.sys_login_log (id,tenant_id,username,device_hash,alert_reason)
 		VALUES ($1,$2,'ordinary-login','private-device','both')`, snowflake.GenID(), f.tenant)
 	f.exec(t, `INSERT INTO shared.tenant_member_login_log (id,tenant_id,username,device_hash,alert_reason)

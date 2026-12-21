@@ -29,6 +29,7 @@ func mapTenantPublicConfigOutput(output *model.TenantPublicConfigOutput) *conten
 		AdminEntryEnabled: output.AdminEntryEnabled, DefaultHomePath: output.DefaultHomePath,
 		RememberAccountEnabled: output.RememberAccountEnabled,
 		Template:               output.Template,
+		DeveloperPortal:        output.DeveloperPortal,
 	}
 }
 

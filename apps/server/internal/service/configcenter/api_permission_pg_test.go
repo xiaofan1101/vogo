@@ -21,7 +21,7 @@ import (
 	"vogo/utility/snowflake"
 )
 
-func TestConfigClientEnforcesFreshRoleAndCredentialScopesPostgres(t *testing.T) {
+func TestConfigClientEnforcesFreshAppGrantAndCredentialScopesPostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL integration database")
 	}
@@ -43,14 +43,14 @@ func TestConfigClientEnforcesFreshRoleAndCredentialScopesPostgres(t *testing.T) 
 			table string
 			data  any
 		}{
-			{dao.AdminRole.Table(), do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: "API regression", Code: code, Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIConfigRead})}},
 			{dao.ConfigApp.Table(), do.ConfigApp{Id: app, TenantId: consts.DefaultTenantId, AppId: code, Name: "API regression", Status: 1}},
 			{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: environment, TenantId: consts.DefaultTenantId, AppId: app, Code: "TEST", Name: "test", Status: 1}},
 			{dao.ConfigCluster.Table(), do.ConfigCluster{Id: cluster, TenantId: consts.DefaultTenantId, EnvironmentId: environment, Code: "default", Name: "test", Status: 1}},
 			{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: namespace, TenantId: consts.DefaultTenantId, AppId: app, ClusterId: cluster, Name: "application", Format: "properties", CurrentReleaseId: release, Status: 1}},
 			{dao.ConfigRelease.Table(), do.ConfigRelease{Id: release, TenantId: consts.DefaultTenantId, NamespaceId: namespace, ReleaseKey: code, Version: 1, Title: "test", Checksum: "test", Status: "published", Snapshot: gjson.New(configCenterSnapshot{"key": {Value: "value", ValueType: "string"}})}},
 			{dao.OpenApiRegistration.Table(), do.OpenApiRegistration{Id: registration, TenantId: consts.DefaultTenantId, Code: systemopenapi.OpenAPIConfigRead, Name: "Read", Status: 1, AuthMode: "token", PublicKey: code}},
-			{dao.OpenApiToken.Table(), do.OpenApiToken{Id: key, TenantId: consts.DefaultTenantId, TokenKey: code, Name: "test", SecretHash: "unusable-test-hash", RoleId: role, Status: 1, ConfigAppId: app, ConfigEnvironmentId: environment, NamespaceScopes: gjson.New([]string{"application"})}},
+			{dao.OpenApiApp.Table(), do.OpenApiApp{Id: role, TenantId: consts.DefaultTenantId, Name: "API regression", OwnerType: "tenant", Status: "active", ApiCodes: gjson.New([]string{systemopenapi.OpenAPIConfigRead}), ConfigAppId: app, ConfigEnvironmentId: environment, NamespaceScopes: gjson.New([]string{"application"})}},
+			{dao.OpenApiToken.Table(), do.OpenApiToken{Id: key, TenantId: consts.DefaultTenantId, AppId: role, TokenKey: code, Name: "test", SecretHash: "unusable-test-hash", Status: 1}},
 		} {
 			if _, err := tx.Model(fixture.table).Ctx(ctx).Data(fixture.data).Insert(); err != nil {
 				return err
@@ -73,20 +73,20 @@ func TestConfigClientEnforcesFreshRoleAndCredentialScopesPostgres(t *testing.T) 
 			return errors.New("read permission granted subscriptions")
 		}
 		input.PermissionCode = ""
-		if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where("id", key).Data(do.OpenApiToken{NamespaceScopes: gjson.New([]string{"another"})}).Update(); err != nil {
+		if _, err := dao.OpenApiApp.Ctx(ctx).TX(tx).Where("id", role).Data(do.OpenApiApp{NamespaceScopes: gjson.New([]string{"another"})}).Update(); err != nil {
 			return err
 		}
 		if _, err := New().ClientConfig(ctx, identity, input); err == nil {
 			return errors.New("cached namespace scope bypassed current credential")
 		}
-		if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where("id", key).Data(do.OpenApiToken{NamespaceScopes: gjson.New([]string{"application"})}).Update(); err != nil {
+		if _, err := dao.OpenApiApp.Ctx(ctx).TX(tx).Where("id", role).Data(do.OpenApiApp{NamespaceScopes: gjson.New([]string{"application"})}).Update(); err != nil {
 			return err
 		}
-		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where("id", role).Data(do.AdminRole{ApiPermissions: gjson.New([]string{})}).Update(); err != nil {
+		if _, err := dao.OpenApiApp.Ctx(ctx).TX(tx).Where("id", role).Data(do.OpenApiApp{ApiCodes: gjson.New([]string{})}).Update(); err != nil {
 			return err
 		}
 		if _, err := New().ClientConfig(ctx, identity, input); err == nil {
-			return errors.New("cached identity survived role revocation")
+			return errors.New("cached identity survived app grant revocation")
 		}
 		if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where("id", key).Data(do.OpenApiToken{Status: 2}).Update(); err != nil {
 			return err

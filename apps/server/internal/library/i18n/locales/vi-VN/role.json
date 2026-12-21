@@ -1,5 +1,4 @@
 {
-  "role.api_permissions_too_many": "Quyền API mở tối đa 100 mục, mỗi mục không được vượt quá 64 ký tự.",
   "role.builtin_admin_manage_only": "Chỉ quản trị viên tích hợp sẵn mới có thể quản lý tài khoản quản trị viên hoặc vai trò quản trị viên.",
   "role.builtin_code_change_denied": "Không thể sửa mã vai trò tích hợp sẵn của hệ thống.",
   "role.builtin_code_create_denied": "Không thể tạo thủ công mã vai trò tích hợp sẵn của hệ thống.",

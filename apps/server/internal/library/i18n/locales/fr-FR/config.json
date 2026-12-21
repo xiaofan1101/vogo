@@ -364,5 +364,16 @@
   "config.outbound_origins_invalid": "Saisissez une adresse du réseau interne par ligne, commençant par http:// ou https://, sans chemin.",
   "config.outbound_cidrs_invalid": "Saisissez une plage du réseau interne par ligne, par exemple 10.0.0.0/8.",
   "config.items.security.mfa.requireMember.name": "Membres · Exiger la MFA",
-  "config.items.security.mfa.requireMember.remark": "Activez d'abord l'authentification à deux facteurs. (TOTP)"
+  "config.items.security.mfa.requireMember.remark": "Activez d'abord l'authentification à deux facteurs. (TOTP)",
+  "config.groups.openApi": "API ouverte",
+  "config.items.openApi.developerPortal.enabled.name": "Activer le centre des développeurs",
+  "config.items.openApi.developerPortal.enabled.remark": "Activé, le portail affiche le centre des développeurs : les développeurs tiers peuvent lire la documentation, demander des applications et émettre des jetons. Désactivé, l'accès disparaît ; les jetons émis restent valides",
+  "config.items.openApi.developerToken.maxDays.name": "Durée de vie maximale des jetons développeur (jours)",
+  "config.items.openApi.developerToken.maxDays.remark": "Les développeurs doivent fixer une expiration lors de l'émission d'un jeton, au plus ce nombre de jours (1–3650)",
+  "config.items.audit.openApiCallLog.retentionDays.name": "Conservation des journaux d'appels d'API ouverte (jours)",
+  "config.items.audit.openApiCallLog.retentionDays.remark": "Trace de chaque appel d'API ouverte ; 30 jours par défaut, non réductible",
+  "config.items.audit.openApiUsage.retentionDays.name": "Conservation des statistiques d'usage d'API ouverte (jours)",
+  "config.items.audit.openApiUsage.retentionDays.remark": "Nombre d'appels par application, API et jour ; 400 jours par défaut",
+  "config.items.legal.developerAgreement.name": "Contrat développeur",
+  "config.items.legal.developerAgreement.remark": "Le contrat accepté par les membres avant de devenir développeurs, affiché sur /legal/developer. Markdown ; espaces réservés {{systemName}} et {{serviceEmail}} disponibles. Après modification, les développeurs doivent l'accepter de nouveau avant d'émettre des jetons. Le texte par défaut est un modèle générique ; faites-le valider par le service juridique avant la mise en ligne."
 }

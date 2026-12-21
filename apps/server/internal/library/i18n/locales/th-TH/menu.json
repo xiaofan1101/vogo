@@ -37,9 +37,6 @@
   "menu.seed.APIManagement": "การจัดการ API",
   "menu.seed.APIPublish": "เผยแพร่ API สาธารณะ",
   "menu.seed.APIRegistry": "การลงทะเบียน API",
-  "menu.seed.APITokenList": "ดู API Token",
-  "menu.seed.APITokenManage": "จัดการ API Token",
-  "menu.seed.APITokens": "API Token",
   "menu.seed.AgentCertificateAuthorityManage": "จัดการ mTLS CA",
   "menu.seed.AgentConfiguration": "การตั้งค่าโหนด",
   "menu.seed.AgentConfigurationList": "ดูการตั้งค่า Agent",
@@ -548,5 +545,11 @@
   "menu.seed.IpBlocklistView": "ดู รายการ IP ที่บล็อกส่วนกลาง",
   "menu.seed.IpBlocklistEdit": "แก้ไข รายการ IP ที่บล็อกส่วนกลาง",
   "menu.seed.AdminLoginAlerts": "ดู การเข้าสู่ระบบผิดปกติ (ผู้ดูแลระบบ)",
-  "menu.seed.MemberLoginAlerts": "ดู การเข้าสู่ระบบผิดปกติ (สมาชิก)"
+  "menu.seed.MemberLoginAlerts": "ดู การเข้าสู่ระบบผิดปกติ (สมาชิก)",
+  "menu.seed.APIApps": "แอป",
+  "menu.seed.APICallLogs": "บันทึกการเรียกใช้",
+  "menu.seed.APIAppList": "ดูแอป",
+  "menu.seed.APIAppManage": "จัดการแอป",
+  "menu.seed.APIAppReview": "อนุมัติแอป",
+  "menu.seed.APICallLogList": "ดูบันทึกการเรียกใช้"
 }

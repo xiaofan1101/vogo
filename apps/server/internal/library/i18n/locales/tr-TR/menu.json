@@ -37,9 +37,6 @@
   "menu.seed.APIManagement": "API yönetimi",
   "menu.seed.APIPublish": "Herkese açık API'leri yayınla",
   "menu.seed.APIRegistry": "API kaydı",
-  "menu.seed.APITokenList": "API belirteçlerini görüntüle",
-  "menu.seed.APITokenManage": "API belirteçlerini yönet",
-  "menu.seed.APITokens": "API belirteçleri",
   "menu.seed.AgentCertificateAuthorityManage": "mTLS CA'ları yönet",
   "menu.seed.AgentConfiguration": "Düğüm yapılandırması",
   "menu.seed.AgentConfigurationList": "Agent yapılandırmasını görüntüle",
@@ -548,5 +545,11 @@
   "menu.seed.IpBlocklistView": "Görüntüle Genel IP engelleme listesi",
   "menu.seed.IpBlocklistEdit": "Düzenle Genel IP engelleme listesi",
   "menu.seed.AdminLoginAlerts": "Görüntüle Olağandışı girişler (Yöneticiler)",
-  "menu.seed.MemberLoginAlerts": "Görüntüle Olağandışı girişler (Üyeler)"
+  "menu.seed.MemberLoginAlerts": "Görüntüle Olağandışı girişler (Üyeler)",
+  "menu.seed.APIApps": "Uygulamalar",
+  "menu.seed.APICallLogs": "Çağrı günlükleri",
+  "menu.seed.APIAppList": "Uygulamaları görüntüle",
+  "menu.seed.APIAppManage": "Uygulamaları yönet",
+  "menu.seed.APIAppReview": "Uygulamaları incele",
+  "menu.seed.APICallLogList": "Çağrı günlüklerini görüntüle"
 }

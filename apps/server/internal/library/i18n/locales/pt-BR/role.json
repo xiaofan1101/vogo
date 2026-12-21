@@ -1,5 +1,4 @@
 {
-  "role.api_permissions_too_many": "É possível definir no máximo 100 permissões de API aberta, cada uma com até 64 caracteres.",
   "role.builtin_admin_manage_only": "Somente administradores integrados podem gerenciar contas de administrador ou funções de administrador.",
   "role.builtin_code_change_denied": "Os códigos de funções integradas do sistema não podem ser alterados.",
   "role.builtin_code_create_denied": "Os códigos de funções integradas do sistema não podem ser criados manualmente.",

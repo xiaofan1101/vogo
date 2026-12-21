@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "ประเภทข้อมูลไม่ถูกต้อง",
   "recycle.resource_required": "กรุณาเลือกประเภทข้อมูล",
   "recycle.role_field_permissions_invalid": "สิทธิ์ฟิลด์เดิมของบทบาทไม่ถูกต้อง",
-  "recycle.role_open_api_permissions_invalid": "สิทธิ์ API แบบเปิดเดิมของบทบาทไม่ถูกต้อง",
   "recycle.tenant_unavailable": "ผู้เช่าปัจจุบันไม่พร้อมใช้งาน",
   "recycle.unique_conflict": "ตัวระบุทางธุรกิจหรือความสัมพันธ์ถูกใช้งานแล้ว จึงกู้คืนไม่ได้ กรุณาจัดการข้อขัดแย้งก่อน",
   "recycle.wildcard_field_permission_forbidden": "สิทธิ์ฟิลด์แบบไวลด์การ์ดอนุญาตเฉพาะบทบาทผู้ดูแลระบบสูงสุดของแพลตฟอร์มเท่านั้น"

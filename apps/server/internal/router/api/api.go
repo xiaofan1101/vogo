@@ -9,6 +9,7 @@ import (
 	"vogo/internal/controller/api/captcha"
 	"vogo/internal/controller/api/config"
 	"vogo/internal/controller/api/content"
+	"vogo/internal/controller/api/developer"
 	"vogo/internal/controller/api/docs"
 	"vogo/internal/controller/api/health"
 	"vogo/internal/controller/api/job"
@@ -31,6 +32,7 @@ func Bind(group *ghttp.RouterGroup) {
 	group.Group("/", func(group *ghttp.RouterGroup) {
 		group.Middleware(middleware.MemberBrowser)
 		group.Bind(member.NewV1())
+		group.Bind(developer.NewV1())
 	})
 
 	group.Bind(docs.NewV1())

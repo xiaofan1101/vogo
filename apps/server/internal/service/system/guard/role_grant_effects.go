@@ -444,7 +444,6 @@ func RoleGrantsAfterEdit(before *model.RolePermissionSnapshot, req *model.RoleUp
 		DataScope:        req.DataScope,
 		DeptIds:          gconv.Int64s(before.Role.DeptIds),
 		FieldPermissions: before.Role.FieldPermissions,
-		APIPermissions:   before.Role.APIPermissions,
 	}
 	if req.MenuIds != nil {
 		grants.MenuIds = req.MenuIds
@@ -454,9 +453,6 @@ func RoleGrantsAfterEdit(before *model.RolePermissionSnapshot, req *model.RoleUp
 	}
 	if req.FieldPermissions != nil {
 		grants.FieldPermissions = req.FieldPermissions
-	}
-	if req.APIPermissions != nil {
-		grants.APIPermissions = req.APIPermissions
 	}
 	return grants
 }

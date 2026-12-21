@@ -1,5 +1,4 @@
 {
-  "role_permission.api_not_grantable": "API mở này không nằm trong phạm vi có thể cấp quyền của tenant hiện tại.",
   "role_permission.conflict": "Cấu hình vai trò hoặc danh mục quyền đã được cập nhật. Vui lòng tải lại rồi hợp nhất các thay đổi; bản nháp hiện tại đã được giữ lại.",
   "role_permission.data_scope_invalid": "Phạm vi dữ liệu không hợp lệ.",
   "role_permission.data_scope_required": "Vui lòng chọn phạm vi dữ liệu.",

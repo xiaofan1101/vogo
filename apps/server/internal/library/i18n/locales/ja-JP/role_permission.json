@@ -1,5 +1,4 @@
 {
-  "role_permission.api_not_grantable": "オープン API が現在のテナントで付与可能な範囲にありません",
   "role_permission.conflict": "ロール設定または権限付与カタログが更新されています。再読み込みしてから変更を統合してください。現在の下書きは保持されています",
   "role_permission.data_scope_invalid": "データ範囲が無効です",
   "role_permission.data_scope_required": "データ範囲を選択してください",

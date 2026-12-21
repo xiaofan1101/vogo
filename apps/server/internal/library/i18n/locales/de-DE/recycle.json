@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "Der Datentyp ist ungültig.",
   "recycle.resource_required": "Bitte wählen Sie einen Datentyp aus.",
   "recycle.role_field_permissions_invalid": "Die ursprünglichen Feldberechtigungen der Rolle sind ungültig.",
-  "recycle.role_open_api_permissions_invalid": "Die ursprünglichen Berechtigungen der Rolle für die offene API sind ungültig.",
   "recycle.tenant_unavailable": "Der aktuelle Mandant ist nicht verfügbar.",
   "recycle.unique_conflict": "Eine Geschäftskennung oder Verknüpfung ist bereits belegt, daher ist keine Wiederherstellung möglich. Bitte lösen Sie zuerst den Konflikt.",
   "recycle.wildcard_field_permission_forbidden": "Platzhalter-Feldberechtigungen sind nur für die Rolle des Plattform-Superadministrators zulässig."

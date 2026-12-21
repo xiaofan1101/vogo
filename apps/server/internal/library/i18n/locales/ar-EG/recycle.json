@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "نوع البيانات غير صالح",
   "recycle.resource_required": "يرجى اختيار نوع البيانات",
   "recycle.role_field_permissions_invalid": "صلاحيات الحقول الأصلية للدور غير صالحة",
-  "recycle.role_open_api_permissions_invalid": "صلاحيات API المفتوحة الأصلية للدور غير صالحة",
   "recycle.tenant_unavailable": "المستأجر الحالي غير متاح",
   "recycle.unique_conflict": "معرّف العمل أو العلاقة مستخدم بالفعل، لذا لا يمكن الاستعادة؛ يرجى معالجة التعارض أولًا",
   "recycle.wildcard_field_permission_forbidden": "صلاحيات الحقول الشاملة (wildcard) مسموح بها فقط لدور المسؤول الأعلى للمنصة"

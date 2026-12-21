@@ -280,5 +280,8 @@
   "operlog.actions.security-assist-email": "E-Mail-Änderung anfordern",
   "operlog.actions.security-assist-phone": "Telefonänderung anfordern",
   "operlog.actions.security-assist-password": "Passworteinrichtung anfordern",
-  "operlog.actions.security-assist-unbind": "Entfernung der Anmeldemethode anfordern"
+  "operlog.actions.security-assist-unbind": "Entfernung der Anmeldemethode anfordern",
+  "operlog.actions.app-tokens": "App-Tokens",
+  "operlog.actions.call-logs": "Aufrufprotokolle",
+  "operlog.actions.doc": "API-Dokument"
 }

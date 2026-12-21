@@ -280,5 +280,8 @@
   "operlog.actions.security-assist-email": "提醒更换邮箱",
   "operlog.actions.security-assist-phone": "提醒绑定或更换手机",
   "operlog.actions.security-assist-password": "提醒设置密码",
-  "operlog.actions.security-assist-unbind": "提醒解绑登录方式"
+  "operlog.actions.security-assist-unbind": "提醒解绑登录方式",
+  "operlog.actions.app-tokens": "应用 Token",
+  "operlog.actions.call-logs": "调用日志",
+  "operlog.actions.doc": "接口文档"
 }

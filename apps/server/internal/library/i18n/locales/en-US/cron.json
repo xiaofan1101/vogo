@@ -1,6 +1,7 @@
 {
   "cron.clean_login_log_failed": "Failed to clean up login logs: {error}",
   "cron.clean_member_login_log_failed": "Failed to clean up member login logs: {error}",
+  "cron.clean_open_api_log_failed": "Failed to clean open API call logs: {error}",
   "cron.clean_oper_log_failed": "Failed to clean up operation logs: {error}",
   "cron.clean_sms_log_failed": "Failed to clean up SMS send logs: {error}",
   "cron.confirm_only_unknown": "Only runs with an unknown result can be confirmed.",
@@ -45,6 +46,8 @@
   "cron.seed.member_deleted_release_remark": "Releases the account names, contact phone numbers, sign-in phone numbers and third-party accounts of members deleted 30 or more days ago so they can be used to register again; the member records are kept and can still be restored from the recycle bin if the original values have not been taken",
   "cron.seed.monitor_alert_evaluate": "System alert evaluation",
   "cron.seed.monitor_alert_evaluate_remark": "Evaluates telemetry and host rules and advances the alert lifecycle.",
+  "cron.seed.open_api_token_expiry_notify": "API token expiry reminder",
+  "cron.seed.open_api_token_expiry_notify_remark": "Emails a reminder 30 and 7 days before an API token expires: to the developer for developer apps, to the contact email for own apps",
   "cron.seed.ops_retention_cleanup": "Operations history cleanup",
   "cron.seed.ops_retention_cleanup_remark": "Cleans up expired telemetry, monitoring samples, finished queue items, system job logs, offline instances, export files, expired tenant data exports, and config releases beyond the retention count.",
   "cron.seed.orphan_integrity_scan": "Data integrity scan",

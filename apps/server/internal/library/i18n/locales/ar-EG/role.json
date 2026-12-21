@@ -1,5 +1,4 @@
 {
-  "role.api_permissions_too_many": "يمكن تعيين 100 صلاحية API مفتوحة كحد أقصى، ولا يمكن أن تتجاوز كل منها 64 حرفًا",
   "role.builtin_admin_manage_only": "لا يمكن إدارة حسابات المسؤولين أو أدوار المسؤولين إلا للمسؤول المدمج",
   "role.builtin_code_change_denied": "لا يمكن تعديل رمز دور النظام المدمج",
   "role.builtin_code_create_denied": "لا يمكن إنشاء رمز دور النظام المدمج يدويًا",

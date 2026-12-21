@@ -36,7 +36,6 @@ type Item struct {
 	DataScope        int      `json:"dataScope"`
 	DeptIds          []string `json:"deptIds"`
 	FieldPermissions []string `json:"fieldPermissions"`
-	APIPermissions   []string `json:"apiPermissions"`
 	ValidFrom        string   `json:"validFrom" dc:"角色生效时间（UTC，RFC3339），空表示不限"`
 	ValidUntil       string   `json:"validUntil" dc:"角色失效时间（UTC，RFC3339），空表示不限"`
 	Status           int      `json:"status"`
@@ -75,7 +74,6 @@ type Fields struct {
 	DataScope        int         `json:"dataScope" d:"3" v:"in:1,2,3,4#role.data_scope_invalid"`
 	DeptIds          []int64     `json:"deptIds" v:"max-length:1000#role.custom_depts_too_many"`
 	FieldPermissions []string    `json:"fieldPermissions" v:"max-length:4000|foreach|max-length:128#role.field_permissions_too_many||role.field_permissions_too_many"`
-	APIPermissions   []string    `json:"apiPermissions" v:"max-length:100|foreach|max-length:64#role.api_permissions_too_many||role.api_permissions_too_many"`
 	ValidFrom        *gtime.Time `json:"validFrom"`
 	ValidUntil       *gtime.Time `json:"validUntil"`
 	Status           int         `json:"status" d:"1" v:"in:1,2#common.status_invalid"`

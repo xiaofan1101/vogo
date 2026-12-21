@@ -1,5 +1,4 @@
 {
-  "role.api_permissions_too_many": "Vous pouvez définir au maximum 100 autorisations d'API ouverte, de 64 caractères chacune au maximum.",
   "role.builtin_admin_manage_only": "Seuls les administrateurs intégrés peuvent gérer les comptes administrateur ou les rôles administrateur.",
   "role.builtin_code_change_denied": "Les codes des rôles intégrés ne peuvent pas être modifiés.",
   "role.builtin_code_create_denied": "Les codes des rôles intégrés ne peuvent pas être créés manuellement.",

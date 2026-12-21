@@ -58,6 +58,8 @@
   "relations.tables.job_log_chunk": "任务执行日志",
   "relations.tables.monitor_alert_delivery": "告警通知记录",
   "relations.tables.monitor_alert_incident": "告警事件",
+  "relations.tables.open_api_app": "应用",
+  "relations.tables.open_api_token": "API Token",
   "relations.tables.other": "其他数据",
   "relations.tables.sms_send_log": "短信发送记录",
   "relations.tables.sys_attachment_chunk_part": "分片上传块",

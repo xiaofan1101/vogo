@@ -33,6 +33,7 @@ type OpenApiRegistrationColumns struct {
 	ConfigEnvironmentId string // 同租户配置环境权限引用，必须属于配置应用；失效或失联拒绝访问
 	NamespaceScopes     string // 配置命名空间访问策略白名单；公开模式必须显式列出名称，不允许通配
 	JobId               string // 同租户任务权限引用；0 表示未配置，失效或失联拒绝执行
+	DeveloperVisible    string // 开发者可申请：出现在开发者门户的文档和申请清单里
 	Remark              string //
 	CreatedBy           string // 操作人弱引用；允许系统值 0 或人员删除后失联
 	UpdatedBy           string // 最后操作人弱引用；允许系统值 0 或人员删除后失联
@@ -54,6 +55,7 @@ var openApiRegistrationColumns = OpenApiRegistrationColumns{
 	ConfigEnvironmentId: "config_environment_id",
 	NamespaceScopes:     "namespace_scopes",
 	JobId:               "job_id",
+	DeveloperVisible:    "developer_visible",
 	Remark:              "remark",
 	CreatedBy:           "created_by",
 	UpdatedBy:           "updated_by",

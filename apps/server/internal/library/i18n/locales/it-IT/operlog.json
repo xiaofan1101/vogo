@@ -280,5 +280,8 @@
   "operlog.actions.security-assist-email": "Richiedi cambio e-mail",
   "operlog.actions.security-assist-phone": "Richiedi configurazione telefono",
   "operlog.actions.security-assist-password": "Richiedi creazione password",
-  "operlog.actions.security-assist-unbind": "Richiedi scollegamento"
+  "operlog.actions.security-assist-unbind": "Richiedi scollegamento",
+  "operlog.actions.app-tokens": "Token dell'app",
+  "operlog.actions.call-logs": "Log delle chiamate",
+  "operlog.actions.doc": "Documentazione API"
 }

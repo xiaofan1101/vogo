@@ -364,5 +364,16 @@
   "config.outbound_origins_invalid": "Informe um endereço interno por linha, iniciado por http:// ou https://, sem caminho.",
   "config.outbound_cidrs_invalid": "Informe uma rede interna por linha, por exemplo 10.0.0.0/8.",
   "config.items.security.mfa.requireMember.name": "Membros · Exigir MFA",
-  "config.items.security.mfa.requireMember.remark": "Ative a autenticação de dois fatores primeiro. (TOTP)"
+  "config.items.security.mfa.requireMember.remark": "Ative a autenticação de dois fatores primeiro. (TOTP)",
+  "config.groups.openApi": "API aberta",
+  "config.items.openApi.developerPortal.enabled.name": "Ativar central do desenvolvedor",
+  "config.items.openApi.developerPortal.enabled.remark": "Quando ativado, o portal mostra a central do desenvolvedor, onde desenvolvedores externos podem ler a documentação, solicitar aplicativos e emitir tokens. Quando desativado, o acesso some; os tokens emitidos continuam funcionando",
+  "config.items.openApi.developerToken.maxDays.name": "Validade máxima dos tokens de desenvolvedor (dias)",
+  "config.items.openApi.developerToken.maxDays.remark": "Os desenvolvedores devem definir uma expiração ao emitir tokens, no máximo estes dias (1–3650)",
+  "config.items.audit.openApiCallLog.retentionDays.name": "Retenção dos logs de chamadas da API aberta (dias)",
+  "config.items.audit.openApiCallLog.retentionDays.remark": "Registro de cada chamada da API aberta; 30 dias por padrão, não pode ser reduzido",
+  "config.items.audit.openApiUsage.retentionDays.name": "Retenção das estatísticas de uso da API aberta (dias)",
+  "config.items.audit.openApiUsage.retentionDays.remark": "Contagem de chamadas por aplicativo, API e dia; 400 dias por padrão",
+  "config.items.legal.developerAgreement.name": "Contrato de desenvolvedor",
+  "config.items.legal.developerAgreement.remark": "O contrato que os membros aceitam antes de se tornarem desenvolvedores, exibido em /legal/developer. Markdown; marcadores {{systemName}} e {{serviceEmail}} disponíveis. Após uma alteração, os desenvolvedores precisam aceitá-lo novamente para emitir tokens. O texto padrão é um modelo genérico; peça revisão jurídica antes de publicar."
 }

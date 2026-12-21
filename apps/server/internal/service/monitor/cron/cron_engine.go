@@ -21,6 +21,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/service/system/exporttask"
 	systemmaintenance "vogo/internal/service/system/maintenance"
+	systemopenapi "vogo/internal/service/system/openapi"
 	systemstorage "vogo/internal/service/system/storage"
 	tenantservice "vogo/internal/service/tenant"
 	tenantbackup "vogo/internal/service/tenant/backup"
@@ -79,18 +80,19 @@ func (s *CronEngineService) Start(ctx context.Context) error {
 
 func builtInCronFuncs() map[string]CronFunc {
 	return map[string]CronFunc{
-		"cleanExpiredLogs":          cleanExpiredLogs,
-		"tenant_expire_check":       tenantCronSvc.CheckExpire,
-		"tenant_expire_notify":      tenantCronSvc.NotifyExpiring,
-		"attachment_delete_queue":   systemattachment.Default().ProcessDeleteQueue,
-		"monitor_alert_evaluate":    monitorservice.EvaluateMonitorAlertsCron,
-		"export_task_process":       exporttask.ProcessExportTasksCron,
-		"ops_retention_cleanup":     cleanupOperationsRetention,
-		"sms_send_recovery":         systemmaintenance.RecoverStaleSmsSendsCron,
-		"tenant_archive_purge":      systemmaintenance.PurgeArchivedTenantsCron,
-		"orphan_integrity_scan":     systemmaintenance.ScanOrphanDataCron,
-		"storage_migration_process": systemstorage.ProcessStorageMigrationsCron,
-		"member_deleted_release":    memberservice.ReleaseDeletedMembersCron,
+		"cleanExpiredLogs":             cleanExpiredLogs,
+		"tenant_expire_check":          tenantCronSvc.CheckExpire,
+		"tenant_expire_notify":         tenantCronSvc.NotifyExpiring,
+		"attachment_delete_queue":      systemattachment.Default().ProcessDeleteQueue,
+		"monitor_alert_evaluate":       monitorservice.EvaluateMonitorAlertsCron,
+		"export_task_process":          exporttask.ProcessExportTasksCron,
+		"ops_retention_cleanup":        cleanupOperationsRetention,
+		"sms_send_recovery":            systemmaintenance.RecoverStaleSmsSendsCron,
+		"tenant_archive_purge":         systemmaintenance.PurgeArchivedTenantsCron,
+		"orphan_integrity_scan":        systemmaintenance.ScanOrphanDataCron,
+		"storage_migration_process":    systemstorage.ProcessStorageMigrationsCron,
+		"member_deleted_release":       memberservice.ReleaseDeletedMembersCron,
+		"open_api_token_expiry_notify": systemopenapi.NotifyExpiringTokensCron,
 	}
 }
 
@@ -118,7 +120,7 @@ func (s *CronEngineService) ValidateTask(_ context.Context, invokeTarget, expres
 
 func isGlobalCronFunc(invokeTarget string) bool {
 	switch invokeTarget {
-	case "cleanExpiredLogs", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan", "storage_migration_process", "member_deleted_release":
+	case "cleanExpiredLogs", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan", "storage_migration_process", "member_deleted_release", "open_api_token_expiry_notify":
 		return true
 	default:
 		return false
@@ -148,6 +150,8 @@ func cleanExpiredLogs(ctx context.Context) error {
 				loginCutoff       = retentionCutoffTx(ctx, tx, scope.Id, "audit.loginLog.retentionDays", 180)
 				memberLoginCutoff = retentionCutoffTx(ctx, tx, scope.Id, "audit.memberLoginLog.retentionDays", 180)
 				smsSendCutoff     = retentionCutoffTx(ctx, tx, scope.Id, "audit.smsSendLog.retentionDays", 180)
+				callLogCutoff     = retentionCutoffTx(ctx, tx, scope.Id, systemconfig.OpenAPICallLogRetentionDaysKey, 30)
+				usageCutoff       = retentionCutoffTx(ctx, tx, scope.Id, systemconfig.OpenAPIUsageRetentionDaysKey, 400)
 			)
 			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_log", "created_at", scope.Id, operCutoff); err != nil {
 				return inputerror.Wrap(err, "cron.clean_oper_log_failed")
@@ -160,6 +164,12 @@ func cleanExpiredLogs(ctx context.Context) error {
 			}
 			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sms_send_log", "created_at", scope.Id, smsSendCutoff); err != nil {
 				return inputerror.Wrap(err, "cron.clean_sms_log_failed")
+			}
+			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "open_api_call_log", "created_at", scope.Id, callLogCutoff); err != nil {
+				return inputerror.Wrap(err, "cron.clean_open_api_log_failed")
+			}
+			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "open_api_usage_daily", "stat_date", scope.Id, usageCutoff); err != nil {
+				return inputerror.Wrap(err, "cron.clean_open_api_log_failed")
 			}
 			return nil
 		}); err != nil {

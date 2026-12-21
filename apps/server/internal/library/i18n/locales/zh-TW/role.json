@@ -1,5 +1,4 @@
 {
-  "role.api_permissions_too_many": "開放 API 權限最多100項，每項不能超過64個字元",
   "role.builtin_admin_manage_only": "只有內建管理員可以管理管理員帳號或管理員角色",
   "role.builtin_code_change_denied": "系統內建角色編碼不能修改",
   "role.builtin_code_create_denied": "系統內建角色編碼不能手動建立",

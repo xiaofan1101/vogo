@@ -58,6 +58,8 @@
   "relations.tables.job_log_chunk": "görev yürütme günlükleri",
   "relations.tables.monitor_alert_delivery": "alarm bildirim kayıtları",
   "relations.tables.monitor_alert_incident": "alarm olayları",
+  "relations.tables.open_api_app": "uygulamalar",
+  "relations.tables.open_api_token": "API belirteçleri",
   "relations.tables.other": "diğer veriler",
   "relations.tables.sms_send_log": "SMS gönderim kayıtları",
   "relations.tables.sys_attachment_chunk_part": "parçalı yükleme blokları",

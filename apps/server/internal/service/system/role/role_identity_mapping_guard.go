@@ -2,7 +2,6 @@ package role
 
 import (
 	"context"
-	"slices"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/util/gconv"
@@ -64,8 +63,6 @@ func roleEditExpandsGrants(before *model.RolePermissionSnapshot, req *model.Role
 	case systemaccess.DataScopeRank(req.DataScope) > systemaccess.DataScopeRank(role.DataScope):
 		return true
 	case req.DeptIds != nil && len(systemguard.AddedInt64s(req.DeptIds, gconv.Int64s(role.DeptIds))) > 0:
-		return true
-	case req.APIPermissions != nil && slices.ContainsFunc(req.APIPermissions, func(code string) bool { return !slices.Contains(role.APIPermissions, code) }):
 		return true
 	default:
 		return req.FieldPermissions != nil && systemguard.FieldModesLoosened(role.FieldPermissions, req.FieldPermissions)

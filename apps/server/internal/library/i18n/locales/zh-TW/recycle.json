@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "資料類型無效",
   "recycle.resource_required": "請選擇資料類型",
   "recycle.role_field_permissions_invalid": "原角色欄位權限無效",
-  "recycle.role_open_api_permissions_invalid": "原角色開放 API 權限無效",
   "recycle.tenant_unavailable": "目前租戶不可用",
   "recycle.unique_conflict": "業務識別碼或關聯關係已被佔用，無法還原；請先處理衝突",
   "recycle.wildcard_field_permission_forbidden": "萬用字元欄位權限僅允許平台超級管理員角色"

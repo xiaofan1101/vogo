@@ -364,5 +364,16 @@
   "config.outbound_origins_invalid": "Inserire un indirizzo interno per riga che inizi con http:// o https://, senza percorso.",
   "config.outbound_cidrs_invalid": "Inserire un intervallo interno per riga, ad esempio 10.0.0.0/8.",
   "config.items.security.mfa.requireMember.name": "Membri · Richiedi MFA",
-  "config.items.security.mfa.requireMember.remark": "Attivare prima l'autenticazione a due fattori. (TOTP)"
+  "config.items.security.mfa.requireMember.remark": "Attivare prima l'autenticazione a due fattori. (TOTP)",
+  "config.groups.openApi": "API aperta",
+  "config.items.openApi.developerPortal.enabled.name": "Attiva centro sviluppatori",
+  "config.items.openApi.developerPortal.enabled.remark": "Se attivo, il portale mostra il centro sviluppatori, dove sviluppatori esterni possono leggere la documentazione, richiedere app ed emettere token. Se disattivato l'accesso scompare; i token emessi continuano a funzionare",
+  "config.items.openApi.developerToken.maxDays.name": "Durata massima dei token sviluppatore (giorni)",
+  "config.items.openApi.developerToken.maxDays.remark": "Gli sviluppatori devono impostare una scadenza quando emettono token, al massimo questi giorni (1–3650)",
+  "config.items.audit.openApiCallLog.retentionDays.name": "Conservazione dei log delle chiamate API aperte (giorni)",
+  "config.items.audit.openApiCallLog.retentionDays.remark": "Registro di ogni chiamata API aperta; 30 giorni per impostazione predefinita, non riducibile",
+  "config.items.audit.openApiUsage.retentionDays.name": "Conservazione delle statistiche d'uso API aperte (giorni)",
+  "config.items.audit.openApiUsage.retentionDays.remark": "Numero di chiamate per app, API e giorno; 400 giorni per impostazione predefinita",
+  "config.items.legal.developerAgreement.name": "Accordo per sviluppatori",
+  "config.items.legal.developerAgreement.remark": "L'accordo che i membri accettano prima di diventare sviluppatori, mostrato in /legal/developer. Markdown; segnaposto {{systemName}} e {{serviceEmail}} disponibili. Dopo una modifica gli sviluppatori devono accettarlo di nuovo per emettere token. Il testo predefinito è un modello generico; fallo verificare all'ufficio legale prima della pubblicazione."
 }

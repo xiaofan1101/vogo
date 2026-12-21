@@ -109,6 +109,7 @@ var tenantDataExportAllowedColumns = map[string]map[string]string{
 	"shared.monitor_alert_incident":          {"dedupe_key": "告警去重键"},
 	"shared.open_api_registration":           {"public_key": "开放接口的公开访问编号"},
 	"shared.open_api_token":                  {"token_key": "令牌的公开编号，不含密钥"},
+	"shared.open_api_call_log":               {"token_key": "调用所用令牌的公开编号，不含密钥"},
 	"shared.sms_template":                    {"signature": "短信签名名称"},
 	"shared.sys_config":                      {"key": "系统参数名"},
 	"shared.sys_config_change":               {"config_key": "系统参数名"},

@@ -280,5 +280,8 @@
   "operlog.actions.security-assist-email": "E-posta değişikliği iste",
   "operlog.actions.security-assist-phone": "Telefon kurulumu iste",
   "operlog.actions.security-assist-password": "Parola oluşturulmasını iste",
-  "operlog.actions.security-assist-unbind": "Bağlantı kaldırma iste"
+  "operlog.actions.security-assist-unbind": "Bağlantı kaldırma iste",
+  "operlog.actions.app-tokens": "Uygulama belirteçleri",
+  "operlog.actions.call-logs": "Çağrı günlükleri",
+  "operlog.actions.doc": "API belgesi"
 }

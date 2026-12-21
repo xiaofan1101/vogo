@@ -13,8 +13,11 @@ type RegistrationItem struct {
 	Status    int    `json:"status"`
 	AuthMode  string `json:"authMode"`
 	PublicKey string `json:"publicKey"`
-	Remark    string `json:"remark"`
+	// DeveloperVisible 是开发者可申请：出现在开发者门户的文档和申请清单里。
+	DeveloperVisible bool   `json:"developerVisible"`
+	Remark           string `json:"remark"`
 	systemapi.OpenAPIScope
+	systemapi.OpenAPIScopeNames
 }
 
 type Option struct {
@@ -29,5 +32,7 @@ type Fields struct {
 	AuthMode string `json:"authMode" v:"required|in:token,public#openapi.auth_mode_required|openapi.auth_mode_invalid"`
 	Status   int    `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
 	Remark   string `json:"remark" v:"max-length:500#common.remark_too_long"`
+	// DeveloperVisible 是开发者可申请。
+	DeveloperVisible bool `json:"developerVisible"`
 	systemapi.OpenAPIScopeInput
 }

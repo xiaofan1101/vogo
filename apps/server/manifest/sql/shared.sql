@@ -137,8 +137,6 @@ CREATE TABLE shared.admin_role (
     code character varying(64) NOT NULL,
     data_scope smallint DEFAULT 3,
     field_permissions jsonb DEFAULT '[]'::jsonb NOT NULL,
-    api_permissions jsonb DEFAULT '[]'::jsonb NOT NULL,
-    CONSTRAINT chk_admin_role_api_permissions CHECK (jsonb_typeof(api_permissions) = 'array'),
     valid_from timestamp with time zone,
     valid_until timestamp with time zone,
     status smallint DEFAULT 1,
@@ -2362,7 +2360,6 @@ COMMENT ON COLUMN shared.admin_role.code IS '角色编码';
 COMMENT ON COLUMN shared.admin_role.is_builtin IS '是否系统内置角色';
 COMMENT ON COLUMN shared.admin_role.data_scope IS '数据范围(1全部 2本部门 3部门及下级 4仅本人)';
 COMMENT ON COLUMN shared.admin_role.field_permissions IS '字段权限码数组';
-COMMENT ON COLUMN shared.admin_role.api_permissions IS '显式开放 API 许可；不含后台菜单权限，不支持通配';
 COMMENT ON COLUMN shared.admin_role.valid_from IS '角色生效时间';
 COMMENT ON COLUMN shared.admin_role.valid_until IS '角色失效时间';
 COMMENT ON TABLE shared.admin_role_menu IS '角色菜单关联表';
@@ -3235,7 +3232,8 @@ VALUES
   (810, 'default', 'cron.seed.tenant_archive_purge', 'tenant', 'tenant_archive_purge', '0 0 3 * * *', 1, FALSE, 1, 'cron.seed.tenant_archive_purge_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (811, 'default', 'cron.seed.orphan_integrity_scan', 'system', 'orphan_integrity_scan', '0 0 4 * * *', 1, FALSE, 1, 'cron.seed.orphan_integrity_scan_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (812, 'default', 'cron.seed.storage_migration_process', 'system', 'storage_migration_process', '*/10 * * * * *', 1, FALSE, 1, 'cron.seed.storage_migration_process_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (813, 'default', 'cron.seed.member_deleted_release', 'member', 'member_deleted_release', '0 20 3 * * *', 1, FALSE, 1, 'cron.seed.member_deleted_release_remark', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (813, 'default', 'cron.seed.member_deleted_release', 'member', 'member_deleted_release', '0 20 3 * * *', 1, FALSE, 1, 'cron.seed.member_deleted_release_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (814, 'default', 'cron.seed.open_api_token_expiry_notify', 'system', 'open_api_token_expiry_notify', '0 0 9 * * *', 1, FALSE, 1, 'cron.seed.open_api_token_expiry_notify_remark', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.tenant_member_level
 INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -3797,6 +3795,7 @@ CREATE TABLE shared.open_api_registration (
     config_environment_id bigint NOT NULL DEFAULT 0 CHECK (config_environment_id >= 0),
     namespace_scopes jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(namespace_scopes) = 'array'),
     job_id bigint NOT NULL DEFAULT 0 CHECK (job_id >= 0),
+    developer_visible boolean NOT NULL DEFAULT false,
     remark varchar(500) NOT NULL DEFAULT '',
     created_by bigint NOT NULL DEFAULT 0,
     updated_by bigint NOT NULL DEFAULT 0,
@@ -3806,35 +3805,144 @@ CREATE TABLE shared.open_api_registration (
     UNIQUE (tenant_id, public_key),
     PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
+CREATE TABLE shared.open_api_developer (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    member_id bigint NOT NULL,
+    display_name character varying(100) NOT NULL,
+    contact_name character varying(100) DEFAULT ''::character varying NOT NULL,
+    website character varying(255) DEFAULT ''::character varying NOT NULL,
+    agreement_version character varying(32) DEFAULT ''::character varying NOT NULL,
+    agreement_accepted_at timestamp with time zone,
+    status smallint DEFAULT 1 NOT NULL,
+    remark text DEFAULT ''::text NOT NULL,
+    created_by bigint DEFAULT 0 NOT NULL,
+    updated_by bigint DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT open_api_developer_pkey PRIMARY KEY (tenant_id, id),
+    CONSTRAINT chk_open_api_developer_member CHECK (member_id > 0),
+    CONSTRAINT chk_open_api_developer_status CHECK (status IN (1, 2))
+) PARTITION BY LIST (tenant_id);
+CREATE UNIQUE INDEX uk_open_api_developer_member ON shared.open_api_developer USING btree (tenant_id, member_id);
+CREATE TABLE shared.open_api_app (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    name character varying(100) NOT NULL,
+    description character varying(500) DEFAULT ''::character varying NOT NULL,
+    owner_type character varying(16) NOT NULL,
+    developer_id bigint DEFAULT 0 NOT NULL,
+    status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
+    api_codes jsonb DEFAULT '[]'::jsonb NOT NULL,
+    config_app_id bigint DEFAULT 0 NOT NULL,
+    config_environment_id bigint DEFAULT 0 NOT NULL,
+    namespace_scopes jsonb DEFAULT '[]'::jsonb NOT NULL,
+    job_id bigint DEFAULT 0 NOT NULL,
+    ip_allowlist jsonb DEFAULT '[]'::jsonb NOT NULL,
+    ip_allowlist_required boolean DEFAULT false NOT NULL,
+    rate_limit_per_minute integer DEFAULT 6000 NOT NULL,
+    daily_quota bigint DEFAULT 0 NOT NULL,
+    pending_api_codes jsonb DEFAULT '[]'::jsonb NOT NULL,
+    pending_reason character varying(500) DEFAULT ''::character varying NOT NULL,
+    pending_at timestamp with time zone,
+    review_remark character varying(500) DEFAULT ''::character varying NOT NULL,
+    reviewed_by bigint DEFAULT 0 NOT NULL,
+    reviewed_at timestamp with time zone,
+    contact_email character varying(160) DEFAULT ''::character varying NOT NULL,
+    last_used_at timestamp with time zone,
+    remark text DEFAULT ''::text NOT NULL,
+    created_by bigint DEFAULT 0 NOT NULL,
+    updated_by bigint DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT open_api_app_pkey PRIMARY KEY (tenant_id, id),
+    CONSTRAINT chk_open_api_app_owner CHECK ((owner_type = 'tenant' AND developer_id = 0) OR (owner_type = 'developer' AND developer_id > 0)),
+    CONSTRAINT chk_open_api_app_status CHECK (status IN ('pending', 'active', 'disabled', 'rejected')),
+    CONSTRAINT chk_open_api_app_arrays CHECK (jsonb_typeof(api_codes) = 'array' AND jsonb_typeof(namespace_scopes) = 'array' AND jsonb_typeof(ip_allowlist) = 'array' AND jsonb_typeof(pending_api_codes) = 'array'),
+    CONSTRAINT chk_open_api_app_scope CHECK (config_app_id >= 0 AND config_environment_id >= 0 AND job_id >= 0),
+    CONSTRAINT chk_open_api_app_rate CHECK (rate_limit_per_minute BETWEEN 1 AND 6000),
+    CONSTRAINT chk_open_api_app_quota CHECK (daily_quota BETWEEN 0 AND 8640000)
+) PARTITION BY LIST (tenant_id);
+CREATE INDEX idx_open_api_app_developer ON shared.open_api_app USING btree (tenant_id, developer_id);
+CREATE INDEX idx_open_api_app_status ON shared.open_api_app USING btree (tenant_id, status);
 CREATE TABLE shared.open_api_token (
     id bigint NOT NULL,
     tenant_id varchar(64) NOT NULL,
+    app_id bigint NOT NULL CHECK (app_id > 0),
     name varchar(100) NOT NULL,
     token_key varchar(64) NOT NULL,
     secret_hash varchar(64) NOT NULL,
-    role_id bigint NOT NULL CHECK (role_id > 0),
     status smallint NOT NULL DEFAULT 1 CHECK (status IN (1,2)),
     expires_at timestamptz,
     last_used_at timestamptz,
-    config_app_id bigint NOT NULL DEFAULT 0 CHECK (config_app_id >= 0),
-    config_environment_id bigint NOT NULL DEFAULT 0 CHECK (config_environment_id >= 0),
-    namespace_scopes jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(namespace_scopes) = 'array'),
-    job_id bigint NOT NULL DEFAULT 0 CHECK (job_id >= 0),
+    expiry_reminded smallint NOT NULL DEFAULT 0 CHECK (expiry_reminded IN (0,7,30)),
     remark varchar(500) NOT NULL DEFAULT '',
     created_by bigint NOT NULL DEFAULT 0,
+    created_by_member bigint NOT NULL DEFAULT 0,
     updated_by bigint NOT NULL DEFAULT 0,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (tenant_id, token_key),
     PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
-CREATE INDEX idx_open_api_token_list ON shared.open_api_token (tenant_id, created_at DESC, id DESC);
-CREATE INDEX idx_open_api_token_role ON shared.open_api_token (tenant_id, role_id);
+CREATE INDEX idx_open_api_token_app ON shared.open_api_token (tenant_id, app_id);
+CREATE TABLE shared.open_api_call_log (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    app_id bigint DEFAULT 0 NOT NULL,
+    token_key character varying(64) DEFAULT ''::character varying NOT NULL,
+    registration_id bigint DEFAULT 0 NOT NULL,
+    api_code character varying(128) DEFAULT ''::character varying NOT NULL,
+    method character varying(16) DEFAULT ''::character varying NOT NULL,
+    path character varying(512) DEFAULT ''::character varying NOT NULL,
+    client_ip character varying(64) DEFAULT ''::character varying NOT NULL,
+    user_agent character varying(512) DEFAULT ''::character varying NOT NULL,
+    http_status smallint DEFAULT 0 NOT NULL,
+    result character varying(16) NOT NULL,
+    reason character varying(64) DEFAULT ''::character varying NOT NULL,
+    duration_ms integer DEFAULT 0 NOT NULL,
+    trace_id character varying(128) DEFAULT ''::character varying NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT open_api_call_log_pkey PRIMARY KEY (tenant_id, id),
+    CONSTRAINT chk_open_api_call_log_result CHECK (result IN ('ok', 'denied', 'limited', 'error'))
+) PARTITION BY LIST (tenant_id);
+CREATE INDEX idx_open_api_call_log_time ON shared.open_api_call_log USING btree (tenant_id, created_at DESC, id DESC);
+CREATE INDEX idx_open_api_call_log_app ON shared.open_api_call_log USING btree (tenant_id, app_id, created_at DESC);
+CREATE INDEX idx_open_api_call_log_trace ON shared.open_api_call_log USING btree (tenant_id, trace_id);
+CREATE TABLE shared.open_api_usage_daily (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    stat_date date NOT NULL,
+    app_id bigint DEFAULT 0 NOT NULL,
+    api_code character varying(128) NOT NULL,
+    total bigint DEFAULT 0 NOT NULL,
+    ok bigint DEFAULT 0 NOT NULL,
+    denied bigint DEFAULT 0 NOT NULL,
+    limited bigint DEFAULT 0 NOT NULL,
+    error bigint DEFAULT 0 NOT NULL,
+    duration_ms_sum bigint DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT open_api_usage_daily_pkey PRIMARY KEY (tenant_id, id)
+) PARTITION BY LIST (tenant_id);
+CREATE UNIQUE INDEX uk_open_api_usage_daily_key ON shared.open_api_usage_daily USING btree (tenant_id, stat_date, app_id, api_code);
+CREATE INDEX idx_open_api_usage_daily_app ON shared.open_api_usage_daily USING btree (tenant_id, app_id, stat_date);
 COMMENT ON TABLE shared.open_api_registration IS '本租户开放接口发布记录；未注册或停用时默认拒绝调用';
-COMMENT ON TABLE shared.open_api_token IS '统一 API Token；明文仅签发时展示，停用和轮换实时生效';
-COMMENT ON COLUMN shared.open_api_token.role_id IS '同租户可撤销权限引用；角色失效或失联立即拒绝调用';
+COMMENT ON TABLE shared.open_api_developer IS '第三方开发者资料：租户会员填写资料并同意开发者协议后成为开发者';
+COMMENT ON TABLE shared.open_api_app IS '开放接口的调用方（应用）：授权、业务范围、IP 白名单、限流和配额都在应用上';
+COMMENT ON TABLE shared.open_api_token IS '应用的 API Token；明文仅签发时展示，停用和轮换实时生效';
+COMMENT ON TABLE shared.open_api_call_log IS '开放接口调用日志；只追加，按保留天数清理';
+COMMENT ON TABLE shared.open_api_usage_daily IS '开放接口按应用、接口、UTC 自然日汇总的调用次数';
+COMMENT ON COLUMN shared.open_api_token.app_id IS '所属应用，同租户强引用；删除应用时同事务删除';
 COMMENT ON COLUMN shared.open_api_token.secret_hash IS '高熵随机 Token 的 SHA-256 摘要，禁止向接口返回';
+COMMENT ON COLUMN shared.open_api_token.expiry_reminded IS '已发的到期提醒档位：0 未提醒，30、7 为到期前天数';
+COMMENT ON COLUMN shared.open_api_token.created_by_member IS '开发者签发时的会员 ID，弱引用；管理员签发时为 0';
 COMMENT ON COLUMN shared.open_api_registration.public_key IS '公开地址选择器，不是凭证；仅公开并启用时允许使用';
+COMMENT ON COLUMN shared.open_api_registration.developer_visible IS '开发者可申请：出现在开发者门户的文档和申请清单里';
+COMMENT ON COLUMN shared.open_api_registration.config_app_id IS '同租户配置应用权限引用；0 表示未配置，失效或失联拒绝访问';
+COMMENT ON COLUMN shared.open_api_registration.config_environment_id IS '同租户配置环境权限引用，必须属于配置应用；失效或失联拒绝访问';
+COMMENT ON COLUMN shared.open_api_registration.namespace_scopes IS '配置命名空间访问策略白名单；公开模式必须显式列出名称，不允许通配';
+COMMENT ON COLUMN shared.open_api_registration.job_id IS '同租户任务权限引用；0 表示未配置，失效或失联拒绝执行';
 ALTER TABLE shared.open_api_registration ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.open_api_registration FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_open_api_registration ON shared.open_api_registration
@@ -3849,29 +3957,70 @@ CREATE POLICY tenant_isolation_open_api_token ON shared.open_api_token
     WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
 COMMENT ON COLUMN shared.open_api_token.created_by IS '操作人弱引用；允许系统值 0 或人员删除后失联';
 COMMENT ON COLUMN shared.open_api_token.updated_by IS '最后操作人弱引用；允许系统值 0 或人员删除后失联';
-COMMENT ON COLUMN shared.open_api_registration.config_app_id IS '同租户配置应用权限引用；0 表示未配置，失效或失联拒绝访问';
-COMMENT ON COLUMN shared.open_api_registration.config_environment_id IS '同租户配置环境权限引用，必须属于配置应用；失效或失联拒绝访问';
-COMMENT ON COLUMN shared.open_api_registration.namespace_scopes IS '配置命名空间访问策略白名单；公开模式必须显式列出名称，不允许通配';
-COMMENT ON COLUMN shared.open_api_registration.job_id IS '同租户任务权限引用；0 表示未配置，失效或失联拒绝执行';
-COMMENT ON COLUMN shared.open_api_token.config_app_id IS '同租户配置应用权限引用；0 表示未配置，失效或失联拒绝访问';
-COMMENT ON COLUMN shared.open_api_token.config_environment_id IS '同租户配置环境权限引用，必须属于配置应用；失效或失联拒绝访问';
-COMMENT ON COLUMN shared.open_api_token.namespace_scopes IS '配置命名空间访问策略白名单；公开模式必须显式列出名称，不允许通配';
-COMMENT ON COLUMN shared.open_api_token.job_id IS '同租户任务权限引用；0 表示未配置，失效或失联拒绝执行';
+ALTER TABLE shared.open_api_developer ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_open_api_developer ON shared.open_api_developer USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+ALTER TABLE shared.open_api_developer FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.open_api_app ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_open_api_app ON shared.open_api_app USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+ALTER TABLE shared.open_api_app FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.open_api_call_log ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_open_api_call_log ON shared.open_api_call_log USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+ALTER TABLE shared.open_api_call_log FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.open_api_usage_daily ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_open_api_usage_daily ON shared.open_api_usage_daily USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+ALTER TABLE shared.open_api_usage_daily FORCE ROW LEVEL SECURITY;
+COMMENT ON COLUMN shared.open_api_developer.member_id IS '租户会员，可撤销引用：会员停用或删除后开发者的应用全部拒绝调用，资料保留';
+COMMENT ON COLUMN shared.open_api_developer.agreement_version IS '同意的开发者协议版本';
+COMMENT ON COLUMN shared.open_api_developer.status IS '1 启用、2 停用；停用后开发者的应用全部拒绝调用';
+COMMENT ON COLUMN shared.open_api_developer.created_by IS '操作人弱引用；开发者自己填写时为 0';
+COMMENT ON COLUMN shared.open_api_developer.updated_by IS '最后操作的管理员弱引用；开发者自己修改时为 0';
+COMMENT ON COLUMN shared.open_api_app.owner_type IS '应用类型：tenant 自有应用，developer 开发者应用';
+COMMENT ON COLUMN shared.open_api_app.developer_id IS '所属开发者，同租户强引用；自有应用为 0';
+COMMENT ON COLUMN shared.open_api_app.status IS 'pending 待审批、active 已启用、disabled 已停用、rejected 已驳回';
+COMMENT ON COLUMN shared.open_api_app.api_codes IS '授权的接口代码数组';
+COMMENT ON COLUMN shared.open_api_app.config_app_id IS '同租户配置应用权限引用；0 表示未配置，失效或失联拒绝访问';
+COMMENT ON COLUMN shared.open_api_app.config_environment_id IS '同租户配置环境权限引用，必须属于配置应用；失效或失联拒绝访问';
+COMMENT ON COLUMN shared.open_api_app.namespace_scopes IS '配置命名空间访问策略白名单';
+COMMENT ON COLUMN shared.open_api_app.job_id IS '同租户任务权限引用；0 表示未配置，失效或失联拒绝执行';
+COMMENT ON COLUMN shared.open_api_app.ip_allowlist IS '来源 IP 白名单（地址或 CIDR），为空不限，最多 50 条';
+COMMENT ON COLUMN shared.open_api_app.ip_allowlist_required IS '管理员要求必须设 IP 白名单';
+COMMENT ON COLUMN shared.open_api_app.rate_limit_per_minute IS '每分钟调用额度，1–6000';
+COMMENT ON COLUMN shared.open_api_app.daily_quota IS '每个 UTC 自然日的调用配额，0 不限';
+COMMENT ON COLUMN shared.open_api_app.pending_api_codes IS '待审批的申请接口；非空表示有待审批的应用申请或授权申请';
+COMMENT ON COLUMN shared.open_api_app.pending_reason IS '申请理由';
+COMMENT ON COLUMN shared.open_api_app.review_remark IS '最近一次审批意见；驳回时必填';
+COMMENT ON COLUMN shared.open_api_app.reviewed_by IS '最近一次审批人弱引用';
+COMMENT ON COLUMN shared.open_api_app.contact_email IS '自有应用的负责人邮箱，接收 Token 到期提醒';
+COMMENT ON COLUMN shared.open_api_app.created_by IS '操作人弱引用；开发者创建时为 0';
+COMMENT ON COLUMN shared.open_api_app.updated_by IS '最后操作的管理员弱引用；开发者修改时为 0';
+COMMENT ON COLUMN shared.open_api_call_log.app_id IS '调用方应用，允许失联的弱引用；公开接口为 0';
+COMMENT ON COLUMN shared.open_api_call_log.token_key IS 'Token 的 Key ID，不含密钥';
+COMMENT ON COLUMN shared.open_api_call_log.registration_id IS '接口注册记录，允许失联的弱引用';
+COMMENT ON COLUMN shared.open_api_call_log.path IS '实际请求路径，不含查询串';
+COMMENT ON COLUMN shared.open_api_call_log.result IS 'ok 通过、denied 被拒、limited 限流或配额、error 业务出错';
+COMMENT ON COLUMN shared.open_api_call_log.reason IS '被拒原因编码，通过时为空';
+COMMENT ON COLUMN shared.open_api_usage_daily.stat_date IS 'UTC 自然日';
+COMMENT ON COLUMN shared.open_api_usage_daily.app_id IS '调用方应用，允许失联的弱引用；公开接口为 0';
 INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort) VALUES
 (1800,'default',0,1,'0/','APIManagement','menu.seed.APIManagement','/api-management','','lucide:plug-zap',1,'',1,10),
 (1801,'default',1800,2,'0/1800/','APIRegistry','menu.seed.APIRegistry','/api-management/apis','#/views/api-management/apis/index.vue','lucide:code-xml',2,'open-api:api:list',1,1),
-(1803,'default',1800,2,'0/1800/','APITokens','menu.seed.APITokens','/api-management/tokens','#/views/api-management/tokens/index.vue','lucide:key-round',2,'open-api:token:list',1,3),
+(1803,'default',1800,2,'0/1800/','APIApps','menu.seed.APIApps','/api-management/apps','#/views/api-management/apps/index.vue','lucide:app-window',2,'open-api:app:list',1,2),
+(1804,'default',1800,2,'0/1800/','APICallLogs','menu.seed.APICallLogs','/api-management/logs','#/views/api-management/logs/index.vue','lucide:scroll-text',2,'open-api:log:list',1,3),
 (18011,'default',1801,3,'0/1800/1801/','APIManage','menu.seed.APIManage','','','',3,'open-api:api:manage',1,1),
 (18012,'default',1801,3,'0/1800/1801/','APIPublish','menu.seed.APIPublish','','','',3,'open-api:api:publish',1,2),
-(18031,'default',1803,3,'0/1800/1803/','APITokenManage','menu.seed.APITokenManage','','','',3,'open-api:token:manage',1,1);
+(18031,'default',1803,3,'0/1800/1803/','APIAppManage','menu.seed.APIAppManage','','','',3,'open-api:app:manage',1,1),
+(18032,'default',1803,3,'0/1800/1803/','APIAppReview','menu.seed.APIAppReview','','','',3,'open-api:app:review',1,2);
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at)
-SELECT 1800000+m.id, 'default', r.id, m.id, CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (1800,1801,1803,18011,18012,18031);
+SELECT 1800000+m.id, 'default', r.id, m.id, CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (1800,1801,1803,1804,18011,18012,18031,18032);
 
 INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) VALUES (18010,'default',1801,3,'0/1800/1801/','APIList','menu.seed.APIList',3,'open-api:api:list',1,0);
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1818010,'default',id,18010,CURRENT_TIMESTAMP FROM shared.admin_role WHERE tenant_id='default' AND code='superadmin' AND deleted_at IS NULL;
 
-INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) VALUES (18030,'default',1803,3,'0/1800/1803/','APITokenList','menu.seed.APITokenList',3,'open-api:token:list',1,0);
+INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) VALUES (18030,'default',1803,3,'0/1800/1803/','APIAppList','menu.seed.APIAppList',3,'open-api:app:list',1,0);
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1818030,'default',id,18030,CURRENT_TIMESTAMP FROM shared.admin_role WHERE tenant_id='default' AND code='superadmin' AND deleted_at IS NULL;
+
+INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) VALUES (18040,'default',1804,3,'0/1800/1804/','APICallLogList','menu.seed.APICallLogList',3,'open-api:log:list',1,0);
+INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1818040,'default',id,18040,CURRENT_TIMESTAMP FROM shared.admin_role WHERE tenant_id='default' AND code='superadmin' AND deleted_at IS NULL;
 
 COMMENT ON COLUMN shared.admin_notice.source_kind IS '通知来源分类：公告、系统提醒或任务告警';
 COMMENT ON COLUMN shared.admin_notice.source_key IS '系统事件幂等标识，弱引用；允许源事件清理后失联';

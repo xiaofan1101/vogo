@@ -1,5 +1,4 @@
 {
-  "role_permission.api_not_grantable": "开放 API 不在当前租户可授权范围",
   "role_permission.conflict": "角色配置或授权目录已更新，请重新载入后合并修改；当前草稿已保留",
   "role_permission.data_scope_invalid": "数据范围无效",
   "role_permission.data_scope_required": "请选择数据范围",

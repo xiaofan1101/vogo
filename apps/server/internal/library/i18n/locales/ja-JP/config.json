@@ -364,5 +364,16 @@
   "config.outbound_origins_invalid": "内部ネットワークアドレスは 1 行に 1 つ、http:// または https:// で始まるアドレスを入力し、パスは含めないでください",
   "config.outbound_cidrs_invalid": "内部ネットワークのサブネットは 1 行に 1 つ入力してください（例：10.0.0.0/8）",
   "config.items.security.mfa.requireMember.name": "会員一覧 · 二段階認証を必須にする",
-  "config.items.security.mfa.requireMember.remark": "先に 2 段階認証を有効にしてください (TOTP)"
+  "config.items.security.mfa.requireMember.remark": "先に 2 段階認証を有効にしてください (TOTP)",
+  "config.groups.openApi": "オープン API",
+  "config.items.openApi.developerPortal.enabled.name": "開発者センターを公開",
+  "config.items.openApi.developerPortal.enabled.remark": "有効にすると公式サイトに「開発者センター」が表示され、外部の開発者が API ドキュメントの参照、アプリの申請、Token の発行を行えます。無効にすると入口は消えますが、発行済みの Token は引き続き使えます",
+  "config.items.openApi.developerToken.maxDays.name": "開発者 Token の最長有効期間（日）",
+  "config.items.openApi.developerToken.maxDays.remark": "開発者が Token を発行する際は有効期限が必須で、最長はここで指定した日数です（1〜3650）",
+  "config.items.audit.openApiCallLog.retentionDays.name": "オープン API 呼び出しログの保存日数",
+  "config.items.audit.openApiCallLog.retentionDays.remark": "オープン API の呼び出しごとの記録。既定は 30 日で、短くはできません",
+  "config.items.audit.openApiUsage.retentionDays.name": "オープン API 利用統計の保存日数",
+  "config.items.audit.openApiUsage.retentionDays.remark": "アプリ・API・日ごとの呼び出し回数。既定は 400 日です",
+  "config.items.legal.developerAgreement.name": "開発者規約",
+  "config.items.legal.developerAgreement.remark": "会員が開発者になる前に同意する規約で、/legal/developer に表示されます。Markdown 形式で、{{systemName}} と {{serviceEmail}} のプレースホルダーを使えます。変更後、開発者は再同意しないと Token を発行できません。既定の文面は汎用テンプレートなので、公開前に法務の確認を受けてください。"
 }

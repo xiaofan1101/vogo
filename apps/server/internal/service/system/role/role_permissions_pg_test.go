@@ -26,7 +26,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
-	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/test/bizfixture"
 )
 
@@ -53,25 +52,11 @@ func TestRoleWorkspaceRejectsRetiredFieldGrantsPostgres(t *testing.T) {
 
 func TestRoleWorkspaceAtomicSaveAndStaleVersionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: systemopenapi.OpenAPIConfigRead}).Fields("id").Value()
-		if err != nil {
-			return err
-		}
-		fields := model.OpenAPIRegistrationCreateInput{Code: systemopenapi.OpenAPIConfigRead, Name: "Workspace test", AuthMode: "token", Status: 1}
-		registration := existing.Int64()
-		if registration == 0 {
-			_, err = systemopenapi.New().CreateAPI(ctx, fields)
-		} else {
-			_, err = systemopenapi.New().UpdateAPI(ctx, model.OpenAPIRegistrationUpdateInput{Id: registration, OpenAPIRegistrationCreateInput: fields})
-		}
-		if err != nil {
-			return err
-		}
 		workspace, err := New().PermissionWorkspace(ctx, f.Role)
 		if err != nil {
 			return err
 		}
-		input := &model.RoleUpdateInput{Id: f.Role, RoleCreateInput: model.RoleCreateInput{Name: "权限回归", Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: systemaccess.DataScopeSelf, MenuIds: []int64{}, DeptIds: []int64{}, FieldPermissions: []string{"system:user.realName:readonly"}, APIPermissions: []string{systemopenapi.OpenAPIConfigRead}, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}}
+		input := &model.RoleUpdateInput{Id: f.Role, RoleCreateInput: model.RoleCreateInput{Name: "权限回归", Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: systemaccess.DataScopeSelf, MenuIds: []int64{}, DeptIds: []int64{}, FieldPermissions: []string{"system:user.realName:readonly"}, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}}
 		if err := New().Update(ctx, input); err != nil {
 			return err
 		}
@@ -79,7 +64,7 @@ func TestRoleWorkspaceAtomicSaveAndStaleVersionPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if latest.Snapshot.Version == workspace.Snapshot.Version || len(latest.Snapshot.Role.APIPermissions) != 1 || len(latest.Snapshot.Role.FieldPermissions) != 1 {
+		if latest.Snapshot.Version == workspace.Snapshot.Version || len(latest.Snapshot.Role.FieldPermissions) != 1 {
 			return errors.New("permissions did not commit together")
 		}
 		input.Name = "must not overwrite"

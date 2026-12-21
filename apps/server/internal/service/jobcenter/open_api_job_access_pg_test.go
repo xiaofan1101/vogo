@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -35,7 +34,7 @@ func insertDeptsTx(ctx context.Context, tx gdb.TX, actor int64) (int64, int64, e
 }
 
 type openAPIJobFixture struct {
-	registration, role                                     int64
+	registration                                           int64
 	scriptOther, scriptOwn, httpOwn, httpOther, unassigned int64
 }
 
@@ -61,10 +60,6 @@ func prepareOpenAPIJobFixtureTx(ctx context.Context, tx gdb.TX, f bizfixture.Fix
 			return fixture, err
 		}
 	}
-	fixture.role = snowflake.GenID()
-	if _, err = dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: fixture.role, TenantId: consts.DefaultTenantId, Name: "r7e token role", Code: fmt.Sprintf("r7e-token-%d", fixture.role), Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIJobTrigger})}).Insert(); err != nil {
-		return fixture, err
-	}
 	existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: systemopenapi.OpenAPIJobTrigger}).Fields("id").Value()
 	if err != nil {
 		return fixture, err
@@ -88,8 +83,28 @@ func publishJobTrigger(ctx context.Context, fixture *openAPIJobFixture, jobID in
 	return err
 }
 
+// createJobTriggerApp 新建一个授权触发任务、业务范围是 jobID 的自有应用。
+func createJobTriggerApp(ctx context.Context, name string, jobID int64) error {
+	_, err := systemopenapi.New().CreateApp(ctx, model.OpenAPIAppCreateInput{Name: name, OpenAPIAppGrant: model.OpenAPIAppGrant{
+		ApiCodes: []string{systemopenapi.OpenAPIJobTrigger}, OpenAPIScope: model.OpenAPIScope{JobId: jobID, NamespaceScopes: []string{}},
+	}})
+	return err
+}
+
+// registerJobTrigger 把触发任务注册成启用的 Token 模式接口，给应用授权前要先注册。
+func registerJobTrigger(ctx context.Context, fixture *openAPIJobFixture) error {
+	fields := model.OpenAPIRegistrationCreateInput{Code: systemopenapi.OpenAPIJobTrigger, Name: "r7e token trigger", AuthMode: "token", Status: 1}
+	var err error
+	if fixture.registration == 0 {
+		fixture.registration, err = systemopenapi.New().CreateAPI(ctx, fields)
+		return err
+	}
+	_, err = systemopenapi.New().UpdateAPI(ctx, model.OpenAPIRegistrationUpdateInput{Id: fixture.registration, OpenAPIRegistrationCreateInput: fields})
+	return err
+}
+
 var openAPIJobManagerCodes = []string{
-	"open-api:api:manage", "open-api:api:publish", "open-api:token:manage", "job-center:job:trigger", "job-center:job:script",
+	"open-api:api:manage", "open-api:api:publish", "open-api:app:manage", "job-center:job:trigger", "job-center:job:script",
 }
 
 // 修复前开放 API 绑定任务只检查任务存在、启用和允许 API 触发：本部门的管理员能把其他部门的脚本任务
@@ -113,11 +128,14 @@ func TestOpenAPIJobBindingUsesJobTriggerAuthorizationPostgres(t *testing.T) {
 		if err = publishJobTrigger(ctx, &fixture, fixture.httpOwn); err != nil {
 			return fmt.Errorf("an own HTTP job must be publishable: %w", err)
 		}
-		if _, _, err = systemopenapi.New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "r7e other", RoleId: fixture.role, Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: fixture.httpOther, NamespaceScopes: []string{}}}); err == nil {
-			return errors.New("a token was issued for another department's job")
+		if err = registerJobTrigger(ctx, &fixture); err != nil {
+			return err
 		}
-		if _, _, err = systemopenapi.New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "r7e script", RoleId: fixture.role, Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: fixture.scriptOwn, NamespaceScopes: []string{}}}); err != nil {
-			return fmt.Errorf("a script-permitted operator must be able to bind an own script job to a token: %w", err)
+		if err = createJobTriggerApp(ctx, "r7e other", fixture.httpOther); err == nil {
+			return errors.New("an app was granted another department's job")
+		}
+		if err = createJobTriggerApp(ctx, "r7e script", fixture.scriptOwn); err != nil {
+			return fmt.Errorf("a script-permitted operator must be able to bind an own script job to an app: %w", err)
 		}
 		options, err := systemopenapi.New().Options(ctx, "job", "", 0)
 		if err != nil {
@@ -143,13 +161,16 @@ func TestOpenAPIJobBindingUsesJobTriggerAuthorizationPostgres(t *testing.T) {
 
 func TestOpenAPIJobBindingRequiresScriptPermissionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		codes := []string{"open-api:api:manage", "open-api:api:publish", "open-api:token:manage", "job-center:job:trigger"}
+		codes := []string{"open-api:api:manage", "open-api:api:publish", "open-api:app:manage", "job-center:job:trigger"}
 		fixture, err := prepareOpenAPIJobFixtureTx(ctx, tx, f, codes)
 		if err != nil {
 			return err
 		}
-		if _, _, err = systemopenapi.New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "r7e script", RoleId: fixture.role, Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: fixture.scriptOwn, NamespaceScopes: []string{}}}); err == nil {
-			return errors.New("an operator without script permission bound a script job to a token")
+		if err = registerJobTrigger(ctx, &fixture); err != nil {
+			return err
+		}
+		if err = createJobTriggerApp(ctx, "r7e script", fixture.scriptOwn); err == nil {
+			return errors.New("an operator without script permission bound a script job to an app")
 		}
 		options, err := systemopenapi.New().Options(ctx, "job", "", 0)
 		if err != nil {

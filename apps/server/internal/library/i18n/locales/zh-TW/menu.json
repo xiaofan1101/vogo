@@ -37,9 +37,6 @@
   "menu.seed.APIManagement": "API 管理",
   "menu.seed.APIPublish": "發布公開 API",
   "menu.seed.APIRegistry": "API 註冊",
-  "menu.seed.APITokenList": "查詢 API Token",
-  "menu.seed.APITokenManage": "管理 API Token",
-  "menu.seed.APITokens": "API Token",
   "menu.seed.AgentCertificateAuthorityManage": "管理 mTLS CA",
   "menu.seed.AgentConfiguration": "節點設定",
   "menu.seed.AgentConfigurationList": "檢視 Agent 設定",
@@ -548,5 +545,11 @@
   "menu.seed.IpBlocklistView": "檢視全域 IP 黑名單",
   "menu.seed.IpBlocklistEdit": "修改全域 IP 黑名單",
   "menu.seed.AdminLoginAlerts": "檢視後台使用者異常登入",
-  "menu.seed.MemberLoginAlerts": "檢視會員異常登入"
+  "menu.seed.MemberLoginAlerts": "檢視會員異常登入",
+  "menu.seed.APIApps": "應用",
+  "menu.seed.APICallLogs": "調用日誌",
+  "menu.seed.APIAppList": "查詢應用",
+  "menu.seed.APIAppManage": "管理應用",
+  "menu.seed.APIAppReview": "審批應用",
+  "menu.seed.APICallLogList": "查詢調用日誌"
 }

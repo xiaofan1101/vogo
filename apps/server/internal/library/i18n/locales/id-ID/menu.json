@@ -37,9 +37,6 @@
   "menu.seed.APIManagement": "Manajemen API",
   "menu.seed.APIPublish": "Publikasikan API Publik",
   "menu.seed.APIRegistry": "Registri API",
-  "menu.seed.APITokenList": "Lihat Token API",
-  "menu.seed.APITokenManage": "Kelola Token API",
-  "menu.seed.APITokens": "Token API",
   "menu.seed.AgentCertificateAuthorityManage": "Kelola CA mTLS",
   "menu.seed.AgentConfiguration": "Konfigurasi node",
   "menu.seed.AgentConfigurationList": "Lihat Konfigurasi Agent",
@@ -548,5 +545,11 @@
   "menu.seed.IpBlocklistView": "Lihat Daftar blokir IP global",
   "menu.seed.IpBlocklistEdit": "Ubah Daftar blokir IP global",
   "menu.seed.AdminLoginAlerts": "Lihat Login tidak biasa (Administrator)",
-  "menu.seed.MemberLoginAlerts": "Lihat Login tidak biasa (Anggota)"
+  "menu.seed.MemberLoginAlerts": "Lihat Login tidak biasa (Anggota)",
+  "menu.seed.APIApps": "Aplikasi",
+  "menu.seed.APICallLogs": "Log panggilan",
+  "menu.seed.APIAppList": "Lihat aplikasi",
+  "menu.seed.APIAppManage": "Kelola aplikasi",
+  "menu.seed.APIAppReview": "Tinjau aplikasi",
+  "menu.seed.APICallLogList": "Lihat log panggilan"
 }

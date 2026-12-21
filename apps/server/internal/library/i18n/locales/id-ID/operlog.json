@@ -280,5 +280,8 @@
   "operlog.actions.security-assist-email": "Minta perubahan email",
   "operlog.actions.security-assist-phone": "Minta pengaturan telepon",
   "operlog.actions.security-assist-password": "Minta pembuatan sandi",
-  "operlog.actions.security-assist-unbind": "Minta putuskan tautan"
+  "operlog.actions.security-assist-unbind": "Minta putuskan tautan",
+  "operlog.actions.app-tokens": "Token aplikasi",
+  "operlog.actions.call-logs": "Log panggilan",
+  "operlog.actions.doc": "Dokumentasi API"
 }

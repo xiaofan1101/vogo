@@ -39,7 +39,7 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: actor})
 	rollback := errors.New("rollback managed config fixtures")
 	err = tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
-		role, app, environment, cluster, namespace, release := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
+		app, environment, cluster, namespace, release := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		code := fmt.Sprintf("managed-%d", app)
 		super, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId, Code: consts.RoleCodePlatformSuperAdmin}).Fields("id").Value()
 		if err != nil {
@@ -55,7 +55,6 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		}{
 			{dao.AdminUser.Table(), do.AdminUser{Id: actor, TenantId: consts.DefaultTenantId, Username: code, Password: "unusable", Status: 1}},
 			{dao.AdminUserRole.Table(), do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: actor, RoleId: super.Int64()}},
-			{dao.AdminRole.Table(), do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: "Managed config", Code: code, Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIConfigRead})}},
 			{dao.ConfigApp.Table(), do.ConfigApp{Id: app, TenantId: consts.DefaultTenantId, AppId: code, Name: code, Status: 1}},
 			{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: environment, TenantId: consts.DefaultTenantId, AppId: app, Code: "TEST", Name: "test", Status: 1}},
 			{dao.ConfigCluster.Table(), do.ConfigCluster{Id: cluster, TenantId: consts.DefaultTenantId, EnvironmentId: environment, Code: "default", Name: "test", Status: 1}},
@@ -81,7 +80,11 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 			return err
 		}
 		scope := model.OpenAPIScope{ConfigAppId: app, ConfigEnvironmentId: environment, NamespaceScopes: []string{"application"}}
-		_, token, err := systemopenapi.New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "Read test", RoleId: role, Status: 1, OpenAPIScope: scope})
+		appID, err := systemopenapi.New().CreateApp(ctx, model.OpenAPIAppCreateInput{Name: "Read test", OpenAPIAppGrant: model.OpenAPIAppGrant{ApiCodes: []string{systemopenapi.OpenAPIConfigRead}, OpenAPIScope: scope}})
+		if err != nil {
+			return err
+		}
+		_, token, err := systemopenapi.New().CreateAppToken(ctx, model.OpenAPITokenCreateInput{Name: "Read test", AppId: appID})
 		if err != nil {
 			return err
 		}

@@ -28,6 +28,7 @@ import (
 	notificationservice "vogo/internal/service/notification"
 	systemconfig "vogo/internal/service/system/config"
 	systemidentity "vogo/internal/service/system/identity"
+	systemopenapi "vogo/internal/service/system/openapi"
 	tenantservice "vogo/internal/service/tenant"
 	tenantbackup "vogo/internal/service/tenant/backup"
 	"vogo/utility/runmode"
@@ -119,6 +120,8 @@ func startBackgroundServices(ctx context.Context) error {
 	tenantservice.Default().StartProvisioner(ctx)
 	flowCenterSvc.Start(ctx)
 	logforwardservice.Start(ctx)
+	// 开放接口调用日志：门禁把每次调用放进进程内缓冲，这里批量写库、累加用量统计。
+	systemopenapi.CallLogs().Start(ctx)
 
 	// 启动定时任务引擎
 	if err := cronservice.Default().Start(ctx); err != nil {

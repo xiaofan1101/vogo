@@ -1,6 +1,7 @@
 {
   "cron.clean_login_log_failed": "Dọn dẹp nhật ký đăng nhập thất bại: {error}",
   "cron.clean_member_login_log_failed": "Dọn dẹp nhật ký đăng nhập thành viên thất bại: {error}",
+  "cron.clean_open_api_log_failed": "Dọn nhật ký gọi API mở thất bại: {error}",
   "cron.clean_oper_log_failed": "Dọn dẹp nhật ký thao tác thất bại: {error}",
   "cron.clean_sms_log_failed": "Dọn dẹp nhật ký gửi SMS thất bại: {error}",
   "cron.confirm_only_unknown": "Chỉ có thể xác nhận lượt thực thi có kết quả không xác định.",
@@ -45,6 +46,8 @@
   "cron.seed.member_deleted_release_remark": "Giải phóng tên tài khoản, số điện thoại liên hệ, số điện thoại đăng nhập và tài khoản bên thứ ba của các thành viên đã bị xóa từ 30 ngày trở lên để có thể dùng đăng ký lại; bản ghi thành viên vẫn được giữ và vẫn có thể khôi phục từ thùng rác nếu các giá trị cũ chưa bị người khác dùng",
   "cron.seed.monitor_alert_evaluate": "Đánh giá cảnh báo hệ thống",
   "cron.seed.monitor_alert_evaluate_remark": "Đánh giá quy tắc dữ liệu đo từ xa và máy chủ, đồng thời chuyển tiếp vòng đời cảnh báo",
+  "cron.seed.open_api_token_expiry_notify": "Nhắc hạn API token",
+  "cron.seed.open_api_token_expiry_notify_remark": "Gửi email nhắc trước 30 và 7 ngày khi API token hết hạn: ứng dụng nhà phát triển gửi cho nhà phát triển, ứng dụng nội bộ gửi tới email người phụ trách",
   "cron.seed.ops_retention_cleanup": "Dọn dẹp dữ liệu lịch sử vận hành",
   "cron.seed.ops_retention_cleanup_remark": "Dọn dẹp dữ liệu đo từ xa hết hạn, mẫu giám sát, hàng đợi đã kết thúc, nhật ký tác vụ hệ thống, instance ngoại tuyến, tệp xuất, tệp xuất dữ liệu tenant hết hạn và các bản ghi phát hành cấu hình vượt quá số lượng lưu giữ",
   "cron.seed.orphan_integrity_scan": "Kiểm tra định kỳ tính toàn vẹn dữ liệu",

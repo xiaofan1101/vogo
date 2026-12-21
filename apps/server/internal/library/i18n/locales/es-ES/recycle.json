@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "El tipo de datos no es válido.",
   "recycle.resource_required": "Seleccione un tipo de datos.",
   "recycle.role_field_permissions_invalid": "Los permisos de campo originales del rol no son válidos.",
-  "recycle.role_open_api_permissions_invalid": "Los permisos de API abiertas originales del rol no son válidos.",
   "recycle.tenant_unavailable": "El inquilino actual no está disponible.",
   "recycle.unique_conflict": "Un identificador de negocio o una relación ya está en uso, por lo que el registro no se puede restaurar. Resuelva primero el conflicto.",
   "recycle.wildcard_field_permission_forbidden": "Los permisos de campo comodín solo se permiten para el rol de superadministrador de la plataforma."

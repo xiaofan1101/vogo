@@ -164,9 +164,13 @@ const (
 	publicStreamCredentialPerIP = 300
 )
 
+// tokenCredentialPerMinute 是开放接口每个 Token、每个来源 IP 的外层固定额度：等于按应用每分钟额度的上限 6000
+// （2026-12-21 定），外层额度更小时应用额度设到上限也用不上。按应用的额度在门禁查到应用之后判断。
+const tokenCredentialPerMinute = 6000
+
 var openLimits = map[Class]map[CredentialKind]Limits{
 	ClassOpenAPI: {
-		CredentialToken: {PerCredential: 3000, PerIP: 3000},
+		CredentialToken: {PerCredential: tokenCredentialPerMinute, PerIP: tokenCredentialPerMinute},
 		CredentialPublic: {
 			PerCredential: publicCredentialPerIP * publicCredentialSources, PerCredentialIP: publicCredentialPerIP,
 			PerCredentialNetwork: publicCredentialPerIP * clientip.NetworkBucketIPShares, PerIP: 600,

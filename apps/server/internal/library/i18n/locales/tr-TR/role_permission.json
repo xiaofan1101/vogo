@@ -1,5 +1,4 @@
 {
-  "role_permission.api_not_grantable": "Bu açık API bu kiracıda yetkilendirilemez.",
   "role_permission.conflict": "Rol ayarları veya yetki kataloğu güncellenmiş. Yeniden yükleyip değişikliklerinizi birleştirin; mevcut taslağınız korundu.",
   "role_permission.data_scope_invalid": "Veri kapsamı geçersiz.",
   "role_permission.data_scope_required": "Bir veri kapsamı seçin.",

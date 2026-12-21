@@ -58,6 +58,8 @@
   "relations.tables.job_log_chunk": "registros de ejecución de tareas",
   "relations.tables.monitor_alert_delivery": "entregas de alertas",
   "relations.tables.monitor_alert_incident": "incidentes de alerta",
+  "relations.tables.open_api_app": "aplicaciones",
+  "relations.tables.open_api_token": "tokens de API",
   "relations.tables.other": "otros registros",
   "relations.tables.sms_send_log": "registros de envío de SMS",
   "relations.tables.sys_attachment_chunk_part": "fragmentos de subida",

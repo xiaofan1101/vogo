@@ -280,5 +280,8 @@
   "operlog.actions.security-assist-email": "Yêu cầu đổi email",
   "operlog.actions.security-assist-phone": "Yêu cầu đặt số điện thoại",
   "operlog.actions.security-assist-password": "Yêu cầu đặt mật khẩu",
-  "operlog.actions.security-assist-unbind": "Yêu cầu hủy liên kết"
+  "operlog.actions.security-assist-unbind": "Yêu cầu hủy liên kết",
+  "operlog.actions.app-tokens": "Token ứng dụng",
+  "operlog.actions.call-logs": "Nhật ký gọi",
+  "operlog.actions.doc": "Tài liệu API"
 }

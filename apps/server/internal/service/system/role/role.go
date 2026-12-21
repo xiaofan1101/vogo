@@ -25,7 +25,6 @@ import (
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
-	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/service/system/protection"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
@@ -155,7 +154,7 @@ func (s *Service) List(ctx context.Context, req *model.RoleListInput) (*model.Ro
 	offset := (req.Page - 1) * req.PageSize
 	var result []model.RoleItem
 	if err := buildModel().
-		Fields("r.id, r.name, r.code, r.is_builtin, r.data_scope, r.field_permissions, r.api_permissions, r.valid_from, r.valid_until, r.status, r.sort, r.remark, r.created_by, r.updated_by, r.created_at, r.updated_at").
+		Fields("r.id, r.name, r.code, r.is_builtin, r.data_scope, r.field_permissions, r.valid_from, r.valid_until, r.status, r.sort, r.remark, r.created_by, r.updated_by, r.created_at, r.updated_at").
 		Order(listfilter.Order(ctx, "role", "r.", "r.sort ASC, r.id ASC")).
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
@@ -202,9 +201,6 @@ func (s *Service) Create(ctx context.Context, req *model.RoleCreateInput) error 
 	if err := systemaccess.ValidateRoleValidityWindow(validFrom, validUntil); err != nil {
 		return err
 	}
-	if err := systemopenapi.ValidateOpenAPIPermissions(req.APIPermissions); err != nil {
-		return err
-	}
 	if err := systemaccess.ValidateFieldPermissionCodes(req.FieldPermissions); err != nil {
 		return err
 	}
@@ -237,11 +233,6 @@ func (s *Service) Create(ctx context.Context, req *model.RoleCreateInput) error 
 		if duplicate > 0 {
 			return inputerror.Invalid("role.code_exists")
 		}
-		if req.APIPermissions != nil {
-			if err := systemopenapi.ValidateNewManagedAPIGrants(ctx, tx, nil, req.APIPermissions); err != nil {
-				return err
-			}
-		}
 		if req.MenuIds != nil {
 			var err error
 			req.MenuIds, err = normalizeRoleMenuIdsTx(ctx, tx, tenantId, req.MenuIds)
@@ -253,7 +244,7 @@ func (s *Service) Create(ctx context.Context, req *model.RoleCreateInput) error 
 				return err
 			}
 		}
-		if req.CatalogVersion != "" || req.FieldPermissions != nil || req.APIPermissions != nil || req.MenuIds != nil {
+		if req.CatalogVersion != "" || req.FieldPermissions != nil || req.MenuIds != nil {
 			catalog, err := rolePermissionCatalogTx(ctx, tx, tenantId)
 			if err != nil {
 				return err
@@ -289,7 +280,6 @@ func (s *Service) Create(ctx context.Context, req *model.RoleCreateInput) error 
 			Code:             req.Code,
 			DataScope:        req.DataScope,
 			FieldPermissions: optionalPermissionJSON(req.FieldPermissions),
-			ApiPermissions:   optionalPermissionJSON(req.APIPermissions),
 			ValidFrom:        req.ValidFrom,
 			ValidUntil:       req.ValidUntil,
 			Status:           req.Status,
@@ -355,9 +345,6 @@ func (s *Service) Update(ctx context.Context, req *model.RoleUpdateInput) error 
 	if err := systemaccess.ValidateRoleValidityWindow(validFrom, validUntil); err != nil {
 		return err
 	}
-	if err := systemopenapi.ValidateOpenAPIPermissions(req.APIPermissions); err != nil {
-		return err
-	}
 	if err := systemaccess.ValidateFieldPermissionCodes(req.FieldPermissions); err != nil {
 		return err
 	}
@@ -396,11 +383,6 @@ func (s *Service) Update(ctx context.Context, req *model.RoleUpdateInput) error 
 		if duplicate > 0 {
 			return inputerror.Invalid("role.code_exists")
 		}
-		if req.APIPermissions != nil {
-			if err := systemopenapi.ValidateNewManagedAPIGrants(ctx, tx, before, req.APIPermissions); err != nil {
-				return err
-			}
-		}
 		if req.MenuIds != nil {
 			var err error
 			req.MenuIds, err = normalizeRoleMenuIdsTx(ctx, tx, tenantId, req.MenuIds)
@@ -416,7 +398,7 @@ func (s *Service) Update(ctx context.Context, req *model.RoleUpdateInput) error 
 				return inputerror.New(consts.CodeNoPermission, "role.tenant_admin_menus_fixed")
 			}
 		}
-		if req.CatalogVersion != "" || req.FieldPermissions != nil || req.APIPermissions != nil || req.MenuIds != nil {
+		if req.CatalogVersion != "" || req.FieldPermissions != nil || req.MenuIds != nil {
 			catalog, err := rolePermissionCatalogTx(ctx, tx, tenantId)
 			if err != nil {
 				return err
@@ -510,7 +492,6 @@ func (s *Service) Update(ctx context.Context, req *model.RoleUpdateInput) error 
 				Code:             req.Code,
 				DataScope:        req.DataScope,
 				FieldPermissions: optionalPermissionJSON(req.FieldPermissions),
-				ApiPermissions:   optionalPermissionJSON(req.APIPermissions),
 				Status:           req.Status,
 				Sort:             position,
 				Remark:           i18n.KeepSeedKey(current.Remark, req.Remark),

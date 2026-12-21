@@ -1,6 +1,7 @@
 {
   "cron.clean_login_log_failed": "로그인 로그를 정리하지 못했습니다: {error}",
   "cron.clean_member_login_log_failed": "회원 로그인 로그를 정리하지 못했습니다: {error}",
+  "cron.clean_open_api_log_failed": "오픈 API 호출 로그 정리 실패: {error}",
   "cron.clean_oper_log_failed": "작업 로그를 정리하지 못했습니다: {error}",
   "cron.clean_sms_log_failed": "SMS 발송 로그를 정리하지 못했습니다: {error}",
   "cron.confirm_only_unknown": "결과를 알 수 없는 실행만 확인할 수 있습니다.",
@@ -45,6 +46,8 @@
   "cron.seed.member_deleted_release_remark": "삭제된 지 30일이 지난 회원의 계정 이름, 연락처 전화번호, 로그인 휴대폰 번호, 외부 계정을 해제하여 다시 가입할 수 있게 합니다. 회원 기록은 보존되며, 기존 값을 다른 회원이 사용하지 않으면 휴지통에서 계속 복원할 수 있습니다",
   "cron.seed.monitor_alert_evaluate": "시스템 경보 평가",
   "cron.seed.monitor_alert_evaluate_remark": "텔레메트리 및 호스트 규칙을 평가하고 경보 수명 주기를 진행합니다.",
+  "cron.seed.open_api_token_expiry_notify": "API Token 만료 알림",
+  "cron.seed.open_api_token_expiry_notify_remark": "API Token 만료 30일 전과 7일 전에 메일로 알립니다. 개발자 앱은 개발자에게, 자체 앱은 담당자 이메일로 보냅니다",
   "cron.seed.ops_retention_cleanup": "운영 이력 데이터 정리",
   "cron.seed.ops_retention_cleanup_remark": "만료된 텔레메트리, 모니터링 샘플, 최종 상태 큐 항목, 시스템 작업 로그, 오프라인 인스턴스, 내보내기 파일, 만료된 테넌트 데이터 내보내기 파일, 보존 개수를 초과한 구성 게시 기록을 정리합니다.",
   "cron.seed.orphan_integrity_scan": "데이터 무결성 점검",

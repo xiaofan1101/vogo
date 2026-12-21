@@ -4,10 +4,8 @@ import (
 	"context"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
@@ -41,14 +39,6 @@ func openAPIServiceNameKey(service string) string {
 	return "openapi.services." + service
 }
 
-type openAPIRoleState struct {
-	Id          int64
-	Status      int
-	ValidFrom   *gtime.Time
-	ValidUntil  *gtime.Time
-	Permissions []string `orm:"api_permissions"`
-}
-
 func ValidateOpenAPIPermissions(values []string) error {
 	for _, code := range values {
 		if !slices.ContainsFunc(openAPICatalog, func(item model.OpenAPIPermission) bool { return item.Code == code }) {
@@ -58,17 +48,13 @@ func ValidateOpenAPIPermissions(values []string) error {
 	return nil
 }
 
-func openAPIRoleAllows(role openAPIRoleState, code string, now time.Time) bool {
-	return role.Id > 0 && systemaccess.RoleEffectiveStatusAt(now, role.Status, role.ValidFrom, role.ValidUntil) == systemaccess.AccountEffectiveStatusActive && slices.Contains(role.Permissions, code)
-}
-
 // 配置中心的后台业务权限。后台对所有人都把加密配置显示为 ******，只有“下发加密配置”才能把明文交给客户端。
 const (
 	configReleaseListPermission = "config-center:release:list"
 	ConfigSecretReadPermission  = "config-center:secret:read"
 )
 
-// OpenAPIBusinessPermissions 是每个开放 API 对应的后台业务权限。签发、轮换、启用 Token，给角色加开放 API 权限，
+// OpenAPIBusinessPermissions 是每个开放 API 对应的后台业务权限。给应用授权、启用应用，签发、轮换 Token，
 // 都等同于把这项业务能力交出去，操作人自己必须有。Token 读配置会拿到加密配置的明文，对应“下发加密配置”；
 // 订阅只返回发布版本号，对应查看发布的权限。
 var OpenAPIBusinessPermissions = map[string]string{
@@ -162,7 +148,7 @@ func ensureOpenAPIBusinessPermissionsHeld(ctx context.Context, codes []string, b
 	return nil
 }
 
-// ensureOpenAPITokenGrantable Token 的能力是绑定角色的开放 API 权限加上它的业务范围。
-func ensureOpenAPITokenGrantable(ctx context.Context, role openAPIRoleState, scope model.OpenAPIScope) error {
-	return EnsureOpenAPICodesGrantable(ctx, append(slices.Clone(role.Permissions), openAPIScopeCodes(scope)...))
+// ensureOpenAPIAppGrantable 应用的能力是授权的接口加上它的业务范围能用到的接口。
+func ensureOpenAPIAppGrantable(ctx context.Context, codes []string, scope model.OpenAPIScope) error {
+	return EnsureOpenAPICodesGrantable(ctx, append(slices.Clone(codes), openAPIScopeCodes(scope)...))
 }

@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "Il tipo di dati non è valido.",
   "recycle.resource_required": "Selezionare un tipo di dati.",
   "recycle.role_field_permissions_invalid": "Le autorizzazioni originali del ruolo sui campi non sono valide.",
-  "recycle.role_open_api_permissions_invalid": "Le autorizzazioni originali del ruolo sulle API pubbliche non sono valide.",
   "recycle.tenant_unavailable": "Il tenant corrente non è disponibile.",
   "recycle.unique_conflict": "Un identificativo applicativo o una relazione è già in uso, quindi non è possibile ripristinare il record. Risolvere prima il conflitto.",
   "recycle.wildcard_field_permission_forbidden": "Le autorizzazioni sui campi con caratteri jolly sono consentite solo per il ruolo di super amministratore della piattaforma."

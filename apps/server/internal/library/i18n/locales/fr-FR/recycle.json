@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "Le type de données est invalide.",
   "recycle.resource_required": "Sélectionnez un type de données.",
   "recycle.role_field_permissions_invalid": "Les autorisations de champ d'origine du rôle sont invalides.",
-  "recycle.role_open_api_permissions_invalid": "Les autorisations d'API ouverte d'origine du rôle sont invalides.",
   "recycle.tenant_unavailable": "Le locataire actuel n'est pas disponible.",
   "recycle.unique_conflict": "Un identifiant métier ou une relation est déjà utilisé ; l'enregistrement ne peut pas être restauré. Résolvez d'abord le conflit.",
   "recycle.wildcard_field_permission_forbidden": "Les autorisations de champ génériques sont réservées au rôle de super administrateur de la plateforme."

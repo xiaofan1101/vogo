@@ -280,5 +280,8 @@
   "operlog.actions.security-assist-email": "Request email change",
   "operlog.actions.security-assist-phone": "Request phone setup or change",
   "operlog.actions.security-assist-password": "Request password setup",
-  "operlog.actions.security-assist-unbind": "Request sign-in method removal"
+  "operlog.actions.security-assist-unbind": "Request sign-in method removal",
+  "operlog.actions.app-tokens": "App tokens",
+  "operlog.actions.call-logs": "Call logs",
+  "operlog.actions.doc": "API document"
 }

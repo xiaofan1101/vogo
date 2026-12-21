@@ -33,7 +33,7 @@
   "content.keyword_too_long": "لا يمكن أن تتجاوز كلمة البحث 100 حرف",
   "content.legal_kind_invalid": "نوع الاتفاقية غير صالح",
   "content.legal_kind_required": "يرجى اختيار نوع الاتفاقية",
-  "content.legal_kind_terms_or_privacy": "لا يمكن أن يكون نوع الاتفاقية إلا terms أو privacy",
+  "content.legal_kind_terms_or_privacy": "يجب أن يكون نوع الاتفاقية terms أو privacy أو developer.",
   "content.portal_site_not_found": "الموقع الإلكتروني غير موجود",
   "content.section_content_too_long": "لا يمكن أن يتجاوز النص 1000 حرف",
   "content.section_extra_too_many": "لا يمكن أن تتجاوز الإعدادات الإضافية للقسم 20 عنصرًا",

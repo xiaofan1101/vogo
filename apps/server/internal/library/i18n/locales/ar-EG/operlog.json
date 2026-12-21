@@ -280,5 +280,8 @@
   "operlog.actions.security-assist-email": "طلب تغيير البريد",
   "operlog.actions.security-assist-phone": "طلب إعداد الهاتف",
   "operlog.actions.security-assist-password": "طلب تعيين كلمة مرور",
-  "operlog.actions.security-assist-unbind": "طلب إلغاء الربط"
+  "operlog.actions.security-assist-unbind": "طلب إلغاء الربط",
+  "operlog.actions.app-tokens": "رموز التطبيق",
+  "operlog.actions.call-logs": "سجلات الاستدعاء",
+  "operlog.actions.doc": "مستند API"
 }

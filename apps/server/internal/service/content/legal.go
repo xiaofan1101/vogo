@@ -9,10 +9,11 @@ import (
 	tenantruntime "vogo/internal/service/tenant/runtime"
 )
 
-// 官网协议页面的类型：/legal/terms 是用户协议，/legal/privacy 是隐私政策。
+// 官网协议页面的类型：/legal/terms 是用户协议，/legal/privacy 是隐私政策，/legal/developer 是开发者协议。
 const (
-	LegalKindTerms   = "terms"
-	LegalKindPrivacy = "privacy"
+	LegalKindTerms     = "terms"
+	LegalKindPrivacy   = "privacy"
+	LegalKindDeveloper = "developer"
 )
 
 // PortalLegal 返回官网展示的用户协议或隐私政策。租户按官网公开接口的规则解析；正文里的系统名称和客服邮箱
@@ -28,6 +29,8 @@ func (s *Service) PortalLegal(ctx context.Context, input *model.PortalLegalInput
 		doc = docs.UserAgreement
 	case LegalKindPrivacy:
 		doc = docs.PrivacyPolicy
+	case LegalKindDeveloper:
+		doc = docs.DeveloperAgreement
 	default:
 		return nil, inputerror.Invalid("content.legal_kind_invalid")
 	}

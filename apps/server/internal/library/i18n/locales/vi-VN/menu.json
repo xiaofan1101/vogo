@@ -37,9 +37,6 @@
   "menu.seed.APIManagement": "Quản lý API",
   "menu.seed.APIPublish": "Xuất bản API công khai",
   "menu.seed.APIRegistry": "Đăng ký API",
-  "menu.seed.APITokenList": "Xem API Token",
-  "menu.seed.APITokenManage": "Quản lý API Token",
-  "menu.seed.APITokens": "Token API",
   "menu.seed.AgentCertificateAuthorityManage": "Quản lý mTLS CA",
   "menu.seed.AgentConfiguration": "Cấu hình nút",
   "menu.seed.AgentConfigurationList": "Xem cấu hình Agent",
@@ -548,5 +545,11 @@
   "menu.seed.IpBlocklistView": "Xem Danh sách chặn IP toàn cục",
   "menu.seed.IpBlocklistEdit": "Sửa Danh sách chặn IP toàn cục",
   "menu.seed.AdminLoginAlerts": "Xem Đăng nhập bất thường (Quản trị viên)",
-  "menu.seed.MemberLoginAlerts": "Xem Đăng nhập bất thường (Thành viên)"
+  "menu.seed.MemberLoginAlerts": "Xem Đăng nhập bất thường (Thành viên)",
+  "menu.seed.APIApps": "Ứng dụng",
+  "menu.seed.APICallLogs": "Nhật ký gọi",
+  "menu.seed.APIAppList": "Xem ứng dụng",
+  "menu.seed.APIAppManage": "Quản lý ứng dụng",
+  "menu.seed.APIAppReview": "Duyệt ứng dụng",
+  "menu.seed.APICallLogList": "Xem nhật ký gọi"
 }

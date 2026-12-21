@@ -14,7 +14,6 @@ import (
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
-	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/utility/batchids"
 )
 
@@ -356,13 +355,10 @@ func roleMenuIdsTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []in
 	return gconv.Int64s(values), nil
 }
 
-// ValidateRoleRestoreGrantsTx 回收站恢复角色会让成员重新得到它的字段权限、让绑定它的 Token 重新得到开放 API 能力，
-// 与重新启用角色一样按授予上限检查；菜单和数据范围由调用方检查。
-func ValidateRoleRestoreGrantsTx(ctx context.Context, tx gdb.TX, fieldPermissions, apiPermissions []string) error {
-	if err := EnsureRoleFieldsWithinActorTx(ctx, tx, bizctx.TenantID(ctx), fieldPermissions); err != nil {
-		return err
-	}
-	return systemopenapi.EnsureOpenAPICodesGrantable(ctx, apiPermissions)
+// ValidateRoleRestoreGrantsTx 回收站恢复角色会让成员重新得到它的字段权限，与重新启用角色一样按授予上限检查；
+// 菜单和数据范围由调用方检查。
+func ValidateRoleRestoreGrantsTx(ctx context.Context, tx gdb.TX, fieldPermissions []string) error {
+	return EnsureRoleFieldsWithinActorTx(ctx, tx, bizctx.TenantID(ctx), fieldPermissions)
 }
 
 // ValidateRoleGrantRestoreTx 回收站恢复账号与角色的关联等同于重新授予角色，按授予角色的规则检查：

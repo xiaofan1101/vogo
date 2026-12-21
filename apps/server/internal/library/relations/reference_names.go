@@ -10,6 +10,8 @@ import (
 // init 里用 RegisterGeneratedTableName 登记。
 var referenceTableNames = map[string]string{
 	"admin_dept":                     "relations.tables.admin_dept",
+	"open_api_app":                   "relations.tables.open_api_app",
+	"open_api_token":                 "relations.tables.open_api_token",
 	"admin_employee":                 "relations.tables.admin_employee",
 	"admin_employee_department":      "relations.tables.admin_employee_department",
 	"admin_external_identity":        "relations.tables.admin_external_identity",

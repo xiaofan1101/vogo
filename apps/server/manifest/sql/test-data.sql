@@ -65,7 +65,7 @@
 --   409 sys_cron_log            410 gen_codes
 --   501 config_app              502 config_environment      503 config_cluster          504 config_namespace
 --   505 config_namespace_link   506 config_item             507 config_release          508 config_instance
---   511 open_api_registration   512 open_api_token
+--   511 open_api_registration   512 open_api_token          513 open_api_app            514 open_api_developer
 --   521 flow_definition         522 flow_version            523 flow_definition_role    524 flow_instance
 --   525 flow_task               526 flow_event              527 flow_delegation
 --   998 管理员要求下次登录改密的请求编号（password_change_request_id，后台账号和会员各一个）
@@ -2730,8 +2730,11 @@ VALUES
 --        vogo_test：读取配置（Token 模式，启用）/ 读取配置文件（公开模式，启用，限定 vt_order_service DEV application）/
 --                   订阅配置变更（Token 模式，停用，中英文名称取满 100/150 字）/ 触发任务（公开模式，停用，绑定任务中心的 vt_job_http_api）；
 --        default：读取配置（Token 模式，启用）。
---      API Token 512：vogo_test 32 个（启用、停用、已过期、30 天后过期、绑定的角色已停用、名称 100 字 + 备注 500 字、
---        命名空间 *、可选项全空、25 个批量）；default 2 个（启用、停用）。
+--      开发者 514：vogo_test 1 个（VIP 会员，已同意开发者协议）。
+--      应用 513：vogo_test 31 个（自有：配置读取、任务触发〔每分钟 600 次、每天 1 万次〕、停用、名称 100 字 + 说明和备注 500 字 +
+--        命名空间 *；开发者：待审批、已启用〔IP 白名单 203.0.113.0/24、必填〕；25 个批量用于翻页）；default 2 个。
+--      API Token 512：vogo_test 8 个（启用、停用、已过期、30 天后过期、所属应用已停用、名称 100 字 + 备注 500 字、可选项全空、
+--        开发者签发）；default 2 个（启用、停用）。
 --      publicKey、Key ID 按代码格式（pub_<32 位十六进制>_<24 位十六进制>、32 位十六进制），secret_hash 是一段占位文字的
 --      SHA-256：没人知道对应的 Token 明文，签名也对不上，这些凭据都不能真的调用开放接口。
 --      定位记录 public.open_api_access_locator：vogo_test 的注册和 Token 各一条（与代码新建时一致，孤儿巡检不报）；
@@ -3039,35 +3042,64 @@ VALUES
    'pub_' || md5('vt_api_public_4') || '_' || left(md5('vt_api_public_tag_4'), 24), 0, 0, '[]', 9000000000311000001,
    '绑定任务中心的 vt_job_http_api', 9000000000106000001, 9000000000106000001);
 
--- 8.8 API Token（vogo_test）：Key ID 是 md5('vt_api_token_<序号>')，secret_hash 是占位文字的 SHA-256
-INSERT INTO shared.open_api_token (id, tenant_id, name, token_key, secret_hash, role_id, status, expires_at, last_used_at, config_app_id,
-                                   config_environment_id, namespace_scopes, job_id, remark, created_by, updated_by, created_at)
-SELECT 9000000000512000000 + v.n, 'vogo_test', v.name, md5('vt_api_token_' || v.n),
-       encode(sha256(convert_to('vogo-testdata-placeholder-token-vogo_test-' || v.n, 'UTF8')), 'hex'),
-       v.role_id, v.status, v.expires_at, v.last_used_at, v.app_id, v.env_id, v.scopes::jsonb, v.job_id, v.remark,
-       9000000000106000001, 9000000000106000001, now() - interval '15 days' + v.n * interval '1 hour'
-  FROM (VALUES
-          (1, '租户测试-配置读取 Token', 9000000000103000002, 1, NULL::timestamptz, now() - interval '10 minutes',
-           9000000000501000001, 9000000000502000011, '["application", "vt.shared"]', 0, '供配置客户端读取 vt_order_service DEV'),
-          (2, '租户测试-任务触发 Token', 9000000000103000002, 1, now() + interval '30 days', NULL::timestamptz,
-           0, 0, '[]', 9000000000311000001, '30 天后过期，绑定任务 vt_job_http_api'),
-          (3, '租户测试-停用 Token', 9000000000103000003, 2, NULL::timestamptz, now() - interval '9 days',
-           9000000000501000001, 9000000000502000012, '["application"]', 0, '停用后调用直接拒绝'),
-          (4, '租户测试-已过期 Token', 9000000000103000002, 1, now() - interval '1 day', now() - interval '2 days',
-           9000000000501000001, 9000000000502000011, '["application"]', 0, '过期时间已过'),
-          (5, '租户测试-角色已停用', 9000000000103000007, 1, NULL::timestamptz, NULL::timestamptz,
-           0, 0, '[]', 0, '绑定的角色「租户测试-停用角色」已停用，调用会被拒绝'),
-          (6, '租户测试-' || repeat('令', 95), 9000000000103000002, 1, NULL::timestamptz, NULL::timestamptz,
-           9000000000501000001, 9000000000502000012, '["*"]', 0, repeat('注', 500)),
-          (7, '租户测试-可选项留空', 9000000000103000005, 1, NULL::timestamptz, NULL::timestamptz, 0, 0, '[]', 0, '')
-       ) AS v(n, name, role_id, status, expires_at, last_used_at, app_id, env_id, scopes, job_id, remark);
-INSERT INTO shared.open_api_token (id, tenant_id, name, token_key, secret_hash, role_id, status, expires_at, config_app_id, config_environment_id,
-                                   namespace_scopes, job_id, remark, created_by, updated_by, created_at)
-SELECT 9000000000512000000 + g, 'vogo_test', '租户测试-批量 Token' || lpad((g - 100)::text, 2, '0'), md5('vt_api_token_' || g),
-       encode(sha256(convert_to('vogo-testdata-placeholder-token-vogo_test-' || g, 'UTF8')), 'hex'),
-       9000000000103000005, CASE WHEN g % 4 = 0 THEN 2 ELSE 1 END, NULL, 0, 0, '[]', 0, '翻页用',
-       9000000000106000001, 9000000000106000001, now() - interval '10 days' + (g - 100) * interval '1 hour'
+-- 8.8 开发者、应用和 API Token（vogo_test）：Key ID 是 md5('vt_api_token_<序号>')，secret_hash 是占位文字的 SHA-256
+INSERT INTO shared.open_api_developer (id, tenant_id, member_id, display_name, contact_name, website, agreement_version, agreement_accepted_at,
+                                       status, remark)
+VALUES
+  (9000000000514000001, 'vogo_test', 9000000000201000001, '租户测试-合作方科技', '张三', 'https://partner.example.com', '2026-12-21T00:00:00Z',
+   now() - interval '20 days', 1, 'VIP 会员成为开发者');
+INSERT INTO shared.open_api_app (id, tenant_id, name, description, owner_type, developer_id, status, api_codes, config_app_id,
+                                 config_environment_id, namespace_scopes, job_id, ip_allowlist, ip_allowlist_required, rate_limit_per_minute,
+                                 daily_quota, pending_api_codes, pending_reason, pending_at, review_remark, contact_email, remark,
+                                 created_by, updated_by, created_at)
+VALUES
+  (9000000000513000001, 'vogo_test', '租户测试-配置读取应用', '订单服务读取 DEV 配置', 'tenant', 0, 'active',
+   '["openapi:config:read", "openapi:config:raw", "openapi:config:subscribe"]', 9000000000501000001, 9000000000502000011,
+   '["application", "vt.shared"]', 0, '[]', false, 6000, 0, '[]', '', NULL, '', 'ops@example.com', '自有应用，启用',
+   9000000000106000001, 9000000000106000001, now() - interval '15 days'),
+  (9000000000513000002, 'vogo_test', '租户测试-任务触发应用', '触发 vt_job_http_api', 'tenant', 0, 'active',
+   '["openapi:job:trigger"]', 0, 0, '[]', 9000000000311000001, '[]', false, 600, 10000, '[]', '', NULL, '', '', '每分钟 600 次，每天 1 万次',
+   9000000000106000001, 9000000000106000001, now() - interval '14 days'),
+  (9000000000513000003, 'vogo_test', '租户测试-停用应用', '', 'tenant', 0, 'disabled',
+   '["openapi:config:read"]', 9000000000501000001, 9000000000502000012, '["application"]', 0, '[]', false, 6000, 0, '[]', '', NULL, '', '',
+   '停用后调用直接拒绝', 9000000000106000001, 9000000000106000001, now() - interval '13 days'),
+  (9000000000513000004, 'vogo_test', '租户测试-开发者待审批应用', '合作方读取订单服务配置', 'developer', 9000000000514000001, 'pending',
+   '[]', 0, 0, '[]', 0, '[]', false, 6000, 0, '["openapi:config:read"]', '需要读取订单服务的配置', now() - interval '1 day', '', '', '',
+   0, 0, now() - interval '1 day'),
+  (9000000000513000005, 'vogo_test', '租户测试-开发者已启用应用', '合作方读取 DEV 配置', 'developer', 9000000000514000001, 'active',
+   '["openapi:config:read"]', 9000000000501000001, 9000000000502000011, '["application"]', 0, '["203.0.113.0/24"]', true, 6000, 0,
+   '[]', '', NULL, '同意，限定合作方出口', '', '', 0, 9000000000106000001, now() - interval '10 days'),
+  (9000000000513000006, 'vogo_test', '租户测试-' || repeat('应', 95), repeat('说', 500), 'tenant', 0, 'active',
+   '["openapi:config:read"]', 9000000000501000001, 9000000000502000012, '["*"]', 0, '[]', false, 1, 1, '[]', '', NULL, '', '',
+   repeat('注', 500), 9000000000106000001, 9000000000106000001, now() - interval '9 days');
+INSERT INTO shared.open_api_app (id, tenant_id, name, owner_type, status, api_codes, created_by, updated_by, created_at)
+SELECT 9000000000513000000 + g, 'vogo_test', '租户测试-批量应用' || lpad((g - 100)::text, 2, '0'), 'tenant',
+       CASE WHEN g % 4 = 0 THEN 'disabled' ELSE 'active' END, '[]', 9000000000106000001, 9000000000106000001,
+       now() - interval '8 days' + (g - 100) * interval '1 hour'
   FROM generate_series(101, 125) g;
+INSERT INTO shared.open_api_token (id, tenant_id, app_id, name, token_key, secret_hash, status, expires_at, last_used_at, remark,
+                                   created_by, created_by_member, updated_by, created_at)
+SELECT 9000000000512000000 + v.n, 'vogo_test', v.app_id, v.name, md5('vt_api_token_' || v.n),
+       encode(sha256(convert_to('vogo-testdata-placeholder-token-vogo_test-' || v.n, 'UTF8')), 'hex'),
+       v.status, v.expires_at, v.last_used_at, v.remark, v.created_by, v.created_by_member, v.created_by,
+       now() - interval '15 days' + v.n * interval '1 hour'
+  FROM (VALUES
+          (1, 9000000000513000001, '租户测试-配置读取 Token', 1, NULL::timestamptz, now() - interval '10 minutes', '供配置客户端读取 vt_order_service DEV',
+           9000000000106000001, 0::bigint),
+          (2, 9000000000513000002, '租户测试-任务触发 Token', 1, now() + interval '30 days', NULL::timestamptz, '30 天后过期',
+           9000000000106000001, 0::bigint),
+          (3, 9000000000513000003, '租户测试-停用 Token', 2, NULL::timestamptz, now() - interval '9 days', '停用后调用直接拒绝',
+           9000000000106000001, 0::bigint),
+          (4, 9000000000513000001, '租户测试-已过期 Token', 1, now() - interval '1 day', now() - interval '2 days', '过期时间已过',
+           9000000000106000001, 0::bigint),
+          (5, 9000000000513000003, '租户测试-应用已停用', 1, NULL::timestamptz, NULL::timestamptz, '所属应用已停用，调用会被拒绝',
+           9000000000106000001, 0::bigint),
+          (6, 9000000000513000006, '租户测试-' || repeat('令', 95), 1, NULL::timestamptz, NULL::timestamptz, repeat('注', 500),
+           9000000000106000001, 0::bigint),
+          (7, 9000000000513000002, '租户测试-可选项留空', 1, NULL::timestamptz, NULL::timestamptz, '', 9000000000106000001, 0::bigint),
+          (8, 9000000000513000005, '租户测试-开发者 Token', 1, now() + interval '365 days', now() - interval '1 hour', '开发者在门户签发',
+           0::bigint, 9000000000201000001)
+       ) AS v(n, app_id, name, status, expires_at, last_used_at, remark, created_by, created_by_member);
 
 -- 8.9 开放接口定位记录（public，没有 RLS）：与代码一样，每条注册记一条 public、每个 Token 记一条 token
 INSERT INTO public.open_api_access_locator (key_id, kind, tenant_id, record_id, created_at)
@@ -3130,15 +3162,21 @@ INSERT INTO shared.open_api_registration (id, tenant_id, code, name, name_en, st
 VALUES
   (9000000000511500001, 'default', 'openapi:config:read', '平台测试-读取配置', 'VD read config', 1, 'token',
    'pub_' || md5('vd_api_public_500001') || '_' || left(md5('vd_api_public_tag_500001'), 24), 0, 0, '[]', 0, '平台租户的注册（没有定位记录）', 1, 1);
-INSERT INTO shared.open_api_token (id, tenant_id, name, token_key, secret_hash, role_id, status, expires_at, config_app_id, config_environment_id,
-                                   namespace_scopes, job_id, remark, created_by, updated_by)
+INSERT INTO shared.open_api_app (id, tenant_id, name, owner_type, status, api_codes, config_app_id, config_environment_id, namespace_scopes,
+                                 job_id, remark, created_by, updated_by)
 VALUES
-  (9000000000512500001, 'default', '平台测试-配置读取 Token', md5('vd_api_token_500001'),
-   encode(sha256(convert_to('vogo-testdata-placeholder-token-default-500001', 'UTF8')), 'hex'), 9000000000103500003, 1, NULL,
-   9000000000501500001, 9000000000502500011, '["application"]', 0, '平台租户的 Token（没有定位记录，轮换会报记录已变化）', 1, 1),
-  (9000000000512500002, 'default', '平台测试-停用 Token', md5('vd_api_token_500002'),
-   encode(sha256(convert_to('vogo-testdata-placeholder-token-default-500002', 'UTF8')), 'hex'), 9000000000103500002, 2, NULL,
-   0, 0, '[]', 9000000000311500001, '绑定任务 vd_job_http_api', 1, 1);
+  (9000000000513500001, 'default', '平台测试-配置读取应用', 'tenant', 'active', '["openapi:config:read"]', 9000000000501500001,
+   9000000000502500011, '["application"]', 0, '平台租户的自有应用', 1, 1),
+  (9000000000513500002, 'default', '平台测试-任务触发应用', 'tenant', 'active', '["openapi:job:trigger"]', 0, 0, '[]',
+   9000000000311500001, '绑定任务 vd_job_http_api', 1, 1);
+INSERT INTO shared.open_api_token (id, tenant_id, app_id, name, token_key, secret_hash, status, expires_at, remark, created_by, updated_by)
+VALUES
+  (9000000000512500001, 'default', 9000000000513500001, '平台测试-配置读取 Token', md5('vd_api_token_500001'),
+   encode(sha256(convert_to('vogo-testdata-placeholder-token-default-500001', 'UTF8')), 'hex'), 1, NULL,
+   '平台租户的 Token（没有定位记录，轮换会报记录已变化）', 1, 1),
+  (9000000000512500002, 'default', 9000000000513500002, '平台测试-停用 Token', md5('vd_api_token_500002'),
+   encode(sha256(convert_to('vogo-testdata-placeholder-token-default-500002', 'UTF8')), 'hex'), 2, NULL,
+   '停用的 Token', 1, 1);
 
 -- ----------------------------------------------------------------------------
 -- 9. 租户管理（套餐、商务、续费、备份与数据导出）和流程中心

@@ -364,5 +364,16 @@
   "config.outbound_origins_invalid": "กรุณาระบุที่อยู่เครือข่ายภายในบรรทัดละหนึ่งรายการ ขึ้นต้นด้วย http:// หรือ https:// และต้องไม่มีพาธ",
   "config.outbound_cidrs_invalid": "กรุณาระบุช่วงเครือข่ายภายในบรรทัดละหนึ่งรายการ เช่น 10.0.0.0/8",
   "config.items.security.mfa.requireMember.name": "รายชื่อสมาชิก · บังคับใช้ MFA",
-  "config.items.security.mfa.requireMember.remark": "กรุณาเปิดการยืนยันตัวตนสองขั้นตอนก่อน (TOTP)"
+  "config.items.security.mfa.requireMember.remark": "กรุณาเปิดการยืนยันตัวตนสองขั้นตอนก่อน (TOTP)",
+  "config.groups.openApi": "Open API",
+  "config.items.openApi.developerPortal.enabled.name": "เปิดศูนย์นักพัฒนา",
+  "config.items.openApi.developerPortal.enabled.remark": "เมื่อเปิด เว็บไซต์จะแสดง「ศูนย์นักพัฒนา」ให้นักพัฒนาภายนอกอ่านเอกสาร API ขอใช้แอป และออก Token เมื่อปิด ทางเข้าจะหายไป แต่ Token ที่ออกแล้วยังใช้งานได้",
+  "config.items.openApi.developerToken.maxDays.name": "อายุสูงสุดของ Token นักพัฒนา (วัน)",
+  "config.items.openApi.developerToken.maxDays.remark": "นักพัฒนาต้องกำหนดวันหมดอายุเมื่อออก Token สูงสุดตามจำนวนวันนี้ (1–3650)",
+  "config.items.audit.openApiCallLog.retentionDays.name": "ระยะเก็บบันทึกการเรียกใช้ Open API (วัน)",
+  "config.items.audit.openApiCallLog.retentionDays.remark": "บันทึกการเรียกใช้ Open API แต่ละครั้ง ค่าเริ่มต้น 30 วัน ลดไม่ได้",
+  "config.items.audit.openApiUsage.retentionDays.name": "ระยะเก็บสถิติการใช้ Open API (วัน)",
+  "config.items.audit.openApiUsage.retentionDays.remark": "จำนวนการเรียกใช้แยกตามแอป API และวัน ค่าเริ่มต้น 400 วัน",
+  "config.items.legal.developerAgreement.name": "ข้อตกลงนักพัฒนา",
+  "config.items.legal.developerAgreement.remark": "ข้อตกลงที่สมาชิกต้องยอมรับก่อนเป็นนักพัฒนา แสดงที่ /legal/developer รูปแบบ Markdown ใช้ตัวแทน {{systemName}} และ {{serviceEmail}} ได้ เมื่อแก้ไขแล้ว นักพัฒนาต้องยอมรับใหม่จึงจะออก Token ได้ ข้อความเริ่มต้นเป็นแม่แบบทั่วไป โปรดให้ฝ่ายกฎหมายตรวจก่อนใช้งานจริง"
 }

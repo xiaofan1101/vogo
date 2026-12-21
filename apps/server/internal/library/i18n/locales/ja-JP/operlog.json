@@ -280,5 +280,8 @@
   "operlog.actions.security-assist-email": "メール変更を依頼",
   "operlog.actions.security-assist-phone": "電話番号の設定を依頼",
   "operlog.actions.security-assist-password": "パスワード設定を依頼",
-  "operlog.actions.security-assist-unbind": "ログイン連携の解除を依頼"
+  "operlog.actions.security-assist-unbind": "ログイン連携の解除を依頼",
+  "operlog.actions.app-tokens": "アプリの Token",
+  "operlog.actions.call-logs": "呼び出しログ",
+  "operlog.actions.doc": "API ドキュメント"
 }

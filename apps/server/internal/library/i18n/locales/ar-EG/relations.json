@@ -58,6 +58,8 @@
   "relations.tables.job_log_chunk": "سجلات مخرجات تنفيذ المهام",
   "relations.tables.monitor_alert_delivery": "سجلات إشعارات التنبيه",
   "relations.tables.monitor_alert_incident": "حوادث التنبيه",
+  "relations.tables.open_api_app": "التطبيقات",
+  "relations.tables.open_api_token": "رموز API",
   "relations.tables.other": "بيانات أخرى",
   "relations.tables.sms_send_log": "سجلات إرسال الرسائل النصية",
   "relations.tables.sys_attachment_chunk_part": "أجزاء الرفع المجزأ",

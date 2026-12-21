@@ -1,5 +1,4 @@
 {
-  "role_permission.api_not_grantable": "La API abierta no se puede conceder en este inquilino.",
   "role_permission.conflict": "La configuración del rol o el catálogo de permisos han cambiado. Vuelva a cargarlos y combine sus cambios; se ha conservado su borrador.",
   "role_permission.data_scope_invalid": "El ámbito de datos no es válido.",
   "role_permission.data_scope_required": "Seleccione un ámbito de datos.",

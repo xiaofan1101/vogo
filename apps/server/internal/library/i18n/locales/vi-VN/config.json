@@ -364,5 +364,16 @@
   "config.outbound_origins_invalid": "Mỗi dòng ghi một địa chỉ nội bộ bắt đầu bằng http:// hoặc https://, không được kèm đường dẫn.",
   "config.outbound_cidrs_invalid": "Mỗi dòng ghi một dải IP nội bộ, ví dụ 10.0.0.0/8.",
   "config.items.security.mfa.requireMember.name": "Thành viên · Bắt buộc MFA",
-  "config.items.security.mfa.requireMember.remark": "Vui lòng bật xác thực hai yếu tố trước. (TOTP)"
+  "config.items.security.mfa.requireMember.remark": "Vui lòng bật xác thực hai yếu tố trước. (TOTP)",
+  "config.groups.openApi": "API mở",
+  "config.items.openApi.developerPortal.enabled.name": "Mở trung tâm nhà phát triển",
+  "config.items.openApi.developerPortal.enabled.remark": "Khi bật, trang web hiển thị trung tâm nhà phát triển để nhà phát triển bên ngoài đọc tài liệu API, đăng ký ứng dụng và cấp token. Khi tắt, lối vào biến mất; token đã cấp vẫn hoạt động",
+  "config.items.openApi.developerToken.maxDays.name": "Thời hạn tối đa của token nhà phát triển (ngày)",
+  "config.items.openApi.developerToken.maxDays.remark": "Nhà phát triển phải đặt hạn khi cấp token, tối đa số ngày này (1–3650)",
+  "config.items.audit.openApiCallLog.retentionDays.name": "Số ngày lưu nhật ký gọi API mở",
+  "config.items.audit.openApiCallLog.retentionDays.remark": "Bản ghi mỗi lần gọi API mở; mặc định 30 ngày, không thể rút ngắn",
+  "config.items.audit.openApiUsage.retentionDays.name": "Số ngày lưu thống kê sử dụng API mở",
+  "config.items.audit.openApiUsage.retentionDays.remark": "Số lần gọi theo ứng dụng, API và ngày; mặc định 400 ngày",
+  "config.items.legal.developerAgreement.name": "Thỏa thuận nhà phát triển",
+  "config.items.legal.developerAgreement.remark": "Thỏa thuận thành viên phải đồng ý trước khi trở thành nhà phát triển, hiển thị tại /legal/developer. Định dạng Markdown, dùng được {{systemName}} và {{serviceEmail}}. Sau khi sửa, nhà phát triển phải đồng ý lại mới cấp được token. Văn bản mặc định là mẫu chung; hãy nhờ bộ phận pháp lý xem xét trước khi phát hành."
 }

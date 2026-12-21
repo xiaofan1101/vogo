@@ -16,7 +16,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
-	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/utility/batchids"
 )
 
@@ -229,10 +228,9 @@ type RoleGrants struct {
 	DataScope        int
 	DeptIds          []int64
 	FieldPermissions []string
-	APIPermissions   []string
 }
 
-// ensureRoleCurrentGrantsWithinActorTx 角色现在授出的菜单、字段、开放 API 和数据范围都不能超出操作人，与授予这个角色的检查相同。
+// ensureRoleCurrentGrantsWithinActorTx 角色现在授出的菜单、字段和数据范围都不能超出操作人，与授予这个角色的检查相同。
 // 重新启用角色等于重新授出这些内容；收窄、停用、删除角色前也要检查，否则先剥权再接管成员就能绕过授予上限。
 func ensureRoleCurrentGrantsWithinActorTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64) error {
 	menuIds, err := roleMenuIdsTx(ctx, tx, tenantId, []int64{roleId})
@@ -242,29 +240,24 @@ func ensureRoleCurrentGrantsWithinActorTx(ctx context.Context, tx gdb.TX, tenant
 	var role struct {
 		DataScope        int      `json:"data_scope"`
 		FieldPermissions []string `json:"field_permissions"`
-		APIPermissions   []string `json:"api_permissions"`
 	}
-	if err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId, Id: roleId}).Fields("data_scope, field_permissions, api_permissions").Scan(&role); err != nil {
+	if err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId, Id: roleId}).Fields("data_scope, field_permissions").Scan(&role); err != nil {
 		return err
 	}
 	depts, err := dao.AdminRoleDept.Ctx(ctx).TX(tx).Where(do.AdminRoleDept{TenantId: tenantId, RoleId: roleId}).Fields("dept_id").Array()
 	if err != nil {
 		return err
 	}
-	return EnsureRoleGrantsWithinActorTx(ctx, tx, tenantId, RoleGrants{MenuIds: menuIds, DataScope: role.DataScope, DeptIds: gconv.Int64s(depts), FieldPermissions: role.FieldPermissions, APIPermissions: role.APIPermissions})
+	return EnsureRoleGrantsWithinActorTx(ctx, tx, tenantId, RoleGrants{MenuIds: menuIds, DataScope: role.DataScope, DeptIds: gconv.Int64s(depts), FieldPermissions: role.FieldPermissions})
 }
 
-// EnsureRoleGrantsWithinActorTx 角色授出的菜单、字段、开放 API 和数据范围都不能超出操作人。
+// EnsureRoleGrantsWithinActorTx 角色授出的菜单、字段和数据范围都不能超出操作人。
 // 必须在写入前调用：操作人自己也可能是这个角色的成员，写入后读到的是已包含这个角色的权限。
 func EnsureRoleGrantsWithinActorTx(ctx context.Context, tx gdb.TX, tenantId string, grants RoleGrants) error {
 	if err := EnsureMenusGrantableTx(ctx, tx, tenantId, grants.MenuIds); err != nil {
 		return err
 	}
 	if err := EnsureRoleFieldsWithinActorTx(ctx, tx, tenantId, grants.FieldPermissions); err != nil {
-		return err
-	}
-	// 重新生效的角色会让绑定它的 Token 恢复开放 API 能力。
-	if err := systemopenapi.EnsureOpenAPICodesGrantable(ctx, grants.APIPermissions); err != nil {
 		return err
 	}
 	return systemaccess.EnsureRoleDataScopeAssignable(ctx, grants.DataScope, grants.DeptIds)

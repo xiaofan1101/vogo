@@ -1,13 +1,18 @@
 package middleware
 
 import (
+	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/model"
 	systemopenapi "vogo/internal/service/system/openapi"
 )
 
@@ -64,7 +69,24 @@ var firstPartyAPIRoutes = map[string]bool{
 	"POST /api/v1/member/profile/update": true, "POST /api/v1/member/password/change": true, "POST /api/v1/member/checkin": true,
 	"GET /api/v1/member/checkin/status": true, "GET /api/v1/member/points/logs": true, "GET /api/v1/member/balance/logs": true,
 	"GET /api/v1/member/notices": true, "POST /api/v1/member/notices/read": true, "GET /api/v1/member/menus": true,
-	"GET /api/v1/docs/tree": true, "GET /api/v1/docs/documents": true, "GET /api/v1/docs/search": true, "GET /api/v1/docs/detail": true,
+	// 开发者中心：会员登录态的站点接口，不是对外集成接口。
+	"GET /api/v1/developer/docs":                true,
+	"GET /api/v1/developer/docs/detail":         true,
+	"GET /api/v1/developer/profile":             true,
+	"POST /api/v1/developer/profile/save":       true,
+	"GET /api/v1/developer/apps":                true,
+	"GET /api/v1/developer/apps/detail":         true,
+	"POST /api/v1/developer/apps/create":        true,
+	"POST /api/v1/developer/apps/update":        true,
+	"POST /api/v1/developer/apps/request":       true,
+	"POST /api/v1/developer/apps/delete":        true,
+	"GET /api/v1/developer/apps/tokens":         true,
+	"POST /api/v1/developer/apps/tokens/create": true,
+	"POST /api/v1/developer/apps/tokens/rotate": true,
+	"POST /api/v1/developer/apps/tokens/delete": true,
+	"GET /api/v1/developer/apps/logs":           true,
+	"GET /api/v1/developer/apps/usage":          true,
+	"GET /api/v1/docs/tree":                     true, "GET /api/v1/docs/documents": true, "GET /api/v1/docs/search": true, "GET /api/v1/docs/detail": true,
 }
 
 var memberOAuthGETCallback = regexp.MustCompile(`^/api/v1/member/oauth/callback/(wechat_open|wechat_mp|qq|douyin|alipay|github|google)/[1-9][0-9]{0,18}$`)
@@ -115,13 +137,67 @@ func OpenAPIGuard(r *ghttp.Request) {
 		denied()
 		return
 	}
+	started := time.Now()
 	identity, err := authorizeManagedOpenAPI(r.GetCtx(), code, token, r.GetQuery("publicKey").String())
 	if err != nil {
+		recordOpenAPICall(r, identity, started, err)
 		r.SetError(err)
 		return
 	}
 	r.SetCtx(systemopenapi.WithOpenAPIAccess(r.GetCtx(), identity))
-	// Prevent caches from retaining data after an API, role or token is revoked.
+	// Prevent caches from retaining data after an API, app or token is revoked.
 	r.Response.Header().Set("Cache-Control", "no-store")
 	r.Middleware.Next()
+	recordOpenAPICall(r, identity, started, r.GetError())
+}
+
+// recordOpenAPICall 把这次调用交给调用日志写入器：不知道租户的（验签、定位没过）和租户维护中的不记。
+// 业务层的拒绝没有原因编码时，按「请求超出业务范围」记；成功的配置订阅只计入用量统计（D6）。
+func recordOpenAPICall(r *ghttp.Request, identity model.OpenAPIAccess, started time.Time, err error) {
+	if identity.TenantId == "" || identity.TenantInMaintenance {
+		return
+	}
+	result, reason := systemopenapi.CallResultOK, ""
+	if err != nil {
+		result, reason = systemopenapi.CallResultError, string(systemopenapi.ReasonOf(err))
+		switch {
+		case reason == string(systemopenapi.ReasonRateLimited) || reason == string(systemopenapi.ReasonQuotaExceeded):
+			result = systemopenapi.CallResultLimited
+		case reason != "":
+			result = systemopenapi.CallResultDenied
+		case gerror.Code(err).Code() == consts.CodeNoPermission:
+			result, reason = systemopenapi.CallResultDenied, string(systemopenapi.ReasonScopeMismatch)
+		}
+	}
+	ctx := r.GetCtx()
+	systemopenapi.CallLogs().Record(systemopenapi.CallRecord{
+		TenantId: identity.TenantId, AppId: identity.AppId, RegistrationId: identity.RegistrationId, TokenKey: tokenKeyOf(identity),
+		ApiCode: identity.Code, Method: r.Method, Path: r.URL.Path, ClientIP: identity.ClientIP, UserAgent: r.UserAgent(),
+		Result: result, Reason: reason, TraceId: bizctx.TraceID(ctx), HTTPStatus: openAPICallStatus(r, err),
+		DurationMs: int(time.Since(started).Milliseconds()), At: started,
+		UsageOnly: result == systemopenapi.CallResultOK && identity.Code == systemopenapi.OpenAPIConfigSubscribe,
+	})
+}
+
+// tokenKeyOf 是调用所用 Token 的 Key ID；公开接口的定位标识不是 Token，不记。
+func tokenKeyOf(identity model.OpenAPIAccess) string {
+	if identity.Public {
+		return ""
+	}
+	return identity.Key
+}
+
+// openAPICallStatus 是这次调用回给调用方的 HTTP 状态：出错时按错误码换算（统一响应还没写出状态）。
+func openAPICallStatus(r *ghttp.Request, err error) int {
+	if err == nil {
+		if status := r.Response.Status; status > 0 {
+			return status
+		}
+		return http.StatusOK
+	}
+	code := gerror.Code(err).Code()
+	if code == consts.CodeTooManyRequests {
+		return http.StatusTooManyRequests
+	}
+	return httpStatusForErrorCode(code)
 }

@@ -2,8 +2,6 @@ package v1
 
 import (
 	"github.com/gogf/gf/v2/frame/g"
-
-	systemapi "vogo/api/admin/system"
 )
 
 type WorkspaceReq struct {
@@ -12,13 +10,12 @@ type WorkspaceReq struct {
 }
 
 type WorkspaceRes struct {
-	CanGrantAllData bool                          `json:"canGrantAllData"`
-	Role            Item                          `json:"role"`
-	MenuIds         []string                      `json:"menuIds"`
-	Version         string                        `json:"version"`
-	CatalogVersion  string                        `json:"catalogVersion"`
-	Menus           []PermissionMenu              `json:"menus"`
-	Fields          []FieldPermissionResource     `json:"fields"`
-	APIs            []systemapi.OpenAPIPermission `json:"apis"`
-	Departments     []PermissionDept              `json:"departments"`
+	CanGrantAllData bool                      `json:"canGrantAllData"`
+	Role            Item                      `json:"role"`
+	MenuIds         []string                  `json:"menuIds"`
+	Version         string                    `json:"version"`
+	CatalogVersion  string                    `json:"catalogVersion"`
+	Menus           []PermissionMenu          `json:"menus"`
+	Fields          []FieldPermissionResource `json:"fields"`
+	Departments     []PermissionDept          `json:"departments"`
 }

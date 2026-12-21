@@ -280,5 +280,8 @@
   "operlog.actions.security-assist-email": "ขอเปลี่ยนอีเมล",
   "operlog.actions.security-assist-phone": "ขอตั้งค่าโทรศัพท์",
   "operlog.actions.security-assist-password": "ขอตั้งรหัสผ่าน",
-  "operlog.actions.security-assist-unbind": "ขอยกเลิกการเชื่อมโยง"
+  "operlog.actions.security-assist-unbind": "ขอยกเลิกการเชื่อมโยง",
+  "operlog.actions.app-tokens": "Token ของแอป",
+  "operlog.actions.call-logs": "บันทึกการเรียกใช้",
+  "operlog.actions.doc": "เอกสาร API"
 }

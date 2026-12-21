@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
 	"vogo/internal/model"
@@ -29,53 +28,35 @@ func isGrantCeilingError(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "自己没有的")
 }
 
-// 签发开放 API 访问能力等同于授权：没有对应业务权限的人不能签发、轮换、启用这种 Token，
-// 不能给角色加这个开放 API 权限，也不能把它发布成公开接口；停用和删除永远可以。
-// Token 读配置能拿到加密配置的明文，要求“下发加密配置”权限；公开接口不返回加密配置，只要求查看发布的权限。
+// 给应用授权、启用应用、签发和轮换 Token 等同于交出业务能力：没有对应业务权限的人不能做，也不能把它发布成公开接口；
+// 停用应用、只改名称和删除 Token 永远可以。Token 读配置能拿到加密配置的明文，要求“下发加密配置”权限；
+// 公开接口不返回加密配置，只要求查看发布的权限。
 func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *testing.T) {
 	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
-		if err := f.register(ctx); err != nil {
-			return err
-		}
-		if _, err := New().CreateAPI(ctx, model.OpenAPIRegistrationCreateInput{Code: OpenAPIConfigRaw, Name: "Raw", AuthMode: "token", Status: 1}); err != nil {
-			return err
-		}
-		if err := f.issue(ctx); err != nil {
-			return fmt.Errorf("an operator with the business permission must issue the token: %w", err)
+		if err := f.createClient(ctx); err != nil {
+			return fmt.Errorf("an operator with the business permission must create the app and token: %w", err)
 		}
 		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:secret:read"); err != nil {
 			return err
 		}
-
-		if _, _, err := New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "New", RoleId: f.role, Status: 1, OpenAPIScope: f.scope}); !isGrantCeilingError(err) {
+		if _, err := New().CreateApp(ctx, model.OpenAPIAppCreateInput{Name: "New", Status: AppStatusDisabled, OpenAPIAppGrant: f.grant()}); !isGrantCeilingError(err) {
+			return fmt.Errorf("granting an API beyond the operator must be rejected even for a disabled app, got %v", err)
+		}
+		if err := New().DeleteAppTokens(ctx, []int64{f.token}); err != nil {
+			return fmt.Errorf("revoking a token must always be allowed, got %v", err)
+		}
+		if _, _, err := New().CreateAppToken(ctx, model.OpenAPITokenCreateInput{AppId: f.client, Name: "New"}); !isGrantCeilingError(err) {
 			return fmt.Errorf("issuing a token beyond the operator must be rejected, got %v", err)
 		}
-		if _, err := New().RotateToken(ctx, f.token); !isGrantCeilingError(err) {
-			return fmt.Errorf("rotating a token beyond the operator must be rejected, got %v", err)
+		if err := New().UpdateApp(ctx, model.OpenAPIAppUpdateInput{Id: f.client, Name: "Renamed", OpenAPIAppGrant: f.grant()}); err != nil {
+			return fmt.Errorf("renaming without changing the grant must stay allowed, got %v", err)
 		}
-		edit := model.OpenAPITokenUpdateInput{Id: f.token, OpenAPITokenCreateInput: model.OpenAPITokenCreateInput{Name: "Renamed", RoleId: f.role, Status: 1, OpenAPIScope: f.scope}}
-		if _, _, err := New().UpdateToken(ctx, edit); !isGrantCeilingError(err) {
-			return fmt.Errorf("keeping a token beyond the operator enabled must be rejected, got %v", err)
+		if err := New().SetAppsStatus(ctx, []int64{f.client}, AppStatusDisabled); err != nil {
+			return fmt.Errorf("disabling an app must always be allowed, got %v", err)
 		}
-		edit.Status = 2
-		if _, _, err := New().UpdateToken(ctx, edit); err != nil {
-			return fmt.Errorf("disabling a token must always be allowed, got %v", err)
+		if err := New().SetAppsStatus(ctx, []int64{f.client}, AppStatusActive); !isGrantCeilingError(err) {
+			return fmt.Errorf("re-enabling an app beyond the operator must be rejected, got %v", err)
 		}
-		edit.Status = 1
-		if _, _, err := New().UpdateToken(ctx, edit); !isGrantCeilingError(err) {
-			return fmt.Errorf("re-enabling a token beyond the operator must be rejected, got %v", err)
-		}
-
-		// 校验只看角色授权前已有的开放 API 权限；夹具角色建时带 OpenAPIConfigRead。
-		snapshot := &model.RolePermissionSnapshot{}
-		snapshot.Role.APIPermissions = []string{OpenAPIConfigRead}
-		if err := ValidateNewManagedAPIGrants(ctx, tx, snapshot, []string{OpenAPIConfigRead, OpenAPIConfigRaw}); !isGrantCeilingError(err) {
-			return fmt.Errorf("adding an open API the operator cannot use must be rejected, got %v", err)
-		}
-		if err := ValidateNewManagedAPIGrants(ctx, tx, snapshot, []string{OpenAPIConfigRead}); err != nil {
-			return fmt.Errorf("keeping an existing open API grant must be allowed, got %v", err)
-		}
-
 		publish := model.OpenAPIRegistrationUpdateInput{Id: f.registration, OpenAPIRegistrationCreateInput: model.OpenAPIRegistrationCreateInput{Code: OpenAPIConfigRead, Name: "Read", AuthMode: "public", Status: 1, OpenAPIScope: f.scope}}
 		if _, err := New().UpdateAPI(ctx, publish); err != nil {
 			return fmt.Errorf("a public endpoint never returns encrypted items, publishing it only needs the release view permission, got %v", err)
@@ -86,63 +67,56 @@ func TestOpenAPIGrantsCannotExceedTheOperatorsBusinessPermissionsPostgres(t *tes
 		if _, err := New().UpdateAPI(ctx, publish); !isGrantCeilingError(err) {
 			return fmt.Errorf("publishing an open API the operator cannot use must be rejected, got %v", err)
 		}
-		if err := New().DeleteToken(ctx, []int64{f.token}); err != nil {
-			return fmt.Errorf("deleting a token must always be allowed, got %v", err)
-		}
 		return nil
 	})
 }
 
-// 过期时间可以不设（永不过期）；设置时必须晚于当前时间，已过期的旧值不影响停用等修改。
-func TestOpenAPITokenExpiryMustBeInTheFuturePostgres(t *testing.T) {
+// 管理员轮换 Token 时同样会拿到明文，按应用的授权检查业务权限。
+func TestOpenAPITokenRotationRequiresTheBusinessPermissionPostgres(t *testing.T) {
 	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
-		past := time.Now().Add(-time.Hour).Format(time.RFC3339)
-		if _, _, err := New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "Past", RoleId: f.role, Status: 1, ExpiresAt: past, OpenAPIScope: f.scope}); err == nil || !strings.Contains(err.Error(), "晚于当前时间") {
-			return fmt.Errorf("a token must not be issued already expired, got %v", err)
-		}
-		future := time.Now().Add(24 * time.Hour).Format(time.RFC3339)
-		id, _, err := New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "Future", RoleId: f.role, Status: 1, ExpiresAt: future, OpenAPIScope: f.scope})
-		if err != nil {
-			return err
-		}
-		if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: f.tenant, Id: id}).Data(do.OpenApiToken{ExpiresAt: gtime.NewFromTime(time.Now().Add(-time.Minute))}).Update(); err != nil {
-			return err
-		}
-		stored, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: f.tenant, Id: id}).Fields("expires_at").Value()
-		if err != nil {
-			return err
-		}
-		disable := model.OpenAPITokenUpdateInput{Id: id, OpenAPITokenCreateInput: model.OpenAPITokenCreateInput{Name: "Future", RoleId: f.role, Status: 2, ExpiresAt: stored.GTime().Format("Y-m-d\\TH:i:sP"), OpenAPIScope: f.scope}}
-		if _, _, err := New().UpdateToken(ctx, disable); err != nil {
-			return fmt.Errorf("an expired token must still be editable without moving its expiry, got %v", err)
-		}
-		if _, _, err := New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "Forever", RoleId: f.role, Status: 1, OpenAPIScope: f.scope}); err != nil {
-			return fmt.Errorf("a token without expiry must be allowed, got %v", err)
-		}
-		return nil
-	})
-}
-
-// 修复前新建 Token 时状态选“停用”就不检查业务权限，明文却照样返回给操作人：等有权限的人启用后，
-// 没有“下发加密配置”权限的人就拿到了能读加密配置明文的 Token。改停用 Token 的角色或范围同理。
-// 把明文交给操作人（新建、轮换）或改变授权内容（角色、范围），都要检查，与保存后的状态无关。
-func TestDisabledTokenIssuanceStillRequiresTheBusinessPermissionPostgres(t *testing.T) {
-	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
-		if err := f.register(ctx); err != nil {
-			return err
-		}
-		if err := f.issue(ctx); err != nil {
+		if err := f.createClient(ctx); err != nil {
 			return err
 		}
 		if err := revokeFixtureBusinessCode(ctx, tx, f, "config-center:secret:read"); err != nil {
 			return err
 		}
-		if _, plain, err := New().CreateToken(ctx, model.OpenAPITokenCreateInput{Name: "Dormant", RoleId: f.role, Status: 2, OpenAPIScope: f.scope}); !isGrantCeilingError(err) {
-			return fmt.Errorf("a disabled token's plaintext must not be issued beyond the operator, got plain=%t err=%v", plain != "", err)
+		if _, err := New().RotateAppToken(ctx, model.OpenAPITokenRotateInput{Id: f.token, Grace: "none"}); !isGrantCeilingError(err) {
+			return fmt.Errorf("rotating a token beyond the operator must be rejected, got %v", err)
 		}
-		rename := model.OpenAPITokenUpdateInput{Id: f.token, OpenAPITokenCreateInput: model.OpenAPITokenCreateInput{Name: "Renamed while disabled", RoleId: f.role, Status: 2, OpenAPIScope: f.scope}}
-		if _, _, err := New().UpdateToken(ctx, rename); err != nil {
-			return fmt.Errorf("disabling or renaming without changing the grant must stay allowed, got %v", err)
+		return nil
+	})
+}
+
+// 过期时间可以不设（永不过期）；设置时必须晚于当前时间。
+func TestOpenAPITokenExpiryMustBeInTheFuturePostgres(t *testing.T) {
+	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
+		if err := f.createClient(ctx); err != nil {
+			return err
+		}
+		if err := New().DeleteAppTokens(ctx, []int64{f.token}); err != nil {
+			return err
+		}
+		past := time.Now().Add(-time.Hour).Format(time.RFC3339)
+		if _, _, err := New().CreateAppToken(ctx, model.OpenAPITokenCreateInput{AppId: f.client, Name: "Past", ExpiresAt: past}); err == nil || !strings.Contains(err.Error(), "晚于当前时间") {
+			return fmt.Errorf("a token must not be issued already expired, got %v", err)
+		}
+		future := time.Now().Add(24 * time.Hour).Format(time.RFC3339)
+		if _, _, err := New().CreateAppToken(ctx, model.OpenAPITokenCreateInput{AppId: f.client, Name: "Future", ExpiresAt: future}); err != nil {
+			return err
+		}
+		if _, _, err := New().CreateAppToken(ctx, model.OpenAPITokenCreateInput{AppId: f.client, Name: "Forever"}); err != nil {
+			return fmt.Errorf("a token without expiry must be allowed, got %v", err)
+		}
+		tokens, err := New().AppTokens(ctx, f.client)
+		if err != nil {
+			return err
+		}
+		states := map[string]bool{}
+		for _, token := range tokens {
+			states[token.State] = true
+		}
+		if !states["expiring"] || !states["active"] {
+			return fmt.Errorf("a token expiring tomorrow must be marked expiring, got %+v", tokens)
 		}
 		return nil
 	})

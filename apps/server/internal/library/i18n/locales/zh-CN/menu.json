@@ -37,9 +37,6 @@
   "menu.seed.APIManagement": "API 管理",
   "menu.seed.APIPublish": "发布公开接口",
   "menu.seed.APIRegistry": "接口注册",
-  "menu.seed.APITokenList": "查询 API Token",
-  "menu.seed.APITokenManage": "管理 API Token",
-  "menu.seed.APITokens": "API Token",
   "menu.seed.AgentCertificateAuthorityManage": "管理 mTLS CA",
   "menu.seed.AgentConfiguration": "节点配置",
   "menu.seed.AgentConfigurationList": "查看 Agent 配置",
@@ -548,5 +545,11 @@
   "menu.seed.IpBlocklistView": "查看全局 IP 黑名单",
   "menu.seed.IpBlocklistEdit": "修改全局 IP 黑名单",
   "menu.seed.AdminLoginAlerts": "查看后台用户异常登录",
-  "menu.seed.MemberLoginAlerts": "查看会员异常登录"
+  "menu.seed.MemberLoginAlerts": "查看会员异常登录",
+  "menu.seed.APIApps": "应用",
+  "menu.seed.APICallLogs": "调用日志",
+  "menu.seed.APIAppList": "查询应用",
+  "menu.seed.APIAppManage": "管理应用",
+  "menu.seed.APIAppReview": "审批应用",
+  "menu.seed.APICallLogList": "查询调用日志"
 }

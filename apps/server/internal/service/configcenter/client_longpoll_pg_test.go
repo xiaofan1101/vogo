@@ -91,10 +91,10 @@ func newClientSubscriptionFixture(t *testing.T) clientSubscriptionFixture {
 		{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: fx.environment, TenantId: fx.tenantID, AppId: fx.appID, Code: "DEV", Name: "dev", Status: 1}},
 		{dao.ConfigCluster.Table(), do.ConfigCluster{Id: fx.cluster, TenantId: fx.tenantID, EnvironmentId: fx.environment, Code: "default", Name: "default", Status: 1}},
 		{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: fx.namespace, TenantId: fx.tenantID, AppId: fx.appID, ClusterId: fx.cluster, Name: "application", Format: "properties", NotificationId: fx.latest, Status: 1}},
-		{dao.AdminRole.Table(), do.AdminRole{Id: role, TenantId: fx.tenantID, Name: "poll test", Code: key, Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIConfigSubscribe})}},
-		{dao.OpenApiRegistration.Table(), do.OpenApiRegistration{Id: registration, TenantId: fx.tenantID, Code: systemopenapi.OpenAPIConfigSubscribe, Name: "Subscribe", Status: 1, AuthMode: "token", PublicKey: key}},
-		{dao.OpenApiToken.Table(), do.OpenApiToken{Id: fx.tokenID, TenantId: fx.tenantID, TokenKey: key, Name: "poll test", SecretHash: "unusable-test-hash", RoleId: role, Status: 1,
+		{dao.OpenApiApp.Table(), do.OpenApiApp{Id: role, TenantId: fx.tenantID, Name: "poll test", OwnerType: "tenant", Status: "active", ApiCodes: gjson.New([]string{systemopenapi.OpenAPIConfigSubscribe}),
 			ConfigAppId: fx.appID, ConfigEnvironmentId: fx.environment, NamespaceScopes: gjson.New([]string{"application"})}},
+		{dao.OpenApiRegistration.Table(), do.OpenApiRegistration{Id: registration, TenantId: fx.tenantID, Code: systemopenapi.OpenAPIConfigSubscribe, Name: "Subscribe", Status: 1, AuthMode: "token", PublicKey: key}},
+		{dao.OpenApiToken.Table(), do.OpenApiToken{Id: fx.tokenID, TenantId: fx.tenantID, AppId: role, TokenKey: key, Name: "poll test", SecretHash: "unusable-test-hash", Status: 1}},
 	}
 	if err := tenancy.WithTenantContext(fx.ctx, fx.tenantID, func(ctx context.Context, tx gdb.TX) error {
 		return insertClientFixtures(ctx, tx, rows)

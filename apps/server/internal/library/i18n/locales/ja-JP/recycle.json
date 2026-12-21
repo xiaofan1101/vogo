@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "データ種類が無効です",
   "recycle.resource_required": "データ種類を選択してください",
   "recycle.role_field_permissions_invalid": "元のロールのフィールド権限が無効です",
-  "recycle.role_open_api_permissions_invalid": "元のロールのオープン API 権限が無効です",
   "recycle.tenant_unavailable": "現在のテナントは利用できません",
   "recycle.unique_conflict": "業務識別子または関連が既に使用されているため、復元できません。先に競合を処理してください",
   "recycle.wildcard_field_permission_forbidden": "ワイルドカードのフィールド権限はプラットフォームのスーパー管理者ロールにのみ許可されています"

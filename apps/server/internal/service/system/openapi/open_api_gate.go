@@ -10,7 +10,6 @@ import (
 	"errors"
 	"regexp"
 	"strings"
-	"time"
 
 	"vogo/internal/consts"
 	"vogo/internal/library/envelope"
@@ -18,23 +17,6 @@ import (
 	"vogo/internal/library/token"
 	"vogo/internal/model"
 )
-
-type managedAPIGate struct {
-	Registered, EndpointActive bool
-	Mode                       string
-	TokenActive, RoleAllowed   bool
-	ExpiresAt                  *time.Time
-}
-
-func (g managedAPIGate) allows(now time.Time) bool {
-	if !g.Registered || !g.EndpointActive {
-		return false
-	}
-	if g.Mode == "public" {
-		return true
-	}
-	return g.Mode == "token" && g.TokenActive && g.RoleAllowed && (g.ExpiresAt == nil || now.Before(*g.ExpiresAt))
-}
 
 func managedAPIDenied() error {
 	return inputerror.New(consts.CodeNoPermission, "openapi.not_open")
@@ -118,7 +100,7 @@ func NewManagedAPIPublicKey(ctx context.Context) (string, error) {
 func managedAPICredential(ctx context.Context, apiToken, publicKey string) (public bool, locator string, err error) {
 	signing, err := token.OpenAPICredentialSecret(ctx)
 	if errors.Is(err, envelope.ErrMasterKeyMissing) {
-		return false, "", managedAPIDenied()
+		return false, "", denied(ReasonCredentialInvalid)
 	}
 	if err != nil {
 		return false, "", err
@@ -126,13 +108,13 @@ func managedAPICredential(ctx context.Context, apiToken, publicKey string) (publ
 	if publicKey != "" {
 		parts := managedPublicPattern.FindStringSubmatch(publicKey)
 		if apiToken != "" || len(parts) != 3 || !hmac.Equal([]byte(parts[2]), []byte(managedCredentialTag(signing, managedPublicSignDomain, parts[1]))) {
-			return true, "", managedAPIDenied()
+			return true, "", denied(ReasonCredentialInvalid)
 		}
 		return true, publicKey, nil
 	}
 	parts := managedTokenPattern.FindStringSubmatch(apiToken)
 	if len(parts) != 4 || !hmac.Equal([]byte(parts[3]), []byte(managedCredentialTag(signing, managedTokenSignDomain, parts[1], parts[2]))) {
-		return false, "", managedAPIDenied()
+		return false, "", denied(ReasonCredentialInvalid)
 	}
 	return false, parts[1], nil
 }

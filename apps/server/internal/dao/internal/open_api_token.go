@@ -21,46 +21,42 @@ type OpenApiTokenDao struct {
 
 // OpenApiTokenColumns defines and stores column names for the table open_api_token.
 type OpenApiTokenColumns struct {
-	Id                  string //
-	TenantId            string //
-	Name                string //
-	TokenKey            string //
-	SecretHash          string // 高熵随机 Token 的 SHA-256 摘要，禁止向接口返回
-	RoleId              string // 同租户可撤销权限引用；角色失效或失联立即拒绝调用
-	Status              string //
-	ExpiresAt           string //
-	LastUsedAt          string //
-	ConfigAppId         string // 同租户配置应用权限引用；0 表示未配置，失效或失联拒绝访问
-	ConfigEnvironmentId string // 同租户配置环境权限引用，必须属于配置应用；失效或失联拒绝访问
-	NamespaceScopes     string // 配置命名空间访问策略白名单；公开模式必须显式列出名称，不允许通配
-	JobId               string // 同租户任务权限引用；0 表示未配置，失效或失联拒绝执行
-	Remark              string //
-	CreatedBy           string // 操作人弱引用；允许系统值 0 或人员删除后失联
-	UpdatedBy           string // 最后操作人弱引用；允许系统值 0 或人员删除后失联
-	CreatedAt           string //
-	UpdatedAt           string //
+	Id              string //
+	TenantId        string //
+	AppId           string // 所属应用，同租户强引用；删除应用时同事务删除
+	Name            string //
+	TokenKey        string //
+	SecretHash      string // 高熵随机 Token 的 SHA-256 摘要，禁止向接口返回
+	Status          string //
+	ExpiresAt       string //
+	LastUsedAt      string //
+	ExpiryReminded  string // 已发的到期提醒档位：0 未提醒，30、7 为到期前天数
+	Remark          string //
+	CreatedBy       string // 操作人弱引用；允许系统值 0 或人员删除后失联
+	CreatedByMember string // 开发者签发时的会员 ID，弱引用；管理员签发时为 0
+	UpdatedBy       string // 最后操作人弱引用；允许系统值 0 或人员删除后失联
+	CreatedAt       string //
+	UpdatedAt       string //
 }
 
 // openApiTokenColumns holds the columns for the table open_api_token.
 var openApiTokenColumns = OpenApiTokenColumns{
-	Id:                  "id",
-	TenantId:            "tenant_id",
-	Name:                "name",
-	TokenKey:            "token_key",
-	SecretHash:          "secret_hash",
-	RoleId:              "role_id",
-	Status:              "status",
-	ExpiresAt:           "expires_at",
-	LastUsedAt:          "last_used_at",
-	ConfigAppId:         "config_app_id",
-	ConfigEnvironmentId: "config_environment_id",
-	NamespaceScopes:     "namespace_scopes",
-	JobId:               "job_id",
-	Remark:              "remark",
-	CreatedBy:           "created_by",
-	UpdatedBy:           "updated_by",
-	CreatedAt:           "created_at",
-	UpdatedAt:           "updated_at",
+	Id:              "id",
+	TenantId:        "tenant_id",
+	AppId:           "app_id",
+	Name:            "name",
+	TokenKey:        "token_key",
+	SecretHash:      "secret_hash",
+	Status:          "status",
+	ExpiresAt:       "expires_at",
+	LastUsedAt:      "last_used_at",
+	ExpiryReminded:  "expiry_reminded",
+	Remark:          "remark",
+	CreatedBy:       "created_by",
+	CreatedByMember: "created_by_member",
+	UpdatedBy:       "updated_by",
+	CreatedAt:       "created_at",
+	UpdatedAt:       "updated_at",
 }
 
 // NewOpenApiTokenDao creates and returns a new DAO object for table data access.

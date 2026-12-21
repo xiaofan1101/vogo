@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "O tipo de dado é inválido.",
   "recycle.resource_required": "Selecione um tipo de dado.",
   "recycle.role_field_permissions_invalid": "As permissões de campo originais da função são inválidas.",
-  "recycle.role_open_api_permissions_invalid": "As permissões de API aberta originais da função são inválidas.",
   "recycle.tenant_unavailable": "O locatário atual não está disponível.",
   "recycle.unique_conflict": "Um identificador de negócio ou vínculo já está em uso, por isso o registro não pode ser restaurado. Resolva o conflito primeiro.",
   "recycle.wildcard_field_permission_forbidden": "Permissões de campo curinga só são permitidas para a função de superadministrador da plataforma."

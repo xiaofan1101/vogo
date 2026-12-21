@@ -13,11 +13,12 @@ var FlowSnapshotReferences = map[string]bool{
 
 // These are revocable authorization references, not ownership relations.
 // Retaining a revoked binding is safe: every external call requires a live parent.
+// 开发者资料指向会员也是可撤销引用：会员停用或删除后开发者的应用一律拒绝调用，资料保留，不拦会员的删除。
 var managedAPIRevocableReferences = map[string]bool{
-	"open_api_token.role_id":                      true,
-	"open_api_token.config_app_id":                true,
-	"open_api_token.config_environment_id":        true,
-	"open_api_token.job_id":                       true,
+	"open_api_app.config_app_id":                  true,
+	"open_api_app.config_environment_id":          true,
+	"open_api_app.job_id":                         true,
+	"open_api_developer.member_id":                true,
 	"open_api_registration.config_app_id":         true,
 	"open_api_registration.config_environment_id": true,
 	"open_api_registration.job_id":                true,
@@ -45,7 +46,9 @@ var TenantReferenceColumns = map[string]map[string]string{
 	"flow_delegation":           {"user_id": "admin_user", "delegate_id": "admin_user"},
 	"open_api_registration":     {"config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
 	"notification_delivery":     {"notice_id": "admin_notice", "user_id": "admin_user"},
-	"open_api_token":            {"role_id": "admin_role", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
+	"open_api_token":            {"app_id": "open_api_app"},
+	"open_api_app":              {"developer_id": "open_api_developer", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
+	"open_api_developer":        {"member_id": "tenant_member"},
 	"sys_dict_data":             {"delete_parent_id": "sys_dict_type"},
 	"admin_user": {
 		"identity_source_id":   "admin_identity_source",

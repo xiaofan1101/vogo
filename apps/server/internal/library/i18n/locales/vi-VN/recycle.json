@@ -51,7 +51,6 @@
   "recycle.resource_invalid": "Loại dữ liệu không hợp lệ.",
   "recycle.resource_required": "Vui lòng chọn loại dữ liệu.",
   "recycle.role_field_permissions_invalid": "Quyền trường ban đầu của vai trò không hợp lệ.",
-  "recycle.role_open_api_permissions_invalid": "Quyền API mở ban đầu của vai trò không hợp lệ.",
   "recycle.tenant_unavailable": "Tenant hiện tại không khả dụng.",
   "recycle.unique_conflict": "Mã định danh nghiệp vụ hoặc quan hệ liên kết đã bị chiếm dụng nên không thể khôi phục. Vui lòng xử lý xung đột trước.",
   "recycle.wildcard_field_permission_forbidden": "Quyền trường dạng ký tự đại diện chỉ được phép cho vai trò siêu quản trị viên nền tảng."

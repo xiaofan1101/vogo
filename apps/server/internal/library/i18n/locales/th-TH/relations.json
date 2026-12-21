@@ -58,6 +58,8 @@
   "relations.tables.job_log_chunk": "บันทึกการรันงาน",
   "relations.tables.monitor_alert_delivery": "ประวัติการส่งการแจ้งเตือนภัย",
   "relations.tables.monitor_alert_incident": "เหตุการณ์แจ้งเตือนภัย",
+  "relations.tables.open_api_app": "แอป",
+  "relations.tables.open_api_token": "API Token",
   "relations.tables.other": "ข้อมูลอื่น",
   "relations.tables.sms_send_log": "ประวัติการส่ง SMS",
   "relations.tables.sys_attachment_chunk_part": "ชิ้นส่วนการอัปโหลด",

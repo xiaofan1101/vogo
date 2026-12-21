@@ -33,7 +33,7 @@
   "content.keyword_too_long": "검색 키워드는 100자를 초과할 수 없습니다.",
   "content.legal_kind_invalid": "약관 유형이 유효하지 않습니다.",
   "content.legal_kind_required": "약관 유형을 선택하세요.",
-  "content.legal_kind_terms_or_privacy": "약관 유형은 terms 또는 privacy만 가능합니다.",
+  "content.legal_kind_terms_or_privacy": "약관 유형은 terms, privacy, developer 중 하나여야 합니다",
   "content.portal_site_not_found": "포털 사이트가 존재하지 않습니다.",
   "content.section_content_too_long": "본문은 1000자를 초과할 수 없습니다.",
   "content.section_extra_too_many": "섹션 확장 설정은 20개를 초과할 수 없습니다.",

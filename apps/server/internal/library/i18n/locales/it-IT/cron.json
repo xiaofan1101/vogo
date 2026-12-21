@@ -1,6 +1,7 @@
 {
   "cron.clean_login_log_failed": "Impossibile ripulire i log di accesso: {error}",
   "cron.clean_member_login_log_failed": "Impossibile ripulire i log di accesso dei membri: {error}",
+  "cron.clean_open_api_log_failed": "Pulizia dei log delle chiamate API aperte non riuscita: {error}",
   "cron.clean_oper_log_failed": "Impossibile ripulire i log delle operazioni: {error}",
   "cron.clean_sms_log_failed": "Impossibile ripulire i log di invio SMS: {error}",
   "cron.confirm_only_unknown": "È possibile confermare solo le esecuzioni con risultato sconosciuto.",
@@ -45,6 +46,8 @@
   "cron.seed.member_deleted_release_remark": "Libera nomi account, telefoni di contatto, numeri di cellulare di accesso e account di terze parti dei membri eliminati da 30 o più giorni, così da poterli usare per una nuova registrazione; i record dei membri vengono conservati e possono ancora essere ripristinati dal cestino se i valori originali non sono stati presi",
   "cron.seed.monitor_alert_evaluate": "Valutazione degli avvisi di sistema",
   "cron.seed.monitor_alert_evaluate_remark": "Valuta le regole di telemetria e degli host e fa avanzare il ciclo di vita degli avvisi.",
+  "cron.seed.open_api_token_expiry_notify": "Promemoria di scadenza dei token API",
+  "cron.seed.open_api_token_expiry_notify_remark": "Invia un promemoria 30 e 7 giorni prima della scadenza di un token API: allo sviluppatore per le sue app, all'e-mail di contatto per le app interne",
   "cron.seed.ops_retention_cleanup": "Pulizia dei dati storici operativi",
   "cron.seed.ops_retention_cleanup_remark": "Ripulisce telemetria scaduta, campioni di monitoraggio, elementi della coda in stato finale, log delle attività di sistema, istanze offline, file di esportazione, file di esportazione dati dei tenant scaduti e rilasci di configurazione oltre il numero da conservare.",
   "cron.seed.orphan_integrity_scan": "Controllo dell'integrità dei dati",

@@ -1,5 +1,4 @@
 {
-  "role_permission.api_not_grantable": "API terbuka ini tidak dapat diberikan di tenant ini.",
   "role_permission.conflict": "Pengaturan peran atau katalog izin telah berubah. Muat ulang dan gabungkan perubahan Anda; draf Anda telah disimpan.",
   "role_permission.data_scope_invalid": "Cakupan data tidak valid.",
   "role_permission.data_scope_required": "Pilih cakupan data.",

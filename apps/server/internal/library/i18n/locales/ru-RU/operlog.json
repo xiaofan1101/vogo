@@ -280,5 +280,8 @@
   "operlog.actions.security-assist-email": "Запросить смену почты",
   "operlog.actions.security-assist-phone": "Запросить настройку телефона",
   "operlog.actions.security-assist-password": "Запросить создание пароля",
-  "operlog.actions.security-assist-unbind": "Запросить отвязку"
+  "operlog.actions.security-assist-unbind": "Запросить отвязку",
+  "operlog.actions.app-tokens": "Токены приложения",
+  "operlog.actions.call-logs": "Журнал вызовов",
+  "operlog.actions.doc": "Документация API"
 }

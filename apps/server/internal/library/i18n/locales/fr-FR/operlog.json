@@ -280,5 +280,8 @@
   "operlog.actions.security-assist-email": "Demander de changer d’e-mail",
   "operlog.actions.security-assist-phone": "Demander de configurer le téléphone",
   "operlog.actions.security-assist-password": "Demander de créer un mot de passe",
-  "operlog.actions.security-assist-unbind": "Demander de retirer un mode de connexion"
+  "operlog.actions.security-assist-unbind": "Demander de retirer un mode de connexion",
+  "operlog.actions.app-tokens": "Jetons d'application",
+  "operlog.actions.call-logs": "Journaux d'appels",
+  "operlog.actions.doc": "Documentation d'API"
 }

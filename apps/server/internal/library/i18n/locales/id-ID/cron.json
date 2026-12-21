@@ -44,7 +44,7 @@
   "cron.seed.member_deleted_release": "Lepaskan anggota yang dihapus setelah masa tenggang",
   "cron.seed.member_deleted_release_remark": "Melepaskan nama akun, nomor telepon kontak, nomor ponsel masuk, dan akun pihak ketiga milik anggota yang dihapus 30 hari lalu atau lebih agar dapat dipakai untuk mendaftar lagi; catatan anggota tetap disimpan dan masih dapat dipulihkan dari tempat sampah jika nilai aslinya belum dipakai orang lain",
   "cron.seed.stat_summary_refresh": "Segarkan ringkasan statistik",
-  "cron.seed.stat_summary_refresh_remark": "Merangkum statistik permintaan dan jumlah login admin dari hari yang sudah selesai menjadi data harian (dipakai analisis permintaan 30 hari dan tren aktivitas dasbor)",
+  "cron.seed.stat_summary_refresh_remark": "Merangkum statistik permintaan dan jumlah login admin dari hari yang sudah selesai menjadi data harian (dipakai analisis permintaan 30 hari dan tren aktivitas dasbor), lalu memeriksa dan memperbaiki penggunaan lampiran setiap tenant berdasarkan tabel lampiran",
   "cron.seed.monitor_alert_evaluate": "Evaluasi peringatan sistem",
   "cron.seed.monitor_alert_evaluate_remark": "Mengevaluasi aturan telemetri dan host serta memajukan siklus hidup peringatan.",
   "cron.seed.ops_retention_cleanup": "Pembersihan riwayat operasional",

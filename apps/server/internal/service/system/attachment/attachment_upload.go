@@ -11,6 +11,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -186,6 +187,9 @@ func finalizeAttachmentUploadTx(ctx context.Context, tx gdb.TX, tenantId string,
 		return err
 	}
 	if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).Data(row).Insert(); err != nil {
+		return err
+	}
+	if err := adjustAttachmentUsageTx(ctx, tx, tenantId, gconv.Int64(row.StorageConfigId), attachmentUsageDelta{files: 1, live: 1, size: size}); err != nil {
 		return err
 	}
 	if err := MarkStorageConfigInUseTx(ctx, tx, storage); err != nil {

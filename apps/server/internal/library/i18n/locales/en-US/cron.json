@@ -44,7 +44,7 @@
   "cron.seed.member_deleted_release": "Release deleted members after the cooling-off period",
   "cron.seed.member_deleted_release_remark": "Releases the account names, contact phone numbers, sign-in phone numbers and third-party accounts of members deleted 30 or more days ago so they can be used to register again; the member records are kept and can still be restored from the recycle bin if the original values have not been taken",
   "cron.seed.stat_summary_refresh": "Refresh statistics summaries",
-  "cron.seed.stat_summary_refresh_remark": "Summarizes the request statistics and admin sign-ins of finished days into daily data (read by the 30-day request analysis and the dashboard activity trend)",
+  "cron.seed.stat_summary_refresh_remark": "Summarizes the request statistics and admin sign-ins of finished days into daily data (read by the 30-day request analysis and the dashboard activity trend), and checks and corrects each tenant's attachment usage against the attachment table",
   "cron.seed.monitor_alert_evaluate": "System alert evaluation",
   "cron.seed.monitor_alert_evaluate_remark": "Evaluates telemetry and host rules and advances the alert lifecycle.",
   "cron.seed.ops_retention_cleanup": "Operations history cleanup",

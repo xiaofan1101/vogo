@@ -31,6 +31,11 @@ func TestQuotaNoticeIsSentOncePerLevelPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// 配额读附件用量（附件包在改附件的同一事务里维护）。
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.sys_attachment_usage (tenant_id, storage_config_id, file_count, live_count, total_size)
+		VALUES ($1, 0, 2, 2, $2)`, tenantID, 6<<20); err != nil {
+		t.Fatal(err)
+	}
 	notifyWithLimit := func(limitMB int) {
 		t.Helper()
 		if _, err := g.DB().Exec(ctx, "UPDATE public.tenant SET quota_max_storage=$1 WHERE id=$2", limitMB, tenantID); err != nil {

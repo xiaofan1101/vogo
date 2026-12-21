@@ -37,8 +37,16 @@ func softDeleteAttachmentsRetainingObjectsTx(ctx context.Context, tx gdb.TX, ids
 		if _, err := root.Data(do.SysAttachment{DeletedBy: bizctx.UserID(ctx)}).Update(); err != nil {
 			return err
 		}
-		if _, err := root.Delete(); err != nil {
+		deleted, err := root.Delete()
+		if err != nil {
 			return err
+		}
+		if affected, err := deleted.RowsAffected(); err != nil {
+			return err
+		} else if affected > 0 {
+			if err := recordAttachmentLiveChangeTx(ctx, tx, bizctx.TenantID(ctx), id, -1); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -97,7 +105,7 @@ func finalizeAttachmentPurgeTx(ctx context.Context, tx gdb.TX, tenantID string, 
 	}
 	id := row["attachment_id"].Int64()
 	// Queue owns the immutable locator until object deletion is confirmed.
-	state, err := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().Where(do.SysAttachment{TenantId: tenantID, Id: id}).Fields("id,deleted_at").LockUpdate().One()
+	state, err := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().Where(do.SysAttachment{TenantId: tenantID, Id: id}).Fields("id,deleted_at,storage_config_id,size").LockUpdate().One()
 	if err != nil {
 		return err
 	}
@@ -105,8 +113,17 @@ func finalizeAttachmentPurgeTx(ctx context.Context, tx gdb.TX, tenantID string, 
 		return inputerror.Invalid("attachment.state_changed")
 	}
 	root := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().Where(do.SysAttachment{TenantId: tenantID, Id: id}).WhereNotNull("deleted_at")
-	if _, err := root.Delete(); err != nil {
+	purged, err := root.Delete()
+	if err != nil {
 		return err
+	}
+	if affected, err := purged.RowsAffected(); err != nil {
+		return err
+	} else if affected > 0 {
+		// 回收站里的文件只占大小、不算未删除数：永久删除只减行数和大小。
+		if err := adjustAttachmentUsageTx(ctx, tx, tenantID, state["storage_config_id"].Int64(), attachmentUsageDelta{files: -1, size: -state["size"].Int64()}); err != nil {
+			return err
+		}
 	}
 	return queueAttachmentHistoryCleanupTx(ctx, tx, tenantID, id, queueID)
 }

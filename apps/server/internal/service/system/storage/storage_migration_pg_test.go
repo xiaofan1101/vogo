@@ -85,6 +85,10 @@ func TestStorageUsageCountsFilesPerConfigPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), `UPDATE shared.sys_attachment SET deleted_at=NOW() WHERE id=$1`, deleted); err != nil {
 		t.Fatal(err)
 	}
+	// 直接写进附件表的数据由核对算出用量（存储配置的用量读附件用量）。
+	if _, err := systemattachment.ReconcileAttachmentUsage(context.Background(), tenant); err != nil {
+		t.Fatal(err)
+	}
 	usage, err := New().Usage(platformContext())
 	if err != nil {
 		t.Fatal(err)
@@ -169,6 +173,14 @@ func TestStorageMigrationCopiesFilesAndRepointsAttachmentsPostgres(t *testing.T)
 	matches, _ := filepath.Glob(filepath.Join(sourceRoot, tenant, "*-report.txt"))
 	if len(matches) != 1 {
 		t.Fatal("the source object must be kept")
+	}
+	// 迁移改附件的存储配置时同一事务里挪了用量：按附件表核对没有偏差，迁走的文件记在目标配置上。
+	if fixed, err := systemattachment.ReconcileAttachmentUsage(context.Background(), tenant); err != nil || fixed != 0 {
+		t.Fatalf("migrating must keep the usage in step with the attachments, fixed=%d err=%v", fixed, err)
+	}
+	targetFiles, err := g.DB().GetValue(context.Background(), `SELECT file_count FROM shared.sys_attachment_usage WHERE tenant_id=$1 AND storage_config_id=$2`, tenant, target)
+	if err != nil || targetFiles.Int64() != 1 {
+		t.Fatalf("the moved file must count on the target config, got %v err=%v", targetFiles, err)
 	}
 }
 

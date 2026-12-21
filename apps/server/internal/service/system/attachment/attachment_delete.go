@@ -207,7 +207,10 @@ func (s *Service) SoftDeleteUnreferencedForTenant(ctx context.Context, tenantId 
 		if err := validateAttachmentPublicReferencesTx(ctx, tx, id); err != nil {
 			return err
 		}
-		return pgmodel.RequireOne(dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: tenantId, Id: id}).Delete())
+		if err := pgmodel.RequireOne(dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: tenantId, Id: id}).Delete()); err != nil {
+			return err
+		}
+		return recordAttachmentLiveChangeTx(ctx, tx, tenantId, id, -1)
 	})
 }
 
@@ -284,10 +287,18 @@ func DeleteAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, userId
 			Update(); err != nil {
 			return err
 		}
-		if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).
+		deleted, err := dao.SysAttachment.Ctx(ctx).TX(tx).
 			Where(do.SysAttachment{Id: id, TenantId: tenantId}).
-			Delete(); err != nil {
+			Delete()
+		if err != nil {
 			return err
+		}
+		if affected, err := deleted.RowsAffected(); err != nil {
+			return err
+		} else if affected > 0 {
+			if err := recordAttachmentLiveChangeTx(ctx, tx, tenantId, id, -1); err != nil {
+				return err
+			}
 		}
 		// 系统生成的文件不进回收站：直接申请永久删除，对象删除后元数据随之清除；等待时间从这次清理算起。
 		queueData := do.SysAttachmentDeleteQueue{

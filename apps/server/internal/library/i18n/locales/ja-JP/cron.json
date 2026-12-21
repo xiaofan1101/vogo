@@ -44,7 +44,7 @@
   "cron.seed.member_deleted_release": "削除済み会員のクーリングオフ期間後の解放",
   "cron.seed.member_deleted_release_remark": "削除から 30 日以上経過した会員のアカウント名、連絡先電話番号、ログイン用携帯電話番号、外部アカウントを解放し、再登録できるようにします。会員レコードは保持され、元の値が他の会員に使われていなければごみ箱から復元できます",
   "cron.seed.stat_summary_refresh": "統計集計の更新",
-  "cron.seed.stat_summary_refresh_remark": "終了した日のリクエスト統計と管理画面のログイン回数を日別データに集計します（30 日間のリクエスト分析とダッシュボードのアクティビティ推移が参照）",
+  "cron.seed.stat_summary_refresh_remark": "終了した日のリクエスト統計と管理画面のログイン回数を日別データに集計し（30 日間のリクエスト分析とダッシュボードのアクティビティ推移が参照）、各テナントの添付ファイル使用量を添付ファイル表と照合して修正します",
   "cron.seed.monitor_alert_evaluate": "システムアラートの評価",
   "cron.seed.monitor_alert_evaluate_remark": "テレメトリとホストマシンのルールを評価し、アラートのライフサイクルを進めます",
   "cron.seed.ops_retention_cleanup": "運用履歴データのクリーンアップ",

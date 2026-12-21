@@ -397,6 +397,11 @@ func (s *Service) mutate(ctx context.Context, input *model.DeletedDataMutationIn
 					if err := clearDeletedBusinessRow(ctx, tx, resource, id); err != nil {
 						return err
 					}
+					if resource.Table == "sys_attachment" {
+						if err := systemattachment.RecordAttachmentRestoredTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
+							return err
+						}
+					}
 					count, err := restoreDeletedPermissionRelations(ctx, tx, resource.Table, id, row["delete_batch_id"].Int64())
 					if err != nil {
 						return err

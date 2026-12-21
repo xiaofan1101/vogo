@@ -44,7 +44,7 @@
   "cron.seed.member_deleted_release": "Liberar membros excluídos após o período de reflexão",
   "cron.seed.member_deleted_release_remark": "Libera os nomes de conta, telefones de contato, celulares de login e contas de terceiros de membros excluídos há 30 dias ou mais para que possam ser usados em um novo cadastro; os registros dos membros são mantidos e ainda podem ser restaurados pela Lixeira se os valores originais não estiverem em uso",
   "cron.seed.stat_summary_refresh": "Atualizar resumos estatísticos",
-  "cron.seed.stat_summary_refresh_remark": "Resume por dia as estatísticas de requisições e os logins administrativos dos dias encerrados (usados pela análise de requisições de 30 dias e pela tendência de atividade do painel)",
+  "cron.seed.stat_summary_refresh_remark": "Resume por dia as estatísticas de requisições e os logins administrativos dos dias encerrados (usados pela análise de requisições de 30 dias e pela tendência de atividade do painel) e verifica e corrige o uso de anexos de cada locatário com base na tabela de anexos",
   "cron.seed.monitor_alert_evaluate": "Avaliação de alertas do sistema",
   "cron.seed.monitor_alert_evaluate_remark": "Avalia as regras de telemetria e de host e avança o ciclo de vida dos alertas.",
   "cron.seed.ops_retention_cleanup": "Limpeza do histórico de operações",

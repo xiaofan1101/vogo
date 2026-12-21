@@ -396,6 +396,26 @@ CREATE TABLE shared.sys_attachment (
     CONSTRAINT sys_attachment_pkey PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
 
+-- shared.sys_attachment_usage
+CREATE TABLE shared.sys_attachment_usage (
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    storage_config_id bigint NOT NULL,
+    file_count bigint DEFAULT 0 NOT NULL,
+    live_count bigint DEFAULT 0 NOT NULL,
+    total_size bigint DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT sys_attachment_usage_pkey PRIMARY KEY (tenant_id, storage_config_id),
+    CONSTRAINT chk_sys_attachment_usage_counts CHECK (file_count >= 0 AND live_count >= 0 AND total_size >= 0)
+) PARTITION BY LIST (tenant_id);
+ALTER TABLE shared.sys_attachment_usage ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_sys_attachment_usage ON shared.sys_attachment_usage USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+ALTER TABLE shared.sys_attachment_usage FORCE ROW LEVEL SECURITY;
+COMMENT ON TABLE shared.sys_attachment_usage IS '附件用量：按存储配置记本租户 sys_attachment 的行数、未删除数和总大小。上传、删除、恢复、永久删除、存储迁移在改附件的同一事务里增减；「统计汇总刷新」任务每小时按附件表重算核对，租户恢复后也重算';
+COMMENT ON COLUMN shared.sys_attachment_usage.storage_config_id IS '存储配置 ID（sys_attachment.storage_config_id，0 表示旧数据没有记录配置）；弱关系，配置删除后用量照样保留，按配置统计时显示为未知配置';
+COMMENT ON COLUMN shared.sys_attachment_usage.file_count IS '附件行数，含回收站里的（还占着存储）';
+COMMENT ON COLUMN shared.sys_attachment_usage.live_count IS '未删除的附件数（deleted_at 为空，含系统生成的导出文件）';
+COMMENT ON COLUMN shared.sys_attachment_usage.total_size IS '附件大小合计（字节），含回收站里的，与存储配额一致';
 -- shared.sys_attachment_delete_queue
 CREATE TABLE shared.sys_attachment_delete_queue (
     id bigint NOT NULL,

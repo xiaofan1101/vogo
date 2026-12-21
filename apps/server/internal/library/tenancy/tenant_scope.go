@@ -68,6 +68,7 @@ var tenantScopedTables = []string{
 	"log_forward_target",
 	"log_forward_cursor",
 	"sys_attachment",
+	"sys_attachment_usage",
 	"sys_attachment_delete_queue",
 	"sys_attachment_chunk_upload",
 	"sys_attachment_chunk_part",

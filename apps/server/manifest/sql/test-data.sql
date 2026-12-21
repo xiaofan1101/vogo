@@ -729,7 +729,8 @@ VALUES
   (9000000000123000001, 'vogo_test', 'brand', '系统名称', 'brand.systemName', '租户测试-系统名称', 'string', 1, 1, '', 9000000000106000001, 9000000000106000001),
   (9000000000123000002, 'vogo_test', 'footer', '版权所有方', 'footer.copyrightOwner', '租户测试-版权所有方', 'string', 1, 1, '', 9000000000106000001, 9000000000106000001),
   (9000000000123000003, 'vogo_test', 'footer', '客服电话', 'footer.servicePhone', '400-000-0000', 'string', 1, 3, '', 9000000000106000001, 9000000000106000001),
-  (9000000000123000004, 'vogo_test', 'brand', '登录页标语', 'brand.loginSlogan', '租户测试-' || repeat('语', 250), 'string', 1, 7, '', 9000000000106000001, 9000000000106000001);
+  (9000000000123000004, 'vogo_test', 'brand', '登录页标语', 'brand.loginSlogan', '租户测试-' || repeat('语', 250), 'string', 1, 7, '', 9000000000106000001, 9000000000106000001),
+  (9000000000123000005, 'vogo_test', 'openApi', '开放开发者中心', 'openApi.developerPortal.enabled', 'true', 'boolean', 1, 1, '测试租户开放开发者中心', 9000000000106000001, 9000000000106000001);
 
 -- 变更记录：old_value 为 NULL 表示改之前用的是默认值，new_value 为 NULL 表示恢复默认
 INSERT INTO shared.sys_config_change (id, tenant_id, config_key, old_value, new_value, created_by, created_at)
@@ -3029,24 +3030,24 @@ SELECT 9000000000508000010 + g, 'vogo_test', 9000000000501000001, 90000000005020
 
 -- 8.7 接口注册（vogo_test）
 INSERT INTO shared.open_api_registration (id, tenant_id, code, name, name_en, status, auth_mode, public_key, config_app_id, config_environment_id,
-                                          namespace_scopes, job_id, remark, created_by, updated_by)
+                                          namespace_scopes, job_id, remark, created_by, updated_by, developer_visible)
 VALUES
   (9000000000511000001, 'vogo_test', 'openapi:config:read', '租户测试-读取配置', 'VT read config', 1, 'token',
-   'pub_' || md5('vt_api_public_1') || '_' || left(md5('vt_api_public_tag_1'), 24), 0, 0, '[]', 0, 'Token 模式，启用', 9000000000106000001, 9000000000106000001),
+   'pub_' || md5('vt_api_public_1') || '_' || left(md5('vt_api_public_tag_1'), 24), 0, 0, '[]', 0, 'Token 模式，启用，开发者可申请', 9000000000106000001, 9000000000106000001, true),
   (9000000000511000002, 'vogo_test', 'openapi:config:raw', '租户测试-读取配置文件（公开）', 'VT raw config (public)', 1, 'public',
    'pub_' || md5('vt_api_public_2') || '_' || left(md5('vt_api_public_tag_2'), 24), 9000000000501000001, 9000000000502000011, '["application"]', 0,
-   '公开模式，限定 vt_order_service DEV 的 application（publicKey 是占位值，签名对不上，不能真的调用）', 9000000000106000001, 9000000000106000001),
+   '公开模式，限定 vt_order_service DEV 的 application（publicKey 是占位值，签名对不上，不能真的调用）', 9000000000106000001, 9000000000106000001, false),
   (9000000000511000003, 'vogo_test', 'openapi:config:subscribe', '租户测试-' || repeat('订', 95), repeat('S', 150), 2, 'token',
-   'pub_' || md5('vt_api_public_3') || '_' || left(md5('vt_api_public_tag_3'), 24), 0, 0, '[]', 0, '', 9000000000106000001, 9000000000106000001),
+   'pub_' || md5('vt_api_public_3') || '_' || left(md5('vt_api_public_tag_3'), 24), 0, 0, '[]', 0, '', 9000000000106000001, 9000000000106000001, false),
   (9000000000511000004, 'vogo_test', 'openapi:job:trigger', '租户测试-触发任务（公开，停用）', 'VT trigger job (public, disabled)', 2, 'public',
    'pub_' || md5('vt_api_public_4') || '_' || left(md5('vt_api_public_tag_4'), 24), 0, 0, '[]', 9000000000311000001,
-   '绑定任务中心的 vt_job_http_api', 9000000000106000001, 9000000000106000001);
+   '绑定任务中心的 vt_job_http_api', 9000000000106000001, 9000000000106000001, false);
 
 -- 8.8 开发者、应用和 API Token（vogo_test）：Key ID 是 md5('vt_api_token_<序号>')，secret_hash 是占位文字的 SHA-256
 INSERT INTO shared.open_api_developer (id, tenant_id, member_id, display_name, contact_name, website, agreement_version, agreement_accepted_at,
                                        status, remark)
 VALUES
-  (9000000000514000001, 'vogo_test', 9000000000201000001, '租户测试-合作方科技', '张三', 'https://partner.example.com', '2026-12-21T00:00:00Z',
+  (9000000000514000001, 'vogo_test', 9000000000201000001, '租户测试-合作方科技', '张三', 'https://partner.example.com', '2026-12-04T00:00:00Z',
    now() - interval '20 days', 1, 'VIP 会员成为开发者');
 INSERT INTO shared.open_api_app (id, tenant_id, name, description, owner_type, developer_id, status, api_codes, config_app_id,
                                  config_environment_id, namespace_scopes, job_id, ip_allowlist, ip_allowlist_required, rate_limit_per_minute,

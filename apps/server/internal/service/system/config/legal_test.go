@@ -18,8 +18,10 @@ func TestDefaultLegalTemplatesArePinnedToTheirVersion(t *testing.T) {
 	pinned := map[string]string{
 		"user-agreement": "080facc539aa41d1939f7a492063da0e815fff20148524ec8fc44f3f2d2f3ee3",
 		"privacy-policy": "a724306865b6ef75e3097a3fe71af378507b1c869dd8f98c7dbe3c566de4693c",
+		"developer-agreement": "9c40503ac0e9bba0a2442aca24bd6283b0fc6eef0b9c573dd9ae6c5c0a2f8555",
 	}
-	for name, content := range map[string]string{"user-agreement": defaultUserAgreement, "privacy-policy": defaultPrivacyPolicy} {
+	for name, content := range map[string]string{"user-agreement": defaultUserAgreement, "privacy-policy": defaultPrivacyPolicy,
+		"developer-agreement": defaultDeveloperAgreement} {
 		sum := sha256.Sum256([]byte(content))
 		if got := hex.EncodeToString(sum[:]); got != pinned[name] || DefaultLegalVersion != pinnedVersion {
 			t.Fatalf("%s template changed (sha256 %s): update DefaultLegalVersion to the new release time and the pinned digest", name, got)
@@ -33,7 +35,8 @@ func TestDefaultLegalTemplatesArePinnedToTheirVersion(t *testing.T) {
 // 模板只能用两个约定的占位符，客服邮箱单独成行，邮箱为空时整行去掉而不留下空的联系方式。
 func TestDefaultLegalTemplatesUseOnlyKnownPlaceholders(t *testing.T) {
 	placeholder := regexp.MustCompile(`\{\{[^}]*\}\}`)
-	for name, content := range map[string]string{"user-agreement": defaultUserAgreement, "privacy-policy": defaultPrivacyPolicy} {
+	for name, content := range map[string]string{"user-agreement": defaultUserAgreement, "privacy-policy": defaultPrivacyPolicy,
+		"developer-agreement": defaultDeveloperAgreement} {
 		for _, found := range placeholder.FindAllString(content, -1) {
 			if found != LegalSystemNamePlaceholder && found != LegalServiceEmailPlaceholder {
 				t.Fatalf("%s uses unknown placeholder %s", name, found)

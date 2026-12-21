@@ -1,14 +1,12 @@
 package apisweep
 
 import (
-	"fmt"
-
 	systemopenapi "vogo/internal/service/system/openapi"
 )
 
 // 开放接口的用例：配置中心客户端（/configs、/configfiles、/notifications/v2）和任务触发（/job/trigger）。
-// 调用方凭开放接口 Token（Authorization: Bearer）调用；测试数据里的 Token 和 publicKey 都是占位值（签名对不上），
-// 所以按后台真实流程现签：建一个带开放接口权限的角色，把接口注册改成 Token 模式并启用，再签发绑定业务范围的 Token。
+// 调用方凭应用的 Token（Authorization: Bearer）调用；测试数据里的 Token 和 publicKey 都是占位值（签名对不上），
+// 所以按后台真实流程现签：把接口注册改成 Token 模式并启用，建一个授权了该接口和业务范围的自有应用，再签发 Token。
 
 func init() {
 	registerCases(map[string]caseFunc{
@@ -45,66 +43,49 @@ const (
 	portalJobCode = "vt_job_http_api"
 )
 
-// portalOpenAPICodes 是巡检用到的全部开放接口权限，新建的角色一次带上。
-var portalOpenAPICodes = []any{systemopenapi.OpenAPIConfigRead, systemopenapi.OpenAPIConfigRaw,
-	systemopenapi.OpenAPIConfigSubscribe, systemopenapi.OpenAPIJobTrigger}
-
-// portalOpenAPI 是这轮巡检建的开放接口角色和 Token 要绑定的业务范围（测试数据里的配置应用、环境和任务）。
+// portalOpenAPI 是这轮巡检给应用授权时用的业务范围（测试数据里的配置应用、环境和任务）。
 type portalOpenAPI struct {
-	roleID string
-	appID  string
-	envID  string
-	jobID  string
+	appID string
+	envID string
+	jobID string
 }
 
 var portalOpenAPIs perSweep[portalOpenAPI]
 
-// openAPIScope 第一次用时把四个开放接口的注册改成 Token 模式并启用，再建角色（角色只能授予已注册并启用的开放接口）。
 func openAPIScope(c *caseCtx) *portalOpenAPI {
 	return portalOpenAPIs.get(c, func() *portalOpenAPI {
-		for _, code := range portalOpenAPICodes {
-			registerOpenAPITokenMode(c, fmt.Sprint(code))
-		}
 		appID := c.value("SELECT id FROM shared.config_app WHERE tenant_id = $1 AND app_id = $2 AND deleted_at IS NULL", testTenant, portalConfigApp)
-		return &portalOpenAPI{roleID: openAPIRole(c), appID: appID,
+		return &portalOpenAPI{appID: appID,
 			envID: c.value("SELECT id FROM shared.config_environment WHERE tenant_id = $1 AND app_id = $2 AND code = $3 AND deleted_at IS NULL",
 				testTenant, appID, portalConfigEnv),
 			jobID: c.value("SELECT id FROM shared.job_definition WHERE tenant_id = $1 AND code = $2 AND deleted_at IS NULL", testTenant, portalJobCode)}
 	})
 }
 
-// openAPICaller 每次调用前签发一个新 Token（巡检里轮换、删除 Token 的用例会作废最近签发的那个），并确认接口注册仍是
-// Token 模式且启用（编辑接口注册的用例会把注册改回测试数据的原值：有的是公开模式，有的停用）。
+// configScope 是配置应用 DEV 环境 application 命名空间的业务范围。
+func configScope(c *caseCtx) map[string]any {
+	st := openAPIScope(c)
+	return map[string]any{"configAppId": st.appID, "configEnvironmentId": st.envID, "namespaceScopes": []any{portalConfigNamespace}, "jobId": "0"}
+}
+
+// openAPICaller 每次调用前新建一个只授权 code 的自有应用并签发 Token（巡检里停用、删除应用和 Token 的用例会作废别的），
+// 并确认接口注册仍是 Token 模式且启用（编辑接口注册的用例会把注册改回测试数据的原值：有的是公开模式，有的停用）。
 func openAPICaller(c *caseCtx, code string, scope map[string]any) *identity {
-	st := openAPIScope(c)
 	registerOpenAPITokenMode(c, code)
-	scope["roleId"] = st.roleID
-	return &identity{name: "开放接口 Token", host: testTenantHost, token: saveOpenAPIToken(c, scope)}
+	appID := createOpenAPIApp(c, []any{code}, scope)
+	return &identity{name: "开放接口 Token", host: testTenantHost, token: issueOpenAPIToken(c, appID)}
 }
 
-// configCaller 是绑定配置应用 DEV 环境 application 命名空间的 Token。
 func configCaller(c *caseCtx, code string) *identity {
-	st := openAPIScope(c)
-	return openAPICaller(c, code, map[string]any{"configAppId": st.appID, "configEnvironmentId": st.envID,
-		"namespaceScopes": []any{portalConfigNamespace}})
+	return openAPICaller(c, code, configScope(c))
 }
 
-// openAPIRole 用角色权限工作区新建一个只带开放接口权限的角色（测试数据里的角色都没有开放接口权限），返回角色编号。
-// 保存接口不返回编号，按角色编码从库里读。
-func openAPIRole(c *caseCtx) string {
-	e := c.env()
-	workspace := dataMap(c.call("GET /admin/role/workspace", e.tenant, request{query: map[string]any{"id": 0}}).Data)
-	code := newPortalUsername("openapi_role")
-	c.call("POST /admin/role/permissions/create", e.tenant, request{body: map[string]any{
-		"catalogVersion": dataString(workspace, "catalogVersion"), "name": "接口巡检-开放接口", "code": code, "dataScope": 1,
-		"status": 1, "menuIds": []any{}, "deptIds": []any{}, "fieldPermissions": []any{}, "apiPermissions": portalOpenAPICodes}})
-	return c.value("SELECT id FROM shared.admin_role WHERE tenant_id = $1 AND code = $2", testTenant, code)
-}
-
-// registerOpenAPITokenMode 把接口注册改成 Token 模式并启用（测试数据里有的是公开模式、有的停用）；还没注册的新建一条。
+// registerOpenAPITokenMode 把接口注册改成 Token 模式、启用并开放给开发者申请（测试数据里有的是公开模式、有的停用）；
+// 还没注册的新建一条。
 func registerOpenAPITokenMode(c *caseCtx, code string) {
 	e := c.env()
-	body := map[string]any{"code": code, "name": "接口巡检-" + code, "authMode": "token", "status": 1, "namespaceScopes": []any{}}
+	body := map[string]any{"code": code, "name": "接口巡检-" + code, "authMode": "token", "status": 1, "namespaceScopes": []any{},
+		"developerVisible": true}
 	apis, _ := dataMap(c.call("GET /admin/open-api/apis", e.tenant, request{}).Data)["items"].([]any)
 	for _, item := range apis {
 		if row := dataMap(item); dataString(row, "code") == code && dataString(row, "id") != "0" {
@@ -116,11 +97,27 @@ func registerOpenAPITokenMode(c *caseCtx, code string) {
 	c.call("POST /admin/open-api/apis/create", e.tenant, request{body: body})
 }
 
-// saveOpenAPIToken 签发一个启用的 Token，返回只在创建时给出一次的明文。
-func saveOpenAPIToken(c *caseCtx, scope map[string]any) string {
-	scope["name"] = newPortalUsername("openapi_token")
-	scope["status"] = 1
-	res := c.call("POST /admin/open-api/tokens/create", c.env().tenant, request{body: scope})
+// openAPIAppBody 是新建自有应用的请求体：授权 codes 和业务范围，不限来源 IP，额度取上限。
+func openAPIAppBody(codes []any, scope map[string]any) map[string]any {
+	body := map[string]any{"name": newPortalUsername("openapi_app"), "description": "接口巡检", "status": "active", "apiCodes": codes,
+		"ipAllowlist": []any{}, "ipAllowlistRequired": false, "rateLimitPerMinute": 6000, "dailyQuota": 0,
+		"contactEmail": "ops@example.com", "remark": "", "configAppId": "0", "configEnvironmentId": "0", "namespaceScopes": []any{}, "jobId": "0"}
+	for key, value := range scope {
+		body[key] = value
+	}
+	return body
+}
+
+// createOpenAPIApp 用后台接口新建一个启用的自有应用，返回应用编号。
+func createOpenAPIApp(c *caseCtx, codes []any, scope map[string]any) string {
+	res := c.call("POST /admin/open-api/apps/create", c.env().tenant, request{body: openAPIAppBody(codes, scope)})
+	return dataString(dataMap(res.Data), "id")
+}
+
+// issueOpenAPIToken 给自有应用签发一个不过期的 Token，返回只在创建时给出一次的明文。
+func issueOpenAPIToken(c *caseCtx, appID string) string {
+	res := c.call("POST /admin/open-api/app-tokens/create", c.env().tenant, request{body: map[string]any{
+		"appId": appID, "name": newPortalUsername("openapi_token"), "expiresAt": "", "remark": ""}})
 	return dataString(dataMap(res.Data), "token")
 }
 
@@ -149,5 +146,5 @@ func caseJobTrigger(c *caseCtx, req *request) {
 		testTenant, openAPIScope(c).jobID)
 	c.call("POST /admin/agent-manager/environments/status", c.env().tenant, request{body: map[string]any{"ids": []any{environment}, "enabled": true}})
 	req.body = map[string]any{"requestId": newPortalUsername("trigger"), "params": map[string]any{"source": "apisweep"}}
-	req.as = openAPICaller(c, systemopenapi.OpenAPIJobTrigger, map[string]any{"jobId": openAPIScope(c).jobID, "namespaceScopes": []any{}})
+	req.as = openAPICaller(c, systemopenapi.OpenAPIJobTrigger, map[string]any{"jobId": openAPIScope(c).jobID})
 }

@@ -3,7 +3,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 
 fail() {
   printf 'FAIL: %s\n' "$1" >&2
@@ -24,7 +24,7 @@ fi
 
 fixture="$(mktemp -d)"
 project="$fixture/project"
-launcher="$project/scripts/vogo/vogo.sh"
+launcher="$project/scripts/vogo.sh"
 export VOGO_DEV_DIR="$fixture/dev"
 export VOGO_DEV_PKI_DIR="$fixture/pki"
 export VOGO_RUNTIME_DIR="$VOGO_DEV_DIR/runtime"
@@ -43,13 +43,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-mkdir -p "$project/scripts/vogo/config" "$project/server/internal/packed" \
+mkdir -p "$project/scripts/config" "$project/server/internal/packed" \
   "$project/server/resource" "$VOGO_SERVER_CONFIG" \
   "$project/agent/task/internal/packed" "$project/agent/bundle" "$project/web" \
   "$fixture/bin" "$VOGO_DEV_PKI_DIR"
-cp "$REPO_ROOT/scripts/vogo/vogo.sh" "$launcher"
+cp "$REPO_ROOT/scripts/vogo.sh" "$launcher"
 touch "$project/agent/task/go.mod" "$project/agent/task/main.go"
-printf 'fixture\n' > "$project/scripts/vogo/config/agent-task.dev.yaml"
+printf 'fixture\n' > "$project/scripts/config/agent-task.dev.yaml"
 cp "$REPO_ROOT/server/manifest/config/config.yaml" "$VOGO_SERVER_CONFIG/config.yaml"
 for name in server-ca.crt server-fullchain.crt server.key agent-client-ca.crt agent-client-ca.key; do
   printf 'fixture\n' > "$VOGO_DEV_PKI_DIR/$name"

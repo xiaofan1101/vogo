@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 
 output_dir="$REPO_ROOT/.vogo/pki"
 server_name="localhost"
@@ -20,7 +20,7 @@ usage() {
 Generate the PKI required by the Vogo Agent mTLS gateway.
 
 Usage:
-  ./scripts/vogo/generate-agent-pki.sh [options]
+  ./scripts/generate-agent-pki.sh [options]
 
 Options:
   --out-dir PATH       Output directory (default: .vogo/pki)

@@ -3,8 +3,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
-PKI_SCRIPT="$REPO_ROOT/scripts/vogo/generate-agent-pki.sh"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+PKI_SCRIPT="$REPO_ROOT/scripts/generate-agent-pki.sh"
 
 fail() {
   printf 'FAIL: %s\n' "$1" >&2
@@ -87,4 +87,4 @@ if "$PKI_SCRIPT" --out-dir "$fixture_root/invalid" --server-days 0 >/dev/null 2>
   fail "invalid certificate validity must be rejected"
 fi
 
-printf 'PASS: scripts/vogo/generate-agent-pki.sh contract\n'
+printf 'PASS: scripts/generate-agent-pki.sh contract\n'

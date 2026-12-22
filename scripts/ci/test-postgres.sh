@@ -2,7 +2,7 @@
 # Only disposable databases may be reset by the initialization/RLS test suite.
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 if [[ "${VOGO_PG_INTEGRATION_RESET:-}" != "1" ]]; then
   echo 'Explicit VOGO_PG_INTEGRATION_RESET=1 is required for a disposable test database.' >&2
   exit 1

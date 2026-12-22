@@ -1,6 +1,6 @@
 // Package buildinfo 是 Server 程序的版本、提交和构建时间（vogo-server version、启动日志和后台服务监控显示）。
 //
-// 发布构建用 gf build（make build，见 scripts/vogo/vogo.sh）：版本来自 gf build -v，提交和构建时间由
+// 发布构建用 gf build（make build，见 scripts/vogo.sh）：版本来自 gf build -v，提交和构建时间由
 // gf build 写入程序（构建时设 TZ=UTC，时间按 UTC 记）。go run、go build 编出的程序三项都是 dev。
 package buildinfo
 

@@ -1,5 +1,5 @@
 gfcli:
-  # 发布构建走 make build（scripts/vogo/vogo.sh server）：只把后台和门户前端打进 internal/packed，
+  # 发布构建走 make build（scripts/vogo.sh server）：只把后台和门户前端打进 internal/packed，
   # 再用 gf build 编译，目标平台、版本由脚本传入。这里不写 packSrc：写了 gf build 会把整个 manifest（含本地开发配置）也打进去。
   build:
     cgo: 0

@@ -3,8 +3,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
-VOGO_SCRIPT="$REPO_ROOT/scripts/vogo/vogo.sh"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+VOGO_SCRIPT="$REPO_ROOT/scripts/vogo.sh"
 
 fail() {
   printf 'FAIL: %s\n' "$1" >&2
@@ -234,4 +234,4 @@ if "$VOGO_SCRIPT" --dry-run unsupported >/dev/null 2>&1; then
 fi
 
 bash "$SCRIPT_DIR/vogo_restart_test.sh"
-printf 'PASS: scripts/vogo/vogo.sh contract\n'
+printf 'PASS: scripts/vogo.sh contract\n'

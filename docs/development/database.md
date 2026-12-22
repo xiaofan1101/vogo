@@ -135,14 +135,14 @@ ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
 - 日志、遥测、事件、队列和历史快照表必须定义保留期、分批清理策略及清理索引，禁止无限增长。清理不能留下孤儿记录（被引用的父记录随子记录一起删、等子记录清掉后再删，或清掉子记录的引用列），见[后端开发规范](backend.md)第 3.6 节。
 - 慢查询优化必须提供真实参数分布下的执行计划和基线；禁止仅凭 SQL 形状猜测索引效果。
 - 大表列表（日志、会员、文件、短信记录、任务执行、通知投递、流程实例等一个租户就能有几百万行的表）的页面接口，总数只数到 `pgmodel.ListTotalCap`（10000）条、只能翻到前 10000 条：列表接口在查询前调用 `pgmodel.WithCappedListTotal` 和 `pgmodel.CheckListPage`，总数用 `pgmodel.ListTotal` 数，超过时返回 `total=10000`、`totalCapped=true`。页面这时先显示「10,000+ 条，正在统计总数…」，再用同样的条件带 `exactTotal=true` 请求一次（控制器调用 `pgmodel.WithExactListTotal`）：这次总数数全，最多数 `pgmodel.ExactListTotalTimeout`（10 秒，用数据库的 `statement_timeout`，在保存点里设、数完回滚到保存点），数不完仍返回 `totalCapped=true`，页面显示「10,000+」；不缓存，每次查询都重新数；翻页范围不变。门户等不用登录的接口不提供 `exactTotal`，免得匿名请求反复触发整表计数。精确总数要把这个租户的行全数一遍（100 万行约 120 毫秒，和行数成正比），封顶后不到 1 毫秒；翻到第 5000 页要先跳过 10 万行（约 200 毫秒），封顶后最深的一页约 18 毫秒。导出、后台任务复用同一个列表查询时不带这个标记，总数照旧数全。新增这类大表列表时照做。封顶计数默认不排序；命中集中在最新数据里的筛选（带创建时间下限）可改用 `pgmodel.ListTotalInOrder` 按时间倒序数：不排序时数据库常从最旧的数据顺序扫起（1000 万档附件「最近 7 天 + 常见词」3.5 秒，按上传时间倒序 88 毫秒）。命中分散时按顺序走索引要把整个租户走一遍（同一列表不带时间范围的中频词 38 毫秒变 4 秒），所以只在附件列表带上传时间下限时用，不给所有列表默认加。
-- 大数据量下各功能 SQL 的耗时用 SQL 大数据量性能测试（`scripts/vogo/perf/sqlperf.sh`，设计见 [SQL 大数据量性能测试](../design/2026-12-14-sql-performance-test.md)）检查：它采集连库测试发出的全部 SQL，到按档位造好的大库上逐条执行并判红黄绿。新加的表要在 `server/hack/tools/sqlperf/profile.yaml` 登记它的类（仓库检查会拦）；连库测试没走到的功能测不到。
+- 大数据量下各功能 SQL 的耗时用 SQL 大数据量性能测试（`scripts/perf/sqlperf.sh`，设计见 [SQL 大数据量性能测试](../design/2026-12-14-sql-performance-test.md)）检查：它采集连库测试发出的全部 SQL，到按档位造好的大库上逐条执行并判红黄绿。新加的表要在 `server/hack/tools/sqlperf/profile.yaml` 登记它的类（仓库检查会拦）；连库测试没走到的功能测不到。
 - 关键字搜索（前后都带 `%` 的 `ILIKE`）的模式用 `pgmodel.LikeContains` 拼：关键字里的 `%`、`_`、`\` 按普通字符搜。大表上常搜的列建 trigram 索引（`USING gin (列 gin_trgm_ops)`，要 `public.sql` 里装的 `pg_trgm` 扩展）；同一条查询常和渠道、状态这类等值条件一起用时，把等值列放进同一个 GIN 索引（`USING gin (列 gin_trgm_ops, channel, status)`，要 `btree_gin` 扩展），在索引里一起求交，不用取出全部关键字命中再逐行回表筛；一条搜索用 OR 查几列时每一列都要有，缺一列就只能全扫。trigram 至少要 3 个字符，更短的关键字仍按顺序扫，但列表总数封顶后扫到 10000 条命中就停。100 万行的日志按用户名搜，命中 200 条时从约 200 毫秒降到 2.5 毫秒。
 
 ## SQL 性能库复用
 
-本机千万档共用 PostgreSQL 容器 `vogo-postgres-perf`（默认 `127.0.0.1:15433`）和数据卷 `vogo-postgres-perf-data`。其中的 `vogo_deleted_test_sqlperf` 是常驻样本库，测试结束后保留。即使库名以 `vogo_deleted_test_` 开头，也不能按普通测试库清理。入口见 [sqlperf.sh](../../scripts/vogo/perf/sqlperf.sh) 和[性能测试设计第六节](../design/2026-12-14-sql-performance-test.md#六放在哪怎么跑)。
+本机千万档共用 PostgreSQL 容器 `vogo-postgres-perf`（默认 `127.0.0.1:15433`）和数据卷 `vogo-postgres-perf-data`。其中的 `vogo_deleted_test_sqlperf` 是常驻样本库，测试结束后保留。即使库名以 `vogo_deleted_test_` 开头，也不能按普通测试库清理。入口见 [sqlperf.sh](../../scripts/perf/sqlperf.sh) 和[性能测试设计第六节](../design/2026-12-14-sql-performance-test.md#六放在哪怎么跑)。
 
-在仓库根目录执行。先查现有容器和卷，容器已停止时用 `scripts/vogo/perf/sqlperf.sh start` 启动原容器。如果只剩卷，先确认可以挂回原卷。容器运行后可只读检查装数记录。
+在仓库根目录执行。先查现有容器和卷，容器已停止时用 `scripts/perf/sqlperf.sh start` 启动原容器。如果只剩卷，先确认可以挂回原卷。容器运行后可只读检查装数记录。
 
 ```bash
 docker ps -a --filter 'name=^/vogo-postgres-perf$'
@@ -151,9 +151,9 @@ docker exec vogo-postgres-perf psql -X -U postgres -d vogo_deleted_test_sqlperf 
   -c 'SELECT n, version, loaded_at FROM sqlperf_seed.dataset'
 ```
 
-1. 用 `scripts/vogo/perf/sqlperf.sh tool prepare -n 10000000` 核对档位和版本。已有库匹配时直接复用。**库不存在时本命令会建库装数**，仅查询状态时用上面的只读命令。版本由 [dataset.go](../../server/hack/tools/sqlperf/dataset.go) 对当前初始化 SQL、`test-data.sql` 和 `profile.yaml` 计算摘要。
-2. SQL 变动后先用 `scripts/vogo/perf/sqlperf.sh record` 重新采集。采集时创建独立的一次性 PostgreSQL 容器，退出时只停止本次创建的容器，避免初始化和角色探测影响常驻库。采集不需要重装大库。已有当前语句时可用 `-callers` 限定调用方并用 `-name` 单独保存结果。例如复测运行环境列表可执行 `scripts/vogo/perf/sqlperf.sh tool check -callers 'runtimeEnvironmentList$' -name environment`。
-3. 版本不匹配时先查实际差异。仅需增加索引等不影响已装数据的结构变更时，按授权在性能库补齐，和按当前初始化 SQL 新建的一次性库核对结构、约束、索引及样本后，才可执行 `scripts/vogo/perf/sqlperf.sh tool prepare -n 10000000 -remark`。该参数只更新标记，不会修改结构或验证数据。不可用 `-remark` 或 `-adopt` 掩盖不一致。
+1. 用 `scripts/perf/sqlperf.sh tool prepare -n 10000000` 核对档位和版本。已有库匹配时直接复用。**库不存在时本命令会建库装数**，仅查询状态时用上面的只读命令。版本由 [dataset.go](../../server/hack/tools/sqlperf/dataset.go) 对当前初始化 SQL、`test-data.sql` 和 `profile.yaml` 计算摘要。
+2. SQL 变动后先用 `scripts/perf/sqlperf.sh record` 重新采集。采集时创建独立的一次性 PostgreSQL 容器，退出时只停止本次创建的容器，避免初始化和角色探测影响常驻库。采集不需要重装大库。已有当前语句时可用 `-callers` 限定调用方并用 `-name` 单独保存结果。例如复测运行环境列表可执行 `scripts/perf/sqlperf.sh tool check -callers 'runtimeEnvironmentList$' -name environment`。
+3. 版本不匹配时先查实际差异。仅需增加索引等不影响已装数据的结构变更时，按授权在性能库补齐，和按当前初始化 SQL 新建的一次性库核对结构、约束、索引及样本后，才可执行 `scripts/perf/sqlperf.sh tool prepare -n 10000000 -remark`。该参数只更新标记，不会修改结构或验证数据。不可用 `-remark` 或 `-adopt` 掩盖不一致。
 4. 档位、数据语义或造数规则改变，无法复用时，先说明原因、预计耗时和空间需求，得到维护人同意再重建。完成后检查装载报告中的跳表及失败批次，核对关键表行数，再执行一次同档位的 `prepare` 确认复用。未经明确授权，不执行 `-force`、`tenants -drop-big` 或 `destroy`。
 
 普通连库测试及 `record` 采集使用一次性库。大库上的测量限于只读或回滚事务，`scenario` 等需要实际修改数据的场景使用副本。仅清理本次创建的临时库和副本，保留常驻样本库及数据卷。

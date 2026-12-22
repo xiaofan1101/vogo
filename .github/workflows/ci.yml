@@ -60,7 +60,7 @@ jobs:
         working-directory: .
         run: |
           go install github.com/gogf/gf/cmd/gf/v2@v2.10.7
-          bash scripts/vogo/ci/test-embedded-frontends.sh
+          bash scripts/ci/test-embedded-frontends.sh
 
   backend:
     name: Backend Tests
@@ -123,14 +123,14 @@ jobs:
           VOGO_PG_INTEGRATION_DSN: postgres://postgres:postgres@127.0.0.1:5432/vogo_deleted_test_ci?sslmode=disable
           VOGO_PG_INTEGRATION_RESET: '1'
           VOGO_TEST_COVER_DIR: ${{ runner.temp }}/vogo-cover
-        run: bash scripts/vogo/ci/test-postgres.sh
+        run: bash scripts/ci/test-postgres.sh
 
       - name: Test authorization with the restricted PostgreSQL role
         env:
           VOGO_PG_PARTITION_CLEANUP_DSN: postgres://postgres:postgres@127.0.0.1:5432/vogo_deleted_test_ci?sslmode=disable
           VOGO_REDIS_INTEGRATION_ADDR: 127.0.0.1:6379
           VOGO_PG_INTEGRATION_DSN: postgres://vogo_app:123456@127.0.0.1:5432/vogo_deleted_test_ci?sslmode=disable
-        run: bash scripts/vogo/ci/test-postgres-role.sh
+        run: bash scripts/ci/test-postgres-role.sh
 
       # 每个数据库调用点都要被连库测试执行过：没执行过的 SQL 没有测试保护，也进不了 SQL 性能测试。
       # 确实测不了的写进 server/hack/tools/sqlperf/callsites-allow.yaml 并写明理由。
@@ -141,7 +141,7 @@ jobs:
           go run ./hack/tools/sqlperf -out "${{ runner.temp }}/sqlperf" callsites -strict -coverprofile "$profiles"
 
       - name: Test CI runner safety and sequencing
-        run: bash scripts/vogo/tests/ci_postgres_test.sh
+        run: bash scripts/tests/ci_postgres_test.sh
 
       - name: Test worker process recovery
         working-directory: server
@@ -199,9 +199,9 @@ jobs:
 
       - name: Test deployment scripts
         run: |
-          bash scripts/vogo/tests/vogo_test.sh
-          bash scripts/vogo/tests/generate_agent_pki_test.sh
-          bash scripts/vogo/tests/merge_upstream_test.sh
+          bash scripts/tests/vogo_test.sh
+          bash scripts/tests/generate_agent_pki_test.sh
+          bash scripts/tests/merge_upstream_test.sh
 
   ci-ok:
     name: CI OK

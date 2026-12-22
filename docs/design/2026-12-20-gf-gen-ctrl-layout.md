@@ -510,7 +510,7 @@ codex 全部阶段完成后，由 Claude 验收：
   - 第 5 条：`controller/admin` 根包、`RegisterGeneratedRoute`、`GeneratedRoutes` 已删除，结构检查只认新目录。
 - 重跑结果：
   - 后端：`go build`、`go vet`、staticcheck 2026.2.2、`go test ./...` 通过；字段目录 `--check` 通过。
-  - 连库：`scripts/vogo/ci/test-postgres.sh` 在一次性库上整轮通过，包括初始化、全部包和接口巡检，用时 21 分钟。
+  - 连库：`scripts/ci/test-postgres.sh` 在一次性库上整轮通过，包括初始化、全部包和接口巡检，用时 21 分钟。
   - 前端：类型检查、构建通过；140 个改动文件的 oxlint、ESLint、oxfmt、Stylelint 通过；在 `web/` 跑全量单测，404 个文件、2,419 个用例通过。
 - 抽查：
   - 保存操作分类：第 2 类里有两项带插入分支，即通知渠道（按渠道类型保存一份）和流程委托（按当前用户保存一份）。两项都属于「保存一份配置」，分类合理。
@@ -560,7 +560,7 @@ codex 全部阶段完成后，由 Claude 验收：
 | 代码生成 | `TestGeneratedControlMatrixPostgres` 和 `TestGeneratedControlsMatchGoFrame` 通过。另用生成模块的生命周期测试核对正式路由、权限、写入、列表及回收站。生成器整包连库复测通过。 |
 | 接口巡检 | 600 个操作，571 个调通，27 个符合已登记的失败预期，2 个按规则不调用，无 HTTP 5xx。原有预期清单未变。44 条新增和 44 条修改均以各自的请求独立成功，修改还验证了不存在的主键。 |
 
-连库使用独立 PostgreSQL 和 Redis。执行 `scripts/vogo/ci/test-postgres.sh` 期间仍在调整代码，部分包因接口签名变动编译失败，另有测试夹具仍按旧方式传参。首轮 12 个失败包全部按包复测通过，另行运行接口巡检。对照 `go test ./...` 的包清单，163 个有测试的包均有通过记录。临时容器和一次性库已移除。
+连库使用独立 PostgreSQL 和 Redis。执行 `scripts/ci/test-postgres.sh` 期间仍在调整代码，部分包因接口签名变动编译失败，另有测试夹具仍按旧方式传参。首轮 12 个失败包全部按包复测通过，另行运行接口巡检。对照 `go test ./...` 的包清单，163 个有测试的包均有通过记录。临时容器和一次性库已移除。
 
 本机磁盘可用比例降至约 9.4% 时，备份按默认 10% 保护阈值中止，连带影响导出、恢复等 7 条接口。仅在租户、备份和巡检复测进程中用工作区外的 Go 测试覆盖文件将 `resourceguard.DiskMinFreeRatio` 设为 8%，保留 5 GiB 绝对下限。生产代码及持久配置未变。独立验收建议在磁盘可用比例高于 10% 的环境按默认值复核。
 
@@ -589,7 +589,7 @@ codex 全部阶段完成后，由 Claude 验收：
 - [x] 2026-12-20 已完成。[tenancy](../../server/internal/library/tenancy/tenant_scope.go) 改用包级函数。
   - Claude 验收时发现租户事务仍通过空结构体和取用函数调用。该包位于 `internal/library`，未计入 D9 的 43 个服务。验收后单独确认按无状态公共库处理。
   - 移除空结构体和取用函数，将 8 个公开方法及 1 个内部辅助方法改为包级函数。更新 237 个 Go 文件中的 579 处外部调用、包内引用、SQL 调用栈测试、[代码生成模板](../../server/internal/service/devtool/tpl/go/service.tpl)和[后端开发规范](../development/backend.md)。租户校验、维护限制、事务传播和 RLS 设置保持不变。
-  - `go build ./...`、`go vet ./...`、staticcheck、`go test -p=4 ./...` 和 `scripts/vogo/ci/test-postgres.sh` 均通过。全量连库回归使用一次性库和默认磁盘保护阈值，覆盖 163 个测试包。巡检 600 个操作，571 个成功，27 个符合登记的失败预期，2 个按规则不调用，无 HTTP 5xx。
+  - `go build ./...`、`go vet ./...`、staticcheck、`go test -p=4 ./...` 和 `scripts/ci/test-postgres.sh` 均通过。全量连库回归使用一次性库和默认磁盘保护阈值，覆盖 163 个测试包。巡检 600 个操作，571 个成功，27 个符合登记的失败预期，2 个按规则不调用，无 HTTP 5xx。
   - Claude 复核通过，无返工（2026-12-20）：
     - 差异除 `tenancy` 包内去掉接收者外，全部是 `tenancy.Service().X` 换成 `tenancy.X`。
     - 代码、模板和文档里没有遗留的 `tenancy.Service()`、`sTenantScope`。生产代码没有按这些函数名识别调用栈的地方，SQL 调用栈测试已改成新名字。

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Exercise the release packager in a disposable source tree using the two frontends built by CI.
 set -euo pipefail
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 stage="$(mktemp -d)"
 trap 'rm -rf -- "$stage"' EXIT
 repo="$stage/repo"
 marker="fixture-config-$$-must-not-leak"
-mkdir -p "$repo/scripts/vogo" "$repo/server/manifest/config" "$stage/cwd" "$stage/bin"
-cp "$REPO_ROOT/scripts/vogo/vogo.sh" "$REPO_ROOT/scripts/vogo/README.md" "$repo/scripts/vogo/"
+mkdir -p "$repo/scripts" "$repo/server/manifest/config" "$stage/cwd" "$stage/bin"
+cp "$REPO_ROOT/scripts/vogo.sh" "$REPO_ROOT/scripts/README.md" "$repo/scripts/"
 # Exclude local settings and build outputs. Copy source, module files and go:embed inputs only.
 python3 - "$REPO_ROOT" "$repo" <<'PY'
 from pathlib import Path
@@ -38,9 +38,9 @@ done
 cat > "$stage/bin/pnpm" <<'SH'
 #!/usr/bin/env bash
 set -eu
-[[ "$1" == --dir && "$3" == --filter && "$5" == run && "$6" == build && $# == 6 ]]
-case "$4" in
-  @vben/web-antd-vogo|@vben/portal) test -s "$2/apps/${4#@vben/}/dist/index.html" ;;
+[[ "${PWD##*/}" == web && "$1" == --filter && "$3" == run && "$4" == build && $# == 4 ]]
+case "$2" in
+  @vben/web-antd-vogo|@vben/portal) test -s "apps/${2#@vben/}/dist/index.html" ;;
   *) exit 1 ;;
 esac
 SH
@@ -51,9 +51,9 @@ export VOGO_AGENT_BASE_CONFIG="$stage/agent.yaml" VOGO_AGENT_SERVER_CA="$stage/p
 export VOGO_TEST_EXCLUDED_MARKER="$marker"
 printf 'system: {mode: %s}\n' "$marker" > "$repo/server/manifest/config/config.yaml"
 cp "$repo/server/manifest/config/config.yaml" "$stage/cwd/config.yaml"
-bash "$REPO_ROOT/scripts/vogo/generate-agent-pki.sh" --out-dir "$stage/pki" >"$stage/keys.log" 2>&1
+bash "$REPO_ROOT/scripts/generate-agent-pki.sh" --out-dir "$stage/pki" >"$stage/keys.log" 2>&1
 run_package() {
-  (cd "$repo" && bash scripts/vogo/vogo.sh package) >>"$stage/build.log" 2>&1
+  (cd "$repo" && bash scripts/vogo.sh package) >>"$stage/build.log" 2>&1
 }
 reject_input() {
   if run_package || [[ -e "$VOGO_RELEASE_DIR" ]] || LC_ALL=C grep -aFq "$marker" "$stage/build.log"; then

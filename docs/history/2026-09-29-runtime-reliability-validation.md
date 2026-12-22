@@ -81,7 +81,7 @@ CI 新增独立容量步骤，验证正确性和有界完成；四组 JSON 指�
 - 专用 PostgreSQL 初始化与隔离用例通过；Cron/备份进程故障用例分别以管理员和受限应用角色通过。
 - 四组身份同步容量用例通过，基础场景 `-race` 通过。
 - `VOGO_RUN_DB_TESTS=0 go test ./...` 全量通过；此次没有重跑全部包的 PostgreSQL 用例，数据库验证集中于受影响的运行链路。
-- `bash scripts/vogo/tests/ci_postgres_test.sh`、CI YAML 与步骤顺序检查、`git diff --check` 通过。提交钩子的前端全量类型任务通过，8 个任务命中缓存。
+- `bash scripts/tests/ci_postgres_test.sh`、CI YAML 与步骤顺序检查、`git diff --check` 通过。提交钩子的前端全量类型任务通过，8 个任务命中缓存。
 
 ## 验收边界
 

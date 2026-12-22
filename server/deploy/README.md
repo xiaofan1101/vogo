@@ -3,8 +3,8 @@
 ## 构建与挂载
 
 在 `web/` 执行 `pnpm install` 后，在 `server` 下执行 `make build`。构建机需要 Go、GoFrame CLI、Node 和 pnpm。
-脚本 `scripts/vogo/vogo.sh server` 用 `vogo_release` 标签编译 `dist/vogo/server/vogo-server`，默认目标为 linux/amd64。
-程序只内嵌管理后台和会员门户。需要一起交付 Agent 模板时用 [scripts/vogo/vogo.sh package](../../scripts/vogo/README.md)。
+脚本 `scripts/vogo.sh server` 用 `vogo_release` 标签编译 `dist/vogo/server/vogo-server`，默认目标为 linux/amd64。
+程序只内嵌管理后台和会员门户。需要一起交付 Agent 模板时用 [scripts/vogo.sh package](../../scripts/README.md)。
 
 1. 用[无密模板](config.example.yaml)在仓库和构建机之外生成这个环境的配置。由运维或密钥管理服务下发，
    生产凭据禁止进入 Git（含私有分支）、构建参数、CI 日志、镜像层、前端资源或发布包。

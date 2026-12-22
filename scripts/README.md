@@ -1,12 +1,12 @@
 # Vogo 统一构建与调试
 
-`scripts/vogo/vogo.sh` 是 Server、后台 `web-antd-vogo`、会员门户 `portal` 和 Agent 的统一构建、启动与停止入口。脚本只管理自己在
+`scripts/vogo.sh` 是 Server、后台 `web-antd-vogo`、会员门户 `portal` 和 Agent 的统一构建、启动与停止入口。脚本只管理自己在
 `.dev/runtime/pids` 记录的进程，不扫描或终止其他 Vogo/Go/Node 进程。无参数或 `run`
 会重新编译后台和门户，通过 GoFrame 将静态资源嵌入编译后的 Server，同时编译当前平台的全部可执行 Agent。
 全部编译成功后，自动停止正在运行的托管 Agent 和 Server，替换程序并从仓库根目录 `.dev` 重新启动；
 不需要先执行 `stop`。`server`、`build` 和 `package` 输出到 `dist/vogo`。线上发布用 `server` 下的
 `make build`，它调用 `server`。Server 只内嵌前端，部署时在可执行文件同目录只读挂载 `config.yaml`，
-见[生产部署说明](../../server/deploy/README.md)。
+见[生产部署说明](../server/deploy/README.md)。
 
 Server 的管理后台入口为 `/admin/`，会员门户入口为 `/`。统一构建必须同时生成并嵌入
 `resource/public/admin` 与 `resource/public/portal`；缺少任一入口时构建失败。
@@ -18,30 +18,30 @@ Server 的管理后台入口为 `/admin/`，会员门户入口为 `/`。统一�
 
 ```bash
 # 只打印解析后的构建、启动或停止动作，不修改文件和进程
-./scripts/vogo/vogo.sh --dry-run build
+./scripts/vogo.sh --dry-run build
 
 # 只构建 Server（内嵌两个前端）：dist/vogo/server/vogo-server，
 # 与 server 下的 make build 相同
-./scripts/vogo/vogo.sh server
+./scripts/vogo.sh server
 
 # 构建 Server、前端，以及内嵌固定配置/Server CA 的 Agent 基础模板；
-./scripts/vogo/vogo.sh build
+./scripts/vogo.sh build
 
 # 构建后生成 dist/vogo/packages/vogo-<版本>-<时间>-<进程号>-<os>-<arch>.tar.gz
-./scripts/vogo/vogo.sh package
+./scripts/vogo.sh package
 
 # 本地调试：重新编译打包，自动停止旧服务，再启动 .dev 中的新程序
-./scripts/vogo/vogo.sh
+./scripts/vogo.sh
 
 # run 是上述默认行为的显式别名
-./scripts/vogo/vogo.sh run
+./scripts/vogo.sh run
 
 # 查看状态或停止上述全部进程
-./scripts/vogo/vogo.sh status
-./scripts/vogo/vogo.sh stop
+./scripts/vogo.sh status
+./scripts/vogo.sh stop
 ```
 
-合并上游 Vben 用 `./scripts/vogo/merge-upstream.sh`，见[说明](../../docs/development/upstream-merge.md)。
+合并上游 Vben 用 `./scripts/merge-upstream.sh`，见[说明](../docs/development/upstream-merge.md)。
 
 也可以在 `web/` 使用 `package.json` 中的快捷命令：`pnpm build:vogo`、
 `pnpm package:vogo`、`pnpm run:vogo`、`pnpm status:vogo` 和
@@ -87,7 +87,7 @@ GoFrame 资源入口、`cmd/prepare-template` 输入检查和 `TestEmbeddedAgent
 首次部署可以使用独立脚本生成网关和 Agent 接入所需的两套信任根：
 
 ```bash
-./scripts/vogo/generate-agent-pki.sh \
+./scripts/generate-agent-pki.sh \
   --server-name scheduler.example.com \
   --dns agent-gateway.example.com \
   --ip 10.0.0.10
@@ -117,12 +117,12 @@ GoFrame 资源入口、`cmd/prepare-template` 输入检查和 `TestEmbeddedAgent
 export VOGO_AGENT_BASE_CONFIG=/absolute/path/to/immutable-agent-config.yaml
 export VOGO_AGENT_SERVER_CA=/absolute/path/to/server-ca.crt
 export VOGO_AGENT_TARGETS='linux/amd64 linux/arm64 windows/amd64 windows/arm64'
-./scripts/vogo/vogo.sh build
+./scripts/vogo.sh build
 
 export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
 
 # 重建 Server+内嵌前端和当前平台全部 Agent，然后自动重启
-./scripts/vogo/vogo.sh
+./scripts/vogo.sh
 ```
 
 本地调试未设置 `VOGO_SERVER_CONFIG` 时，默认读取 `server/manifest/config`。生产部署须在可执行文件同目录
@@ -132,7 +132,7 @@ export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
 
 - 固定基础配置只包含所有租户共享的 SaaS WSS 地址、Server Name、运行限制、启用的任务类型和内置脚本设置；
   禁止包含 `tenantId`、运行环境、一次性票据、长期 Bearer Token、`caFile` 或任何数据目录下的路径。
-- 发布前，构建脚本通过 [prepare-template](../../agent/task/cmd/prepare-template/main.go) 严格读取单份 [示例格式](../../agent/task/manifest/config/config.example.yaml) 的 YAML，重新编码后只打包公共字段。机器和 Agent ID 由安装端生成。网关地址不带用户信息、查询参数或片段。标签和值会公开给所有下载者，务必确认其中没有凭据或租户资料。根证书必须是一份在有效期内、自签名的 PEM 格式 Server 根 CA，不能附加其他证书、私钥或说明。检查失败不会创建发布目录。
+- 发布前，构建脚本通过 [prepare-template](../agent/task/cmd/prepare-template/main.go) 严格读取单份 [示例格式](../agent/task/manifest/config/config.example.yaml) 的 YAML，重新编码后只打包公共字段。机器和 Agent ID 由安装端生成。网关地址不带用户信息、查询参数或片段。标签和值会公开给所有下载者，务必确认其中没有凭据或租户资料。根证书必须是一份在有效期内、自签名的 PEM 格式 Server 根 CA，不能附加其他证书、私钥或说明。检查失败不会创建发布目录。
 - Agent 数据目录固定：发布模板（`build/package`）用 `-ldflags "-X vogo-task-agent/internal/config.buildMode=release"`
   标记，数据在 `/data/vogo/agent`（Windows `C:\ProgramData\vogo\agent`）；本地运行不加标记，数据在 Agent 运行目录下的
   `vogo/agent`，即 `.dev/agents/vogo/agent`。
@@ -213,8 +213,8 @@ Bearer Token 或客户端私钥。下载时选择“内置票据”的成品二�
 ## 脚本契约测试
 
 ```bash
-bash scripts/vogo/tests/vogo_test.sh
-bash scripts/vogo/tests/generate_agent_pki_test.sh
+bash scripts/tests/vogo_test.sh
+bash scripts/tests/generate_agent_pki_test.sh
 ```
 
 第一项测试通过 `--dry-run` 和隔离的假进程验证组件发现、构建、打包、启动、状态和停止契约，
@@ -223,20 +223,20 @@ bash scripts/vogo/tests/generate_agent_pki_test.sh
 第二项会在临时目录生成短期测试证书，验证证书链、SAN、用途、权限、
 防覆盖和参数边界，退出时删除全部测试密钥。
 
-CI 在两个前端生产构建后运行 `scripts/vogo/ci/test-embedded-frontends.sh`，在隔离副本调用正式打包流程，检查错误输入被拒绝、两个前端首页及其 JS/CSS 引用、Agent 公开资源、实际解包内容和构建日志。验证版本查询、拒绝缺失和错误配置及错误脱敏时，进程在连接数据库前退出。临时资源代码与二进制在退出时清理。
+CI 在两个前端生产构建后运行 `scripts/ci/test-embedded-frontends.sh`，在隔离副本调用正式打包流程，检查错误输入被拒绝、两个前端首页及其 JS/CSS 引用、Agent 公开资源、实际解包内容和构建日志。验证版本查询、拒绝缺失和错误配置及错误脱敏时，进程在连接数据库前退出。临时资源代码与二进制在退出时清理。
 
 2026-09-27 验证：两套生产 dist 经真实 `gf pack` 后，内嵌首页及本地资源引用检查通过，Server 编译通过；全量 Go 测试、磁盘/内嵌门户 GET/HEAD 与缺失返回 404、隔离构建和重启夹具均通过。没有启动实际业务服务或完整 Agent 发布；Agent 发布配置仍需由部署环境提供。没有额外主动逻辑。
 
 ## SQL 大数据量性能测试
 
-`scripts/vogo/perf/sqlperf.sh` 在本机单独起一个 PostgreSQL 容器 `vogo-postgres-perf`（只监听 `127.0.0.1:15433`，免密码，参数接近 RDS 默认参数组），
+`scripts/perf/sqlperf.sh` 在本机单独起一个 PostgreSQL 容器 `vogo-postgres-perf`（只监听 `127.0.0.1:15433`，免密码，参数接近 RDS 默认参数组），
 不碰开发用的 `vogo-postgres` 和开发库。`all [N]` 依次采集完整连库测试发出的 SQL、按档位基数 N（默认 1000 万）造数据、跑三层测试、出报告，
 结果写到 `server/temp/sqlperf/report.md`；采集时同时记录覆盖率（`test-postgres.sh` 设了 `VOGO_TEST_COVER_DIR` 就给每一步加
 `-coverpkg=vogo/internal/... -coverprofile`），报告列出连库测试没执行过的数据库调用点（CI 用 `callsites -strict` 对照 `callsites-allow.yaml` 检查，有就失败），并带上接口巡检（逐个调用全部接口）的汇总；
 1000 万档的大库装好后保留复用（同档位、同一版初始化 SQL 时 `prepare` 直接复用；版本对不上时 `prepare`、`check`、`bench`、`scenario` 都停下，补好结构并核对后用 `tool prepare -n N -remark` 记版本，否则 `-force` 重装；改动数据的场景测试在副本上跑），
 `destroy` 会连它一起删掉容器和数据卷。设计、档位、合格线见
-[SQL 大数据量性能测试](../../docs/design/2026-12-14-sql-performance-test.md)。
+[SQL 大数据量性能测试](../docs/design/2026-12-14-sql-performance-test.md)。
 
 ```bash
-./scripts/vogo/perf/sqlperf.sh all 10000000
+./scripts/perf/sqlperf.sh all 10000000
 ```

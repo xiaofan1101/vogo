@@ -16,7 +16,7 @@ Vogo 是一个多租户业务系统，由 GoFrame Server、Vue/Vben 管理后台
 | [web/packages](web/packages/) | 前端共享组件和库 | 由前端应用引用 |
 | [web/internal](web/internal/) | 前端构建、检查和开发工具 | 工作区工具，与 Go 的 `server/internal/` 职责不同 |
 | [docker](docker/) | 中间件环境定义 | 本地核心依赖为 PostgreSQL、Redis |
-| [scripts/vogo](scripts/vogo/README.md) | 产品构建、打包和本地进程管理 | 发布产物在 `dist/vogo`，本地运行目录为 `.dev` |
+| [scripts](scripts/README.md) | 产品构建、打包和本地进程管理 | 发布产物在 `dist/vogo`，本地运行目录为 `.dev` |
 
 `web-antd`、`web-antdv-next`、`web-ele`、`web-naive`、`web-tdesign`（在 `web/apps`）和 `web/playground` 保留为 Vben 参考应用；`web/docs` 为上游 UI 文档站。它们与 Vogo 产品发布范围分开：产品 CI 构建主后台和会员门户，共享包及工作区检查仍可能覆盖参考应用。
 
@@ -54,7 +54,7 @@ go install github.com/gogf/gf/cmd/gf/v2@v2.10.4
 
 生产拓扑为一个 Server 提供后台、门户和 API，连接 PostgreSQL、Redis；需要任务执行时独立部署 Agent。管理员与会员认证保持独立，Server 本身不启动 Agent 进程。
 
-下表的 `pnpm` 命令在 `web/` 运行；也可以在仓库根目录直接运行 `./scripts/vogo/vogo.sh <子命令>`。
+下表的 `pnpm` 命令在 `web/` 运行；也可以在仓库根目录直接运行 `./scripts/vogo.sh <子命令>`。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -63,7 +63,7 @@ go install github.com/gogf/gf/cmd/gf/v2@v2.10.4
 | `pnpm run:vogo` | 重新编译并在 `.dev` 下启动 Server 和本地 Agent 进程 |
 | `pnpm status:vogo` / `pnpm stop:vogo` | 查看或停止本地启动器管理的进程 |
 
-生产构建需要提供 Agent 固定基础配置和公开 Server 根 CA。管理员从 Agent中心下载时，Server 为模板附加租户、环境和接入信息。本地启动器管理开发 PKI 与进程，生产部署由外部进程管理器及运行配置接管。完整的资源、证书和启动契约见 [统一构建与调试](scripts/vogo/README.md)、[Agent 身份与部署](agent/README.md)。
+生产构建需要提供 Agent 固定基础配置和公开 Server 根 CA。管理员从 Agent中心下载时，Server 为模板附加租户、环境和接入信息。本地启动器管理开发 PKI 与进程，生产部署由外部进程管理器及运行配置接管。完整的资源、证书和启动契约见 [统一构建与调试](scripts/README.md)、[Agent 身份与部署](agent/README.md)。
 
 通用 `pnpm dev`、`pnpm build` 面向整个 Vben 工作区；Vogo 开发和发布使用上表的产品命令。
 

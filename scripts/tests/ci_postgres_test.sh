@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 fixture="$(mktemp -d)"
 trap 'rm -rf "$fixture"' EXIT
 export CI_PG_CALLS="$fixture/calls"
@@ -21,7 +21,7 @@ export PATH="$fixture/bin:$PATH"
 export VOGO_PG_INTEGRATION_RESET=1
 export VOGO_PG_INTEGRATION_DSN='postgres://test:test@localhost/vogo_deleted_test_runner'
 export VOGO_REDIS_INTEGRATION_ADDR='127.0.0.1:16379'
-bash "$REPO_ROOT/scripts/vogo/ci/test-postgres.sh"
+bash "$REPO_ROOT/scripts/ci/test-postgres.sh"
 python3 - <<'PY'
 import os
 from pathlib import Path
@@ -33,19 +33,19 @@ assert calls == [
 ], calls
 PY
 : > "$CI_PG_CALLS"
-if CI_PG_FAIL_INIT=1 bash "$REPO_ROOT/scripts/vogo/ci/test-postgres.sh"; then exit 1; fi
+if CI_PG_FAIL_INIT=1 bash "$REPO_ROOT/scripts/ci/test-postgres.sh"; then exit 1; fi
 [[ "$(wc -l < "$CI_PG_CALLS" | tr -d ' ')" == 1 ]]
 for dsn in '' 'postgres://test:test@localhost/vogo' 'postgres://test:test@localhost/%76ogo' \
   'postgres://test:test@localhost/vogo_deleted_test_sqlperf' \
   'postgres://test:test@localhost/vogo_deleted_test_runner?dbname=vogo' 'invalid'; do
   : > "$CI_PG_CALLS"
-  if VOGO_PG_INTEGRATION_DSN="$dsn" bash "$REPO_ROOT/scripts/vogo/ci/test-postgres.sh" 2>/dev/null; then exit 1; fi
+  if VOGO_PG_INTEGRATION_DSN="$dsn" bash "$REPO_ROOT/scripts/ci/test-postgres.sh" 2>/dev/null; then exit 1; fi
   [[ ! -s "$CI_PG_CALLS" ]]
 done
-if VOGO_PG_INTEGRATION_RESET=0 bash "$REPO_ROOT/scripts/vogo/ci/test-postgres.sh" 2>/dev/null; then exit 1; fi
+if VOGO_PG_INTEGRATION_RESET=0 bash "$REPO_ROOT/scripts/ci/test-postgres.sh" 2>/dev/null; then exit 1; fi
 for address in '' 'localhost' 'localhost:0' 'localhost:65536'; do
   : > "$CI_PG_CALLS"
-  if VOGO_REDIS_INTEGRATION_ADDR="$address" bash "$REPO_ROOT/scripts/vogo/ci/test-postgres.sh" 2>/dev/null; then exit 1; fi
+  if VOGO_REDIS_INTEGRATION_ADDR="$address" bash "$REPO_ROOT/scripts/ci/test-postgres.sh" 2>/dev/null; then exit 1; fi
   [[ ! -s "$CI_PG_CALLS" ]]
 done
 echo 'PostgreSQL CI runner tests passed.'
@@ -84,7 +84,7 @@ if os.environ.get("CI_PG_MOCK") == "fail":
     sys.exit(1)
 PY
 chmod +x "$fixture/bin/go"
-role_runner="$REPO_ROOT/scripts/vogo/ci/test-postgres-role.sh"
+role_runner="$REPO_ROOT/scripts/ci/test-postgres-role.sh"
 export VOGO_PG_INTEGRATION_RESET=0
 export VOGO_PG_INTEGRATION_DSN='postgres://vogo_app:role-test-only@localhost/vogo_deleted_test_runner?sslmode=disable'
 export VOGO_PG_PARTITION_CLEANUP_DSN='postgres://owner:owner-test-only@localhost:5432/vogo_deleted_test_runner?sslmode=disable'
@@ -115,8 +115,8 @@ done
 echo 'Restricted PostgreSQL CI runner tests passed.'
 
 # SQL 采集不得在常驻性能实例上重建库或修改账号，失败退出也要释放自己的临时容器。
-mkdir -p "$fixture/perf/scripts/vogo/"{perf,ci} "$fixture/perf/server"
-cp "$REPO_ROOT/scripts/vogo/perf/sqlperf.sh" "$fixture/perf/scripts/vogo/perf/"
+mkdir -p "$fixture/perf/scripts/"{perf,ci} "$fixture/perf/server"
+cp "$REPO_ROOT/scripts/perf/sqlperf.sh" "$fixture/perf/scripts/perf/"
 cat >"$fixture/bin/docker" <<'SH'
 #!/usr/bin/env bash
 set -eu
@@ -133,14 +133,14 @@ case "$1" in
 esac
 SH
 chmod +x "$fixture/bin/docker"
-cat >"$fixture/perf/scripts/vogo/ci/test-postgres.sh" <<'SH'
+cat >"$fixture/perf/scripts/ci/test-postgres.sh" <<'SH'
 set -eu
 [[ "$VOGO_PG_INTEGRATION_DSN" == postgres://postgres:*@127.0.0.1:15472/vogo_deleted_test_sqlperf_record?sslmode=disable ]]
 echo sampled >> "$CI_PG_CALLS"
 exit 1
 SH
 : > "$CI_PG_CALLS"
-if SQLPERF_OUT="$fixture/perf/report" bash "$fixture/perf/scripts/vogo/perf/sqlperf.sh" record >/dev/null; then
+if SQLPERF_OUT="$fixture/perf/report" bash "$fixture/perf/scripts/perf/sqlperf.sh" record >/dev/null; then
   echo 'Empty SQL collection reported success.' >&2
   exit 1
 fi

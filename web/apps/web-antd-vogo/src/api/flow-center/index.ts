@@ -95,6 +95,10 @@ export interface FlowDetail {
   taskTotal: number;
   eventTotal: number;
   canManage: boolean;
+  /** 流程停在异常状态的原因，后端已按界面语言翻译；其他状态为空。 */
+  blockedReason: string;
+  /** 处理人已经办不了的审批待办，只给能管理这个实例的人返回，用来改派。 */
+  unavailableTasks: FlowTask[];
 }
 export interface FlowDelegation {
   delegateId: string;
@@ -106,6 +110,8 @@ export interface FlowDelegation {
 export interface FlowOption {
   id: string;
   name: string;
+  /** 已停用或不在有效期内，只在按编号回显时出现。 */
+  inactive?: boolean;
 }
 export interface FlowIssue {
   id: string;
@@ -131,6 +137,12 @@ export const publishFlowDefinitionApi = (id: string, revision: number) =>
   requestClient.post(`${base}/definitions/publish`, { id, revision });
 export const getFlowOptionsApi = (kind: string, keyword = '') =>
   requestClient.get<{ items: FlowOption[] }>(`${base}/options`, { params: { kind, keyword } });
+/** 按编号回显已选的用户或角色，一次最多 100 个，已失效的也返回。 */
+export const getSelectedFlowOptionsApi = (kind: string, ids: string[]) =>
+  requestClient.get<{ items: FlowOption[] }>(`${base}/options`, {
+    params: { kind, ids },
+    paramsSerializer: 'brackets',
+  });
 export const getFlowInstancesApi = (params: FlowQuery, options?: ListRequestOptions) =>
   requestClient.get<{ items: FlowInstance[]; total: number; totalCapped?: boolean }>(
     `${base}/instances`,

@@ -62,3 +62,41 @@ func TestVotingRequiresAllOrOneApproval(t *testing.T) {
 		t.Fatal("invalid vote result")
 	}
 }
+
+// 文本框填过又清空和没填一样，所有比较都不成立。以前空串算「填了」，「不等于」成立，申请会走到别的审批节点。
+func TestClearedTextFieldMatchesNoCondition(t *testing.T) {
+	for _, operator := range []string{"eq", "neq"} {
+		for _, data := range []map[string]any{{}, {"reason": nil}, {"reason": ""}} {
+			if matches(&fm.Condition{Field: "reason", Operator: operator, Value: "出差"}, data) {
+				t.Fatalf("an empty field matched %s: %v", operator, data)
+			}
+		}
+	}
+	if !matches(&fm.Condition{Field: "reason", Operator: "neq", Value: "出差"}, map[string]any{"reason": "病假"}) {
+		t.Fatal("a filled field did not match neq")
+	}
+}
+
+// 条件拿字段不可能出现的值作比较时不能发布：「等于」永远不成立，这个审批节点会一直被悄悄跳过。
+func TestConditionValueMustBePossibleForTheField(t *testing.T) {
+	fields := map[string]fm.Field{
+		"boolean": {Key: "x", Label: "加急", Type: "boolean"},
+		"select":  {Key: "x", Label: "类型", Type: "select", Options: []string{"事假", "病假"}},
+		"text":    {Key: "x", Label: "原因", Type: "text"},
+	}
+	for _, c := range []struct {
+		field, value string
+		ok           bool
+	}{
+		{"boolean", "true", true}, {"boolean", "false", true}, {"boolean", "是", false}, {"boolean", "", false},
+		{"select", "病假", true}, {"select", "年假", false},
+		{"text", "出差", true}, {"text", "", false},
+	} {
+		config := validConfig()
+		config.Fields = append(config.Fields, fields[c.field])
+		config.Steps[0].Condition = &fm.Condition{Field: "x", Operator: "eq", Value: c.value}
+		if err := validateConfig(config); (err == nil) != c.ok {
+			t.Errorf("%s compared with %q: err=%v, want accepted=%v", c.field, c.value, err, c.ok)
+		}
+	}
+}

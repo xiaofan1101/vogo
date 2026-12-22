@@ -52,6 +52,7 @@ vi.mock('#/api/flow-center', () => ({
   startFlowApi: api.start,
   getFlowDetailApi: api.detail,
   getFlowOptionsApi: vi.fn(async () => ({ items: [] })),
+  getSelectedFlowOptionsApi: vi.fn(async () => ({ items: [] })),
   getFlowDelegationApi: api.delegation,
   updateFlowDelegationApi: api.saveDelegation,
   actFlowApi: vi.fn(),

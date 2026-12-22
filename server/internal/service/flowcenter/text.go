@@ -17,7 +17,7 @@ import (
 
 // systemCommentActions 是意见由系统写入的操作：意见列存编码，参数在 text_params。其余操作的意见是审批人填写的原文。
 // restore_cancelled 由备份恢复写入，编码在 backup 领域。
-var systemCommentActions = map[string]bool{"blocked": true, "restore_cancelled": true}
+var systemCommentActions = map[string]bool{"blocked": true, "cc_skipped": true, "restore_cancelled": true}
 
 // flowResultKeys 是流程结束时通知发起人的处理结果，按实例的结束状态取。
 var flowResultKeys = map[string]string{

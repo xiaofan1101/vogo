@@ -84,4 +84,8 @@ type Detail struct {
 	Tasks        []Task               `json:"tasks"`
 	Events       []Event              `json:"events"`
 	CanManage    bool                 `json:"canManage"`
+
+	BlockedReason string `json:"blockedReason" dc:"流程停在异常状态的原因，按界面语言翻译；其他状态为空"`
+
+	UnavailableTasks []Task `json:"unavailableTasks" dc:"处理人已经办不了的审批待办（账号失效或没有办理权限），只给能管理这个实例的人返回，用来改派"`
 }

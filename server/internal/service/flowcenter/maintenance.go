@@ -3,8 +3,6 @@ package flowcenter
 import (
 	"context"
 	"errors"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -15,14 +13,11 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/cleanupcatalog"
-	"vogo/internal/library/i18n"
-	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	fm "vogo/internal/model/flowcenter"
 )
 
 var workerOnce sync.Once
@@ -145,104 +140,4 @@ func maintenanceTx(ctx context.Context, tx gdb.TX) error {
 		return conflict()
 	}
 	return nil
-}
-func (s *Service) Health(ctx context.Context, q fm.Query) (issues []fm.Issue, total int, err error) {
-	issues = []fm.Issue{}
-	if err = require(ctx, "flow:health"); err != nil {
-		return
-	}
-	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		tenant := bizctx.TenantID(ctx)
-		p, n := bounds(q)
-		if q.View == "definitions" {
-			m := dao.FlowDefinition.Ctx(ctx).TX(tx).Where(do.FlowDefinition{TenantId: tenant})
-			if q.Keyword != "" {
-				m = m.Where("name ILIKE ?", pgmodel.LikeContains(q.Keyword))
-			}
-			var e error
-			total, e = m.Count()
-			if e != nil {
-				return e
-			}
-			var defs []entity.FlowDefinition
-			if e = m.Fields("id,name,draft,published_version_id,enabled").Order("id").Page(p, n).Scan(&defs); e != nil {
-				return e
-			}
-			for _, d := range defs {
-				c, e := parseConfig(d.Draft)
-				if e == nil {
-					e = validateConfig(c)
-				}
-				if e != nil {
-					issues = append(issues, fm.Issue{ID: strconv.FormatInt(d.Id, 10), Name: d.Name, Kind: "definition", Message: issueMessage(ctx, e)})
-					continue
-				}
-				if d.Enabled && d.PublishedVersionId == 0 {
-					issues = append(issues, fm.Issue{ID: strconv.FormatInt(d.Id, 10), Name: d.Name, Kind: "unpublished", Message: i18n.T(ctx, "flow.issue_unpublished", nil)})
-				}
-				if e := validateReferences(ctx, tx, c, nil); e != nil {
-					issues = append(issues, fm.Issue{ID: strconv.FormatInt(d.Id, 10), Name: d.Name, Kind: "assignee", Message: i18n.T(ctx, "flow.issue_assignee_reference_invalid", nil)})
-				}
-			}
-			return nil
-		}
-		// Runtime checks obey the same department scope as instance management.
-		m := dao.FlowInstance.Ctx(ctx).TX(tx).As("i").Where("i.tenant_id", tenant).WhereIn("i.status", []string{"running", "blocked"})
-		var e error
-		m, e = managementScope(ctx, m)
-		if e != nil {
-			return e
-		}
-		if q.Keyword != "" {
-			m = m.Where("i.title ILIKE ?", pgmodel.LikeContains(q.Keyword))
-		}
-		total, e = m.Count()
-		if e != nil {
-			return e
-		}
-		var rows []entity.FlowInstance
-		if e = m.Fields("i.id,i.title,i.status").Order("i.id").Page(p, n).Scan(&rows); e != nil {
-			return e
-		}
-		for _, i := range rows {
-			pending, e := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, InstanceId: i.Id, Status: "pending", Kind: "approval"}).Count()
-			if e != nil {
-				return e
-			}
-			var reasons []string
-			if i.Status == "blocked" {
-				reasons = append(reasons, i18n.T(ctx, "flow.issue_blocked", nil))
-			} else if pending == 0 {
-				reasons = append(reasons, i18n.T(ctx, "flow.issue_no_pending", nil))
-			}
-			late, e := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, InstanceId: i.Id, Status: "pending", Kind: "approval"}).WhereLT("due_at", gtime.Now()).Count()
-			if e != nil {
-				return e
-			}
-			if late > 0 {
-				reasons = append(reasons, i18n.T(ctx, "flow.issue_overdue", i18n.Params{"count": late}))
-			}
-			invalidUsers, e := dao.FlowTask.Ctx(ctx).TX(tx).As("t").Where("t.tenant_id", tenant).Where("t.instance_id", i.Id).Where("t.status", "pending").Where(`NOT EXISTS(SELECT 1 FROM admin_user u WHERE u.tenant_id=t.tenant_id AND u.id=t.assignee_id AND u.deleted_at IS NULL AND u.status=1 AND (u.valid_from IS NULL OR u.valid_from<=NOW()) AND (u.valid_until IS NULL OR u.valid_until>=NOW()))`).Count()
-			if e != nil {
-				return e
-			}
-			if invalidUsers > 0 {
-				reasons = append(reasons, i18n.T(ctx, "flow.issue_assignee_inactive", nil))
-			}
-			if len(reasons) > 0 {
-				issues = append(issues, fm.Issue{ID: strconv.FormatInt(i.Id, 10), Name: i.Title, Kind: "runtime",
-					Message: strings.Join(reasons, i18n.T(ctx, "flow.issue_separator", nil))})
-			}
-		}
-		return nil
-	})
-	return
-}
-
-// issueMessage 是流程体检里定义问题的说明：按编码创建的校验报错按请求语言渲染，其余（配置解析失败）原样显示。
-func issueMessage(ctx context.Context, err error) string {
-	if message, ok := inputerror.Message(err); ok {
-		return i18n.Render(ctx, message)
-	}
-	return err.Error()
 }

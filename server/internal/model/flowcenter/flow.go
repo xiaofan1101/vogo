@@ -152,10 +152,15 @@ type Detail struct {
 	Tasks        []Task         `json:"tasks"`
 	Events       []Event        `json:"events"`
 	CanManage    bool           `json:"canManage"`
+	// BlockedReason 是流程停在异常状态的原因，其他状态为空。
+	BlockedReason string `json:"blockedReason"`
+	// UnavailableTasks 是处理人已经办不了的审批待办（账号失效或没有办理权限），只给能管理这个实例的人看，用来改派。
+	UnavailableTasks []Task `json:"unavailableTasks"`
 }
 type Option struct {
-	ID   int64  `json:"id,string"`
-	Name string `json:"name"`
+	ID       int64  `json:"id,string"`
+	Name     string `json:"name"`
+	Inactive bool   `json:"inactive"`
 }
 type Runtime struct {
 	Enabled         bool `json:"enabled"`

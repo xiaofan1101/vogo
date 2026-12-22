@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import type { FlowIssue } from '#/api/flow-center';
 
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
+
+import { useAccess } from '@vben/access';
 
 import { getFlowHealthApi } from '#/api/flow-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListPagination from '#/components/list-pagination.vue';
 import ListSearchActions from '#/components/list-search-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
-import { formatListCount } from '#/composables/use-list-total';
 
+import Detail from './components/instance-detail.vue';
 import { t } from './helpers';
 defineOptions({ name: 'FlowHealth' });
 const view = ref('definitions');
@@ -18,12 +20,19 @@ const loading = ref(false);
 const items = ref<FlowIssue[]>([]);
 const page = reactive({ current: 1, pageSize: 10, total: 0 });
 
-// 流程体检按受检对象分页，每个对象可能对应零个或多个问题。
-function checkedObjects(total: number) {
-  return `${t('checkedObjects')} ${formatListCount(total)}`;
+// 运行问题要在流程详情里改派、重试或终止，有实例管理权限的可以直接打开。
+const { hasAccessByCodes } = useAccess();
+const canManage = computed(() => hasAccessByCodes(['flow:instance:manage']));
+const detailOpen = ref(false);
+const selected = ref('');
+function show(issue: FlowIssue) {
+  selected.value = issue.id;
+  detailOpen.value = true;
 }
 
 async function load() {
+  // 快速切换标签时响应可能乱序：只认最后发出的请求，「定义问题」的结果不能显示在「运行问题」下面。
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const d = await getFlowHealthApi({
@@ -32,13 +41,20 @@ async function load() {
       page: page.current,
       pageSize: page.pageSize,
     });
+    if (!isCurrent()) return;
     items.value = d.items;
     page.total = d.total;
+    // 只列有问题的：处理掉几条后当前页可能已经空了，退回最后一页，不能显示成「未发现问题」。
+    const last = Math.ceil(d.total / page.pageSize);
+    if (d.items.length === 0 && last > 0 && page.current > last) {
+      page.current = last;
+      await load();
+    }
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
-const { applied, refresh, search } = useListQuery({
+const { applied, beginRequest, refresh, search } = useListQuery({
   filters: () => ({ keyword: keyword.value }),
   load,
   pagination: page,
@@ -73,8 +89,11 @@ onMounted(load);
           <a-list-item>
             <a-list-item-meta :title="item.name" :description="item.message" />
             <a-tag color="orange">
-              {{ t(item.kind) }}
+              {{ t(item.kind === 'runtime' ? 'runtimeIssues' : item.kind) }}
             </a-tag>
+            <template v-if="item.kind === 'runtime' && canManage" #actions>
+              <a-button type="link" @click="show(item)">{{ t('detail') }}</a-button>
+            </template>
           </a-list-item>
         </template>
       </a-list>
@@ -82,11 +101,11 @@ onMounted(load);
     <ListPagination
       class="mt-5"
       :loading="loading"
-      :show-total="checkedObjects"
       v-model:current="page.current"
       v-model:page-size="page.pageSize"
       :total="page.total"
       @change="load"
     />
+    <Detail v-model:open="detailOpen" :id="selected" @changed="load" />
   </BusinessDataView>
 </template>

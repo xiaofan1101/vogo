@@ -3,8 +3,6 @@ package flowcenter
 import (
 	"context"
 	"fmt"
-	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -13,7 +11,6 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
@@ -121,119 +118,29 @@ func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64
 	return
 }
 
-type recipient struct {
-	user     entity.AdminUser
-	original int64
-}
-
-func recipientsTx(ctx context.Context, tx gdb.TX, step fm.Step, initiator int64) ([]recipient, error) {
-	tenant := bizctx.TenantID(ctx)
-	ids := []int64{}
-	switch step.AssigneeType {
-	case "initiator":
-		ids = []int64{initiator}
-	case "users":
-		var e error
-		ids, e = positiveIDs(step.UserIDs)
-		if e != nil {
-			return nil, e
-		}
-	case "roles":
-		roles, e := positiveIDs(step.RoleIDs)
-		if e != nil {
-			return nil, e
-		}
-		rows, e := tx.Model(consts.EffectiveUserRolesSQL+" ur").Ctx(ctx).Unscoped().InnerJoin("admin_role r", "r.id=ur.role_id AND r.tenant_id=ur.tenant_id AND r.deleted_at IS NULL AND r.status=1 AND (r.valid_from IS NULL OR r.valid_from<=NOW()) AND (r.valid_until IS NULL OR r.valid_until>=NOW())").Where("ur.tenant_id", tenant).WhereIn("ur.role_id", roles).Fields("DISTINCT ur.user_id").Order("ur.user_id").Limit(101).Array()
-		if e != nil {
-			return nil, e
-		}
-		for _, r := range rows {
-			ids = append(ids, r.Int64())
-		}
-	}
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	if len(ids) > 100 {
-		return nil, invalid("flow.step_assignees_too_many")
-	}
-	var users []entity.AdminUser
-	if e := userQuery(ctx, tx).WhereIn("id", ids).Fields("id,username,real_name,dept_id").Order("id").Lock(gdb.LockForShare).Scan(&users); e != nil {
-		return nil, e
-	}
-	// Explicitly assigned missing users block the node; a role resolves its current active members.
-	if step.AssigneeType != "roles" && len(users) != len(ids) {
-		return nil, nil
-	}
-	// 发起人不能审批自己的申请：审批节点按角色或指定用户分到发起人时跳过他；跳过后节点没人就阻塞，
-	// 和找不到处理人时一样由管理员处理。抄送节点照常抄送给发起人。
-	if step.Kind == "approval" {
-		users = slices.DeleteFunc(users, func(u entity.AdminUser) bool { return u.Id == initiator })
-		if len(users) == 0 {
-			return nil, nil
-		}
-	}
-	out := []recipient{}
-	seen := map[int64]bool{}
-	for _, u := range users {
-		original := u.Id
-		var delegate entity.FlowDelegation
-		if e := optional(dao.FlowDelegation.Ctx(ctx).TX(tx).Where(do.FlowDelegation{TenantId: tenant, UserId: u.Id, Enabled: true}).WhereLTE("starts_at", gtime.Now()).WhereGT("ends_at", gtime.Now()).Fields("delegate_id").Scan(&delegate)); e != nil {
-			return nil, e
-		}
-		// 受托人是发起人时不套用委托，否则发起人能审批自己的申请；受托人已失效时任务留给原处理人，
-		// 不能因为一条失效委托让整个节点（可能是上百人的角色）没有处理人而阻塞。
-		if delegate.DelegateId > 0 && delegate.DelegateId != initiator {
-			var candidate entity.AdminUser
-			if e := optional(userQuery(ctx, tx).Where("id", delegate.DelegateId).Fields("id,username,real_name,dept_id").Lock(gdb.LockForShare).Scan(&candidate)); e != nil {
-				return nil, e
-			}
-			if candidate.Id > 0 {
-				u = candidate
-			}
-		}
-		if !seen[u.Id] {
-			out = append(out, recipient{u, original})
-			seen[u.Id] = true
-		}
-	}
-	sort.Slice(out, func(a, b int) bool { return out[a].user.Id < out[b].user.Id })
-	return out, nil
-}
 func advanceTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, c fm.Config, start int, runtime fm.Runtime) error {
 	for index := start; index < len(c.Steps); index++ {
 		step := c.Steps[index]
 		if !matches(step.Condition, i.FormData.Map()) {
 			continue
 		}
-		people, e := recipientsTx(ctx, tx, step, i.InitiatorId)
+		people, reason, e := recipientsTx(ctx, tx, step, i.InitiatorId, nil)
 		if e != nil {
 			return e
 		}
 		i.StepIndex = index
 		if len(people) == 0 {
-			return blockTx(ctx, tx, i, index, i18n.M("flow.blocked_no_assignee", i18n.Params{"step": step.Name}))
-		}
-		hours := step.DueHours
-		if hours == 0 {
-			hours = runtime.DefaultDueHours
-		}
-		for _, p := range people {
-			id := snowflake.GenID()
-			data := do.FlowTask{Id: id, TenantId: i.TenantId, InstanceId: i.Id, StepIndex: index, StepName: step.Name, Round: i.Round, AssigneeId: p.user.Id, AssigneeName: userName(p.user), OriginalUserId: p.original, Kind: step.Kind}
-			if step.Kind == "approval" {
-				data.DueAt = gtime.New(time.Now().Add(time.Duration(hours) * time.Hour))
+			if step.Kind != "cc" {
+				return blockTx(ctx, tx, i, index, reason)
 			}
-			if _, e := dao.FlowTask.Ctx(ctx).TX(tx).Data(data).Insert(); e != nil {
+			// 抄送不能拦住审批：没有人可抄送时跳过这个节点，在操作记录里写明原因。
+			if e := systemEventTx(ctx, tx, *i, "cc_skipped", index, reason); e != nil {
 				return e
 			}
-			titleKey := "flow.inbox_todo_title"
-			if step.Kind == "cc" {
-				titleKey = "flow.inbox_cc_title"
-			}
-			if e := notifyTx(ctx, tx, *i, p.user.Id, strconv.FormatInt(id, 10), taskNotice(titleKey, *i, step.Name)); e != nil {
-				return e
-			}
+			continue
+		}
+		if e := dispatchTx(ctx, tx, *i, step, people, runtime); e != nil {
+			return e
 		}
 		if step.Kind == "approval" {
 			i.Status = "running"
@@ -247,6 +154,35 @@ func advanceTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, c fm.Conf
 		return blockTx(ctx, tx, i, len(c.Steps), i18n.M("flow.blocked_no_matching_step"))
 	}
 	return finishTx(ctx, tx, i, "approved")
+}
+
+// dueAt 是现在派出的审批待办的截止时间：节点没有单独设时限时用运行配置的默认时限。
+func dueAt(step fm.Step, runtime fm.Runtime) *gtime.Time {
+	hours := step.DueHours
+	if hours == 0 {
+		hours = runtime.DefaultDueHours
+	}
+	return gtime.New(time.Now().Add(time.Duration(hours) * time.Hour))
+}
+
+// dispatchTx 在实例当前所在的节点给每个人派一条待办（或抄送），并发站内信。
+func dispatchTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, step fm.Step, people []recipient, runtime fm.Runtime) error {
+	for _, p := range people {
+		id := snowflake.GenID()
+		data := do.FlowTask{Id: id, TenantId: i.TenantId, InstanceId: i.Id, StepIndex: i.StepIndex, StepName: step.Name, Round: i.Round, AssigneeId: p.user.Id, AssigneeName: userName(p.user), OriginalUserId: p.original, Kind: step.Kind}
+		titleKey := "flow.inbox_cc_title"
+		if step.Kind == "approval" {
+			titleKey = "flow.inbox_todo_title"
+			data.DueAt = dueAt(step, runtime)
+		}
+		if _, e := dao.FlowTask.Ctx(ctx).TX(tx).Data(data).Insert(); e != nil {
+			return e
+		}
+		if e := notifyTx(ctx, tx, i, p.user.Id, strconv.FormatInt(id, 10), taskNotice(titleKey, i, step.Name)); e != nil {
+			return e
+		}
+	}
+	return nil
 }
 
 // matchesAnyApproval 判断表单是否命中至少一个审批节点的条件。
@@ -266,11 +202,21 @@ func blockTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, index int, 
 	if e := persistInstanceTx(ctx, tx, *i); e != nil {
 		return e
 	}
-	key := fm.SystemEventKey("blocked", strconv.Itoa(i.Round), strconv.Itoa(index))
-	if e := eventTx(ctx, tx, *i, 0, "blocked", reason.Key, reason.Params, key, ""); e != nil {
+	if e := systemEventTx(ctx, tx, *i, "blocked", index, reason); e != nil {
 		return e
 	}
-	return notifyTx(ctx, tx, *i, i.InitiatorId, key, blockedNotice(*i, reason))
+	return notifyTx(ctx, tx, *i, i.InitiatorId, blockedEventKey(*i), blockedNotice(*i, reason))
+}
+
+// systemEventTx 写一条系统记录（见 systemCommentActions）：同一轮同一个节点的同一种记录只有一条。
+func systemEventTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, action string, index int, reason i18n.Message) error {
+	key := fm.SystemEventKey(action, strconv.Itoa(i.Round), strconv.Itoa(index))
+	return eventTx(ctx, tx, i, 0, action, reason.Key, reason.Params, key, "")
+}
+
+// blockedEventKey 是实例当前这次阻塞的记录的请求键：阻塞时实例停在这一轮的这个节点上。
+func blockedEventKey(i entity.FlowInstance) string {
+	return fm.SystemEventKey("blocked", strconv.Itoa(i.Round), strconv.Itoa(i.StepIndex))
 }
 func persistInstanceTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance) error {
 	return one(dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: i.TenantId, Id: i.Id, Revision: i.Revision}).Data(do.FlowInstance{Status: i.Status, StepIndex: i.StepIndex, Round: i.Round, FormData: i.FormData, EndedAt: i.EndedAt}).Update())

@@ -18,6 +18,9 @@ import (
 	"vogo/utility/viewtime"
 )
 
+// viewCodes 是能看流程实例的权限：有其中一个就能查列表、打开详情，看得到哪些实例再按参与人和数据范围限定。
+var viewCodes = []string{"flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"}
+
 func related(q *gdb.Model, ctx context.Context) *gdb.Model {
 	return q.Where(`(i.initiator_id=? OR EXISTS(SELECT 1 FROM flow_task ft WHERE ft.tenant_id=i.tenant_id AND ft.instance_id=i.id AND (ft.assignee_id=? OR ft.original_user_id=?)) OR EXISTS(SELECT 1 FROM flow_event fe WHERE fe.tenant_id=i.tenant_id AND fe.instance_id=i.id AND fe.actor_id=?))`, bizctx.UserID(ctx), bizctx.UserID(ctx), bizctx.UserID(ctx), bizctx.UserID(ctx))
 }
@@ -69,7 +72,7 @@ func canAccessInstance(ctx context.Context, tx gdb.TX, id int64, manage bool) (b
 // totalCapped 表示总数到了上限（页面列表只数到 pgmodel.ListTotalCap 条）。
 func (s *Service) Instances(ctx context.Context, q fm.Query) (items []fm.Instance, total int, totalCapped bool, err error) {
 	items = []fm.Instance{}
-	if err = require(ctx, "flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"); err != nil {
+	if err = require(ctx, viewCodes...); err != nil {
 		return
 	}
 	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -180,8 +183,10 @@ func keywordPageModel(ctx context.Context, tx gdb.TX, m *gdb.Model, keyword stri
 	return dao.FlowInstance.Ctx(ctx).TX(tx).As("i").Where("i.tenant_id", bizctx.TenantID(ctx)).WhereIn("i.id", ids), nil
 }
 
+const taskFields = "id,step_index,step_name,round,assignee_id,assignee_name,original_user_id,kind,status,due_at,completed_at"
+
 func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages) (out fm.Detail, err error) {
-	if err = require(ctx, "flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"); err != nil {
+	if err = require(ctx, viewCodes...); err != nil {
 		return
 	}
 	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -212,9 +217,17 @@ func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages)
 		if e != nil {
 			return e
 		}
+		if i.Status == "blocked" {
+			reasons, e := blockedReasonsTx(ctx, tx, []entity.FlowInstance{i})
+			if e != nil {
+				return e
+			}
+			out.BlockedReason = reasons[i.Id]
+		}
 		out.FormData = i.FormData.Map()
 		out.Tasks = []fm.Task{}
 		out.PendingTasks = []fm.Task{}
+		out.UnavailableTasks = []fm.Task{}
 		var history fm.DetailPages
 		if len(pages) > 0 {
 			history = pages[0]
@@ -246,7 +259,7 @@ func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages)
 		}
 		out.Events = []fm.Event{}
 		var tasks []entity.FlowTask
-		if e = taskQuery.Fields("id,step_index,step_name,round,assignee_id,assignee_name,original_user_id,kind,status,due_at,completed_at").OrderDesc("round").OrderDesc("step_index").OrderDesc("id").Page(max(1, history.TaskPage), history.TaskPageSize).Scan(&tasks); e != nil {
+		if e = taskQuery.Fields(taskFields).OrderDesc("round").OrderDesc("step_index").OrderDesc("id").Page(max(1, history.TaskPage), history.TaskPageSize).Scan(&tasks); e != nil {
 			return e
 		}
 		for _, task := range tasks {
@@ -255,11 +268,16 @@ func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages)
 		var pending []entity.FlowTask
 		// Action cards are independent of history pagination; processing a batch
 		// reveals the next pending cards without loading unbounded history.
-		if e = dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: bizctx.TenantID(ctx), InstanceId: id, AssigneeId: bizctx.UserID(ctx), Status: "pending"}).Fields("id,step_index,step_name,round,assignee_id,assignee_name,original_user_id,kind,status,due_at,completed_at").Order("round,step_index,id").Limit(100).Scan(&pending); e != nil {
+		if e = dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: bizctx.TenantID(ctx), InstanceId: id, AssigneeId: bizctx.UserID(ctx), Status: "pending"}).Fields(taskFields).Order("round,step_index,id").Limit(100).Scan(&pending); e != nil {
 			return e
 		}
 		for _, task := range pending {
 			out.PendingTasks = append(out.PendingTasks, taskOutput(task))
+		}
+		if manage {
+			if out.UnavailableTasks, e = unavailableTasksTx(ctx, tx, i); e != nil {
+				return e
+			}
 		}
 		var events []entity.FlowEvent
 		if e = eventQuery.Fields("id,actor_id,actor_name,action,comment,text_params,created_at").OrderDesc("created_at").OrderDesc("id").Page(max(1, history.EventPage), history.EventPageSize).Scan(&events); e != nil {

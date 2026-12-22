@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -149,12 +150,26 @@ func validateConfig(c fm.Config) error {
 			if len(p.Value) > 500 {
 				return invalid("flow.condition_value_too_long")
 			}
+			if !canHoldValue(f, p.Value) {
+				return invalid("flow.condition_value_impossible", i18n.Params{"step": s.Name, "field": f.Label})
+			}
 		}
 	}
 	if !approval {
 		return invalid("flow.approval_step_required")
 	}
 	return nil
+}
+
+// canHoldValue 判断字段填写后可不可能等于 value。拿不可能出现的值作比较，「等于」永远不成立，节点会一直被跳过。
+func canHoldValue(f fm.Field, value string) bool {
+	switch f.Type {
+	case "boolean":
+		return value == "true" || value == "false"
+	case "select":
+		return slices.Contains(f.Options, value)
+	}
+	return value != ""
 }
 func integer(v any) (int64, bool) {
 	switch n := v.(type) {
@@ -229,7 +244,8 @@ func matches(p *fm.Condition, data map[string]any) bool {
 		return true
 	}
 	v, ok := data[p.Field]
-	if !ok || v == nil {
+	// 文本框填过又清空时交上来的是空串，和没填一样（validateForm 也这样算），不能让「不等于」成立。
+	if !ok || v == nil || v == "" {
 		return false
 	}
 	a, num := integer(v)

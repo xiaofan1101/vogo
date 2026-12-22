@@ -7,18 +7,7 @@ import (
 
 // ---- 流程中心 ----
 
-// bizFlowAssignee 返回一个能当审批人、委托人的启用用户（不是测试租户管理员自己：发起人不能审批自己的申请）。
-func bizFlowAssignee(c *caseCtx) string {
-	res := c.call("GET /admin/flow-center/options", c.env().tenant, request{query: map[string]any{"kind": "users"}})
-	for _, item := range bizItemsOf(res) {
-		if id := bizText(item["id"]); id != "" && id != bizTenantAdminText {
-			return id
-		}
-	}
-	return ""
-}
-
-// bizFlowHandler 新建一个有「办理流程任务」权限的员工（给他测试租户管理员的角色），返回编号：转交、委托只能给能办理的人。
+// bizFlowHandler 新建一个有「办理流程任务」权限的员工（给他测试租户管理员的角色），返回编号：审批人、转交和委托的接收人都要能办理，也不能是发起人（测试租户管理员）。
 func bizFlowHandler(c *caseCtx) string {
 	username := fmt.Sprintf("apisweep_flow%d", bizSeq())
 	c.call("POST /admin/user/create", c.env().tenant, request{body: map[string]any{
@@ -41,7 +30,7 @@ func bizFlowDefinitionBody(c *caseCtx) map[string]any {
 	config := map[string]any{
 		"fields": []any{map[string]any{"key": "reason", "label": "原因", "type": "text", "required": true}},
 		"steps": []any{map[string]any{"key": "approve", "name": "审批", "kind": "approval", "mode": "any",
-			"assigneeType": "users", "userIds": []any{bizFlowAssignee(c)}, "roleIds": []any{}, "dueHours": 24}},
+			"assigneeType": "users", "userIds": []any{bizFlowHandler(c)}, "roleIds": []any{}, "dueHours": 24}},
 	}
 	return map[string]any{
 		"code": fmt.Sprintf("apisweep_flow_%d", n), "name": fmt.Sprintf("接口巡检流程%d", n), "category": "巡检",

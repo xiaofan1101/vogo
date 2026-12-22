@@ -22,12 +22,15 @@ import (
 const maxActionCommentChars = 2000
 
 func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
-	codes := []string{"flow:task:handle"}
+	codes := []string{handleTaskCode}
 	switch in.Action {
 	case "cancel", "resubmit", "remind":
 		codes = []string{"flow:start"}
-	case "terminate", "retry":
+	case "terminate", "retry", "reassign":
 		codes = []string{"flow:instance:manage"}
+	case "read":
+		// 抄送不看办理权限派发，能打开详情的人都能把抄送给自己的标为已阅。
+		codes = append([]string{handleTaskCode}, viewCodes...)
 	}
 	if e := require(ctx, codes...); e != nil {
 		return e
@@ -39,12 +42,12 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 	if formDataTooLarge(in.FormData) {
 		return invalid("flow.form_too_large")
 	}
-	if (in.Action == "reject" || in.Action == "return" || in.Action == "terminate" || in.Action == "transfer") && strings.TrimSpace(in.Comment) == "" {
+	if (in.Action == "reject" || in.Action == "return" || in.Action == "terminate" || in.Action == "transfer" || in.Action == "reassign") && strings.TrimSpace(in.Comment) == "" {
 		return invalid("flow.reason_required")
 	}
 	return transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenant, user := bizctx.TenantID(ctx), bizctx.UserID(ctx)
-		managed := in.Action == "terminate" || in.Action == "retry"
+		managed := in.Action == "terminate" || in.Action == "retry" || in.Action == "reassign"
 		allowed, e := canAccessInstance(ctx, tx, in.ID, managed)
 		if e != nil {
 			return e
@@ -96,6 +99,16 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 			return e
 		}
 		i.Revision++
+		// 先记下这次操作再执行：执行中可能接着写系统记录（节点阻塞、抄送跳过），操作记录才会按先后排列。
+		// 转交、改派的意见要带上接收人姓名，核对完接收人再记。
+		record := func(comment string) error {
+			return eventTx(ctx, tx, i, in.TaskID, in.Action, comment, nil, in.RequestKey, hash)
+		}
+		if in.Action != "transfer" && in.Action != "reassign" {
+			if e = record(in.Comment); e != nil {
+				return e
+			}
+		}
 		switch in.Action {
 		case "approve", "reject", "return", "transfer", "read":
 			if task.Id == 0 || task.Status != "pending" {
@@ -115,34 +128,22 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 				if in.TargetUserID == user {
 					return invalid("flow.transfer_self")
 				}
-				// 发起人不能审批自己的申请，委托分配时同样排除发起人。
-				if in.TargetUserID == i.InitiatorId {
-					return invalid("flow.transfer_initiator")
-				}
-				target, x := userTx(ctx, tx, in.TargetUserID, true)
+				target, x := receiverTx(ctx, tx, i, in.TargetUserID)
 				if x != nil {
 					return x
 				}
-				if x = requireHandlerTx(ctx, tx, target.Id); x != nil {
-					return x
-				}
-				// 操作记录里的意见会追加接收人姓名，按拼接后的完整意见校验长度。
-				comment := in.Comment + " → " + userName(target)
-				if len([]rune(comment)) > maxActionCommentChars {
-					return invalid("flow.comment_too_long")
-				}
-				count, x := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, InstanceId: i.Id, Round: i.Round, StepIndex: i.StepIndex, AssigneeId: target.Id, Kind: "approval"}).Count()
+				comment, x := receiverComment(in.Comment+" → ", target)
 				if x != nil {
 					return x
-				}
-				if count > 0 {
-					return invalid("flow.user_already_in_step")
 				}
 				e = one(dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, Id: task.Id, Status: "pending"}).Data(do.FlowTask{AssigneeId: target.Id, AssigneeName: userName(target)}).Update())
-				if e == nil {
-					e = notifyTx(ctx, tx, i, target.Id, "transfer_"+in.RequestKey, taskNotice("flow.inbox_transfer_title", i, task.StepName))
+				if e != nil {
+					return e
 				}
-				in.Comment = comment
+				if e = record(comment); e != nil {
+					return e
+				}
+				e = notifyTx(ctx, tx, i, target.Id, "transfer_"+in.RequestKey, taskNotice("flow.inbox_transfer_title", i, task.StepName))
 				break
 			}
 			status := map[string]string{"approve": "approved", "reject": "rejected", "return": "returned"}[in.Action]
@@ -202,6 +203,8 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 			i.Round++
 			i.Status = "running"
 			e = advanceTx(ctx, tx, &i, c, i.StepIndex, runtime)
+		case "reassign":
+			e = reassignTx(ctx, tx, &i, c, in, runtime, record)
 		case "remind":
 			if i.InitiatorId != user || i.Status != "running" {
 				return forbidden()
@@ -210,10 +213,7 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 		default:
 			return invalid("flow.action_unsupported")
 		}
-		if e != nil {
-			return e
-		}
-		return eventTx(ctx, tx, i, in.TaskID, in.Action, in.Comment, nil, in.RequestKey, hash)
+		return e
 	})
 }
 func remindInstanceTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, runtime fm.Runtime, overdue bool) error {

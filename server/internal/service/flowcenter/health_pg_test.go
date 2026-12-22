@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
@@ -55,8 +58,9 @@ func TestDefinitionHealthReportsUnpublishedAndBrokenAssigneesPostgres(t *testing
 		if e != nil {
 			return e
 		}
-		if total != 3 {
-			return fmt.Errorf("the definitions view counted %d definitions for the keyword, want 3", total)
+		// 总数是问题数，不算正常的定义。
+		if total != 2 {
+			return fmt.Errorf("the definitions view counted %d issues for the keyword, want 2", total)
 		}
 		got := map[string]string{}
 		for _, issue := range issues {
@@ -70,10 +74,182 @@ func TestDefinitionHealthReportsUnpublishedAndBrokenAssigneesPostgres(t *testing
 	})
 }
 
-// 流程体检的「运行」视图按关键字数运行中、已阻塞的实例：已结束的不算，只数操作人数据范围内的，关键字不区分大小写；全部数据、本部门、
-// 只看本人三种范围都只读 flow_instance_active_idx 就能数完。以前索引里没有标题，常见关键字的命中要逐行回表核对，
+// 体检查的是正在使用的发布版，草稿也查：发布版的审批人停用、草稿已换人但没发布时仍要报；反过来只有草稿有问题时说明是草稿。
+// 审批人账号有效但没有「办理流程任务」权限、角色里没有能办理的成员也要报，流程走到那里会停住。
+func TestDefinitionHealthChecksThePublishedVersionAndPermissionsPostgres(t *testing.T) {
+	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
+		prefix := fmt.Sprintf("发布版体检%d", snowflake.GenID())
+		emptyRole, e := newRoleTx(ctx, tx, f.outsider)
+		if e != nil {
+			return e
+		}
+		publish := func(name string, step fm.Step) (int64, error) {
+			id, e := publishSteps(ctx, f, nil, []fm.Step{step})
+			if e != nil {
+				return 0, e
+			}
+			return id, editDefinition(ctx, id, func(in *fm.DefinitionUpdateInput) { in.Name = prefix + name })
+		}
+		draftFixed, e := publish("草稿已换人", named("审批", approvalBy("approve", f.second)))
+		if e != nil {
+			return e
+		}
+		draftBroken, e := publish("草稿有问题", named("审批", approvalBy("approve", f.actor)))
+		if e != nil {
+			return e
+		}
+		for id, approver := range map[int64]int64{draftFixed: f.actor, draftBroken: f.second} {
+			if e = editDefinition(ctx, id, func(in *fm.DefinitionUpdateInput) { in.Config.Steps[0].UserIDs = []string{fmt.Sprint(approver)} }); e != nil {
+				return e
+			}
+		}
+		noPermission, e := publish("没有权限", named("初审", approvalBy("first", f.reviewer)))
+		if e != nil {
+			return e
+		}
+		noMember, e := publish("角色办不了", named("复审", approvalByRole("second", emptyRole)))
+		if e != nil {
+			return e
+		}
+		if e = setUserStatusTx(ctx, tx, f.second, userDisabled); e != nil {
+			return e
+		}
+		if e = dropRoleTx(ctx, tx, f, f.reviewer); e != nil {
+			return e
+		}
+
+		issues, _, e := New().Health(ctx, fm.Query{View: "definitions", Keyword: prefix, Page: 1, PageSize: 20})
+		if e != nil {
+			return e
+		}
+		got := map[string]string{}
+		for _, issue := range issues {
+			got[issue.ID] += issue.Message
+		}
+		noHandler := func(step string) string {
+			return "当前发布版：「" + step + "」没有能办理的人，请检查处理人有没有办理流程任务的权限、角色里有没有成员"
+		}
+		want := map[string]string{
+			strconv.FormatInt(draftFixed, 10):   "当前发布版：配置引用了已失效的用户或角色",
+			strconv.FormatInt(draftBroken, 10):  "草稿：配置引用了已失效的用户或角色",
+			strconv.FormatInt(noPermission, 10): noHandler("初审"),
+			strconv.FormatInt(noMember, 10):     noHandler("复审"),
+		}
+		if !maps.Equal(got, want) {
+			return fmt.Errorf("definition issues = %v, want %v", got, want)
+		}
+		return nil
+	})
+}
+
+// 「运行」视图说明每个实例的问题：阻塞的写出这次阻塞的真实原因，超时、处理人停用、处理人没有办理权限各报各的；
+// 抄送没人看不影响流程，不算问题；正常的实例不报。
+func TestRuntimeHealthExplainsEachInstancePostgres(t *testing.T) {
+	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
+		skipped := named("大额审批", approvalBy("large", f.reviewer))
+		skipped.Condition = &fm.Condition{Field: "amount", Operator: "gt", Value: "100"}
+		unmatched, e := publishSteps(ctx, f, []fm.Field{{Key: "amount", Label: "金额", Type: "integer"}}, []fm.Step{skipped})
+		if e != nil {
+			return e
+		}
+		both, e := publishSteps(ctx, f, nil, []fm.Step{ccTo(f.outsider), named("审批", approvalBy("approve", f.reviewer, f.second))})
+		if e != nil {
+			return e
+		}
+		blocked, e := startWith(ctx, unmatched, map[string]any{"amount": 1})
+		if e != nil {
+			return e
+		}
+		healthy, e := startWith(ctx, both, map[string]any{})
+		if e != nil {
+			return e
+		}
+		late, e := startWith(ctx, both, map[string]any{})
+		if e != nil {
+			return e
+		}
+		if _, e = dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: "default", InstanceId: late, Kind: "approval"}).Data(do.FlowTask{DueAt: gtime.New(time.Now().Add(-time.Hour))}).Update(); e != nil {
+			return e
+		}
+		check := func(want map[int64]string) error {
+			issues, _, e := New().Health(ctx, fm.Query{View: "runtime", Keyword: "安全回归", Page: 1, PageSize: 100})
+			if e != nil {
+				return e
+			}
+			got := map[int64]string{}
+			for _, issue := range issues {
+				id, e := strconv.ParseInt(issue.ID, 10, 64)
+				if e != nil {
+					return e
+				}
+				got[id] = issue.Message
+			}
+			if !maps.Equal(got, want) {
+				return fmt.Errorf("runtime issues = %v, want %v", got, want)
+			}
+			return nil
+		}
+		const noMatch, overdue = "流程已停住，处理后重试或终止。原因：表单没有命中任何审批节点", "2个任务已超时"
+		if e = setUserStatusTx(ctx, tx, f.outsider, userDisabled); e != nil {
+			return e
+		}
+		if e = check(map[int64]string{blocked: noMatch, late: overdue}); e != nil {
+			return e
+		}
+
+		if e = setUserStatusTx(ctx, tx, f.second, userDisabled); e != nil {
+			return e
+		}
+		if e = dropRoleTx(ctx, tx, f, f.reviewer); e != nil {
+			return e
+		}
+		const people = "处理人账号已失效，请在流程详情里改派，或恢复账号；有处理人没有办理流程任务的权限，请给他授权，或在流程详情里改派"
+		return check(map[int64]string{blocked: noMatch, late: overdue + "；" + people, healthy: people})
+	})
+}
+
+// 体检只列有问题的：有问题的流程定义排在 120 个正常的后面，也直接出现在第一页，总数是问题数。以前按受检对象分页，要一页页翻
+// 才找得到。定义分批读（healthBatch），问题在第二批里也不能漏。
+func TestDefinitionHealthListsOnlyProblemsPostgres(t *testing.T) {
+	const healthyBefore = healthBatch + 20
+	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
+		prefix := fmt.Sprintf("只列问题%d", snowflake.GenID())
+		id, e := publishSteps(ctx, f, nil, []fm.Step{approvalBy("approve", f.reviewer)})
+		if e != nil {
+			return e
+		}
+		// 复制出来的编号都比 id 小，排在它前面。
+		if _, e = tx.ExecContext(ctx, `INSERT INTO flow_definition (id, tenant_id, code, name, enabled, draft, published_version_id, created_by, updated_by)
+			SELECT first.id - g, d.tenant_id, d.code || '_' || g, $1 || g, true, d.draft, d.published_version_id, d.created_by, d.updated_by
+			FROM flow_definition d, (SELECT min(id) AS id FROM flow_definition WHERE tenant_id = 'default') first, generate_series(1, $2::int) g
+			WHERE d.tenant_id = 'default' AND d.id = $3`, prefix, healthyBefore, id); e != nil {
+			return e
+		}
+		if e = editDefinition(ctx, id, func(in *fm.DefinitionUpdateInput) {
+			in.Name, in.Config.Steps[0].UserIDs = prefix+"有问题", []string{fmt.Sprint(f.second)}
+		}); e != nil {
+			return e
+		}
+		if e = setUserStatusTx(ctx, tx, f.second, userDisabled); e != nil {
+			return e
+		}
+		for page, want := range map[int]int{1: 1, 2: 0} {
+			issues, total, e := New().Health(ctx, fm.Query{View: "definitions", Keyword: prefix, Page: page, PageSize: 10})
+			if e != nil {
+				return e
+			}
+			if total != 1 || len(issues) != want || (want == 1 && issues[0].ID != strconv.FormatInt(id, 10)) {
+				return fmt.Errorf("page %d: total=%d issues=%+v, want total 1 and %d items", page, total, issues, want)
+			}
+		}
+		return nil
+	})
+}
+
+// 流程体检的「运行」视图只数有问题的实例（这里是进行中却没有待办的、已阻塞的）：正常的、已结束的不算，只数操作人数据范围内的，
+// 关键字不区分大小写；全部数据、本部门、只看本人三种范围，实例这一边都只读 flow_instance_active_idx。逐行回表核对标题和部门时，
 // 100 万个实例的租户等于把表读一遍（数据不在内存里时要 2 秒上下）。
-func TestRuntimeHealthCountsActiveInstancesFromTheIndexPostgres(t *testing.T) {
+func TestRuntimeHealthCountsProblemInstancesFromTheIndexPostgres(t *testing.T) {
 	const otherDeptRunning, ownRunning, blocked, finished = 20, 5, 10, 3000
 	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
 		dept, otherDept := snowflake.GenID(), snowflake.GenID()
@@ -108,6 +284,10 @@ func TestRuntimeHealthCountsActiveInstancesFromTheIndexPostgres(t *testing.T) {
 		if _, e = tx.ExecContext(ctx, "ANALYZE flow_instance"); e != nil {
 			return e
 		}
+		// 有待办、没超时的正常实例，标题也带关键字。
+		if _, e = New().StartInstance(ctx, fm.StartInput{DefinitionID: definition, Title: keyword, RequestKey: fmt.Sprintf("request_%d", snowflake.GenID()), Priority: "normal", FormData: map[string]any{"amount": 1}}); e != nil {
+			return e
+		}
 		viewer := bizctx.WithValues(ctx, bizctx.Values{UserID: f.outsider})
 		for _, c := range []struct {
 			name  string
@@ -127,7 +307,15 @@ func TestRuntimeHealthCountsActiveInstancesFromTheIndexPostgres(t *testing.T) {
 				return fmt.Errorf("%s: %w", c.name, e)
 			}
 			if total != c.want {
-				return fmt.Errorf("%s: counted %d active instances for the keyword, want %d", c.name, total, c.want)
+				return fmt.Errorf("%s: counted %d problem instances for the keyword, want %d", c.name, total, c.want)
+			}
+			// 问题都处理掉后停在后面的页上：这一页是空的，总数仍要准。
+			empty, beyond, e := New().Health(c.ctx, fm.Query{View: "runtime", Keyword: keyword, Page: 9, PageSize: 20})
+			if e != nil {
+				return e
+			}
+			if len(empty) != 0 || beyond != c.want {
+				return fmt.Errorf("%s: a page past the end returned %d issues and total %d, want 0 and %d", c.name, len(empty), beyond, c.want)
 			}
 			if !strings.Contains(plan, "Index Only Scan using flow_instance_active_idx") {
 				return fmt.Errorf("%s: the count must be answered from flow_instance_active_idx alone:\n%s", c.name, plan)
@@ -175,7 +363,7 @@ func copyInstancesTx(ctx context.Context, tx gdb.TX, seed int64, title, status s
 	return e
 }
 
-// runtimeHealthCountTx 按关键字查「运行」视图，返回总数和那条计数语句的执行计划。
+// runtimeHealthCountTx 按关键字查「运行」视图，返回总数和找问题、数总数的那条语句的执行计划。
 func runtimeHealthCountTx(ctx context.Context, tx gdb.TX, keyword string) (total int, plan string, err error) {
 	statements, err := gdb.CatchSQL(ctx, func(ctx context.Context) (e error) {
 		_, total, e = New().Health(ctx, fm.Query{View: "runtime", Keyword: keyword, Page: 1, PageSize: 20})
@@ -185,7 +373,7 @@ func runtimeHealthCountTx(ctx context.Context, tx gdb.TX, keyword string) (total
 		return 0, "", err
 	}
 	index := slices.IndexFunc(statements, func(s string) bool {
-		return strings.HasPrefix(s, "SELECT COUNT(1)") && strings.Contains(s, "flow_instance")
+		return strings.Contains(s, "OVER()") && strings.Contains(s, "flow_instance")
 	})
 	if index < 0 {
 		return 0, "", fmt.Errorf("no instance count among %q", statements)

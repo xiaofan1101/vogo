@@ -38,21 +38,40 @@ const mine = computed(() => String(user.userInfo?.userId) === detail.value?.inst
 const active = computed(() =>
   ['blocked', 'returned', 'running'].includes(detail.value?.instance.status || ''),
 );
+// 审批要有办理权限；抄送不看办理权限派发，能打开详情就能标为已阅。
+const canHandle = computed(() => hasAccessByCodes(['flow:task:handle']));
 const myTasks = computed(
   () =>
     detail.value?.pendingTasks?.filter(
-      (x) => x.assigneeId === String(user.userInfo?.userId) && x.status === 'pending',
+      (x) =>
+        x.assigneeId === String(user.userInfo?.userId) &&
+        x.status === 'pending' &&
+        (x.kind === 'cc' || canHandle.value),
     ) || [],
 );
+// 自己发起的申请不能由自己换审批人，要请其他管理员处理。
+const canReassign = computed(() => !!detail.value?.canManage && !mine.value);
+// 停在某个审批节点上才有人可换；表单没有命中任何审批节点时没有。
+const canReassignBlocked = computed(
+  () =>
+    canReassign.value &&
+    detail.value?.instance.status === 'blocked' &&
+    detail.value.instance.stepIndex < detail.value.config.steps.length,
+);
+// 每次请求加 1，只认最后发出的请求：上一张单子的结果晚到时不能盖掉当前这张。
+let requests = 0;
 async function load() {
+  const current = ++requests;
   loading.value = true;
   try {
     pages.value.taskPage = 1;
     pages.value.eventPage = 1;
-    detail.value = await getFlowDetailApi(props.id, pages.value);
-    form.value = structuredClone(toRaw(detail.value.formData));
+    const data = await getFlowDetailApi(props.id, pages.value);
+    if (current !== requests) return;
+    detail.value = data;
+    form.value = structuredClone(toRaw(data.formData));
   } finally {
-    loading.value = false;
+    if (current === requests) loading.value = false;
   }
 }
 async function loadHistory(
@@ -60,10 +79,12 @@ async function loadHistory(
   page: number,
   pageSize = pages.value[`${kind}Size`],
 ) {
+  const current = ++requests;
   loading.value = true;
   try {
     const next = { ...pages.value, [kind]: page, [`${kind}Size`]: pageSize };
     const data = await getFlowDetailApi(props.id, next);
+    if (current !== requests) return;
     if (detail.value) {
       detail.value.tasks = data.tasks;
       detail.value.events = data.events;
@@ -72,13 +93,17 @@ async function loadHistory(
     }
     pages.value = next;
   } finally {
-    loading.value = false;
+    if (current === requests) loading.value = false;
   }
 }
 watch(
   () => open.value,
   (v) => {
-    if (v) void load();
+    if (!v) return;
+    // 先清掉上一张单子：加载中或加载失败时还显示它的内容和按钮，操作就会发到新打开的这张上。
+    detail.value = undefined;
+    actionOpen.value = false;
+    void load();
   },
 );
 function begin(value: string, selected?: FlowTask) {
@@ -94,7 +119,7 @@ async function submit() {
   saving.value = true;
   try {
     await actFlowApi({
-      id: props.id,
+      id: detail.value.instance.id,
       revision: detail.value.instance.revision,
       taskId: task.value?.id,
       action: action.value,
@@ -158,7 +183,7 @@ const columns = computed(() => [
             {{ detail.instance.round }}
           </a-descriptions-item>
         </a-descriptions>
-        <div v-if="hasAccessByCodes(['flow:task:handle'])" class="my-5 space-y-3">
+        <div v-if="myTasks.length > 0" class="my-5 space-y-3">
           <article
             v-for="item in myTasks"
             :key="item.id"
@@ -187,8 +212,30 @@ const columns = computed(() => [
           class="my-5"
           type="warning"
           show-icon
-          :message="t('blockedHint')"
+          :message="detail.blockedReason || t('blocked')"
+          :description="t('blockedHint')"
         />
+        <a-alert
+          v-if="detail.unavailableTasks?.length"
+          class="my-5"
+          type="warning"
+          show-icon
+          :message="t('unavailableHint')"
+        >
+          <template #description>
+            <div
+              v-for="item in detail.unavailableTasks"
+              :key="item.id"
+              class="mt-2 flex flex-wrap items-center justify-between gap-3"
+            >
+              <span>{{ item.stepName }} · {{ item.assigneeName }}</span>
+              <a-button v-if="canReassign" size="small" @click="begin('reassign', item)">{{
+                t('reassign')
+              }}</a-button>
+            </div>
+            <p v-if="!canReassign" class="mt-2">{{ t('reassignOwnHint') }}</p>
+          </template>
+        </a-alert>
         <a-tabs>
           <a-tab-pane key="form" :tab="t('application')">
             <FlowForm
@@ -282,7 +329,9 @@ const columns = computed(() => [
               {{ t('cancel') }}
             </a-button> </template
           ><template v-if="detail?.canManage">
-            <a-button v-if="detail.instance.status === 'blocked'" @click="begin('retry')">
+            <a-button v-if="canReassignBlocked" @click="begin('reassign')">
+              {{ t('reassign') }} </a-button
+            ><a-button v-if="detail.instance.status === 'blocked'" @click="begin('retry')">
               {{ t('retry') }} </a-button
             ><a-button v-if="active" danger @click="begin('terminate')">
               {{ t('terminate') }}
@@ -301,11 +350,15 @@ const columns = computed(() => [
     >
       <p class="mb-4">{{ t(`${action}Hint`) }}</p>
       <a-form layout="vertical">
-        <a-form-item v-if="action === 'transfer'" :label="t('targetUser')" required>
+        <a-form-item
+          v-if="['reassign', 'transfer'].includes(action)"
+          :label="t(action === 'reassign' ? 'reassignTo' : 'targetUser')"
+          required
+        >
           <ActorSelect v-model:value="target" /> </a-form-item
         ><a-form-item
           :label="t('comment')"
-          :required="['reject', 'return', 'terminate', 'transfer'].includes(action)"
+          :required="['reassign', 'reject', 'return', 'terminate', 'transfer'].includes(action)"
         >
           <a-textarea v-model:value="comment" :rows="4" :maxlength="2000" />
         </a-form-item>

@@ -136,8 +136,9 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/flow-center/instances":            {codes: []string{"flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"}},
 	"GET /admin/flow-center/instances/detail":     {codes: []string{"flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"}},
 	"POST /admin/flow-center/instances/start":     {codes: []string{"flow:start"}},
-	"POST /admin/flow-center/instances/action":    {codes: []string{"flow:task:handle", "flow:start", "flow:instance:manage"}},
-	"GET /admin/flow-center/delegation":           {codes: []string{"flow:task:handle"}},
+	// 各动作要的权限由 service 按动作核对；查看权限在这里放行，是为了把抄送给自己的标为已阅。
+	"POST /admin/flow-center/instances/action": {codes: []string{"flow:task:handle", "flow:start", "flow:instance:manage", "flow:task:list", "flow:instance:list"}},
+	"GET /admin/flow-center/delegation":        {codes: []string{"flow:task:handle"}},
 
 	"POST /admin/flow-center/delegation/update":         {codes: []string{"flow:task:handle"}},
 	"GET /admin/flow-center/health":                     {codes: []string{"flow:health"}},

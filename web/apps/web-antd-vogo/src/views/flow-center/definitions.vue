@@ -116,7 +116,7 @@ const columns = computed(() => [
     </template>
     <template #extra>
       <ListCreateButton v-if="hasAccessByCodes(['flow:definition:manage'])" @click="edit()">
-        + {{ t('newDefinition') }}
+        {{ t('newDefinition') }}
       </ListCreateButton>
     </template>
     <a-table

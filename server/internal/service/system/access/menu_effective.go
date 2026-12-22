@@ -101,13 +101,19 @@ func EffectiveMenuIdsTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds
 // UsersWithRolesOrButtonsTx 与 RoleIdsForUserTx 和 UserHasAnyAccessCodeTx 共用有效授权口径。
 // 先找出拥有任一目标按钮的角色，再一次返回全部匹配账号，避免逐个账号查询。
 func UsersWithRolesOrButtonsTx(ctx context.Context, tx gdb.TX, tenant string, builtins, codes []string) ([]int64, error) {
+	ids, err := UsersWithRolesOrButtonsModel(ctx, tx, tenant, builtins, codes).OrderAsc("ur.user_id").Array()
+	return gconv.Int64s(ids), err
+}
+
+// UsersWithRolesOrButtonsModel 是 UsersWithRolesOrButtonsTx 的查询（只选一列 ur.user_id），给要在数据库里按权限筛账号的调用方
+// 当子查询用，不用先把全部账号取出来。
+func UsersWithRolesOrButtonsModel(ctx context.Context, tx gdb.TX, tenant string, builtins, codes []string) *gdb.Model {
 	const rolesWithButton = `SELECT rm.role_id FROM admin_role_menu rm
  JOIN admin_menu m ON m.id=rm.menu_id AND m.tenant_id=rm.tenant_id
  WHERE rm.tenant_id=? AND rm.deleted_at IS NULL AND m.deleted_at IS NULL
  AND m.status=1 AND m.type=? AND m.auth_code IN (?) AND ` + menuAncestorsEnabledCondition
-	ids, err := effectiveUserRoleModel(dao.AdminRole.Ctx(ctx).TX(tx), tenant).
+	return effectiveUserRoleModel(dao.AdminRole.Ctx(ctx).TX(tx), tenant).
 		InnerJoin("admin_user u", "u.id=ur.user_id AND u.tenant_id=ur.tenant_id AND u.deleted_at IS NULL").
 		Where("((r.is_builtin AND r.code IN (?)) OR r.id IN ("+rolesWithButton+"))", builtins, tenant, MenuTypeButton, codes).
-		Fields("DISTINCT ur.user_id").OrderAsc("ur.user_id").Array()
-	return gconv.Int64s(ids), err
+		Fields("DISTINCT ur.user_id")
 }

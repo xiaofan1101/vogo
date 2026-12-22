@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"testing"
 )
 
 // maxHarvested 是每个键最多记几个值：够挑一个能用的，又不让列表接口的几百行把内存撑大。
@@ -246,4 +247,12 @@ func kebab(s string) string {
 
 func copyMap(m map[string]any) map[string]any {
 	return maps.Clone(m)
+}
+
+func TestHarvestNeverOffersZeroAsAnID(t *testing.T) {
+	h := newHarvest()
+	h.collect("/api/v1/admin/role/workspace", map[string]any{"role": map[string]any{"id": "0"}})
+	if id, ok := h.idFor("/admin/role", "ids", false); ok {
+		t.Fatalf("offered %v as a role id", id)
+	}
 }

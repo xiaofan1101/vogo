@@ -7629,6 +7629,10 @@
       },
       "vogo.api.admin.flowcenter.instances.v1.GetOneRes": {
         "properties": {
+          "blockedReason": {
+            "description": "流程停在异常状态的原因，按界面语言翻译；其他状态为空",
+            "type": "string"
+          },
           "canManage": {
             "type": "boolean"
           },
@@ -7663,6 +7667,13 @@
             "type": "integer"
           },
           "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.flowcenter.instances.v1.Task"
+            },
+            "type": "array"
+          },
+          "unavailableTasks": {
+            "description": "处理人已经办不了的审批待办（账号失效或没有办理权限），只给能管理这个实例的人返回，用来改派",
             "items": {
               "$ref": "#/components/schemas/vogo.api.admin.flowcenter.instances.v1.Task"
             },
@@ -7817,6 +7828,10 @@
           "id": {
             "type": "string"
           },
+          "inactive": {
+            "description": "已停用或不在有效期内，只在按 ids 回显时出现",
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           }
@@ -7825,6 +7840,16 @@
       },
       "vogo.api.admin.flowcenter.options.v1.OptionsReq": {
         "properties": {
+          "ids": {
+            "description": "按编号回显已选的用户或角色，最多 100 个；传了就不看 keyword，已失效的也返回",
+            "items": {
+              "maxLength": 19,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
           "keyword": {
             "maxLength": 128,
             "type": "string"
@@ -49922,7 +49947,7 @@
         "tags": [
           "流程中心"
         ],
-        "x-permission": "flow:task:handle,flow:start,flow:instance:manage",
+        "x-permission": "flow:task:handle,flow:start,flow:instance:manage,flow:task:list,flow:instance:list",
         "x-request-type": "ActionReq",
         "x-response-type": "ActionRes"
       }
@@ -50188,6 +50213,21 @@
             "schema": {
               "maxLength": 128,
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ids",
+            "required": false,
+            "schema": {
+              "description": "按编号回显已选的用户或角色，最多 100 个；传了就不看 keyword，已失效的也返回",
+              "items": {
+                "maxLength": 19,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 100,
+              "type": "array"
             }
           }
         ],

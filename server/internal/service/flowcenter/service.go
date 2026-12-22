@@ -4,9 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
-	"vogo/internal/library/inputerror"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -17,6 +17,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
@@ -86,16 +87,21 @@ func require(ctx context.Context, codes ...string) error {
 func transaction(ctx context.Context, fn func(context.Context, gdb.TX) error) error {
 	return tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), fn)
 }
+
+// inValidPeriod 判断账号、角色此刻在有效期内。
+const inValidPeriod = "(valid_from IS NULL OR valid_from<=NOW()) AND (valid_until IS NULL OR valid_until>=NOW())"
+
 func userQuery(ctx context.Context, tx gdb.TX) *gdb.Model {
-	return dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: bizctx.TenantID(ctx), Status: 1}).Where("(valid_from IS NULL OR valid_from<=NOW()) AND (valid_until IS NULL OR valid_until>=NOW())")
+	return dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: bizctx.TenantID(ctx), Status: 1}).Where(inValidPeriod)
 }
 func roleQuery(ctx context.Context, tx gdb.TX) *gdb.Model {
-	return dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: bizctx.TenantID(ctx), Status: 1}).Where("(valid_from IS NULL OR valid_from<=NOW()) AND (valid_until IS NULL OR valid_until>=NOW())")
+	return dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: bizctx.TenantID(ctx), Status: 1}).Where(inValidPeriod)
 }
+
 // requireHandlerTx 要求接收人有「办理流程任务」权限：转交或委托给没有这个权限的人，任务到了他手里也办不了，
 // 只能等管理员终止流程。
 func requireHandlerTx(ctx context.Context, tx gdb.TX, userID int64) error {
-	ok, err := systemaccess.UserHasAnyAccessCodeTx(ctx, tx, bizctx.TenantID(ctx), userID, []string{"flow:task:handle"})
+	ok, err := systemaccess.UserHasAnyAccessCodeTx(ctx, tx, bizctx.TenantID(ctx), userID, []string{handleTaskCode})
 	if err != nil {
 		return err
 	}
@@ -147,7 +153,9 @@ func parseConfig(raw *gjson.Json) (fm.Config, error) {
 	return c, err
 }
 
-const definitionFields = "id,code,name,category,description,enabled,revision,published_version_id,updated_at,draft"
+// 列表不显示草稿，一份草稿最大 128 KB，只在查单个定义时读。
+const definitionListFields = "id,code,name,category,description,enabled,revision,published_version_id,updated_at"
+const definitionFields = definitionListFields + ",draft"
 const instanceFields = "i.id,i.definition_id,i.version,i.flow_name,i.number,i.title,i.initiator_id,i.initiator_name,i.dept_id,i.business_key,i.priority,i.status,i.step_index,i.round,i.revision,i.created_at,i.ended_at"
 
 // Launch grants remain effective only while the same-tenant role and membership are active.
@@ -188,7 +196,7 @@ func (s *Service) Definitions(ctx context.Context, q fm.Query) (items []fm.Defin
 		}
 		p, n := bounds(q)
 		var rows []entity.FlowDefinition
-		if e = m.Fields("d."+strings.ReplaceAll(definitionFields, ",", ",d.")).Order(listfilter.Order(ctx, "flowDefinition", "d.", "d.updated_at DESC, d.id DESC")).Page(p, n).Scan(&rows); e != nil {
+		if e = m.Fields("d."+strings.ReplaceAll(definitionListFields, ",", ",d.")).Order(listfilter.Order(ctx, "flowDefinition", "d.", "d.updated_at DESC, d.id DESC")).Page(p, n).Scan(&rows); e != nil {
 			return e
 		}
 		for _, r := range rows {
@@ -262,6 +270,18 @@ func (s *Service) Definition(ctx context.Context, id int64, launch bool) (out fm
 	})
 	return
 }
+
+// stepTargets 返回节点在用的处理人编号。处理人来源从「指定用户」改成「角色成员」后，原来选的用户还留在配置里，但页面上看不到，
+// 不能再按它们核对。
+func stepTargets(step fm.Step) (users, roles []string) {
+	switch step.AssigneeType {
+	case "users":
+		return step.UserIDs, nil
+	case "roles":
+		return nil, step.RoleIDs
+	}
+	return nil, nil
+}
 func validateReferences(ctx context.Context, tx gdb.TX, c fm.Config, grants []int64) error {
 	users := map[int64]bool{}
 	roles := map[int64]bool{}
@@ -269,11 +289,12 @@ func validateReferences(ctx context.Context, tx gdb.TX, c fm.Config, grants []in
 		roles[id] = true
 	}
 	for _, step := range c.Steps {
-		u, e := positiveIDs(step.UserIDs)
+		stepUsers, stepRoles := stepTargets(step)
+		u, e := positiveIDs(stepUsers)
 		if e != nil {
 			return e
 		}
-		r, e := positiveIDs(step.RoleIDs)
+		r, e := positiveIDs(stepRoles)
 		if e != nil {
 			return e
 		}
@@ -310,6 +331,54 @@ func validateReferences(ctx context.Context, tx gdb.TX, c fm.Config, grants []in
 	}
 	return nil
 }
+
+// requireApproversTx 发布时核对审批节点指定的用户都有「办理流程任务」权限：没有权限的人收到待办也办不了，流程会停在他那里。
+// 按角色指定的不在这里核对，成员和权限随时会变，由派待办时和流程体检处理。
+func requireApproversTx(ctx context.Context, tx gdb.TX, c fm.Config) error {
+	approvers := []string{}
+	for _, step := range c.Steps {
+		if step.Kind == "approval" {
+			users, _ := stepTargets(step)
+			approvers = append(approvers, users...)
+		}
+	}
+	handlers, e := handlersTx(ctx, tx, approvers)
+	if e != nil {
+		return e
+	}
+	for _, step := range c.Steps {
+		if users, _ := stepTargets(step); step.Kind == "approval" && !containsAll(handlers, users) {
+			return invalid("flow.approver_cannot_handle", i18n.Params{"step": step.Name})
+		}
+	}
+	return nil
+}
+
+// handlersTx 返回给定用户里能办理流程任务的：账号有效，并有「办理流程任务」权限。编号用十进制字符串，和流程配置里的写法一致。
+func handlersTx(ctx context.Context, tx gdb.TX, users []string) (map[string]bool, error) {
+	if len(users) == 0 {
+		return map[string]bool{}, nil
+	}
+	return idSet(withHandlePermission(ctx, tx, userQuery(ctx, tx)).WhereIn("id", users).Fields("id"))
+}
+
+// idSet 把只选一列编号的查询结果放进集合，键是十进制编号。
+func idSet(query *gdb.Model) (map[string]bool, error) {
+	values, e := query.Array()
+	if e != nil {
+		return nil, e
+	}
+	set := make(map[string]bool, len(values))
+	for _, value := range values {
+		set[value.String()] = true
+	}
+	return set, nil
+}
+
+func containsAll(set map[string]bool, ids []string) bool {
+	return !slices.ContainsFunc(ids, func(id string) bool { return !set[id] })
+}
+
 func (s *Service) CreateDefinition(ctx context.Context, in fm.DefinitionCreateInput) (id int64, err error) {
 	if err = require(ctx, "flow:definition:manage"); err != nil {
 		return
@@ -387,13 +456,19 @@ func (s *Service) UpdateDefinition(ctx context.Context, in fm.DefinitionUpdateIn
 			return conflict()
 		}
 
-		if e := validateReferences(ctx, tx, in.Config, roles); e != nil {
-			return e
+		// 停用的流程不核对引用：审批人离职后要能先把流程停掉；重新启用、发布时照样核对。
+		if in.Enabled {
+			if e := validateReferences(ctx, tx, in.Config, roles); e != nil {
+				return e
+			}
 		}
 		data := do.FlowDefinition{Code: in.Code, Name: strings.TrimSpace(in.Name), Category: in.Category, Description: in.Description, Enabled: in.Enabled, Draft: raw, UpdatedBy: bizctx.UserID(ctx)}
 
 		data.Revision = in.Revision + 1
 		if e := one(dao.FlowDefinition.Ctx(ctx).TX(tx).Where(do.FlowDefinition{TenantId: tenant, Id: id, Revision: in.Revision}).Data(data).Update()); e != nil {
+			if uniqueConstraint(e) == flowDefinitionCodeConstraint {
+				return invalid("flow.definition_code_exists")
+			}
 			return e
 		}
 
@@ -435,6 +510,9 @@ func (s *Service) Publish(ctx context.Context, id int64, revision int) error {
 		if e = validateReferences(ctx, tx, c, nil); e != nil {
 			return e
 		}
+		if e = requireApproversTx(ctx, tx, c); e != nil {
+			return e
+		}
 		v, e := dao.FlowVersion.Ctx(ctx).TX(tx).Where(do.FlowVersion{TenantId: tenant, DefinitionId: id}).Fields("version").OrderDesc("version").Value()
 		if e != nil {
 			return e
@@ -471,17 +549,25 @@ func (s *Service) Publish(ctx context.Context, id int64, revision int) error {
 		return nil
 	})
 }
-func (s *Service) Options(ctx context.Context, kind, keyword string) (items []fm.Option, err error) {
+
+// Options 供页面选择用户或角色，按关键字返回前 100 个有效的。传 ids 时改为按编号回显已选的（最多 100 个），
+// 不看关键字，已失效的也返回并标出来，好让人知道该换掉谁。
+func (s *Service) Options(ctx context.Context, kind, keyword string, ids []string) (items []fm.Option, err error) {
 	items = []fm.Option{}
 	if err = require(ctx, "flow:definition:list", "flow:definition:manage", "flow:task:handle", "flow:instance:manage"); err != nil {
 		return
 	}
 	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		m := userQuery(ctx, tx).Fields("id,COALESCE(NULLIF(real_name,''),username) AS name")
 		if kind == "roles" {
 			if e := require(ctx, "flow:definition:list", "flow:definition:manage"); e != nil {
 				return e
 			}
+		}
+		if len(ids) > 0 {
+			return selectedOptionsTx(ctx, tx, kind, ids, &items)
+		}
+		m := userQuery(ctx, tx).Fields("id," + userNameColumn)
+		if kind == "roles" {
 			m = roleQuery(ctx, tx).Fields("id,name")
 		}
 		if keyword != "" {
@@ -494,6 +580,21 @@ func (s *Service) Options(ctx context.Context, kind, keyword string) (items []fm
 		return m.Order("id").Limit(100).Scan(&items)
 	})
 	return
+}
+
+const userNameColumn = "COALESCE(NULLIF(real_name,''),username) AS name"
+
+func selectedOptionsTx(ctx context.Context, tx gdb.TX, kind string, ids []string, items *[]fm.Option) error {
+	selected, e := positiveIDs(ids)
+	if e != nil {
+		return e
+	}
+	const inactiveColumn = "NOT (status=1 AND " + inValidPeriod + ") AS inactive"
+	m := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: bizctx.TenantID(ctx)}).Fields("id," + userNameColumn + "," + inactiveColumn)
+	if kind == "roles" {
+		m = dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: bizctx.TenantID(ctx)}).Fields("id,name," + inactiveColumn)
+	}
+	return m.WhereIn("id", selected).Order("id").Scan(items)
 }
 
 // configTx 在流程事务里读本租户的流程运行参数（系统配置「流程中心」分组）；没有设置的用配置定义里的默认值。

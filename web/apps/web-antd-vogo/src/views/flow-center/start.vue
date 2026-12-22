@@ -30,6 +30,8 @@ const applying = ref(false);
 const info = reactive({ title: '', businessKey: '', priority: 'normal' });
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 async function load() {
+  // 翻页、搜索时响应可能乱序：只认最后发出的请求。
+  const isCurrent = beginRequest();
   loading.value = true;
   try {
     const d = await getFlowDefinitionsApi({
@@ -38,13 +40,14 @@ async function load() {
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
+    if (!isCurrent()) return;
     items.value = d.items;
     pagination.total = d.total;
   } finally {
-    loading.value = false;
+    if (isCurrent()) loading.value = false;
   }
 }
-const { applied, refresh, search } = useListQuery({
+const { applied, beginRequest, refresh, search } = useListQuery({
   filters: () => filters,
   load,
   pagination,

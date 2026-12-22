@@ -167,6 +167,41 @@ function condition(enabled: boolean) {
   if (!step.value) return;
   step.value.condition = enabled ? { field: '', operator: 'eq', value: '' } : undefined;
 }
+const conditionField = computed(() =>
+  draft.value.config.fields.find((field) => field.key === step.value?.condition?.field),
+);
+// 大小比较只支持整数，其他字段只给「等于」「不等于」。
+const operators = computed(() =>
+  conditionField.value && conditionField.value.type !== 'integer'
+    ? ['eq', 'neq']
+    : ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'],
+);
+// 开关和下拉字段只能和它可能出现的值比较，改成从这些值里选；其他字段返回 undefined，手工填写。
+const conditionValues = computed(() => {
+  const field = conditionField.value;
+  if (field?.type === 'boolean') {
+    return [
+      { label: t('yes'), value: 'true' },
+      { label: t('no'), value: 'false' },
+    ];
+  }
+  if (field?.type === 'select') {
+    return (field.options ?? []).map((value) => ({ label: value, value }));
+  }
+  return undefined;
+});
+// 不在可选值里的（字段改过类型或选项）显示为未选，要重新选。
+const conditionValue = computed(() => {
+  const value = step.value?.condition?.value;
+  return conditionValues.value?.some((item) => item.value === value) ? value : undefined;
+});
+function selectConditionField(key: string) {
+  const current = step.value?.condition;
+  if (!current) return;
+  current.field = key;
+  current.value = '';
+  if (!operators.value.includes(current.operator)) current.operator = 'eq';
+}
 function useVersion(config: FlowConfig) {
   Modal.confirm({
     title: t('copyVersionTitle'),
@@ -207,11 +242,11 @@ function useVersion(config: FlowConfig) {
             </a-form-item>
             <a-form-item :label="t('launchRoles')" class="md:col-span-2">
               <ActorSelect
-                v-if="editable"
                 v-model:value="draft.roleIds"
                 kind="roles"
                 multiple
-              /><a-tag v-else v-for="roleId in draft.roleIds" :key="roleId">{{ roleId }}</a-tag>
+                :disabled="!editable"
+              />
               <p class="mt-2 text-muted-foreground">{{ t('grantHint') }}</p>
             </a-form-item>
           </a-form>
@@ -372,20 +407,27 @@ function useVersion(config: FlowConfig) {
                 ><template v-if="step.condition">
                   <div class="grid grid-cols-2 gap-3">
                     <a-select
-                      v-model:value="step.condition.field"
+                      :value="step.condition.field || undefined"
                       :placeholder="t('fieldLabel')"
                       :options="draft.config.fields.map((f) => ({ value: f.key, label: f.label }))"
+                      @change="(key: unknown) => selectConditionField(String(key))"
                     /><a-select
                       v-model:value="step.condition.operator"
-                      :options="
-                        ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'].map((value) => ({
-                          value,
-                          label: t(value),
-                        }))
-                      "
+                      :options="operators.map((value) => ({ value, label: t(value) }))"
                     />
                   </div>
+                  <a-select
+                    v-if="conditionValues"
+                    :value="conditionValue"
+                    class="mt-3 w-full"
+                    :placeholder="t('compareValue')"
+                    :options="conditionValues"
+                    @change="
+                      (value: unknown) => step?.condition && (step.condition.value = String(value))
+                    "
+                  />
                   <a-input
+                    v-else
                     v-model:value="step.condition.value"
                     class="mt-3"
                     :placeholder="t('compareValue')"

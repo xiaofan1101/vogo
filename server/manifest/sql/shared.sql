@@ -4088,9 +4088,9 @@ ALTER TABLE shared.flow_delegation FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_delegation ON shared.flow_delegation USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 CREATE INDEX IF NOT EXISTS flow_definition_list_idx ON shared.flow_definition(tenant_id,updated_at DESC,id DESC);
 CREATE INDEX IF NOT EXISTS flow_instance_list_idx ON shared.flow_instance(tenant_id,created_at DESC,id DESC);
--- 流程体检按关键字数运行中、已阻塞的实例。带上标题和数据范围用的两列，只读索引就能数完：常见关键字命中分散在整张表里，
--- 逐行回表时 100 万行的租户要读约 5.9 万个数据块。
-CREATE INDEX IF NOT EXISTS flow_instance_active_idx ON shared.flow_instance(tenant_id,id) INCLUDE (title,dept_id,initiator_id) WHERE status IN ('running','blocked');
+-- 流程体检在运行中、已阻塞的实例里数有问题的。带上状态、标题和数据范围用的两列，只读索引就能数完：逐行回表时 100 万行的
+-- 租户要读约 5.9 万个数据块。
+CREATE INDEX IF NOT EXISTS flow_instance_active_idx ON shared.flow_instance(tenant_id,id) INCLUDE (title,dept_id,initiator_id,status) WHERE status IN ('running','blocked');
 CREATE INDEX IF NOT EXISTS flow_instance_creator_idx ON shared.flow_instance(tenant_id,initiator_id,status);
 CREATE UNIQUE INDEX IF NOT EXISTS flow_instance_business_active_idx ON shared.flow_instance(tenant_id,definition_id,business_key) WHERE business_key<>'' AND status IN ('running','returned','blocked');
 CREATE INDEX IF NOT EXISTS flow_instance_retention_idx ON shared.flow_instance(tenant_id,ended_at,id) WHERE ended_at IS NOT NULL;
@@ -4101,7 +4101,8 @@ CREATE INDEX idx_flow_instance_business_key_trgm ON shared.flow_instance USING g
 -- 流程实例按部门数据范围列表。
 CREATE INDEX idx_flow_instance_dept ON shared.flow_instance USING btree (tenant_id, dept_id, created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS flow_task_inbox_idx ON shared.flow_task(tenant_id,assignee_id,kind,status,id DESC);
-CREATE INDEX IF NOT EXISTS flow_task_due_idx ON shared.flow_task(tenant_id,due_at,id) WHERE status='pending' AND kind='approval';
+-- 超时提醒按截止时间取未办的审批待办；流程体检按实例汇总它们，带上实例和处理人两列，只读索引。
+CREATE INDEX IF NOT EXISTS flow_task_due_idx ON shared.flow_task(tenant_id,due_at,id) INCLUDE (instance_id,assignee_id) WHERE status='pending' AND kind='approval';
 CREATE INDEX IF NOT EXISTS flow_event_history_idx ON shared.flow_event(tenant_id,instance_id,created_at,id);
 COMMENT ON COLUMN shared.flow_instance.config_snapshot IS '不可变流程版本快照，历史查询不依赖配置对象';
 COMMENT ON COLUMN shared.flow_instance.ended_at IS '终态默认保留180天，按租户每批最多100条联动清理任务和事件';

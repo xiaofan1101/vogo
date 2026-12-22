@@ -9,7 +9,6 @@ import (
 	"github.com/lib/pq"
 
 	"vogo/internal/dao"
-	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 )
@@ -176,20 +175,4 @@ func ReconcileAttachmentUsageTx(ctx context.Context, tx gdb.TX, tenantID string)
 		)
 		SELECT (SELECT COUNT(*) FROM fixed) + (SELECT COUNT(*) FROM removed WHERE drifted) AS fixed`, tenantID).Scan(&result)
 	return result.Fixed, err
-}
-
-// ReconcileAttachmentUsageCron 逐个可写的租户核对附件用量；一个租户失败不影响其余租户，最后汇总报错。
-func ReconcileAttachmentUsageCron(ctx context.Context) error {
-	scopes, err := tenancy.ListWritableTenantScopes(ctx, false)
-	if err != nil {
-		return err
-	}
-	var errs []error
-	for _, scope := range scopes {
-		if _, err := ReconcileAttachmentUsage(ctx, scope.Id); err != nil {
-			g.Log().Warningf(ctx, "核对附件用量失败 tenant=%s error=%s", scope.Id, safelog.DiagnosticError(err))
-			errs = append(errs, err)
-		}
-	}
-	return errors.Join(errs...)
 }

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import DeptManagement from '../index.vue';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+const mocks = vi.hoisted(() => ({ deptIds: [] as unknown[], get: vi.fn(), post: vi.fn() }));
 vi.mock('#/api/request', () => ({ requestClient: { get: mocks.get, post: mocks.post } }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/access', () => ({
@@ -27,7 +27,18 @@ vi.mock('#/components/business-data-view.vue', () => ({
 }));
 vi.mock('#/components/list-more-filters.vue', () => ({ default: { render: () => null } }));
 vi.mock('#/components/dict-select.vue', () => ({ default: { render: () => null } }));
-vi.mock('../employees.vue', () => ({ default: { render: () => null } }));
+// 员工列表在 deptId 变化时重新请求，这里记下它先后收到的部门。
+vi.mock('../employees.vue', () => ({
+  default: {
+    props: ['deptId'],
+    setup(props: { deptId?: string }) {
+      return () => {
+        mocks.deptIds.push(props.deptId);
+        return null;
+      };
+    },
+  },
+}));
 vi.mock('../edit.vue', () => ({ default: { render: () => null } }));
 
 interface Dept {
@@ -116,6 +127,7 @@ afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
   vi.clearAllMocks();
+  mocks.deptIds.length = 0;
 });
 
 describe('department tree', () => {
@@ -160,6 +172,19 @@ describe('department tree', () => {
     expect(nodeNames()).toContain('前端组');
     await clickButton('common.refresh');
     expect(nodeNames()).toContain('前端组');
+  });
+
+  // 刷新时部门树会先清空再取：右侧员工列表这期间不能变成「全部组织」，否则多查一次全部员工。
+  it('keeps the employee list on the selected department while refreshing', async () => {
+    await mountPage();
+    [...document.querySelectorAll<HTMLElement>('.organization-tree .ant-tree-node-content-wrapper')]
+      .find((node) => node.textContent?.includes('前端组'))!
+      .click();
+    await flush();
+    expect(mocks.deptIds.at(-1)).toBe('11');
+    mocks.deptIds.length = 0;
+    await clickButton('common.refresh');
+    expect(new Set([...mocks.deptIds, '11'])).toEqual(new Set(['11']));
   });
 
   it('restores the expanded departments when a search is reset', async () => {

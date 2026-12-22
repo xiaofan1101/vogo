@@ -2,7 +2,7 @@
 import type { DeptApi } from '#/api/system/dept';
 import type { ListFilterValues } from '#/utils/list-filters';
 
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, shallowRef } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { formatDateTime } from '@vben/utils';
@@ -152,7 +152,13 @@ function loadChildren(node: { dataRef?: TreeNode }) {
     return Promise.resolve();
   return tree.loadPage(id);
 }
-const selected = computed(() => tree.itemOf(selectedKeys.value[0] ?? ''));
+// 刷新时树先清空再逐级取回，这期间沿用刷新前的部门：详情不闪，员工列表也不会按「全部组织」多请求一次。
+const beforeReload = shallowRef<DeptApi.Item>();
+const selected = computed(() => {
+  const key = selectedKeys.value[0] ?? '';
+  const kept = beforeReload.value;
+  return tree.itemOf(key) ?? (kept?.id === key ? kept : undefined);
+});
 const pathText = (node: TreeNode) => node.treePath?.map((item) => item.name).join(' / ') ?? '';
 
 function addChild(node: TreeNode) {
@@ -179,6 +185,7 @@ async function loadData() {
       (id) => id !== ALL_ORGANIZATIONS && !id.startsWith(MORE_PREFIX),
     );
   showsSearch = searching.value;
+  beforeReload.value = selected.value;
   try {
     tree.reset();
     await tree.loadPage(searching.value ? LAZY_TREE_SEARCH : LAZY_TREE_ROOT);

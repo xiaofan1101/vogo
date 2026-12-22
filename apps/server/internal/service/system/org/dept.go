@@ -281,7 +281,8 @@ func (s *DeptService) Update(ctx context.Context, req *model.DeptUpdateInput) er
 		oldPrefix := fmt.Sprintf("%s%d/", before.TreePath, req.Id)
 		newPrefix := fmt.Sprintf("%s%d/", treePath, req.Id)
 		if oldPrefix != newPrefix {
-			if _, err := tx.ExecContext(ctx, `UPDATE admin_dept SET tree_path=$1 || substring(tree_path from $2),level=level+$3,updated_by=$4,updated_at=NOW() WHERE tenant_id=$5 AND tree_path LIKE $6 AND deleted_at IS NULL`, newPrefix, len(oldPrefix)+1, level-before.Level, userId, tenantId, oldPrefix+"%"); err != nil {
+			// 起始位置要写明 ::int：不写时 PostgreSQL 把参数当成正则表达式，匹配不到就把下级的路径写成 NULL。
+			if _, err := tx.ExecContext(ctx, `UPDATE admin_dept SET tree_path=$1 || substring(tree_path from $2::int),level=level+$3,updated_by=$4,updated_at=NOW() WHERE tenant_id=$5 AND tree_path LIKE $6 AND deleted_at IS NULL`, newPrefix, len(oldPrefix)+1, level-before.Level, userId, tenantId, oldPrefix+"%"); err != nil {
 				return err
 			}
 		}

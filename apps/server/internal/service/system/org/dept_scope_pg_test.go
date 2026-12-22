@@ -84,3 +84,59 @@ func TestDeptLeaderMustBeVisibleToTheOperatorPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 移动部门时，每一层下级的路径和层级都要跟着换到新的上级下面：路径断了，下级就会从「本部门及下级」的数据范围和成员列表里消失。
+func TestMovingADeptCarriesItsDescendantsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:dept:edit"}); err != nil {
+			return err
+		}
+		top, moved, err := bizfixture.InsertDeptTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		target, leaf, deepLeaf := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
+		for _, dept := range []do.AdminDept{
+			{Id: target, Pid: top, Level: 2, TreePath: fmt.Sprintf("0/%d/", top)},
+			{Id: leaf, Pid: moved, Level: 3, TreePath: fmt.Sprintf("0/%d/%d/", top, moved)},
+			{Id: deepLeaf, Pid: leaf, Level: 4, TreePath: fmt.Sprintf("0/%d/%d/%d/", top, moved, leaf)},
+		} {
+			dept.TenantId, dept.Name, dept.Status = consts.DefaultTenantId, fmt.Sprintf("移动测试%d", dept.Id), 1
+			if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(dept).Insert(); err != nil {
+				return err
+			}
+		}
+		moves := []struct {
+			name   string
+			pid    int64
+			level  int
+			prefix string
+		}{
+			{"移到更深一层", target, 3, fmt.Sprintf("0/%d/%d/", top, target)},
+			{"移到顶级", 0, 1, "0/"},
+		}
+		for _, move := range moves {
+			if err := NewDeptService().Update(ctx, &model.DeptUpdateInput{Id: moved, DeptCreateInput: model.DeptCreateInput{Pid: move.pid, Name: fmt.Sprintf("移动%d", moved), Status: 1}}); err != nil {
+				return fmt.Errorf("%s: %w", move.name, err)
+			}
+			for _, want := range []struct {
+				id    int64
+				level int
+				path  string
+			}{
+				{moved, move.level, move.prefix},
+				{leaf, move.level + 1, fmt.Sprintf("%s%d/", move.prefix, moved)},
+				{deepLeaf, move.level + 2, fmt.Sprintf("%s%d/%d/", move.prefix, moved, leaf)},
+			} {
+				got, err := dao.AdminDept.Ctx(ctx).TX(tx).Fields("level,tree_path").Where(do.AdminDept{Id: want.id, TenantId: consts.DefaultTenantId}).One()
+				if err != nil {
+					return err
+				}
+				if got["level"].Int() != want.level || got["tree_path"].String() != want.path {
+					return fmt.Errorf("%s: dept %d is at level %d path %q, want level %d path %q", move.name, want.id, got["level"].Int(), got["tree_path"].String(), want.level, want.path)
+				}
+			}
+		}
+		return nil
+	})
+}

@@ -6,7 +6,7 @@
   "operlog.actions.add": "Ajouter des membres",
   "operlog.actions.adjust": "Ajuster le solde ou les points",
   "operlog.actions.admins": "Administrateurs du locataire",
-  "operlog.actions.agent-configurations": "Configurations Agent",
+  "operlog.actions.agent-configurations": "Règles de planification",
   "operlog.actions.alert-events": "Historique d'envoi des alertes",
   "operlog.actions.alert-rules": "Règles d'alerte",
   "operlog.actions.all": "Arborescence des menus",

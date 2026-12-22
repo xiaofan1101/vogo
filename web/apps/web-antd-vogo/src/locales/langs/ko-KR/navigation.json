@@ -22,7 +22,7 @@
   "JobCenter": "작업 센터",
   "JobCenterOverview": "작업 개요",
   "JobCenterJobs": "작업 관리",
-  "JobCenterConfiguration": "Task Agent 설정",
+  "JobCenterConfiguration": "스케줄 전략",
   "JobCenterExecutions": "실행 기록",
   "JobCenterAlerts": "경보 규칙",
   "Monitor": "시스템 모니터링",

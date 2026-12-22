@@ -48,7 +48,7 @@ func (openAPIJobAuthorizer) JobTriggerOptionsTx(ctx context.Context, tx gdb.TX, 
 		query = query.WhereNotIn("j.handler_type", scriptHandlerTypes())
 	}
 	if keyword = strings.TrimSpace(keyword); keyword != "" {
-		query = query.WhereLike("j.name", pgmodel.LikeContains(keyword))
+		query = query.Where("j.name ILIKE ?", pgmodel.LikeContains(keyword))
 	}
 	out := []model.OpenAPIOption{}
 	err = query.Fields("j.id,j.name").Order("j.id").Limit(limit).Scan(&out)

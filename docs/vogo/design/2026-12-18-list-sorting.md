@@ -101,7 +101,7 @@
 | Agent 节点 | `n.created_at DESC` | [admin_node.go](../../../server/internal/service/agentmanager/admin_node.go) | 缺唯一键，追加 `n.id DESC` |
 | Agent 证书机构 | `a.created_at DESC` | [admin_certificate.go](../../../server/internal/service/agentmanager/admin_certificate.go) | 缺唯一键，追加 `a.id DESC` |
 | 运行环境、节点配置 | `e.is_default DESC, e.created_at ASC`（节点配置再加 `c.agent_type ASC`） | [admin_environment.go:99、177、478](../../../server/internal/service/agentmanager/admin_environment.go) | 缺唯一键，末尾追加 `id ASC` |
-| Task Agent 配置 | `e.is_default DESC, e.created_at ASC` | [admin_configuration.go](../../../server/internal/service/jobcenter/admin_configuration.go) | 缺唯一键，末尾追加 `id ASC` |
+| 调度策略 | `e.is_default DESC, e.created_at ASC` | [admin_configuration.go](../../../server/internal/service/jobcenter/admin_configuration.go) | 缺唯一键，末尾追加 `id ASC` |
 | 会员通知的接收人 | `r.created_at DESC` | [member_notice.go:403](../../../server/internal/service/member/member_notice.go) | 大表，缺唯一键，追加 `r.id DESC` |
 | 文章、文档、门户文档 | `a.sort ASC, a.published_at DESC NULLS LAST, a.id DESC` | [cms.go:369](../../../server/internal/service/content/cms.go)、[cms_document.go:389](../../../server/internal/service/content/cms_document.go)、[cms_document_public.go:116](../../../server/internal/service/content/cms_document_public.go) | 保留，已有同样写法的索引 |
 | 文档分类、门户分类 | `cat.sort ASC, cat.id ASC` | [cms_document.go:50](../../../server/internal/service/content/cms_document.go)、[cms_document_public.go:76](../../../server/internal/service/content/cms_document_public.go) | 保留 |
@@ -299,7 +299,7 @@
 | 任务中心 → 任务管理 | `job_definition` | `j.created_at DESC, j.id DESC` | 任务编码 | 下次触发会变 |
 | 任务中心 → 执行记录 | `job_execution`★ | `e.created_at DESC, e.id DESC` | 不开放 | 不显示创建时间；开始时间可能为空 |
 | 任务中心 → 告警规则（告警事件） | `job_alert_event`★ | 不变 | 不开放 | 不显示创建时间 |
-| 任务中心 → Task Agent 配置 | `agent_configuration` | 末尾补 `id ASC` | 不开放 | 每个环境一行，数量少 |
+| 任务中心 → 调度策略 | `agent_configuration` | 末尾补 `id ASC` | 不开放 | 每个环境一行，数量少 |
 | Agent中心 → 节点管理 | `agent_node` | `n.created_at DESC, n.id DESC` | Agent ID、主机名 | 版本、最后在线会变 |
 | Agent中心 → 运行环境 | `agent_runtime_environment` | 末尾补 `id ASC` | 环境编码 | |
 | Agent中心 → 节点配置 | 配置 `agent_configuration`；证书机构 `agent_certificate_authority` | 配置末尾补 `id ASC`；证书 `a.created_at DESC, a.id DESC` | 配置：不开放；证书：到期时间 | 配置每个环境一行 |
@@ -380,7 +380,7 @@
 
 | 阶段 | 范围 | 验收条件 |
 | --- | --- | --- |
-| 一、默认顺序与唯一键 | 按 3.1 的清单给 19 个列表补唯一键：租户、Agent 中心的租户选项、套餐、会员通知、订单、支付、退款、发票、合同、续费记录、备份记录、执行记录、任务、Agent 节点、证书机构、运行环境、节点配置、Task Agent 配置、会员通知接收人；9 张平台表的 `created_at` 改为不允许为空；人工顺序的唯一键统一为 `id ASC`；把默认顺序规则写进规范 | 清单里的每个列表，在排序列取值相同的行跨多页时，数据不变的情况下反复翻页不丢不重（连库测试）。菜单、发布、文章、告警评估的顺序不变 |
+| 一、默认顺序与唯一键 | 按 3.1 的清单给 19 个列表补唯一键：租户、Agent 中心的租户选项、套餐、会员通知、订单、支付、退款、发票、合同、续费记录、备份记录、执行记录、任务、Agent 节点、证书机构、运行环境、节点配置、调度策略、会员通知接收人；9 张平台表的 `created_at` 改为不允许为空；人工顺序的唯一键统一为 `id ASC`；把默认顺序规则写进规范 | 清单里的每个列表，在排序列取值相同的行跨多页时，数据不变的情况下反复翻页不丢不重（连库测试）。菜单、发布、文章、告警评估的顺序不变 |
 | 二、表头排序（全部列表） | 公共表格、`useListQuery`、listfilter 的可排序标记（未登记的资源先登记）、后端校验、导出；按 5.5 逐页接入，5.5.3 的列表在前端排序 | 三态切换、分页、草稿、刷新、重置、跨页勾选、快速点击和失败恢复都符合 5.1。金额按数值比较。四种导出的顺序正确，导出期间总数变化仍会报错。未登记的列、看不到的列和非法方向被拒绝；看不到的列没有排序入口。大表可排序列的仓库检查生效。逐页核对 5.5 的可排序列：开放的都能排，没开放的都没有排序入口 |
 | 三、人工顺序与字段取舍 | 按评审结论：拖动的 3 张表加 `originalIds` 校验；数字输入的表新增时不填就排到末尾；移除已定的字段 | 覆盖这些情况：空组；移到首位、末位；两人同时拖动，后执行的被拒绝；拖动时有新增，集合对不上被拒绝；并发新增得到相同值时按 `id` 定先后；跨组被拒绝；只读权限；受保护条目；失败回滚。移除字段后，导入、导出、选择器、建租户等相关流程正常 |
 

@@ -6,7 +6,7 @@
   "operlog.actions.add": "Aggiungi membri",
   "operlog.actions.adjust": "Rettifica saldo o punti",
   "operlog.actions.admins": "Amministratori del tenant",
-  "operlog.actions.agent-configurations": "Configurazioni Agent",
+  "operlog.actions.agent-configurations": "Criteri di pianificazione",
   "operlog.actions.alert-events": "Cronologia di consegna degli avvisi",
   "operlog.actions.alert-rules": "Regole di avviso",
   "operlog.actions.all": "Albero dei menu",

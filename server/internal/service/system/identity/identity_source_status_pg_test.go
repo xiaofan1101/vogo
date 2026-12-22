@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/test/bizfixture"
@@ -68,6 +70,22 @@ func TestIdentitySourceStatusSwitchRevokesSessionsAndGrantsPostgres(t *testing.T
 		}
 		if err := New().SetStatus(ctx, sourceID, 2, consts.StatusEnabled); err != nil {
 			return err
+		}
+		return nil
+	})
+}
+
+// 按身份源名称搜索不区分大小写。
+func TestIdentitySourceNameSearchIgnoresCasePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		id := snowflake.GenID()
+		name := fmt.Sprintf("LDAP 总部%d", id)
+		if _, err := dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: id, TenantId: consts.DefaultTenantId, Name: name, Kind: "ldap", Status: 1, Version: 1}).Insert(); err != nil {
+			return err
+		}
+		items, total, err := New().List(ctx, model.IdentityQuery{Keyword: strings.ToLower(name)})
+		if err != nil || total != 1 || len(items) != 1 || items[0].Name != name {
+			return fmt.Errorf("search results = %+v (total %d, err %v), want only %s", items, total, err, name)
 		}
 		return nil
 	})

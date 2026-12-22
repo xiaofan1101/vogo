@@ -22,7 +22,7 @@
   "JobCenter": "Aufgabenzentrum",
   "JobCenterOverview": "Aufgabenübersicht",
   "JobCenterJobs": "Aufgaben",
-  "JobCenterConfiguration": "Task-Agent-Konfiguration",
+  "JobCenterConfiguration": "Planungsstrategien",
   "JobCenterExecutions": "Ausführungen",
   "JobCenterAlerts": "Alarmregeln",
   "Monitor": "Systemüberwachung",

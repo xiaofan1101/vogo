@@ -286,7 +286,7 @@ func (s *Service) Options(ctx context.Context, kind, keyword string) ([]model.Op
 		case "developer":
 			q := dao.OpenApiDeveloper.Ctx(ctx).TX(tx).Where(do.OpenApiDeveloper{TenantId: tenant})
 			if keyword != "" {
-				q = q.WhereLike("display_name", pgmodel.LikeContains(keyword))
+				q = q.Where("display_name ILIKE ?", pgmodel.LikeContains(keyword))
 			}
 			return q.Fields("id,display_name AS name").OrderDesc("id").Limit(100).Scan(&out)
 		case "job":

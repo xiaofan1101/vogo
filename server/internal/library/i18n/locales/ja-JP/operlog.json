@@ -6,7 +6,7 @@
   "operlog.actions.add": "メンバーの追加",
   "operlog.actions.adjust": "資金またはポイントの調整",
   "operlog.actions.admins": "テナント管理者",
-  "operlog.actions.agent-configurations": "Agent 設定",
+  "operlog.actions.agent-configurations": "スケジュール戦略",
   "operlog.actions.alert-events": "アラート配信記録",
   "operlog.actions.alert-rules": "アラートルール",
   "operlog.actions.all": "メニューツリー",

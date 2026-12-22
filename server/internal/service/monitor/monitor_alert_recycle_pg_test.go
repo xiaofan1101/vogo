@@ -44,3 +44,22 @@ func TestDeletedMonitorAlertRuleRestoreRespectsTheCapPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 按告警规则名称搜索不区分大小写。
+func TestMonitorAlertRuleNameSearchIgnoresCasePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, _ gdb.TX, f bizfixture.Fixture) error {
+		name := fmt.Sprintf("CPU 过高%d", f.User)
+		id, err := Default().AlertRuleCreate(ctx, monitorAlertRuleInput(name, "inbox", fmt.Sprint(f.User)))
+		if err != nil {
+			return err
+		}
+		found, err := Default().AlertRuleList(ctx, &model.MonitorAlertRuleListInput{Name: strings.ToLower(name), Page: 1, PageSize: 20})
+		if err != nil {
+			return err
+		}
+		if found.Total != 1 || len(found.Items) != 1 || found.Items[0].Id != id {
+			return fmt.Errorf("search results = %+v (total %d), want only rule %d", found.Items, found.Total, id)
+		}
+		return nil
+	})
+}

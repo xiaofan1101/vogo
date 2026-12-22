@@ -6,7 +6,7 @@
   "operlog.actions.add": "Add members",
   "operlog.actions.adjust": "Adjust balance or points",
   "operlog.actions.admins": "Tenant admins",
-  "operlog.actions.agent-configurations": "Agent configurations",
+  "operlog.actions.agent-configurations": "Scheduling policies",
   "operlog.actions.alert-events": "Alert deliveries",
   "operlog.actions.alert-rules": "Alert rules",
   "operlog.actions.all": "Menu tree",

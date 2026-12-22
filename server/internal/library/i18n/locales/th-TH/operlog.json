@@ -6,7 +6,7 @@
   "operlog.actions.add": "เพิ่มสมาชิก",
   "operlog.actions.adjust": "ปรับยอดเงินหรือคะแนน",
   "operlog.actions.admins": "ผู้ดูแลระบบของผู้เช่า",
-  "operlog.actions.agent-configurations": "การตั้งค่า Agent",
+  "operlog.actions.agent-configurations": "นโยบายการจัดตารางเวลา",
   "operlog.actions.alert-events": "ประวัติการส่งการแจ้งเตือนภัย",
   "operlog.actions.alert-rules": "กฎการแจ้งเตือนภัย",
   "operlog.actions.all": "โครงสร้างเมนู",

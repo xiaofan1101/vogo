@@ -8,10 +8,7 @@ import routes from '../routes/modules/agent-manager';
 
 vi.mock('#/api/request', () => ({ requestClient: {} }));
 
-/** 要按需加载四个 Agent 页面，单独跑约 2.5 秒；机器忙时会超过默认的 5 秒。 */
-const PAGE_IMPORT_TIMEOUT_MS = 30_000;
-
-describe('agent Manager routes', { timeout: PAGE_IMPORT_TIMEOUT_MS }, () => {
+describe('agent Manager routes', () => {
   it('opens the four Agent pages under /agent-manager, starting with runtime environments', async () => {
     const router = createRouter({ history: createMemoryHistory(), routes });
 

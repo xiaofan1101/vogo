@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "規則狀態無效",
   "monitor.rules_partially_missing": "部分告警規則不存在",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "這台 Server 節點已不在，或節點號已被新處理程序接手，請重新整理列表",
   "monitor.silenced_until_invalid": "靜默時間格式無效",
   "monitor.slow_request_details_unavailable": "慢請求明細不可用",
   "monitor.slow_request_stats_unavailable": "慢請求統計不可用",

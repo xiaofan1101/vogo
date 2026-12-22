@@ -16,6 +16,7 @@ import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import VerifyDialog from '../encryption/components/verify-dialog.vue';
 import { masterKeyRoleText } from '../encryption/options';
+import NodeDetailDrawer from './components/node-detail-drawer.vue';
 import {
   formatTime,
   gatewayStatus,
@@ -30,7 +31,7 @@ import {
 /**
  * 「Server中心 → 节点管理」：列出 Server 节点，主密钥一列标出每台缺哪些本地主密钥，
  * 「同步」把这台缺的全部补上，「同步到所有缺少的节点」一次补齐每台在线节点。
- * Agent 网关一列标出每台的网关在不在运行、连着几个 Agent。
+ * Agent 网关一列标出每台的网关在不在运行、连着几个 Agent。「详情」打开这台节点的抽屉。
  */
 defineOptions({ name: 'ServerNodes' });
 
@@ -46,6 +47,8 @@ function openVerify(next: VerifyRequest) {
   verifyRequest.value = next;
   verifyOpen.value = true;
 }
+const detailOpen = ref(false);
+const detailNode = ref<ServerCenterApi.ServerNode>();
 const syncResults = ref<ServerCenterApi.SyncResult[]>();
 
 const nodes = computed(() => data.value?.items ?? []);
@@ -63,16 +66,29 @@ const columns = computed(() => [
   { key: 'lastRenewAt', title: t('lastRenewAt'), width: LIST_WIDTH.dateTime },
   { key: 'masterKeys', title: t('masterKeys'), width: 200 },
   { key: 'status', title: t('status'), width: LIST_WIDTH.status },
-  ...(canSync.value ? [createActionColumn(1)] : []),
+  createActionColumn(canSync.value ? 2 : 1),
 ]);
 
 async function load() {
   loading.value = true;
   try {
     data.value = await getServerNodesApi();
+    // 详情开着时跟着刷新；这台节点已不在列表里就留着原来的信息。
+    detailNode.value =
+      nodes.value.find((node) => isSameNode(node, detailNode.value)) ?? detailNode.value;
   } finally {
     loading.value = false;
   }
+}
+
+// 节点号会被新进程复用，实例标识也相同才是同一台。
+function isSameNode(a: ServerCenterApi.ServerNode, b?: ServerCenterApi.ServerNode) {
+  return a.nodeId === b?.nodeId && a.instanceId === b.instanceId;
+}
+
+function openDetail(node: ServerCenterApi.ServerNode) {
+  detailNode.value = node;
+  detailOpen.value = true;
 }
 
 function keyStatus(node: ServerCenterApi.ServerNode) {
@@ -215,8 +231,15 @@ onMounted(load);
           v-else-if="column.key === 'action'"
           :items="[
             {
+              key: 'openDetail',
+              label: $t('operations.common.detail'),
+              testId: `server-node-detail-${record.nodeId}`,
+              run: () => openDetail(record as ServerCenterApi.ServerNode),
+            },
+            {
               key: 'openSync',
               label: t('sync'),
+              visible: canSync,
               disabled: missingCount(record as ServerCenterApi.ServerNode) === 0,
               testId: `server-node-sync-${record.nodeId}`,
               run: () => openSync(record as ServerCenterApi.ServerNode),
@@ -226,6 +249,7 @@ onMounted(load);
       </template>
     </a-table>
 
+    <NodeDetailDrawer v-model:open="detailOpen" :list="data" :node="detailNode" @refresh="load" />
     <VerifyDialog v-model:open="verifyOpen" :request="verifyRequest" />
     <a-modal
       :footer="null"

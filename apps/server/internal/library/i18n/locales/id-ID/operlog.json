@@ -72,6 +72,7 @@
   "operlog.actions.import": "Impor",
   "operlog.actions.inbox": "Kotak masuk",
   "operlog.actions.info": "Lihat informasi",
+  "operlog.actions.metrics": "Lihat penggunaan sumber daya",
   "operlog.actions.instances": "Instans",
   "operlog.actions.items": "Item",
   "operlog.actions.jobs": "Tugas",

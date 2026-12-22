@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "Der Regelstatus ist ungültig.",
   "monitor.rules_partially_missing": "Einige Alarmregeln existieren nicht.",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "Dieser Server-Knoten existiert nicht mehr oder seine Knotennummer wurde von einem neuen Prozess übernommen. Bitte aktualisieren Sie die Liste",
   "monitor.silenced_until_invalid": "Das Format der Stummschaltzeit ist ungültig.",
   "monitor.slow_request_details_unavailable": "Details zu langsamen Anfragen sind nicht verfügbar.",
   "monitor.slow_request_stats_unavailable": "Statistiken zu langsamen Anfragen sind nicht verfügbar.",

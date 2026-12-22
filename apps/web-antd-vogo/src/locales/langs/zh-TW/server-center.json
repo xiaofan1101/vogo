@@ -47,7 +47,20 @@
     "syncAllTitle": "同步本機主金鑰到所有缺少的節點",
     "syncNotice": "缺少的主金鑰會用每個目標節點的公鑰加密後傳過去，只有目標節點能解開。請輸入目前帳號的密碼確認。",
     "syncResultTitle": "同步結果",
-    "syncNothing": "沒有要同步的主金鑰，線上節點都已持有"
+    "syncNothing": "沒有要同步的主金鑰，線上節點都已持有",
+    "detail": {
+      "title": "節點詳情：{node}",
+      "hostname": "主機名稱",
+      "podName": "Pod",
+      "instanceId": "執行個體識別",
+      "uptime": "執行時長",
+      "resources": "資源情況",
+      "goroutines": "協程數",
+      "sampledAt": "取樣時間",
+      "trendHint": "每台 Server 每分鐘取樣一次。圖上每個點是這段時間裡的最高值，斷開的地方是沒有取到完整資料。",
+      "noSamples": "這台節點還沒有資源資料，啟動後一分鐘內會有第一筆",
+      "keyMissing": "缺少"
+    }
   },
   "masterKeyRoles": {
     "current": "目前",

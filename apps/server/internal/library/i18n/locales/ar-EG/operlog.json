@@ -72,6 +72,7 @@
   "operlog.actions.import": "استيراد",
   "operlog.actions.inbox": "صندوق الوارد",
   "operlog.actions.info": "عرض المعلومات",
+  "operlog.actions.metrics": "عرض استخدام الموارد",
   "operlog.actions.instances": "قائمة المثيلات",
   "operlog.actions.items": "قائمة التفاصيل",
   "operlog.actions.jobs": "قائمة المهام",

@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "Trạng thái quy tắc không hợp lệ.",
   "monitor.rules_partially_missing": "Một số quy tắc cảnh báo không tồn tại.",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "Nút Server này không còn hoặc số nút đã được tiến trình mới tiếp quản. Hãy làm mới danh sách",
   "monitor.silenced_until_invalid": "Định dạng thời gian tắt tiếng không hợp lệ.",
   "monitor.slow_request_details_unavailable": "Chi tiết yêu cầu chậm không khả dụng.",
   "monitor.slow_request_stats_unavailable": "Thống kê yêu cầu chậm không khả dụng.",

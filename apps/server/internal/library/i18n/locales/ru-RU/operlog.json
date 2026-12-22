@@ -72,6 +72,7 @@
   "operlog.actions.import": "Импорт",
   "operlog.actions.inbox": "Входящие",
   "operlog.actions.info": "Просмотр информации",
+  "operlog.actions.metrics": "Просмотр использования ресурсов",
   "operlog.actions.instances": "Список экземпляров",
   "operlog.actions.items": "Список элементов",
   "operlog.actions.jobs": "Список задач",

@@ -20,6 +20,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/safelog"
+	"vogo/internal/library/servernode"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility/snowflake"
@@ -71,6 +72,11 @@ func monitorAvailability(ctx context.Context, issues i18n.List) (bool, string) {
 // 配了会把各节点的样本记成同一个节点。
 func monitorInstanceId() string {
 	hostname, _ := os.Hostname()
+	return monitorInstanceIdOf(hostname)
+}
+
+// monitorInstanceIdOf 是主机名在样本里的节点标识，写样本和按节点查样本都用它。
+func monitorInstanceIdOf(hostname string) string {
 	hostname = strings.TrimSpace(hostname)
 	if hostname == "" {
 		return monitorDefaultInstanceId
@@ -190,7 +196,7 @@ func (s *MonitorService) collectHostSample(ctx context.Context, instanceId strin
 	// 样本里的说明存编码和参数，趋势接口按查看人的语言渲染。
 	snapshot := collectMonitorHostSnapshot(ctx, true)
 	message, params := monitorIssues(append(append(i18n.List{}, snapshot.HostIssues...), snapshot.ProcessIssues...))
-	_, err := g.DB().Ctx(ctx).Model("public." + dao.MonitorHostSample.Table()).Data(do.MonitorHostSample{
+	sample := do.MonitorHostSample{
 		Id:                   snowflake.GenID(),
 		InstanceId:           instanceId,
 		SampledAt:            gtime.NewFromTime(snapshot.SampledAt),
@@ -211,6 +217,11 @@ func (s *MonitorService) collectHostSample(ctx context.Context, instanceId strin
 		RedisAvailable:       snapshot.Redis.Available,
 		Message:              message,
 		TextParams:           i18n.ParamsJSON(params),
-	}).Insert()
+	}
+	// 同一台机器上可能有几个进程，记上节点号才分得开；没领节点号的进程（测试）不记。
+	if identity, ok := servernode.Current(); ok {
+		sample.NodeId = identity.NodeID
+	}
+	_, err := g.DB().Ctx(ctx).Model("public." + dao.MonitorHostSample.Table()).Data(sample).Insert()
 	return err
 }

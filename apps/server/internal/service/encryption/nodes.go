@@ -138,20 +138,29 @@ type KnownLocalKey struct {
 	Role        string
 }
 
-// MasterKeyOverview 返回主密钥来源（local、kms，没配置为空）和要列出的本地主密钥：当前、历史、
-// 后台生成过的，以及 nodes 上报了但没登记的（不能同步）。当前在前，其余按生成时间排。
-func MasterKeyOverview(ctx context.Context, nodes []servernode.Node) (string, []KnownLocalKey, error) {
+// MasterKeySummary 是全部节点的主密钥情况。
+type MasterKeySummary struct {
+	// Mode 是主密钥来源：local、kms，没配置为空。
+	Mode string
+	// Keys 是要列出的本地主密钥：当前、历史、后台生成过的，以及节点上报了但没登记的（不能同步）。当前在前，其余按生成时间排。
+	Keys []KnownLocalKey
+	// Probes 是在线节点最近的主密钥探测结果。
+	Probes []NodeProbe
+}
+
+// MasterKeyOverview 按加密配置汇总 nodes 的主密钥情况。
+func MasterKeyOverview(ctx context.Context, nodes []servernode.Node) (MasterKeySummary, error) {
 	settings, err := loadSettings(ctx)
 	if err != nil {
-		return "", nil, err
+		return MasterKeySummary{}, err
 	}
 	records, err := loadLocalKeyRecords(ctx)
 	if err != nil {
-		return "", nil, err
+		return MasterKeySummary{}, err
 	}
-	mode := ""
+	mode, ref := "", ""
 	if settings.Current != nil {
-		mode = settings.Current.Mode
+		mode, ref = settings.Current.Mode, settings.Current.Ref().String()
 	}
 	known := map[string]*KnownLocalKey{}
 	order := make([]string, 0)
@@ -189,5 +198,5 @@ func MasterKeyOverview(ctx context.Context, nodes []servernode.Node) (string, []
 	slices.SortStableFunc(result, func(a, b KnownLocalKey) int {
 		return cmp.Or(cmp.Compare(rank[a.Role], rank[b.Role]), cmp.Compare(b.GeneratedAt, a.GeneratedAt))
 	})
-	return mode, result, nil
+	return MasterKeySummary{Mode: mode, Keys: result, Probes: nodeProbes(ref, nodes)}, nil
 }

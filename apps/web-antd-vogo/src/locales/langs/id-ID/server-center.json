@@ -47,7 +47,20 @@
     "syncAllTitle": "Sinkronkan kunci master lokal ke semua node yang belum punya",
     "syncNotice": "Kunci dienkripsi dengan kunci publik setiap node tujuan sehingga hanya node itu yang dapat membukanya. Masukkan kata sandi saat ini untuk konfirmasi.",
     "syncResultTitle": "Hasil sinkronisasi",
-    "syncNothing": "Tidak ada yang perlu disinkronkan: node online sudah memiliki semua kunci"
+    "syncNothing": "Tidak ada yang perlu disinkronkan: node online sudah memiliki semua kunci",
+    "detail": {
+      "title": "Detail node: {node}",
+      "hostname": "Nama host",
+      "podName": "Pod",
+      "instanceId": "ID instans",
+      "uptime": "Lama berjalan",
+      "resources": "Sumber daya",
+      "goroutines": "Jumlah goroutine",
+      "sampledAt": "Waktu sampel",
+      "trendHint": "Setiap Server mengambil sampel sekali per menit. Satu titik adalah nilai tertinggi pada periodenya; celah berarti tidak ada sampel lengkap yang terkumpul.",
+      "noSamples": "Node ini belum memiliki data sumber daya. Sampel pertama tersedia dalam satu menit setelah dimulai.",
+      "keyMissing": "Tidak ada"
+    }
   },
   "masterKeyRoles": {
     "current": "Saat ini",

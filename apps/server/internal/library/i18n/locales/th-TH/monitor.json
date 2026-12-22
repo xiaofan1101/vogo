@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "สถานะกฎไม่ถูกต้อง",
   "monitor.rules_partially_missing": "ไม่พบกฎการแจ้งเตือนภัยบางรายการ",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "ไม่มีโหนด Server นี้แล้ว หรือหมายเลขโหนดถูกโปรเซสใหม่รับช่วงต่อ โปรดรีเฟรชรายการ",
   "monitor.silenced_until_invalid": "รูปแบบเวลาปิดเสียงไม่ถูกต้อง",
   "monitor.slow_request_details_unavailable": "ไม่มีรายละเอียดคำขอที่ช้า",
   "monitor.slow_request_stats_unavailable": "ไม่มีสถิติคำขอที่ช้า",

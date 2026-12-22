@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "Kural durumu geçersiz.",
   "monitor.rules_partially_missing": "Bazı alarm kuralları mevcut değil.",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "Bu Server düğümü artık yok veya düğüm numarası yeni bir sürece geçti. Listeyi yenileyin",
   "monitor.silenced_until_invalid": "Sessize alma süresi biçimi geçersiz.",
   "monitor.slow_request_details_unavailable": "Yavaş istek ayrıntıları kullanılamıyor.",
   "monitor.slow_request_stats_unavailable": "Yavaş istek istatistikleri kullanılamıyor.",

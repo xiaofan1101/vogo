@@ -9,13 +9,17 @@ import NodesPage from '../index.vue';
 
 const mocks = vi.hoisted(() => ({
   codes: ['server-center:node:list', 'server-center:node:sync-master-key'],
+  metrics: vi.fn(),
   nodes: vi.fn(),
   sync: vi.fn(),
 }));
 vi.mock('#/api/server-center', () => ({
+  getServerNodeMetricsApi: mocks.metrics,
   getServerNodesApi: mocks.nodes,
   syncServerMasterKeysApi: mocks.sync,
 }));
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('../components/node-trend-chart.vue', () => ({ default: { render: () => null } }));
 vi.mock('#/api/request', () => ({ requestClient: {} }));
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
@@ -55,6 +59,7 @@ function node(overrides: Record<string, unknown>) {
     nodeId: 1,
     online: true,
     podName: 'server-a',
+    probe: null,
     startedAt: '2026-12-12T07:00:00Z',
     version: 'v1.0.0',
     ...overrides,
@@ -108,6 +113,10 @@ function syncButton(nodeId: number) {
   return query(`[data-test="server-node-sync-${nodeId}"]`) as HTMLButtonElement | null;
 }
 
+function detailButton(nodeId: number) {
+  return query(`[data-test="server-node-detail-${nodeId}"]`)!;
+}
+
 async function syncWithPassword(button: HTMLElement, password: string) {
   button.click();
   await flush();
@@ -139,6 +148,7 @@ async function typeInto(input: HTMLInputElement, value: string) {
 
 beforeEach(() => {
   mocks.codes = ['server-center:node:list', 'server-center:node:sync-master-key'];
+  mocks.metrics.mockResolvedValue({ items: [], latest: null, range: '24h' });
   mocks.nodes.mockResolvedValue(nodeList());
 });
 afterEach(() => {
@@ -279,6 +289,23 @@ describe('server nodes page', () => {
 
     expect(syncButton(2)).toBeNull();
     expect(query('[data-test="server-nodes-sync-all"]')).toBeNull();
+    expect(detailButton(2)).not.toBeNull();
+  });
+
+  it('opens a node and refreshes both its details and the list', async () => {
+    await mountPage();
+
+    detailButton(2).click();
+    await flush();
+    mocks.nodes.mockResolvedValue(
+      nodeList({ items: [node({ instanceId: 'pod-b', nodeId: 2, version: 'v2.0.0' })] }),
+    );
+    query('[data-test="server-node-detail-refresh"]')!.click();
+    await flush();
+
+    expect(mocks.metrics).toHaveBeenCalledTimes(2);
+    expect(mocks.metrics.mock.calls[1]![0]).toMatchObject({ instanceId: 'pod-b', nodeId: 2 });
+    expect(query('[data-test="server-node-detail"]')?.textContent).toContain('v2.0.0');
   });
 
   it('does not ask nodes for local key files when the master key is a KMS', async () => {

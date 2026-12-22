@@ -47,7 +47,20 @@
     "syncAllTitle": "Yerel ana anahtarları eksik tüm düğümlere eşitle",
     "syncNotice": "Anahtar her hedef düğümün açık anahtarıyla şifrelenir; yalnızca o düğüm açabilir. Onaylamak için geçerli parolanızı girin.",
     "syncResultTitle": "Eşitleme sonucu",
-    "syncNothing": "Eşitlenecek bir şey yok: çevrimiçi düğümlerde tüm anahtarlar zaten var"
+    "syncNothing": "Eşitlenecek bir şey yok: çevrimiçi düğümlerde tüm anahtarlar zaten var",
+    "detail": {
+      "title": "Düğüm ayrıntıları: {node}",
+      "hostname": "Ana makine adı",
+      "podName": "Pod",
+      "instanceId": "Örnek kimliği",
+      "uptime": "Çalışma süresi",
+      "resources": "Kaynaklar",
+      "goroutines": "Goroutine sayısı",
+      "sampledAt": "Örnekleme zamanı",
+      "trendHint": "Her Server dakikada bir örnek alır. Bir nokta, dönemdeki en yüksek değerdir; boşluk, tam bir örnek alınamadığını gösterir.",
+      "noSamples": "Bu düğümün henüz kaynak verisi yok. İlk örnek başlangıçtan sonraki bir dakika içinde gelir.",
+      "keyMissing": "Eksik"
+    }
   },
   "masterKeyRoles": {
     "current": "Geçerli",

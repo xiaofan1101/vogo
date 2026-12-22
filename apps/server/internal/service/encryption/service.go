@@ -89,17 +89,13 @@ func GetStatus(ctx context.Context) (Status, error) {
 	if err != nil {
 		g.Log().Warningf(ctx, "读取 Server 节点失败 error=%s", safelog.DiagnosticError(err))
 	}
-	_, known, err := MasterKeyOverview(ctx, nodes)
+	summary, err := MasterKeyOverview(ctx, nodes)
 	if err != nil {
 		return Status{}, err
 	}
-	online, holdings := localKeyHoldings(known, nodes)
-	ref := ""
-	if settings.Current != nil {
-		ref = settings.Current.Ref().String()
-	}
+	online, holdings := localKeyHoldings(summary.Keys, nodes)
 	return Status{Settings: settings, Configured: settings.Current != nil, SigningKeyState: signingKeyState(ctx, settings),
-		NodeProbes: nodeProbes(ref, nodes), OnlineNodes: online, MasterKeys: holdings, LocalKeys: localKeys, LocalKeyDir: envelope.LocalKeyDir()}, nil
+		NodeProbes: summary.Probes, OnlineNodes: online, MasterKeys: holdings, LocalKeys: localKeys, LocalKeyDir: envelope.LocalKeyDir()}, nil
 }
 
 // UpdateInput 是保存加密配置的输入；Password、Code 是当前账号的密码和两步验证码（开了两步验证才需要）。

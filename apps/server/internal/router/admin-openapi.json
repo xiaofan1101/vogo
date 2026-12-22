@@ -15800,6 +15800,14 @@
           "podName": {
             "type": "string"
           },
+          "probe": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/vogo.api.admin.servercenter.nodes.v1.ProbeItem"
+              }
+            ],
+            "nullable": true
+          },
           "startedAt": {
             "type": "string"
           },
@@ -15818,6 +15826,169 @@
             "type": "string"
           },
           "role": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.servercenter.nodes.v1.MetricsPoint": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "cpuPercent": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "diskPercent": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "goroutines": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "memoryPercent": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "processCpuPercent": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "processMemory": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.servercenter.nodes.v1.MetricsReq": {
+        "properties": {
+          "instanceId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "nodeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "range": {
+            "default": "24h",
+            "enum": [
+              "1h",
+              "24h",
+              "7d",
+              "30d"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "instanceId"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.servercenter.nodes.v1.MetricsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.servercenter.nodes.v1.MetricsPoint"
+            },
+            "type": "array"
+          },
+          "latest": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/vogo.api.admin.servercenter.nodes.v1.MetricsSample"
+              }
+            ],
+            "nullable": true
+          },
+          "range": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.servercenter.nodes.v1.MetricsSample": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "cpuPercent": {
+            "format": "double",
+            "type": "number"
+          },
+          "databaseAvailable": {
+            "type": "boolean"
+          },
+          "diskPercent": {
+            "format": "double",
+            "type": "number"
+          },
+          "diskTotal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "diskUsed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "goroutines": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "memoryPercent": {
+            "format": "double",
+            "type": "number"
+          },
+          "memoryTotal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "memoryUsed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "processCpuPercent": {
+            "format": "double",
+            "type": "number"
+          },
+          "processMemory": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "redisAvailable": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.servercenter.nodes.v1.ProbeItem": {
+        "properties": {
+          "probeCheck": {
+            "type": "string"
+          },
+          "probeReason": {
+            "type": "string"
+          },
+          "probeStatus": {
+            "type": "string"
+          },
+          "probedAt": {
             "type": "string"
           }
         },
@@ -79653,6 +79824,122 @@
         "x-permission": "server-center:node:list",
         "x-request-type": "GetListReq",
         "x-response-type": "GetListRes"
+      }
+    },
+    "/api/v1/admin/server-center/nodes/metrics": {
+      "get": {
+        "operationId": "servercenter.nodes.Metrics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "nodeId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instanceId",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "default": "24h",
+              "enum": [
+                "1h",
+                "24h",
+                "7d",
+                "30d"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.servercenter.nodes.v1.MetricsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "Server 节点的资源情况",
+        "tags": [
+          "Server中心"
+        ],
+        "x-permission": "server-center:node:list",
+        "x-request-type": "MetricsReq",
+        "x-response-type": "MetricsRes"
       }
     },
     "/api/v1/admin/server-center/nodes/sync-master-keys": {

@@ -53,6 +53,14 @@ func resolveMonitorRange(value string, now time.Time) monitorRangeSpec {
 	return spec
 }
 
+// monitorPointsSQL 是趋势的时间段 points(at, lo, hi)：按 date_bin 对齐，首尾两段截到查询范围内。since、until 是起止时间的参数序号。
+func monitorPointsSQL(interval string, since, until int) string {
+	return fmt.Sprintf(`WITH points AS (
+				SELECT at, GREATEST(at, $%[2]d::timestamptz) AS lo, LEAST(at + INTERVAL '%[1]s', $%[3]d::timestamptz) AS hi
+				  FROM generate_series(date_bin(INTERVAL '%[1]s', $%[2]d::timestamptz, TIMESTAMPTZ '1970-01-01'), $%[3]d::timestamptz, INTERVAL '%[1]s') AS at
+			)`, interval, since, until)
+}
+
 func (s *MonitorService) Overview(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorOverviewOutput, error) {
 	spec := resolveMonitorRange(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
@@ -135,10 +143,7 @@ func (s *MonitorService) RequestTrend(ctx context.Context, input *model.MonitorR
 		// date_bin(...) 分组：分组键是表达式，数据库估不出有几组（按行数估），会把整段数据排序后再分组，
 		// 大租户 30 天的数据排序写盘；点最多几十个，逐点按索引取范围不用排序。
 		query := fmt.Sprintf(`
-			WITH points AS (
-				SELECT at, GREATEST(at, $2::timestamptz) AS lo, LEAST(at + INTERVAL '%[1]s', $3::timestamptz) AS hi
-				  FROM generate_series(date_bin(INTERVAL '%[1]s', $2::timestamptz, TIMESTAMPTZ '1970-01-01'), $3::timestamptz, INTERVAL '%[1]s') AS at
-			)
+			%[1]s
 			SELECT p.at, s.request_count, s.error_count, s.duration_sum, s.histogram
 			  FROM points p
 			 CROSS JOIN LATERAL (
@@ -148,7 +153,7 @@ func (s *MonitorService) RequestTrend(ctx context.Context, input *model.MonitorR
 				 WHERE tenant_id = $1 AND bucket_at >= p.lo AND bucket_at < p.hi
 			 ) s
 			 WHERE s.bucket_rows > 0
-			 ORDER BY p.at`, spec.Interval, telemetryHistogramSQL("duration_buckets"))
+			 ORDER BY p.at`, monitorPointsSQL(spec.Interval, 2, 3), telemetryHistogramSQL("duration_buckets"))
 		args := []any{tenantId, spec.Since, spec.Until}
 		source, err := loadMonitorRequestSourceTx(ctx, tx, tenantId, spec)
 		if err != nil {
@@ -291,10 +296,7 @@ func (s *MonitorService) HostTrend(ctx context.Context, input *model.MonitorRang
 		var rows []monitorHostSampleRow
 		// 和请求趋势一样逐个时间段按索引取范围聚合，不对整段数据按 date_bin(...) 分组排序。
 		query := fmt.Sprintf(`
-			WITH points AS (
-				SELECT at, GREATEST(at, $1::timestamptz) AS lo, LEAST(at + INTERVAL '%[1]s', $2::timestamptz) AS hi
-				  FROM generate_series(date_bin(INTERVAL '%[1]s', $1::timestamptz, TIMESTAMPTZ '1970-01-01'), $2::timestamptz, INTERVAL '%[1]s') AS at
-			)
+			%s
 			SELECT p.at AS sampled_at, s.instance_id, s.available, s.cpu_percent, s.memory_percent, s.disk_percent,
 			       s.process_cpu_percent, s.process_memory_bytes, s.database_available, s.redis_available,
 			       COALESCE(s.message, '') AS message, COALESCE(s.text_params, '{}'::jsonb) AS text_params
@@ -313,7 +315,7 @@ func (s *MonitorService) HostTrend(ctx context.Context, input *model.MonitorRang
 				 WHERE sampled_at >= p.lo AND sampled_at < p.hi
 				 GROUP BY instance_id
 			 ) s
-			 ORDER BY p.at, s.instance_id`, spec.Interval)
+			 ORDER BY p.at, s.instance_id`, monitorPointsSQL(spec.Interval, 1, 2))
 		if err := tx.Ctx(ctx).Raw(query, spec.Since, spec.Until).Scan(&rows); err != nil {
 			return err
 		}

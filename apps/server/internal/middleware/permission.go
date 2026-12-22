@@ -286,6 +286,7 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/attachment/references":                 {codes: []string{"system:attachment:list"}},
 	"GET /admin/attachment/download":                   {codes: []string{"system:attachment:list"}},
 	"GET /admin/server-center/nodes":                   {codes: []string{"server-center:node:list"}},
+	"GET /admin/server-center/nodes/metrics":           {codes: []string{"server-center:node:list"}},
 	"POST /admin/server-center/nodes/sync-master-keys": {codes: []string{"server-center:node:sync-master-key"}},
 	"GET /admin/server-center/encryption/status":       {codes: []string{"server-center:encryption:list"}},
 

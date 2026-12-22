@@ -72,6 +72,7 @@
   "operlog.actions.import": "导入",
   "operlog.actions.inbox": "收件箱",
   "operlog.actions.info": "查看信息",
+  "operlog.actions.metrics": "查看资源情况",
   "operlog.actions.instances": "实例列表",
   "operlog.actions.items": "明细列表",
   "operlog.actions.jobs": "任务列表",

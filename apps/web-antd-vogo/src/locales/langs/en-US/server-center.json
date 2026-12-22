@@ -47,7 +47,20 @@
     "syncAllTitle": "Sync local master keys to every node missing them",
     "syncNotice": "Each missing key is encrypted with the target node's public key, so only that node can open it. Enter your current password to confirm.",
     "syncResultTitle": "Sync result",
-    "syncNothing": "Nothing to sync: the online nodes already hold every key"
+    "syncNothing": "Nothing to sync: the online nodes already hold every key",
+    "detail": {
+      "title": "Node details: {node}",
+      "hostname": "Hostname",
+      "podName": "Pod",
+      "instanceId": "Instance ID",
+      "uptime": "Uptime",
+      "resources": "Resources",
+      "goroutines": "Goroutines",
+      "sampledAt": "Sampled at",
+      "trendHint": "Each Server takes a sample every minute. A point is the highest value in its period; a gap means no complete sample was collected.",
+      "noSamples": "This node has no resource data yet. The first sample arrives within a minute of startup.",
+      "keyMissing": "Missing"
+    }
   },
   "masterKeyRoles": {
     "current": "Current",

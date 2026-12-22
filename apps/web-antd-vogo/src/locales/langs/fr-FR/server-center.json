@@ -47,7 +47,20 @@
     "syncAllTitle": "Synchroniser les clés maîtresses locales vers tous les nœuds manquants",
     "syncNotice": "La clé est chiffrée avec la clé publique de chaque nœud cible : seul ce nœud peut l'ouvrir. Saisissez votre mot de passe actuel pour confirmer.",
     "syncResultTitle": "Résultat de la synchronisation",
-    "syncNothing": "Rien à synchroniser : les nœuds en ligne détiennent déjà toutes les clés"
+    "syncNothing": "Rien à synchroniser : les nœuds en ligne détiennent déjà toutes les clés",
+    "detail": {
+      "title": "Détails du nœud : {node}",
+      "hostname": "Nom d’hôte",
+      "podName": "Pod",
+      "instanceId": "ID d’instance",
+      "uptime": "Durée de fonctionnement",
+      "resources": "Ressources",
+      "goroutines": "Goroutines",
+      "sampledAt": "Heure du relevé",
+      "trendHint": "Chaque Server effectue un relevé par minute. Un point correspond à la valeur maximale de la période ; une interruption signifie qu’aucun relevé complet n’a été obtenu.",
+      "noSamples": "Ce nœud n’a pas encore de données de ressources. Le premier relevé arrive dans la minute qui suit le démarrage.",
+      "keyMissing": "Manquante"
+    }
   },
   "masterKeyRoles": {
     "current": "Actuelle",

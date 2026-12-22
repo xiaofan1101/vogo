@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "Lo stato della regola non è valido.",
   "monitor.rules_partially_missing": "Alcune regole di avviso non esistono.",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "Questo nodo Server non esiste più o il suo numero è stato assunto da un nuovo processo. Aggiorna l’elenco",
   "monitor.silenced_until_invalid": "Il formato dell'orario di silenziamento non è valido.",
   "monitor.slow_request_details_unavailable": "I dettagli delle richieste lente non sono disponibili.",
   "monitor.slow_request_stats_unavailable": "Le statistiche delle richieste lente non sono disponibili.",

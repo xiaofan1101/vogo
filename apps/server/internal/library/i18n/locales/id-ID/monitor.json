@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "Status aturan tidak valid.",
   "monitor.rules_partially_missing": "Beberapa aturan peringatan tidak ada.",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "Node Server ini sudah tidak ada, atau nomor nodenya diambil alih oleh proses baru. Muat ulang daftar",
   "monitor.silenced_until_invalid": "Format waktu senyap tidak valid.",
   "monitor.slow_request_details_unavailable": "Detail permintaan lambat tidak tersedia.",
   "monitor.slow_request_stats_unavailable": "Statistik permintaan lambat tidak tersedia.",

@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "规则状态无效",
   "monitor.rules_partially_missing": "部分告警规则不存在",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "这台 Server 节点已不在，或节点号已被新进程接手，请刷新列表",
   "monitor.silenced_until_invalid": "静默时间格式无效",
   "monitor.slow_request_details_unavailable": "慢请求明细不可用",
   "monitor.slow_request_stats_unavailable": "慢请求统计不可用",

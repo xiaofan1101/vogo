@@ -104,7 +104,7 @@ api/api/<module>/v1 -> controller/api/<module> -> service/<module> -> dao
 - `process`：Go 进程堆内存、Goroutine、GC、进程 CPU 和 uptime。
 - `dependencies`：数据库连接池与健康、Redis 健康和延迟。
 
-新增全局共享的 `public.monitor_host_sample`，每个 Server 实例每分钟只保存一份历史样本：`instance_id`、CPU、内存、磁盘、网络、Go 进程和依赖健康。宿主机与依赖状态属于部署实例而非租户业务数据，因此表中不保存 `tenant_id`、不启用租户 RLS；租户监控接口只读同一份全局观测结果。`instance_id` 使用配置值，未配置时回退到主机名；不包含 IP、环境变量或主机敏感路径。
+新增全局共享的 `public.monitor_host_sample`，每个 Server 实例每分钟只保存一份历史样本：`instance_id`、Server 节点号 `node_id`、CPU、内存、磁盘、网络、Go 进程和依赖健康。宿主机与依赖状态属于部署实例而非租户业务数据，因此表中不保存 `tenant_id`、不启用租户 RLS；租户监控接口只读同一份全局观测结果。`instance_id` 使用配置值，未配置时回退到主机名；不包含 IP、环境变量或主机敏感路径。
 
 采样默认每分钟执行，保留 30 天。采集失败以 `available=false + message` 表示，不能用零值伪装健康。
 

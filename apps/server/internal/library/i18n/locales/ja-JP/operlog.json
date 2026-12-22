@@ -72,6 +72,7 @@
   "operlog.actions.import": "インポート",
   "operlog.actions.inbox": "受信箱",
   "operlog.actions.info": "情報の表示",
+  "operlog.actions.metrics": "リソース状況の表示",
   "operlog.actions.instances": "インスタンス一覧",
   "operlog.actions.items": "明細一覧",
   "operlog.actions.jobs": "タスク一覧",

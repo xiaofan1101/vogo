@@ -72,6 +72,7 @@
   "operlog.actions.import": "Import",
   "operlog.actions.inbox": "Inbox",
   "operlog.actions.info": "View information",
+  "operlog.actions.metrics": "View resource usage",
   "operlog.actions.instances": "Instances",
   "operlog.actions.items": "Items",
   "operlog.actions.jobs": "Jobs",

@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "O status da regra é inválido.",
   "monitor.rules_partially_missing": "Algumas regras de alerta não existem.",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "Este nó Server não existe mais ou o número dele foi assumido por um novo processo. Atualize a lista",
   "monitor.silenced_until_invalid": "O formato do horário de silenciamento é inválido.",
   "monitor.slow_request_details_unavailable": "Os detalhes de requisições lentas não estão disponíveis.",
   "monitor.slow_request_stats_unavailable": "As estatísticas de requisições lentas não estão disponíveis.",

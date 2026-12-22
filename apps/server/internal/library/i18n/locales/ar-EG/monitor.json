@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "حالة القاعدة غير صالحة",
   "monitor.rules_partially_missing": "بعض قواعد التنبيه غير موجودة",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "لم تعد عقدة Server هذه موجودة، أو انتقل رقمها إلى عملية جديدة. حدِّث القائمة",
   "monitor.silenced_until_invalid": "تنسيق وقت الكتم غير صالح",
   "monitor.slow_request_details_unavailable": "تفاصيل الطلبات البطيئة غير متاحة",
   "monitor.slow_request_stats_unavailable": "إحصاءات الطلبات البطيئة غير متاحة",

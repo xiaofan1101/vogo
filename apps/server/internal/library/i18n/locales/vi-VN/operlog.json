@@ -72,6 +72,7 @@
   "operlog.actions.import": "Nhập",
   "operlog.actions.inbox": "Hộp thư",
   "operlog.actions.info": "Xem thông tin",
+  "operlog.actions.metrics": "Xem mức sử dụng tài nguyên",
   "operlog.actions.instances": "Danh sách instance",
   "operlog.actions.items": "Danh sách chi tiết",
   "operlog.actions.jobs": "Danh sách tác vụ",

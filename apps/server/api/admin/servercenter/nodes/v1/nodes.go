@@ -23,6 +23,16 @@ type Item struct {
 	MasterKeysReportedAt string   `json:"masterKeysReportedAt"`
 	// Gateway 是这个节点最近上报的 Agent 网关状态；节点离线或还没上报时为空。
 	Gateway *GatewayItem `json:"gateway"`
+	// Probe 是这个节点最近一次主密钥探测；节点离线时为空。
+	Probe *ProbeItem `json:"probe"`
+}
+
+// ProbeItem 是一个节点最近一次主密钥探测，取值同「Server中心 → 加密主密钥」的探测结果；还没上报时 probedAt 为空。
+type ProbeItem struct {
+	ProbedAt    string `json:"probedAt"`
+	ProbeStatus string `json:"probeStatus"`
+	ProbeCheck  string `json:"probeCheck"`
+	ProbeReason string `json:"probeReason"`
 }
 
 // GatewayItem 是一个节点上 Agent 网关的状态：没在运行时 reason 是原因代码，agents 是连在这个节点上的 Agent 数。

@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "The rule status is invalid.",
   "monitor.rules_partially_missing": "Some alert rules do not exist.",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "This Server node is gone, or its node number was taken over by a new process. Refresh the list.",
   "monitor.silenced_until_invalid": "The silence time format is invalid.",
   "monitor.slow_request_details_unavailable": "Slow request details are unavailable.",
   "monitor.slow_request_stats_unavailable": "Slow request statistics are unavailable.",

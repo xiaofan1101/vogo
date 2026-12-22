@@ -72,6 +72,7 @@
   "operlog.actions.import": "Importar",
   "operlog.actions.inbox": "Bandeja de entrada",
   "operlog.actions.info": "Ver información",
+  "operlog.actions.metrics": "Ver uso de recursos",
   "operlog.actions.instances": "Instancias",
   "operlog.actions.items": "Elementos",
   "operlog.actions.jobs": "Tareas",

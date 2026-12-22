@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "Le statut de la règle est invalide.",
   "monitor.rules_partially_missing": "Certaines règles d'alerte n'existent pas.",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "Ce nœud Server n’existe plus ou son numéro a été repris par un nouveau processus. Actualisez la liste",
   "monitor.silenced_until_invalid": "Le format de l'heure de mise en silence est invalide.",
   "monitor.slow_request_details_unavailable": "Les détails des requêtes lentes ne sont pas disponibles.",
   "monitor.slow_request_stats_unavailable": "Les statistiques des requêtes lentes ne sont pas disponibles.",

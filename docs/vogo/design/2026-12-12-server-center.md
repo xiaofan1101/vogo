@@ -2,7 +2,7 @@
 
 各节点的探测、就绪判断、告警和密钥恢复步骤见[加密主密钥探测与故障恢复](../features/system/encryption-master-key.md)。
 
-Server 多节点部署后，按节点看的状态和要做的事会越来越多，第一件就是本地主密钥：它只在每台 Server 节点的主密钥目录里，后台生成时只写进处理请求的那一台，别的节点没有。本文是「Server中心 → 节点管理」第一版和本地主密钥同步的设计与实施记录；2026-12-14 加密主密钥整页搬进 Server中心、同步改成按节点，见第八节。状态：**已实施（2026-12-12，第八节 2026-12-14）**。
+Server 多节点部署后，按节点看的状态和要做的事会越来越多，第一件就是本地主密钥：它只在每台 Server 节点的主密钥目录里，后台生成时只写进处理请求的那一台，别的节点没有。本文是「Server中心 → 节点管理」第一版和本地主密钥同步的设计与实施记录；2026-12-14 加密主密钥整页搬进 Server中心、同步改成按节点，见第八节；2026-12-22 加了节点详情，见第九节。状态：**已实施（2026-12-12，第八节 2026-12-14，第九节 2026-12-22）**。
 
 ## 一、名词
 
@@ -123,3 +123,15 @@ Server 多节点部署后，按节点看的状态和要做的事会越来越多�
 - 后端：接口定义挪到 `api/admin/servercenter/encryption/v1/`，控制器挪到 `internal/controller/admin/servercenter/encryption/`，路由并进 `internal/router/admin/servercenter.go`；按节点同步在 `internal/service/encryption/sync.go`（`SyncLocalKeys`、`planNodeSync`），每把主密钥的持有情况在 `internal/service/encryption/nodes.go`（`localKeyHoldings`）。测试 `internal/service/encryption/node_sync_test.go`：同步一台补齐它缺的全部、同步全部只发给在线且缺的节点、没人持有时照样列出目标、持有台数只算在线节点、指定节点不在线时拒绝。
 - 前端：页面挪到 `apps/web-antd-vogo/src/views/server-center/encryption`（`index.vue` 管刷新、保存和离开前确认，`components/local-keys-table.vue` 是本地主密钥列表），接口在 `apps/web-antd-vogo/src/api/server-center/encryption.ts`；文案从 `system.json` 的 `encryption` 挪到 `server-center.json`。测试 `encryption-page.test.ts`、`server-nodes-page.test.ts`。
 - 操作日志：加密主密钥的接口现在属于 `server-center` 模块，原来的 `encryption` 模块从可选列表里删掉。
+
+## 九、节点详情（2026-12-22）
+
+节点列表只能看出一台节点在不在线、缺哪些主密钥，看不到它的主机名、资源占用和主密钥探测结果。用户要求给「Server中心 → 节点管理」加上节点详情。
+
+- 入口：每行「详情」，有 `server-center:node:list` 就能看，不新增权限码。有 `server-center:profiling:list` 的账号可以从抽屉跳到「Server中心 → 性能诊断」。
+- 内容：登记信息（主机名、Pod、实例标识、地址、版本、提交、构建和启动时间、最近续约、运行时长）、Agent 网关、最近一次主密钥探测、本地主密钥逐把持有还是缺少、资源情况（最近一条样本和 1 小时、24 小时、7 天、30 天的趋势）。运行时长是最近续约时间减启动时间，离线节点看到的是它退出前运行了多久。
+- 资源数据：用原有的主机监控样本（[主机监控采样](../features/system/service-monitor.md)），不另外采集。样本原来只记主机名，同一台机器上几个进程分不开，所以 `public.monitor_host_sample` 加了 `node_id`（没领到节点号的进程为空）。查询沿用唯一索引 `(instance_id, sampled_at)`，不新建索引。
+- 接口：`GET /admin/server-center/nodes/metrics`，参数是节点号、实例标识和时间范围。节点号会被新进程复用，实例标识对不上就报错并提示刷新列表，不返回别的进程的数据；取样本时按「节点号 + 主机名」，进程重启后领回原节点号时，重启前的样本也在里面。同一台机器上几个进程同时重启后可能互换节点号，这时趋势里会混进另一个进程重启前的样本。
+- 趋势每个时间段取采集完整的样本的峰值；没有完整样本的时间段在图上断开，不画成 0。
+- 主密钥探测随节点列表接口返回（`probe`），取值和「Server中心 → 加密主密钥」一致；离线节点为空。
+- 代码：`internal/service/monitor/monitor_node.go`、`internal/service/servercenter/nodes.go`、`apps/web-antd-vogo/src/views/server-center/nodes/components/`。测试 `monitor_node_pg_test.go`、`servercenter/nodes_pg_test.go`、`node-detail-drawer.test.ts`、`server-nodes-page.test.ts`。

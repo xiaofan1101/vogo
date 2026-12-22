@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "ルールのステータスが無効です",
   "monitor.rules_partially_missing": "一部のアラートルールが存在しません",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "この Server ノードは存在しないか、ノード番号が新しいプロセスに引き継がれました。一覧を更新してください",
   "monitor.silenced_until_invalid": "サイレンス期限の形式が無効です",
   "monitor.slow_request_details_unavailable": "低速リクエストの明細を取得できません",
   "monitor.slow_request_stats_unavailable": "低速リクエストの統計を取得できません",

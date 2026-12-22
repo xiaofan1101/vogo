@@ -52,6 +52,7 @@ CREATE TABLE public.server_node (
 CREATE TABLE public.monitor_host_sample (
     id bigint NOT NULL,
     instance_id character varying(128) NOT NULL,
+    node_id smallint,
     sampled_at timestamp with time zone NOT NULL,
     available boolean DEFAULT false NOT NULL,
     cpu_percent numeric(7,3) DEFAULT 0 NOT NULL,
@@ -528,6 +529,7 @@ COMMENT ON COLUMN public.server_node.master_keys IS '本节点主密钥目录里
 COMMENT ON COLUMN public.server_node.master_key_sync_public_key IS '本进程同步主密钥用的临时 ML-KEM-1024 封装公钥（base64），解封私钥只在进程内存里';
 COMMENT ON COLUMN public.server_node.master_key_sync_signature IS '节点号、实例标识和封装公钥的 HMAC（由配置文件里的 jwt.accessSecret 派生的密钥），发送方核对后才发主密钥';
 COMMENT ON TABLE public.monitor_host_sample IS 'Server 宿主机、进程与依赖健康全局历史采样';
+COMMENT ON COLUMN public.monitor_host_sample.node_id IS '采样进程的 Server 节点号（server_node.node_id），节点号会被后来的进程复用，要和 instance_id 一起认';
 COMMENT ON COLUMN public.monitor_host_sample.text_params IS 'message 的参数：采集说明存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON COLUMN public.tenant.status IS '状态: 1启用 2停用 3已过期（只读，宽限天数过后停用）';
 COMMENT ON COLUMN public.tenant.package_id IS '关联套餐ID';

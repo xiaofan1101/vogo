@@ -1,3 +1,7 @@
+import type { EncryptionApi } from './encryption';
+
+import type { MonitorOperationsApi } from '#/api/monitor/operations';
+
 import { requestClient } from '#/api/request';
 
 export namespace ServerCenterApi {
@@ -29,6 +33,45 @@ export namespace ServerCenterApi {
     masterKeysReportedAt: string;
     /** 最近上报的 Agent 网关状态；离线或还没上报时为空 */
     gateway: AgentGateway | null;
+    /** 最近一次主密钥探测；离线时为空 */
+    probe: null | Omit<EncryptionApi.NodeProbe, 'name' | 'nodeId'>;
+  }
+
+  /** 一台节点最近一条资源样本；available 为 false 表示有的项没采到，原因在 message */
+  export interface NodeSample {
+    at: string;
+    available: boolean;
+    cpuPercent: number;
+    memoryTotal: number;
+    memoryUsed: number;
+    memoryPercent: number;
+    diskTotal: number;
+    diskUsed: number;
+    diskPercent: number;
+    processCpuPercent: number;
+    processMemory: number;
+    goroutines: number;
+    databaseAvailable: boolean;
+    redisAvailable: boolean;
+    message: string;
+  }
+
+  /** 一个时间段里的峰值；这一段没有完整的样本时各项为空 */
+  export interface NodeTrendPoint {
+    at: string;
+    cpuPercent: null | number;
+    memoryPercent: null | number;
+    diskPercent: null | number;
+    processCpuPercent: null | number;
+    processMemory: null | number;
+    goroutines: null | number;
+  }
+
+  export interface NodeMetrics {
+    range: MonitorOperationsApi.TimeRange;
+    /** 还没有样本时为空 */
+    latest: NodeSample | null;
+    items: NodeTrendPoint[];
   }
 
   export interface AgentGateway {
@@ -75,6 +118,17 @@ export namespace ServerCenterApi {
 /** Server 节点列表和本地主密钥 */
 export async function getServerNodesApi() {
   return requestClient.get<ServerCenterApi.NodeList>('/admin/server-center/nodes');
+}
+
+/** 一台节点的资源情况；节点号已被新进程接手时后端报错 */
+export async function getServerNodeMetricsApi(params: {
+  instanceId: string;
+  nodeId: number;
+  range: MonitorOperationsApi.TimeRange;
+}) {
+  return requestClient.get<ServerCenterApi.NodeMetrics>('/admin/server-center/nodes/metrics', {
+    params,
+  });
 }
 
 /** 把节点缺的当前、历史和后台生成过的本地主密钥同步过去 */

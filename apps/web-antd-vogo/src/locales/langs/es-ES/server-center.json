@@ -47,7 +47,20 @@
     "syncAllTitle": "Sincronizar las claves maestras locales en todos los nodos que las necesitan",
     "syncNotice": "La clave se cifra con la clave pública de cada nodo de destino, así que solo ese nodo puede abrirla. Introduce tu contraseña actual para confirmar.",
     "syncResultTitle": "Resultado de la sincronización",
-    "syncNothing": "No hay nada que sincronizar: los nodos en línea ya tienen todas las claves"
+    "syncNothing": "No hay nada que sincronizar: los nodos en línea ya tienen todas las claves",
+    "detail": {
+      "title": "Detalles del nodo: {node}",
+      "hostname": "Nombre de host",
+      "podName": "Pod",
+      "instanceId": "ID de instancia",
+      "uptime": "Tiempo en ejecución",
+      "resources": "Recursos",
+      "goroutines": "Goroutines",
+      "sampledAt": "Hora de la muestra",
+      "trendHint": "Cada Server toma una muestra por minuto. Un punto es el valor máximo del periodo; un hueco indica que no se obtuvo ninguna muestra completa.",
+      "noSamples": "Este nodo aún no tiene datos de recursos. La primera muestra llega en el primer minuto tras el inicio.",
+      "keyMissing": "Falta"
+    }
   },
   "masterKeyRoles": {
     "current": "Actual",

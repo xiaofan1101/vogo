@@ -86,6 +86,49 @@ type MonitorHostTrendItem struct {
 	Message           string
 }
 
+// MonitorNodeMetricsInput 指定一台 Server 节点和时间范围：节点号会被别的机器复用，同一台机器上又可能有几个进程，要和主机名一起认。
+type MonitorNodeMetricsInput struct {
+	NodeId   int64
+	Hostname string
+	Range    string
+}
+
+type MonitorNodeMetricsOutput struct {
+	Range string
+	// Latest 是最近一条样本，还没有样本时为空。
+	Latest *MonitorNodeSample
+	Items  []MonitorNodeTrendPoint
+}
+
+type MonitorNodeSample struct {
+	At                string
+	Available         bool
+	CpuPercent        float64
+	MemoryTotal       int64
+	MemoryUsed        int64
+	MemoryPercent     float64
+	DiskTotal         int64
+	DiskUsed          int64
+	DiskPercent       float64
+	ProcessCpuPercent float64
+	ProcessMemory     int64
+	Goroutines        int
+	DatabaseAvailable bool
+	RedisAvailable    bool
+	Message           string
+}
+
+// MonitorNodeTrendPoint 是一个时间段里采集完整的样本的峰值；这一段没有完整的样本时各项为空。
+type MonitorNodeTrendPoint struct {
+	At                string
+	CpuPercent        *float64
+	MemoryPercent     *float64
+	DiskPercent       *float64
+	ProcessCpuPercent *float64
+	ProcessMemory     *int64
+	Goroutines        *int
+}
+
 type HostInfo struct {
 	Available            bool
 	CpuPercent           float64

@@ -72,6 +72,7 @@
   "operlog.actions.import": "นำเข้า",
   "operlog.actions.inbox": "กล่องข้อความ",
   "operlog.actions.info": "ดูข้อมูล",
+  "operlog.actions.metrics": "ดูการใช้ทรัพยากร",
   "operlog.actions.instances": "รายการอินสแตนซ์",
   "operlog.actions.items": "รายการรายละเอียด",
   "operlog.actions.jobs": "รายการงาน",

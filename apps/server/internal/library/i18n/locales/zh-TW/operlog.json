@@ -72,6 +72,7 @@
   "operlog.actions.import": "匯入",
   "operlog.actions.inbox": "收件匣",
   "operlog.actions.info": "檢視資訊",
+  "operlog.actions.metrics": "檢視資源情況",
   "operlog.actions.instances": "執行個體清單",
   "operlog.actions.items": "明細清單",
   "operlog.actions.jobs": "任務清單",

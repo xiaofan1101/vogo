@@ -23,6 +23,7 @@ type MonitorHostSampleDao struct {
 type MonitorHostSampleColumns struct {
 	Id                   string //
 	InstanceId           string //
+	NodeId               string // 采样进程的 Server 节点号（server_node.node_id），节点号会被后来的进程复用，要和 instance_id 一起认
 	SampledAt            string //
 	Available            string //
 	CpuPercent           string //
@@ -48,6 +49,7 @@ type MonitorHostSampleColumns struct {
 var monitorHostSampleColumns = MonitorHostSampleColumns{
 	Id:                   "id",
 	InstanceId:           "instance_id",
+	NodeId:               "node_id",
 	SampledAt:            "sampled_at",
 	Available:            "available",
 	CpuPercent:           "cpu_percent",

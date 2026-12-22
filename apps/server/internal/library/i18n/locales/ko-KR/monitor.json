@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "규칙 상태가 유효하지 않습니다.",
   "monitor.rules_partially_missing": "일부 경보 규칙이 존재하지 않습니다.",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "이 Server 노드가 없거나 노드 번호를 새 프로세스가 이어받았습니다. 목록을 새로 고치세요",
   "monitor.silenced_until_invalid": "무음 처리 시간 형식이 유효하지 않습니다.",
   "monitor.slow_request_details_unavailable": "느린 요청 상세 정보를 사용할 수 없습니다.",
   "monitor.slow_request_stats_unavailable": "느린 요청 통계를 사용할 수 없습니다.",

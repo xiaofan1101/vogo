@@ -61,6 +61,7 @@
   "monitor.rule_status_invalid": "Недопустимый статус правила.",
   "monitor.rules_partially_missing": "Некоторые правила оповещений не существуют.",
   "monitor.sample_issues": "{issues}",
+  "monitor.server_node_not_found": "Этого узла Server больше нет, или его номер перешёл к новому процессу. Обновите список",
   "monitor.silenced_until_invalid": "Недопустимый формат времени заглушения.",
   "monitor.slow_request_details_unavailable": "Сведения о медленных запросах недоступны.",
   "monitor.slow_request_stats_unavailable": "Статистика медленных запросов недоступна.",

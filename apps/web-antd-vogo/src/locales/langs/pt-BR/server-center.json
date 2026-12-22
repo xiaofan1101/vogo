@@ -47,7 +47,20 @@
     "syncAllTitle": "Sincronizar as chaves mestras locais para todos os nós sem elas",
     "syncNotice": "A chave é criptografada com a chave pública de cada nó de destino, e só esse nó consegue abri-la. Digite sua senha atual para confirmar.",
     "syncResultTitle": "Resultado da sincronização",
-    "syncNothing": "Nada a sincronizar: os nós online já têm todas as chaves"
+    "syncNothing": "Nada a sincronizar: os nós online já têm todas as chaves",
+    "detail": {
+      "title": "Detalhes do nó: {node}",
+      "hostname": "Nome do host",
+      "podName": "Pod",
+      "instanceId": "ID da instância",
+      "uptime": "Tempo em execução",
+      "resources": "Recursos",
+      "goroutines": "Goroutines",
+      "sampledAt": "Hora da amostra",
+      "trendHint": "Cada Server coleta uma amostra por minuto. Um ponto é o maior valor do período; uma lacuna indica que nenhuma amostra completa foi coletada.",
+      "noSamples": "Este nó ainda não tem dados de recursos. A primeira amostra chega até um minuto após o início.",
+      "keyMissing": "Ausente"
+    }
   },
   "masterKeyRoles": {
     "current": "Atual",

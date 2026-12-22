@@ -47,7 +47,20 @@
     "syncAllTitle": "Sincronizza le chiavi master locali su tutti i nodi mancanti",
     "syncNotice": "La chiave viene cifrata con la chiave pubblica di ogni nodo di destinazione: solo quel nodo può aprirla. Inserisci la password attuale per confermare.",
     "syncResultTitle": "Esito della sincronizzazione",
-    "syncNothing": "Niente da sincronizzare: i nodi online hanno già tutte le chiavi"
+    "syncNothing": "Niente da sincronizzare: i nodi online hanno già tutte le chiavi",
+    "detail": {
+      "title": "Dettagli del nodo: {node}",
+      "hostname": "Nome host",
+      "podName": "Pod",
+      "instanceId": "ID istanza",
+      "uptime": "Tempo di attività",
+      "resources": "Risorse",
+      "goroutines": "Goroutine",
+      "sampledAt": "Ora del campione",
+      "trendHint": "Ogni Server acquisisce un campione al minuto. Un punto è il valore massimo del periodo; un’interruzione indica che non è stato raccolto alcun campione completo.",
+      "noSamples": "Questo nodo non ha ancora dati sulle risorse. Il primo campione arriva entro un minuto dall’avvio.",
+      "keyMissing": "Mancante"
+    }
   },
   "masterKeyRoles": {
     "current": "Attuale",

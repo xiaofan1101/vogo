@@ -113,6 +113,26 @@ export function t(key: string, params?: Record<string, unknown>): string {
     : $t(`server-center.encryption.${key}`);
 }
 
+/** 主密钥探测结果的颜色和文字，「加密主密钥」页和节点详情共用。 */
+export const PROBE_COLORS: Record<EncryptionApi.NodeProbe['probeStatus'], string> = {
+  expired: 'warning',
+  fail: 'error',
+  ok: 'success',
+  pending: 'default',
+  unconfigured: 'default',
+};
+
+export function probeText(
+  probe: Pick<EncryptionApi.NodeProbe, 'probeCheck' | 'probeReason' | 'probeStatus'>,
+): string {
+  return probe.probeStatus === 'fail'
+    ? t('probe.failed', {
+        check: t(`probe.checks.${probe.probeCheck}`),
+        reason: t(`probe.reasons.${probe.probeReason}`),
+      })
+    : t(`probe.${probe.probeStatus}`);
+}
+
 export function providerLabel(provider: string): string {
   return t(`providers.${provider}`);
 }

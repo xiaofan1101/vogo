@@ -47,7 +47,20 @@
     "syncAllTitle": "同步本地主密钥到所有缺少的节点",
     "syncNotice": "缺的主密钥会用每个目标节点的公钥加密后发过去，只有目标节点能解开。请输入当前账号的密码确认。",
     "syncResultTitle": "同步结果",
-    "syncNothing": "没有要同步的主密钥，在线节点都已持有"
+    "syncNothing": "没有要同步的主密钥，在线节点都已持有",
+    "detail": {
+      "title": "节点详情：{node}",
+      "hostname": "主机名",
+      "podName": "Pod",
+      "instanceId": "实例标识",
+      "uptime": "运行时长",
+      "resources": "资源情况",
+      "goroutines": "协程数",
+      "sampledAt": "采样时间",
+      "trendHint": "每台 Server 每分钟采一次。图上每个点是这段时间里的最高值，断开的地方是没有采到完整数据。",
+      "noSamples": "这台节点还没有资源数据，启动后一分钟内会有第一条",
+      "keyMissing": "缺少"
+    }
   },
   "masterKeyRoles": {
     "current": "当前",

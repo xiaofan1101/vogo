@@ -15,6 +15,7 @@ type MonitorHostSample struct {
 	g.Meta               `orm:"table:monitor_host_sample, do:true"`
 	Id                   any         //
 	InstanceId           any         //
+	NodeId               any         // 采样进程的 Server 节点号（server_node.node_id），节点号会被后来的进程复用，要和 instance_id 一起认
 	SampledAt            *gtime.Time //
 	Available            any         //
 	CpuPercent           any         //

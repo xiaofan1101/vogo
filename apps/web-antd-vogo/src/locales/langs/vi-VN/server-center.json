@@ -47,7 +47,20 @@
     "syncAllTitle": "Đồng bộ khóa chính cục bộ sang mọi nút còn thiếu",
     "syncNotice": "Khóa được mã hóa bằng khóa công khai của từng nút đích nên chỉ nút đó mở được. Hãy nhập mật khẩu hiện tại để xác nhận.",
     "syncResultTitle": "Kết quả đồng bộ",
-    "syncNothing": "Không có gì để đồng bộ: các nút trực tuyến đã có đủ khóa"
+    "syncNothing": "Không có gì để đồng bộ: các nút trực tuyến đã có đủ khóa",
+    "detail": {
+      "title": "Chi tiết nút: {node}",
+      "hostname": "Tên máy chủ",
+      "podName": "Pod",
+      "instanceId": "ID phiên bản chạy",
+      "uptime": "Thời gian hoạt động",
+      "resources": "Tài nguyên",
+      "goroutines": "Số goroutine",
+      "sampledAt": "Thời điểm lấy mẫu",
+      "trendHint": "Mỗi Server lấy mẫu một lần mỗi phút. Mỗi điểm là giá trị cao nhất trong khoảng thời gian; chỗ đứt đoạn nghĩa là không có mẫu đầy đủ.",
+      "noSamples": "Nút này chưa có dữ liệu tài nguyên. Mẫu đầu tiên sẽ có trong vòng một phút sau khi khởi động.",
+      "keyMissing": "Thiếu"
+    }
   },
   "masterKeyRoles": {
     "current": "Hiện tại",

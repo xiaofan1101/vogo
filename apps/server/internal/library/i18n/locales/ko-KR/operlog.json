@@ -72,6 +72,7 @@
   "operlog.actions.import": "가져오기",
   "operlog.actions.inbox": "받은 편지함",
   "operlog.actions.info": "정보 보기",
+  "operlog.actions.metrics": "리소스 현황 보기",
   "operlog.actions.instances": "인스턴스 목록",
   "operlog.actions.items": "상세 목록",
   "operlog.actions.jobs": "작업 목록",

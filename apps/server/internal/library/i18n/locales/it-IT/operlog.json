@@ -72,6 +72,7 @@
   "operlog.actions.import": "Importa",
   "operlog.actions.inbox": "Posta in arrivo",
   "operlog.actions.info": "Visualizza informazioni",
+  "operlog.actions.metrics": "Visualizza utilizzo risorse",
   "operlog.actions.instances": "Elenco istanze",
   "operlog.actions.items": "Elenco voci",
   "operlog.actions.jobs": "Elenco attività",

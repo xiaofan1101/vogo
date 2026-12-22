@@ -13,6 +13,7 @@ import (
 type MonitorHostSample struct {
 	Id                   int64       `json:"id"                     orm:"id"                     description:""`
 	InstanceId           string      `json:"instance_id"            orm:"instance_id"            description:""`
+	NodeId               int         `json:"node_id"                orm:"node_id"                description:"采样进程的 Server 节点号（server_node.node_id），节点号会被后来的进程复用，要和 instance_id 一起认"`
 	SampledAt            *gtime.Time `json:"sampled_at"             orm:"sampled_at"             description:""`
 	Available            bool        `json:"available"              orm:"available"              description:""`
 	CpuPercent           float64     `json:"cpu_percent"            orm:"cpu_percent"            description:""`

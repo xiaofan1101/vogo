@@ -47,7 +47,20 @@
     "syncAllTitle": "로컬 마스터 키를 없는 모든 노드로 동기화",
     "syncNotice": "키는 각 대상 노드의 공개 키로 암호화해 보내므로 대상 노드만 열 수 있습니다. 확인을 위해 현재 비밀번호를 입력하세요.",
     "syncResultTitle": "동기화 결과",
-    "syncNothing": "동기화할 키가 없습니다. 온라인 노드가 모두 가지고 있습니다"
+    "syncNothing": "동기화할 키가 없습니다. 온라인 노드가 모두 가지고 있습니다",
+    "detail": {
+      "title": "노드 상세: {node}",
+      "hostname": "호스트 이름",
+      "podName": "Pod",
+      "instanceId": "인스턴스 ID",
+      "uptime": "가동 시간",
+      "resources": "리소스",
+      "goroutines": "고루틴 수",
+      "sampledAt": "샘플 시각",
+      "trendHint": "각 Server는 1분마다 샘플을 수집합니다. 그래프의 점은 해당 구간의 최댓값이며, 끊긴 곳은 완전한 데이터를 수집하지 못한 구간입니다.",
+      "noSamples": "이 노드의 리소스 데이터가 아직 없습니다. 시작 후 1분 안에 첫 데이터가 수집됩니다",
+      "keyMissing": "없음"
+    }
   },
   "masterKeyRoles": {
     "current": "현재",

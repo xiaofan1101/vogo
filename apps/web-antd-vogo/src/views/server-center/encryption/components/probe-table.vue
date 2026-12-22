@@ -6,7 +6,7 @@ import { computed } from 'vue';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
-import { t } from '../options';
+import { PROBE_COLORS, probeText, t } from '../options';
 
 defineOptions({ name: 'EncryptionProbeTable' });
 
@@ -22,23 +22,6 @@ const columns = computed(() => [
   },
   { key: 'probeStatus', title: t('probe.result'), width: 360 },
 ]);
-
-const colors = {
-  expired: 'warning',
-  fail: 'error',
-  ok: 'success',
-  pending: 'default',
-  unconfigured: 'default',
-};
-
-function resultText(row: EncryptionApi.NodeProbe) {
-  return row.probeStatus === 'fail'
-    ? t('probe.failed', {
-        check: t(`probe.checks.${row.probeCheck}`),
-        reason: t(`probe.reasons.${row.probeReason}`),
-      })
-    : t(`probe.${row.probeStatus}`);
-}
 </script>
 
 <template>
@@ -55,11 +38,11 @@ function resultText(row: EncryptionApi.NodeProbe) {
     <template #bodyCell="{ column, record }">
       <template v-if="column.key === 'probeStatus'">
         <a-tag
-          :color="colors[record.probeStatus as EncryptionApi.NodeProbe['probeStatus']]"
+          :color="PROBE_COLORS[record.probeStatus as EncryptionApi.NodeProbe['probeStatus']]"
           class="max-w-full truncate align-middle"
-          :title="resultText(record)"
+          :title="probeText(record as EncryptionApi.NodeProbe)"
         >
-          {{ resultText(record) }}
+          {{ probeText(record as EncryptionApi.NodeProbe) }}
         </a-tag>
       </template>
     </template>

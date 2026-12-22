@@ -72,6 +72,7 @@
   "operlog.actions.import": "İçe aktar",
   "operlog.actions.inbox": "Gelen kutusu",
   "operlog.actions.info": "Bilgileri görüntüle",
+  "operlog.actions.metrics": "Kaynak kullanımını görüntüle",
   "operlog.actions.instances": "Örnekler",
   "operlog.actions.items": "Ayrıntı listesi",
   "operlog.actions.jobs": "Görevler",

@@ -47,7 +47,20 @@
     "syncAllTitle": "Lokale Hauptschlüssel auf alle fehlenden Knoten synchronisieren",
     "syncNotice": "Der Schlüssel wird mit dem öffentlichen Schlüssel jedes Zielknotens verschlüsselt, nur der Zielknoten kann ihn öffnen. Geben Sie zur Bestätigung Ihr aktuelles Passwort ein.",
     "syncResultTitle": "Ergebnis der Synchronisierung",
-    "syncNothing": "Nichts zu synchronisieren: Die Online-Knoten besitzen bereits alle Schlüssel"
+    "syncNothing": "Nichts zu synchronisieren: Die Online-Knoten besitzen bereits alle Schlüssel",
+    "detail": {
+      "title": "Knotendetails: {node}",
+      "hostname": "Hostname",
+      "podName": "Pod",
+      "instanceId": "Instanz-ID",
+      "uptime": "Laufzeit",
+      "resources": "Ressourcen",
+      "goroutines": "Goroutinen",
+      "sampledAt": "Messzeitpunkt",
+      "trendHint": "Jeder Server misst einmal pro Minute. Ein Punkt ist der Höchstwert des Zeitraums; eine Lücke bedeutet, dass keine vollständige Messung vorliegt.",
+      "noSamples": "Für diesen Knoten liegen noch keine Ressourcendaten vor. Die erste Messung erfolgt innerhalb einer Minute nach dem Start.",
+      "keyMissing": "Fehlt"
+    }
   },
   "masterKeyRoles": {
     "current": "Aktuell",

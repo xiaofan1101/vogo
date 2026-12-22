@@ -137,6 +137,16 @@ func init() {
 		"POST /admin/server-center/nodes/sync-master-keys": func(_ *caseCtx, req *request) {
 			req.body = map[string]any{"password": sweepPassword, "all": true}
 		},
+		// 巡检进程没有登记节点：临时登记一台已离线的，查完删掉，不影响同步主密钥的用例。
+		"GET /admin/server-center/nodes/metrics": func(c *caseCtx, req *request) {
+			const instance = "apisweep-node"
+			db := c.env().db
+			if _, err := db.Exec("INSERT INTO public.server_node (node_id, instance_id, hostname, lease_until) VALUES (1010, $1, $1, NOW() - interval '1 minute')", instance); err != nil {
+				panic("apisweep: " + err.Error())
+			}
+			req.query = map[string]any{"nodeId": 1010, "instanceId": instance, "range": "24h"}
+			req.after = func() { _, _ = db.Exec("DELETE FROM public.server_node WHERE instance_id = $1", instance) }
+		},
 		"POST /admin/server-center/encryption/history-remove": opsHistoryRemove,
 	})
 }

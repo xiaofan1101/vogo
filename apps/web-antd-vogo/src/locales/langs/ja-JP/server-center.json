@@ -47,7 +47,20 @@
     "syncAllTitle": "ローカルマスターキーを未保持のすべてのノードへ同期",
     "syncNotice": "キーは各対象ノードの公開鍵で暗号化して送られ、対象ノードだけが復号できます。確認のため現在のパスワードを入力してください。",
     "syncResultTitle": "同期結果",
-    "syncNothing": "同期するキーはありません。オンラインのノードはすべて保持しています"
+    "syncNothing": "同期するキーはありません。オンラインのノードはすべて保持しています",
+    "detail": {
+      "title": "ノードの詳細：{node}",
+      "hostname": "ホスト名",
+      "podName": "Pod",
+      "instanceId": "インスタンス ID",
+      "uptime": "稼働時間",
+      "resources": "リソース",
+      "goroutines": "Goroutine 数",
+      "sampledAt": "サンプル時刻",
+      "trendHint": "各 Server は 1 分ごとにサンプルを取ります。グラフの点はその期間の最大値で、途切れている所は完全なデータが取れなかった期間です。",
+      "noSamples": "このノードのリソースデータはまだありません。起動後 1 分以内に最初のデータが届きます",
+      "keyMissing": "不足"
+    }
   },
   "masterKeyRoles": {
     "current": "現在",

@@ -241,10 +241,7 @@ func (s *MemberService) listTx(ctx context.Context, tx gdb.TX, tenantId string, 
 
 func (s *MemberService) ExportCSV(ctx context.Context, input model.MemberCSVExportInput) (*systemcsvio.CSVDownload, int64, error) {
 	return systemaccess.PrepareFieldCSVDownload(ctx, "member:tenant-member", func(writer *systemcsvio.CsvDownloadWriter) error {
-		if err := writer.Write([]string{
-			"user_id", "username", "password", "phone", "email", "nickname", "real_name", "birthday", "gender", "level_id",
-			"level_name", "points", "status", "register_at", "register_ip", "remark", "created_at",
-		}); err != nil {
+		if err := writer.WriteHeader("member", systemaccess.ExportFieldColumns["member"]); err != nil {
 			return err
 		}
 		// 逐页读到不满一页为止，下一页从上一页最后一个会员之后接着读（不按页码跳过前面的行），也不再每页都数一遍总数：
@@ -263,9 +260,9 @@ func (s *MemberService) ExportCSV(ctx context.Context, input model.MemberCSVExpo
 			for _, item := range result.Items {
 				if err := writer.Write([]string{
 					item.UserId, item.Username, "", item.Phone, item.Email, item.Nickname, item.RealName,
-					item.Birthday, strconv.Itoa(item.Gender),
+					item.Birthday, writer.ValueName("gender", strconv.Itoa(item.Gender)),
 					strconv.FormatInt(item.LevelId, 10), item.LevelName, strconv.FormatInt(item.Points, 10),
-					strconv.Itoa(item.Status), item.RegisterAt.String(), item.RegisterIp, item.Remark, item.CreatedAt.String(),
+					writer.ValueName("enabled", strconv.Itoa(item.Status)), item.RegisterAt.String(), item.RegisterIp, item.Remark, item.CreatedAt.String(),
 				}); err != nil {
 					return err
 				}

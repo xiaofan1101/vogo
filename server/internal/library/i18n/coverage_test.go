@@ -40,6 +40,8 @@ var keyFamilies = []string{
 	// 初始化 SQL 写入的内置数据（菜单、角色、部门、岗位、定时任务、字典）的标题、名称和说明，
 	// 由 internal/test/repocheck 的 seed_text_test.go 对照初始化数据检查。
 	"menu.seed.", "dict.seed.", "role.seed.", "dept.seed.", "post.seed.", "cron.seed.",
+	// 后台导出文件的表头和代码的名称：按导出类型、列名、取值类别拼编码，由 service/system/exporttask 的测试检查每列都登记了。
+	"export_column.", "export_value.",
 }
 
 // messageCall 描述一个把提示当参数的函数：参数位置。

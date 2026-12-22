@@ -113,7 +113,7 @@ func TestUserCSVExportLeavesOutHiddenFieldsPostgres(t *testing.T) {
 			return err
 		}
 		header, _, _ := strings.Cut(content, "\n")
-		if !strings.Contains(header, "username") || strings.Contains(header, "real_name") || strings.Contains(content, "删除回归用户") {
+		if !strings.Contains(header, "用户名") || strings.Contains(header, "姓名") || strings.Contains(content, "删除回归用户") {
 			return fmt.Errorf("the hidden real name must not be exported, got %q", content)
 		}
 		return nil

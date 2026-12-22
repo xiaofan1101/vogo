@@ -124,12 +124,7 @@ func newCSVDownloadWriter(output io.Writer, lang i18n.Lang) (*CsvDownloadWriter,
 }
 
 func (w *CsvDownloadWriter) Write(row []string) error {
-	return w.writeRow(row, nil)
-}
-
-// WriteHeader 写表头：先按列名去掉没有权限的列，再把留下的列名换成 title 返回的文字。
-func (w *CsvDownloadWriter) WriteHeader(columns []string, title func(column string) string) error {
-	return w.writeRow(columns, title)
+	return w.writeRow(row, func(value string) string { return value })
 }
 
 func (w *CsvDownloadWriter) writeRow(row []string, text func(string) string) error {
@@ -142,10 +137,7 @@ func (w *CsvDownloadWriter) writeRow(row []string, text func(string) string) err
 	}
 	safeRow := make([]string, len(row))
 	for index, value := range row {
-		if text != nil {
-			value = text(value)
-		}
-		safeRow[index] = neutralizeCSVFormula(i18n.SeedText(w.lang, value))
+		safeRow[index] = neutralizeCSVFormula(i18n.SeedText(w.lang, text(value)))
 	}
 	return w.writer.Write(safeRow)
 }
@@ -380,7 +372,7 @@ type CSVImportRow struct {
 	Values map[string]string
 }
 
-func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([]CSVImportRow, error) {
+func DecodeCSVImport(reader io.Reader, columns ImportColumns, requiredHeaders []string, maxRows int) ([]CSVImportRow, error) {
 	content, err := io.ReadAll(io.LimitReader(reader, MaxCSVImportBytes+1))
 	if err != nil {
 		return nil, err
@@ -409,6 +401,7 @@ func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([
 		if name == "" {
 			return nil, gerror.Newf("CSV 第 %d 列表头为空", index+1)
 		}
+		name = columns.column(name)
 		if _, exists := headerIndex[name]; exists {
 			return nil, gerror.Newf("CSV 表头重复: %s", name)
 		}

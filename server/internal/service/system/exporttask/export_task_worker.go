@@ -348,7 +348,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 	var total, written int
 	download, size, err := systemaccess.PrepareFieldCSVDownload(ctx, fieldpolicy.ExportResources[exportType], func(writer *systemcsvio.CsvDownloadWriter) error {
 		if exportType == "oper_log" {
-			if err := writer.Write([]string{"id", "title", "method", "url", "ip", "user_agent", "status", "duration_ms", "user_id", "username", "created_at"}); err != nil {
+			if err := writer.WriteHeader("oper_log", systemaccess.ExportFieldColumns["oper_log"]); err != nil {
 				return err
 			}
 			for page := 1; ; page++ {
@@ -368,7 +368,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 				}
 				for _, item := range result.Items {
 					if err := writer.Write([]string{strconv.FormatInt(item.Id, 10), item.Title, item.Method, item.Url, item.Ip,
-						item.UserAgent, strconv.Itoa(item.Status), strconv.Itoa(item.Duration), strconv.FormatInt(item.UserId, 10), item.Username, item.CreatedAt.String()}); err != nil {
+						item.UserAgent, writer.ValueName("operation_status", strconv.Itoa(item.Status)), strconv.Itoa(item.Duration), strconv.FormatInt(item.UserId, 10), item.Username, item.CreatedAt.String()}); err != nil {
 						return err
 					}
 					written++
@@ -380,7 +380,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 			return nil
 		}
 
-		if err := writer.Write(systemaccess.ExportFieldColumns["login_log"]); err != nil {
+		if err := writer.WriteHeader("login_log", systemaccess.ExportFieldColumns["login_log"]); err != nil {
 			return err
 		}
 		for page := 1; ; page++ {
@@ -400,7 +400,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 			}
 			for _, item := range result.Items {
 				if err := writer.Write([]string{strconv.FormatInt(item.Id, 10), item.Username, item.Ip, item.Location,
-					item.Browser, item.Os, strconv.Itoa(item.Status), item.Msg, item.LoginTime.String(), item.AlertReason}); err != nil {
+					item.Browser, item.Os, writer.ValueName("login_status", strconv.Itoa(item.Status)), item.Msg, item.LoginTime.String(), writer.ValueName("login_alert", item.AlertReason)}); err != nil {
 					return err
 				}
 				written++

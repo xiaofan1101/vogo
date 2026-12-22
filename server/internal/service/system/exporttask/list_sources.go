@@ -26,6 +26,7 @@ var listSources = map[string]listSource{
 	"tenant": {
 		filters: "name id packageId status:int contactName",
 		columns: "id name packageId packageName contactName domain expireAt status",
+		values:  map[string]string{"status": "tenant_status"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.TenantListInput{
 				Page: page, PageSize: size,
@@ -47,6 +48,7 @@ var listSources = map[string]listSource{
 	"tenant_package": {
 		filters: "name code status:int",
 		columns: "id name code maxUsers maxStorage monthlyPriceCents allowCustomBrand tenantCount status sort",
+		values:  map[string]string{"allowCustomBrand": "custom_brand", "status": "enabled"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.TenantPackageListInput{
 				Page: page, PageSize: size,
@@ -66,6 +68,7 @@ var listSources = map[string]listSource{
 	"order": {
 		filters: "tenantId status:int orderNo",
 		columns: "id orderNo tenantId tenantName packageName subject amountCents currency months status payMethod orderType paidAt createdAt",
+		values:  map[string]string{"status": "order_status", "payMethod": "payment_provider", "orderType": "order_type"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.CommerceOrderListInput{
 				Page: page, PageSize: size,
@@ -85,6 +88,7 @@ var listSources = map[string]listSource{
 	"payment": {
 		filters: "tenantId orderId provider",
 		columns: "id tenantId orderId orderNo provider providerTradeNo amountCents status paidAt confirmedAt createdAt",
+		values:  map[string]string{"provider": "payment_provider", "status": "payment_status"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.CommercePaymentListInput{
 				Page: page, PageSize: size,
@@ -104,6 +108,7 @@ var listSources = map[string]listSource{
 	"refund": {
 		filters: "tenantId orderId status",
 		columns: "id tenantId orderId orderNo amountCents status provider refundedAt createdAt",
+		values:  map[string]string{"status": "refund_status", "provider": "payment_provider"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.CommerceRefundListInput{
 				Page: page, PageSize: size,
@@ -123,6 +128,7 @@ var listSources = map[string]listSource{
 	"invoice": {
 		filters: "tenantId status",
 		columns: "id tenantId tenantName orderNo title invoiceNo amountCents status issuedAt createdAt",
+		values:  map[string]string{"status": "invoice_status"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.CommerceInvoiceListInput{
 				Page: page, PageSize: size,
@@ -141,6 +147,7 @@ var listSources = map[string]listSource{
 	"contract": {
 		filters: "tenantId status",
 		columns: "id tenantId tenantName orderNo name status reviewedAt archivedAt createdAt",
+		values:  map[string]string{"status": "contract_status"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.CommerceContractListInput{
 				Page: page, PageSize: size,
@@ -159,6 +166,7 @@ var listSources = map[string]listSource{
 	"balance_log": {
 		filters: "filters username bizNo createdFrom createdTo memberId:int64 changeType",
 		columns: "id memberId username changeType amount beforeBalance afterBalance bizNo reason createdAt",
+		values:  map[string]string{"changeType": "balance_change"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.MemberBalanceLogListInput{
 				Page: page, PageSize: size,
@@ -182,6 +190,7 @@ var listSources = map[string]listSource{
 	"points_log": {
 		filters: "filters username changeType reason createdFrom createdTo memberId:int64",
 		columns: "id memberId username changeType points balance reason createdAt",
+		values:  map[string]string{"changeType": "points_change"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.MemberPointsLogListInput{
 				Page: page, PageSize: size,
@@ -227,6 +236,7 @@ var listSources = map[string]listSource{
 	"member_login_log": {
 		filters: "filters ip createdFrom createdTo keyword success",
 		columns: "id memberId username ip success createdAt",
+		values:  map[string]string{"success": "login_result"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.MemberLoginLogListInput{
 				Page: page, PageSize: size,
@@ -249,6 +259,7 @@ var listSources = map[string]listSource{
 	"member_group": {
 		filters: "filters createdFrom createdTo keyword status:int",
 		columns: "id name code status sort",
+		values:  map[string]string{"status": "enabled"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.MemberGroupListInput{
 				Page: page, PageSize: size,
@@ -268,6 +279,7 @@ var listSources = map[string]listSource{
 	"member_level": {
 		filters: "filters createdFrom createdTo keyword status:int",
 		columns: "id name code pointsMin discount status",
+		values:  map[string]string{"status": "enabled"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.MemberLevelListInput{
 				Page: page, PageSize: size,
@@ -289,6 +301,7 @@ var listSources = map[string]listSource{
 	"member_notice": {
 		filters: "filters createdFrom createdTo keyword status:int targetType",
 		columns: "id title targetType status publishedAt recipientCount readCount",
+		values:  map[string]string{"targetType": "member_notice_target", "status": "member_notice_status"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.MemberNoticeListInput{
 				Page: page, PageSize: size,
@@ -311,6 +324,7 @@ var listSources = map[string]listSource{
 	"sms_log": {
 		filters: "filters requestId createdFrom createdTo templateCode status phone",
 		columns: "id requestId templateCode phoneMasked provider status sentAt createdAt",
+		values:  map[string]string{"provider": "sms_provider", "status": "sms_status"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.SmsLogListInput{
 				Page: page, PageSize: size,
@@ -334,6 +348,7 @@ var listSources = map[string]listSource{
 	"cron_log": {
 		filters: "taskId:int64 status:int taskName invokeTarget",
 		columns: "id taskId taskName triggerKind status duration startedAt finishedAt createdAt",
+		values:  map[string]string{"triggerKind": "cron_trigger", "status": "cron_status"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.CronLogListInput{
 				Page: page, PageSize: size,
@@ -354,20 +369,7 @@ var listSources = map[string]listSource{
 	"alert_incident": {
 		filters: "status metric ruleId:int64",
 		columns: "id ruleId ruleName metric status currentValue thresholdValue occurrenceCount startedAt lastSeenAt acknowledgedAt resolvedAt",
-		titles: map[string]string{
-			"id":              "export.alert_incident_id",
-			"ruleId":          "export.alert_incident_rule_id",
-			"ruleName":        "export.alert_incident_rule_name",
-			"metric":          "export.alert_incident_metric",
-			"status":          "export.alert_incident_status",
-			"currentValue":    "export.alert_incident_current_value",
-			"thresholdValue":  "export.alert_incident_threshold_value",
-			"occurrenceCount": "export.alert_incident_occurrence_count",
-			"startedAt":       "export.alert_incident_started_at",
-			"lastSeenAt":      "export.alert_incident_last_seen_at",
-			"acknowledgedAt":  "export.alert_incident_acknowledged_at",
-			"resolvedAt":      "export.alert_incident_resolved_at",
-		},
+		values:  map[string]string{"metric": "alert_metric", "status": "alert_status"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.MonitorAlertIncidentListInput{
 				Page: page, PageSize: size,
@@ -380,13 +382,14 @@ var listSources = map[string]listSource{
 				return listPage{}, err
 			}
 			return exportRows(result.Items, result.Total, func(r model.MonitorAlertIncidentItem) []any {
-				return []any{r.Id, r.RuleId, r.RuleName, monitor.AlertMetricName(ctx, r.Metric), monitor.AlertIncidentStatusName(ctx, r.Status), r.CurrentValue, r.ThresholdValue, r.OccurrenceCount, r.StartedAt, r.LastSeenAt, r.AcknowledgedAt, r.ResolvedAt}
+				return []any{r.Id, r.RuleId, r.RuleName, r.Metric, r.Status, r.CurrentValue, r.ThresholdValue, r.OccurrenceCount, r.StartedAt, r.LastSeenAt, r.AcknowledgedAt, r.ResolvedAt}
 			}), nil
 		},
 	},
 	"role": {
 		filters: "filters code dataScope:int createdFrom createdTo name status:int",
 		columns: "id name code isBuiltin dataScope validFrom validUntil status sort",
+		values:  map[string]string{"isBuiltin": "yes_no", "dataScope": "data_scope", "status": "enabled"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.RoleListInput{
 				Page: page, PageSize: size,
@@ -410,6 +413,7 @@ var listSources = map[string]listSource{
 	"post": {
 		filters: "filters code createdFrom createdTo name status:int",
 		columns: "id name code status sort",
+		values:  map[string]string{"status": "enabled"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.PostListInput{
 				Page: page, PageSize: size,
@@ -430,6 +434,7 @@ var listSources = map[string]listSource{
 	"dict_type": {
 		filters: "filters createdFrom createdTo name type status:int",
 		columns: "id name type status isBuiltin inherited",
+		values:  map[string]string{"status": "enabled", "isBuiltin": "yes_no", "inherited": "yes_no"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.DictTypeListInput{
 				Page: page, PageSize: size,
@@ -452,6 +457,7 @@ var listSources = map[string]listSource{
 	"dict_data": {
 		filters: "filters value createdFrom createdTo dictType label status:int",
 		columns: "id dictType label value isDefault status sort",
+		values:  map[string]string{"isDefault": "yes_no", "status": "enabled"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.DictDataListInput{
 				Page: page, PageSize: size,
@@ -475,6 +481,7 @@ var listSources = map[string]listSource{
 	"article": {
 		filters: "filters createdFrom createdTo keyword categoryId:int64 status:int",
 		columns: "id title slug status sort publishedAt",
+		values:  map[string]string{"status": "article_status"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.CmsArticleListInput{
 				Page: page, PageSize: size,
@@ -497,6 +504,7 @@ var listSources = map[string]listSource{
 	"document": {
 		filters: "filters createdFrom createdTo keyword categoryId:int64 status:int",
 		columns: "id categoryName title slug status sort publishedAt",
+		values:  map[string]string{"status": "document_status"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.CmsArticleListInput{
 				Page: page, PageSize: size,
@@ -519,6 +527,7 @@ var listSources = map[string]listSource{
 	"notice": {
 		filters: "filters targetType createdFrom createdTo title type:int status:int",
 		columns: "id title type targetType status",
+		values:  map[string]string{"type": "notice_type", "targetType": "notice_target", "status": "enabled"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.NoticeListInput{
 				Page: page, PageSize: size,
@@ -540,6 +549,7 @@ var listSources = map[string]listSource{
 	"attachment": {
 		filters: "name ext driver uploader createdFrom createdTo",
 		columns: "id name size ext mimeType driver status createdByName createdAt",
+		values:  map[string]string{"driver": "storage_driver", "status": "enabled"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.AttachmentListInput{
 				Page: page, PageSize: size,
@@ -563,6 +573,7 @@ var listSources = map[string]listSource{
 		// 列表接口和字段目录里调度类型都叫 triggerType：筛选键要和页面提交的一致，导出列也要用同一个名字才会按字段权限隐藏。
 		filters: "filters keyword environmentId:int64 status triggerType",
 		columns: "id environmentName code name triggerType handlerType status nextTriggerAt lastTriggeredAt lastExecutionStatus lastSuccessAt scheduleIssue scheduleIssueAt",
+		values:  map[string]string{"triggerType": "job_schedule", "handlerType": "job_handler", "status": "job_status", "lastExecutionStatus": "job_status", "scheduleIssue": "schedule_issue"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := jobmodel.JobListInput{
 				PageInput:     jobmodel.PageInput{Page: page, PageSize: size},
@@ -584,6 +595,7 @@ var listSources = map[string]listSource{
 	"execution": {
 		filters: "executionId:int64 jobId:int64 status triggerType startedFrom startedTo createdFrom createdTo",
 		columns: "id jobId jobCode jobName handlerType triggerType status progress totalShards successShards failedShards scheduledAt startedAt finishedAt durationMs createdAt queuedMs parentExecutionId",
+		values:  map[string]string{"handlerType": "job_handler", "triggerType": "job_trigger", "status": "job_status"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := jobmodel.ExecutionListInput{
 				ExecutionId: gconv.Int64(q["executionId"]),
@@ -608,6 +620,7 @@ var listSources = map[string]listSource{
 	"alert_event": {
 		filters: "ruleId:int64 jobId:int64 executionId:int64 channel status",
 		columns: "id ruleName jobCode jobName executionId eventType channel status retryCount scheduledAt sentAt createdAt",
+		values:  map[string]string{"eventType": "job_status", "channel": "alert_channel", "status": "job_status"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := jobmodel.AlertEventListInput{
 				PageInput:   jobmodel.PageInput{Page: page, PageSize: size},
@@ -629,6 +642,7 @@ var listSources = map[string]listSource{
 	"delivery": {
 		filters: "keyword channel status createdFrom createdTo noticeId:int64",
 		columns: "id noticeId title channel status attempts createdAt sentAt",
+		values:  map[string]string{"channel": "delivery_channel", "status": "delivery_status"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := model.NotificationDeliveryInput{
 				Page: page, PageSize: size,
@@ -651,6 +665,7 @@ var listSources = map[string]listSource{
 	"employee": {
 		filters: "deptId:int64 deptOnly:bool unassigned:bool pending:bool keyword sourceId:int64 status",
 		columns: "id username realName employmentStatus sourceName",
+		values:  map[string]string{"employmentStatus": "employment"},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := model.EmployeeQuery{
 				Page: page, PageSize: size,

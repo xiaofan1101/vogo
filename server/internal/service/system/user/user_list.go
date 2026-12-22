@@ -305,7 +305,7 @@ func formatOptionalGTime(value *gtime.Time) string {
 
 func (s *UserService) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (*systemcsvio.CSVDownload, int64, error) {
 	return systemaccess.PrepareFieldCSVDownload(ctx, "system:user", func(writer *systemcsvio.CsvDownloadWriter) error {
-		if err := writer.Write(systemaccess.ExportFieldColumns["user"]); err != nil {
+		if err := writer.WriteHeader("user", systemaccess.ExportFieldColumns["user"]); err != nil {
 			return err
 		}
 		names, err := loadUserExportNames(ctx, bizctx.TenantIDOrDefault(ctx))
@@ -323,9 +323,9 @@ func (s *UserService) ExportCSV(ctx context.Context, input model.UserCSVExportIn
 			for _, item := range result.Items {
 				if err := writer.Write([]string{
 					item.Username, "", item.RealName, item.Email, item.Phone,
-					strconv.Itoa(item.Gender), names.deptPath[item.DeptId], names.codes(names.postCode, parseInt64CSV(item.PostIds)),
+					writer.ValueName("gender", strconv.Itoa(item.Gender)), names.deptPath[item.DeptId], names.codes(names.postCode, parseInt64CSV(item.PostIds)),
 					names.codes(names.roleCode, parseInt64CSV(strings.Join(item.RoleIds, ","))), formatOptionalGTime(item.ValidFrom), formatOptionalGTime(item.ValidUntil),
-					strconv.Itoa(item.Status),
+					writer.ValueName("enabled", strconv.Itoa(item.Status)),
 					item.Remark, formatOptionalGTime(item.CreatedAt),
 				}); err != nil {
 					return err

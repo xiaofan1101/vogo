@@ -33,8 +33,11 @@ describe('alert rule metrics', () => {
       const server = read(
         join(root, `../server/internal/library/i18n/locales/${locale}/monitor.json`),
       );
+      const names = read(
+        join(root, `../server/internal/library/i18n/locales/${locale}/export_value.json`),
+      );
       for (const status of ['firing', 'acknowledged', 'resolved']) {
-        expect(server[`monitor.incident_status_name_${status}`], locale).toBe(alert[status]);
+        expect(names[`export_value.alert_status.${status}`], locale).toBe(alert[status]);
       }
       for (const metric of ALERT_METRICS) {
         const name = metric.replaceAll('.', '_');

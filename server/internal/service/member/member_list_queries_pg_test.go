@@ -169,7 +169,7 @@ func TestMemberKeywordLiteralAndFieldBoundariesPostgres(t *testing.T) {
 			return fmt.Errorf("expected one exported member, got %d CSV rows", len(rows))
 		}
 		rows[0][0] = strings.TrimPrefix(rows[0][0], "\ufeff")
-		for field, want := range map[string]string{"user_id": "qx00012345", "username": key, "real_name": "测试" + key + "\x1f文字"} {
+		for field, want := range map[string]string{"用户ID": "qx00012345", "会员账号": key, "真实姓名": "测试" + key + "\x1f文字"} {
 			if i := slices.Index(rows[0], field); i < 0 || rows[1][i] != want {
 				return fmt.Errorf("missing or incorrect exported member field %s", field)
 			}

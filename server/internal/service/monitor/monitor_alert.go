@@ -53,23 +53,6 @@ var monitorAlertMetrics = map[string]string{
 	"queue.backlog_seconds": "monitor.metric_name_queue_backlog_seconds",
 }
 
-// monitorIncidentStatusNames 是告警事件状态到名称编码的对照；名称与前端 operations.alert 一致。
-var monitorIncidentStatusNames = map[string]string{
-	"firing":       "monitor.incident_status_name_firing",
-	"acknowledged": "monitor.incident_status_name_acknowledged",
-	"resolved":     "monitor.incident_status_name_resolved",
-}
-
-// AlertMetricName 按请求语言返回告警指标的名称。
-func AlertMetricName(ctx context.Context, metric string) string {
-	return i18n.T(ctx, monitorAlertMetrics[metric], nil)
-}
-
-// AlertIncidentStatusName 按请求语言返回告警事件状态的名称。
-func AlertIncidentStatusName(ctx context.Context, status string) string {
-	return i18n.T(ctx, monitorIncidentStatusNames[status], nil)
-}
-
 const (
 	// maxTenantMonitorAlertRules 是单个租户未删除的监控告警规则上限（含停用的规则，它们随时可以重新启用）。
 	// 规则每分钟逐条评估，数量有界才能让一个租户占用的评估时间有界；取值与任务中心告警规则上限一致。

@@ -354,6 +354,20 @@ var listSources = map[string]listSource{
 	"alert_incident": {
 		filters: "status metric ruleId:int64",
 		columns: "id ruleId ruleName metric status currentValue thresholdValue occurrenceCount startedAt lastSeenAt acknowledgedAt resolvedAt",
+		titles: map[string]string{
+			"id":              "export.alert_incident_id",
+			"ruleId":          "export.alert_incident_rule_id",
+			"ruleName":        "export.alert_incident_rule_name",
+			"metric":          "export.alert_incident_metric",
+			"status":          "export.alert_incident_status",
+			"currentValue":    "export.alert_incident_current_value",
+			"thresholdValue":  "export.alert_incident_threshold_value",
+			"occurrenceCount": "export.alert_incident_occurrence_count",
+			"startedAt":       "export.alert_incident_started_at",
+			"lastSeenAt":      "export.alert_incident_last_seen_at",
+			"acknowledgedAt":  "export.alert_incident_acknowledged_at",
+			"resolvedAt":      "export.alert_incident_resolved_at",
+		},
 		read: func(ctx context.Context, q map[string]any, page, size int) (listPage, error) {
 			input := &model.MonitorAlertIncidentListInput{
 				Page: page, PageSize: size,
@@ -366,7 +380,7 @@ var listSources = map[string]listSource{
 				return listPage{}, err
 			}
 			return exportRows(result.Items, result.Total, func(r model.MonitorAlertIncidentItem) []any {
-				return []any{r.Id, r.RuleId, r.RuleName, r.Metric, r.Status, r.CurrentValue, r.ThresholdValue, r.OccurrenceCount, r.StartedAt, r.LastSeenAt, r.AcknowledgedAt, r.ResolvedAt}
+				return []any{r.Id, r.RuleId, r.RuleName, monitor.AlertMetricName(ctx, r.Metric), monitor.AlertIncidentStatusName(ctx, r.Status), r.CurrentValue, r.ThresholdValue, r.OccurrenceCount, r.StartedAt, r.LastSeenAt, r.AcknowledgedAt, r.ResolvedAt}
 			}), nil
 		},
 	},

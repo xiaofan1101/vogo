@@ -22,7 +22,9 @@ import (
 type listSource struct {
 	generated        bool
 	filters, columns string
-	read             func(context.Context, map[string]any, int, int) (listPage, error)
+	// titles 是列名到表头文字编码的对照，按导出人的语言写表头；没有的列表头写列名。
+	titles map[string]string
+	read   func(context.Context, map[string]any, int, int) (listPage, error)
 }
 
 type listPage struct {
@@ -41,6 +43,13 @@ func exportRows[T any](items []T, total int, cells func(T) []any) listPage {
 		out.rows = append(out.rows, row)
 	}
 	return out
+}
+
+func (source listSource) title(ctx context.Context, column string) string {
+	if key, ok := source.titles[column]; ok {
+		return i18n.T(ctx, key, nil)
+	}
+	return column
 }
 
 func statusOrAll(q map[string]any) int {
@@ -134,7 +143,7 @@ func (source listSource) build(ctx context.Context, kind string, e exportTaskEnv
 	written, total := 0, 0
 	download, bytes, err := systemaccess.PrepareFieldCSVDownload(ctx, fieldpolicy.ExportResources[kind], func(w *systemcsvio.CsvDownloadWriter) error {
 		columns := strings.Fields(source.columns)
-		if err := w.Write(columns); err != nil {
+		if err := w.WriteHeader(columns, func(column string) string { return source.title(ctx, column) }); err != nil {
 			return err
 		}
 		for page := 1; ; page++ {

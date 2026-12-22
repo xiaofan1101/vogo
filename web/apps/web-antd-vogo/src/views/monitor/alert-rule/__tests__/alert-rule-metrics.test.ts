@@ -24,15 +24,18 @@ describe('alert rule metrics', () => {
     expect(ALERT_METRICS).toContain('queue.backlog_seconds');
   });
 
-  // 告警摘要里的指标名由后端翻译，要和页面上的指标名一字不差。
-  it('names every metric in every locale, with the same words the server uses', () => {
+  // 告警摘要和导出文件里的指标名、状态名由后端翻译，要和页面上的一字不差。
+  it('names every metric and status in every locale, with the same words the server uses', () => {
     const langs = join(root, 'apps/web-antd-vogo/src/locales/langs');
     const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
     for (const locale of readdirSync(langs)) {
-      const { metrics } = read(join(langs, locale, 'operations.json')).alert;
+      const { metrics, ...alert } = read(join(langs, locale, 'operations.json')).alert;
       const server = read(
         join(root, `../server/internal/library/i18n/locales/${locale}/monitor.json`),
       );
+      for (const status of ['firing', 'acknowledged', 'resolved']) {
+        expect(server[`monitor.incident_status_name_${status}`], locale).toBe(alert[status]);
+      }
       for (const metric of ALERT_METRICS) {
         const name = metric.replaceAll('.', '_');
         expect(metrics[name], `${locale} ${metric}`).toBeTruthy();

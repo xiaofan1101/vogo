@@ -124,6 +124,15 @@ func newCSVDownloadWriter(output io.Writer, lang i18n.Lang) (*CsvDownloadWriter,
 }
 
 func (w *CsvDownloadWriter) Write(row []string) error {
+	return w.writeRow(row, nil)
+}
+
+// WriteHeader 写表头：先按列名去掉没有权限的列，再把留下的列名换成 title 返回的文字。
+func (w *CsvDownloadWriter) WriteHeader(columns []string, title func(column string) string) error {
+	return w.writeRow(columns, title)
+}
+
+func (w *CsvDownloadWriter) writeRow(row []string, text func(string) string) error {
 	if w.SelectRow != nil {
 		var err error
 		row, err = w.SelectRow(row)
@@ -133,6 +142,9 @@ func (w *CsvDownloadWriter) Write(row []string) error {
 	}
 	safeRow := make([]string, len(row))
 	for index, value := range row {
+		if text != nil {
+			value = text(value)
+		}
 		safeRow[index] = neutralizeCSVFormula(i18n.SeedText(w.lang, value))
 	}
 	return w.writer.Write(safeRow)

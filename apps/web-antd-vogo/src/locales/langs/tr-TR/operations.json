@@ -298,13 +298,14 @@
   },
   "profiling": {
     "serverTitle": "Performans tanılama",
-    "serverDescription": "Server örneklerinin performans profillerini (pprof) isteğe bağlı olarak toplayın: CPU, yığın belleği, goroutine'ler, kilit çekişmesi ve engelleme; birden fazlasını aynı anda seçip tek bir zip olarak paketleyebilirsiniz. Dosyalar veri dizininde 7 gün saklanır, ardından otomatik temizlenir; alev grafiğini ve fonksiyon sıralamasını çevrimiçi görüntüleyebilir veya indirip go tool pprof ile açabilirsiniz. Agent'lar için toplama Agent merkezi → Performans tanılama bölümündedir.",
+    "serverDescription": "Server örneklerinin performans profillerini (pprof) isteğe bağlı olarak toplayın: CPU, yığın belleği, goroutine'ler, kilit çekişmesi ve engelleme; birden fazlasını aynı anda seçip tek bir zip olarak paketleyebilirsiniz. Dosyalar veritabanında tutulur, her Server düğümünden erişilebilir ve 7 gün saklanır, ardından otomatik temizlenir; alev grafiğini ve fonksiyon sıralamasını çevrimiçi görüntüleyebilir veya indirip go tool pprof ile açabilirsiniz. Agent'lar için toplama Agent merkezi → Performans tanılama bölümündedir.",
     "collect": "Topla",
     "collectTitle": {
       "server": "Server örneğinin performans profilini topla",
       "agent": "Agent'ın performans profilini topla"
     },
-    "collectStarted": "Toplama başlatıldı, tamamlandığında liste otomatik güncellenir",
+    "collectStarted": "Toplama başlatıldı, tamamlandığında listeden görüntüleyebilir veya indirebilirsiniz",
+    "resultPending": "Toplama tamamlandığında görüntüleyip indirebilirsiniz",
     "collectNotice": {
       "server": "Toplama sırasında hedef örnekte az miktarda ek yük oluşur (CPU profilinde genellikle %5'in altında); aynı örnek aynı anda yalnızca bir paket toplar, sonraki istekler kuyrukta bekler.",
       "agent": "Toplama sırasında Agent'ta az miktarda ek yük oluşur (CPU profilinde genellikle %5'in altında); aynı Agent aynı anda yalnızca bir paket toplar ve en fazla 5 istek kuyruğa alınır. Agent'ın toplamayı destekleyen bir sürüme yükseltilmesi gerekir."

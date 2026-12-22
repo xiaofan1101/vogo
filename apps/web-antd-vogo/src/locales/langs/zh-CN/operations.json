@@ -298,13 +298,14 @@
   },
   "profiling": {
     "serverTitle": "性能诊断",
-    "serverDescription": "按需采集 Server 实例的性能剖析（pprof）：CPU、堆内存、协程、锁竞争和阻塞，可以一次选多种，打成一个 zip。文件放在数据目录下，保留 7 天后自动清理；可以在线查看火焰图和函数排行，也可以下载后用 go tool pprof 打开。Agent 的采集在 Agent中心 → 性能诊断。",
+    "serverDescription": "按需采集 Server 实例的性能剖析（pprof）：CPU、堆内存、协程、锁竞争和阻塞，可以一次选多种，打成一个 zip。文件存在数据库里，任何一台 Server 节点都能查看和下载，保留 7 天后自动清理；可以在线查看火焰图和函数排行，也可以下载后用 go tool pprof 打开。Agent 的采集在 Agent中心 → 性能诊断。",
     "collect": "采集",
     "collectTitle": {
       "server": "采集 Server 实例的性能剖析",
       "agent": "采集 Agent 的性能剖析"
     },
-    "collectStarted": "已发起采集，完成后列表会自动更新",
+    "collectStarted": "已发起采集，完成后可以在列表里在线查看或下载",
+    "resultPending": "采集完成后可以在线查看和下载",
     "collectNotice": {
       "server": "采集期间目标实例会有少量额外开销（CPU 剖析通常在 5% 以内）；同一实例一次只采一份，后面的请求排队等待。",
       "agent": "采集期间 Agent 会有少量额外开销（CPU 剖析通常在 5% 以内）；同一 Agent 一次只采一份，最多排 5 个。Agent 需要升级到支持采集的版本。"

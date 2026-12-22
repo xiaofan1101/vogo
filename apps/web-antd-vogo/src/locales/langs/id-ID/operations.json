@@ -298,13 +298,14 @@
   },
   "profiling": {
     "serverTitle": "Diagnostik performa",
-    "serverDescription": "Kumpulkan profil performa (pprof) instans Server sesuai kebutuhan: CPU, memori heap, goroutine, persaingan lock, dan pemblokiran. Beberapa jenis dapat dipilih sekaligus dan dikemas dalam satu zip. File disimpan di direktori data dan dibersihkan otomatis setelah 7 hari; flame graph dan peringkat fungsi dapat dilihat secara online, atau diunduh lalu dibuka dengan go tool pprof. Pengumpulan untuk Agent ada di Pusat Agent → Diagnostik performa.",
+    "serverDescription": "Kumpulkan profil performa (pprof) instans Server sesuai kebutuhan: CPU, memori heap, goroutine, persaingan lock, dan pemblokiran. Beberapa jenis dapat dipilih sekaligus dan dikemas dalam satu zip. File disimpan di basis data, dapat diakses dari setiap node Server, dan dibersihkan otomatis setelah 7 hari; flame graph dan peringkat fungsi dapat dilihat secara online, atau diunduh lalu dibuka dengan go tool pprof. Pengumpulan untuk Agent ada di Pusat Agent → Diagnostik performa.",
     "collect": "Kumpulkan",
     "collectTitle": {
       "server": "Kumpulkan profil performa instans Server",
       "agent": "Kumpulkan profil performa Agent"
     },
-    "collectStarted": "Pengumpulan telah dimulai, daftar akan diperbarui otomatis setelah selesai",
+    "collectStarted": "Pengumpulan telah dimulai, setelah selesai Anda dapat melihat atau mengunduhnya dari daftar",
+    "resultPending": "Dapat dilihat dan diunduh setelah pengumpulan selesai",
     "collectNotice": {
       "server": "Selama pengumpulan, instans target mengalami sedikit beban tambahan (profil CPU biasanya di bawah 5%); setiap instans hanya mengumpulkan satu paket dalam satu waktu, permintaan berikutnya menunggu dalam antrean.",
       "agent": "Selama pengumpulan, Agent mengalami sedikit beban tambahan (profil CPU biasanya di bawah 5%); setiap Agent hanya mengumpulkan satu paket dalam satu waktu, dengan antrean maksimal 5. Agent perlu ditingkatkan ke versi yang mendukung pengumpulan."

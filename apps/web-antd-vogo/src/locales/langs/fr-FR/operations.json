@@ -298,13 +298,14 @@
   },
   "profiling": {
     "serverTitle": "Diagnostic des performances",
-    "serverDescription": "Collectez à la demande un profilage des performances (pprof) des instances Server : CPU, mémoire du tas, goroutines, contention de verrous et blocages ; plusieurs types peuvent être sélectionnés à la fois et regroupés dans un zip. Les fichiers sont placés dans le répertoire de données et nettoyés automatiquement au bout de 7 jours ; vous pouvez consulter en ligne le graphe de flammes et le classement des fonctions, ou les télécharger pour les ouvrir avec go tool pprof. La collecte pour les Agents se trouve dans Centre Agent → Diagnostic des performances.",
+    "serverDescription": "Collectez à la demande un profilage des performances (pprof) des instances Server : CPU, mémoire du tas, goroutines, contention de verrous et blocages ; plusieurs types peuvent être sélectionnés à la fois et regroupés dans un zip. Les fichiers sont stockés dans la base de données, accessibles depuis chaque nœud Server, et nettoyés automatiquement au bout de 7 jours ; vous pouvez consulter en ligne le graphe de flammes et le classement des fonctions, ou les télécharger pour les ouvrir avec go tool pprof. La collecte pour les Agents se trouve dans Centre Agent → Diagnostic des performances.",
     "collect": "Collecter",
     "collectTitle": {
       "server": "Collecter le profilage d'une instance Server",
       "agent": "Collecter le profilage d'un Agent"
     },
-    "collectStarted": "Collecte lancée, la liste sera mise à jour automatiquement une fois terminée",
+    "collectStarted": "Collecte lancée ; une fois terminée, vous pourrez l’afficher ou la télécharger depuis la liste",
+    "resultPending": "Affichage et téléchargement disponibles une fois la collecte terminée",
     "collectNotice": {
       "server": "Pendant la collecte, l'instance cible subit une légère surcharge (généralement moins de 5 % pour le profilage CPU) ; une instance ne collecte qu'un profil à la fois, les demandes suivantes sont mises en file d'attente.",
       "agent": "Pendant la collecte, l'Agent subit une légère surcharge (généralement moins de 5 % pour le profilage CPU) ; un Agent ne collecte qu'un profil à la fois, avec au plus 5 demandes en file d'attente. L'Agent doit être mis à jour vers une version prenant en charge la collecte."

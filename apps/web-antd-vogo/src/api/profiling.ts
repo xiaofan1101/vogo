@@ -108,7 +108,7 @@ export async function getProfilingTargetsApi(scope: ProfilingApi.Scope) {
   return requestClient.get<ProfilingApi.TargetsResult>(`${BASE_PATHS[scope]}/targets`);
 }
 
-/** 采集列表：数据目录下本租户有几个列几个，按创建时间倒序 */
+/** 采集列表：本租户最近 7 天的采集，按创建时间倒序 */
 export async function getProfilingListApi(scope: ProfilingApi.Scope) {
   return requestClient.get<{ items: ProfilingApi.Item[] }>(`${BASE_PATHS[scope]}/list`);
 }

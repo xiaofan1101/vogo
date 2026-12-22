@@ -204,6 +204,35 @@ describe('server performance diagnostics', () => {
     expect(mocks.list).toHaveBeenCalledTimes(2);
   });
 
+  it('shows view and download as soon as a collection starts and enables them when it finishes', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const blob = new Blob(['zip']);
+    mocks.download.mockResolvedValue(blob);
+    mocks.list
+      .mockResolvedValueOnce({ items: [item({ size: 0, status: 'collecting' })] })
+      .mockResolvedValue({ items: [item()] });
+    const view = () => document.querySelector<HTMLButtonElement>('[data-test="profiling-view"]');
+    const download = () => buttons('operations.common.download')[0];
+
+    mountApp();
+    await vi.advanceTimersByTimeAsync(0);
+    for (const button of [view(), download()]) {
+      expect(button?.disabled).toBe(true);
+      expect(button?.title).toBe('operations.profiling.resultPending');
+    }
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(view()?.disabled).toBe(false);
+    expect(download()?.disabled).toBe(false);
+    download()!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.download).toHaveBeenCalledWith('server', '9001');
+    expect(mocks.saveDownload).toHaveBeenCalledWith(
+      blob,
+      expect.stringMatching(/^vogo-0_3-\d{8}-\d{6}\.zip$/),
+    );
+  });
+
   it('collects the default profile types from the current instance in one request', async () => {
     await mountPage();
 

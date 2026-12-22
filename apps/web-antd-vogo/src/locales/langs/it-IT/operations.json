@@ -298,13 +298,14 @@
   },
   "profiling": {
     "serverTitle": "Diagnostica delle prestazioni",
-    "serverDescription": "Raccoglie su richiesta i profili delle prestazioni (pprof) delle istanze Server: CPU, heap, goroutine, contesa dei lock e blocchi. È possibile selezionarne più di uno, raggruppati in un unico zip. I file sono salvati nella directory dei dati ed eliminati automaticamente dopo 7 giorni; è possibile visualizzare online il flame graph e la classifica delle funzioni oppure scaricarli e aprirli con go tool pprof. La raccolta per gli Agent si trova in Centro Agent → Diagnostica delle prestazioni.",
+    "serverDescription": "Raccoglie su richiesta i profili delle prestazioni (pprof) delle istanze Server: CPU, heap, goroutine, contesa dei lock e blocchi. È possibile selezionarne più di uno, raggruppati in un unico zip. I file sono salvati nel database, disponibili da ogni nodo Server, ed eliminati automaticamente dopo 7 giorni; è possibile visualizzare online il flame graph e la classifica delle funzioni oppure scaricarli e aprirli con go tool pprof. La raccolta per gli Agent si trova in Centro Agent → Diagnostica delle prestazioni.",
     "collect": "Raccogli",
     "collectTitle": {
       "server": "Raccogli il profilo delle prestazioni di un'istanza Server",
       "agent": "Raccogli il profilo delle prestazioni di un Agent"
     },
-    "collectStarted": "Raccolta avviata; l'elenco si aggiornerà automaticamente al termine",
+    "collectStarted": "Raccolta avviata; al termine potrai visualizzarla o scaricarla dall'elenco",
+    "resultPending": "Potrai visualizzarla e scaricarla al termine della raccolta",
     "collectNotice": {
       "server": "Durante la raccolta l'istanza di destinazione ha un leggero sovraccarico aggiuntivo (per il profilo CPU di solito inferiore al 5%); ogni istanza esegue una sola raccolta alla volta e le richieste successive restano in coda.",
       "agent": "Durante la raccolta l'Agent ha un leggero sovraccarico aggiuntivo (per il profilo CPU di solito inferiore al 5%); ogni Agent esegue una sola raccolta alla volta, con al massimo 5 in coda. L'Agent deve essere aggiornato a una versione che supporta la raccolta."

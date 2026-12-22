@@ -114,6 +114,16 @@ function refresh() {
   return loadData();
 }
 
+/** 「查看」「下载」的状态：等待和采集中先显示成不可点并说明原因，完成后可点；失败、超时没有文件，不显示。 */
+function resultAction(record: ProfilingApi.Item) {
+  const active = ACTIVE_STATUSES.has(record.status);
+  return {
+    disabled: active,
+    title: active ? t('resultPending') : undefined,
+    visible: active || record.status === 'done',
+  };
+}
+
 async function download(record: ProfilingApi.Item) {
   downloadingId.value = record.id;
   try {
@@ -229,14 +239,14 @@ onBeforeUnmount(() => {
             {
               key: 'analysisDrawer',
               label: t('view'),
-              visible: Boolean(record.status === 'done'),
+              ...resultAction(record as ProfilingApi.Item),
               testId: 'profiling-view',
               run: () => openAnalysis(record as ProfilingApi.Item),
             },
             {
               key: 'download',
               label: $t('operations.common.download'),
-              visible: Boolean(record.status === 'done'),
+              ...resultAction(record as ProfilingApi.Item),
               loading: downloadingId === record.id,
               run: () => download(record as ProfilingApi.Item),
             },

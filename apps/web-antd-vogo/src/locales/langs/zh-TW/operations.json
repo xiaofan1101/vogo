@@ -298,13 +298,14 @@
   },
   "profiling": {
     "serverTitle": "效能診斷",
-    "serverDescription": "視需要採集 Server 實例的效能剖析（pprof）：CPU、堆積記憶體、協程、鎖定競爭和阻塞，可以一次選擇多種，打包成一個 zip。檔案存放在資料目錄下，保留 7 天後自動清理；可以線上檢視火焰圖和函式排行，也可以下載後用 go tool pprof 開啟。Agent 的採集請至 Agent中心 → 效能診斷。",
+    "serverDescription": "視需要採集 Server 實例的效能剖析（pprof）：CPU、堆積記憶體、協程、鎖定競爭和阻塞，可以一次選擇多種，打包成一個 zip。檔案存放在資料庫裡，任何一台 Server 節點都能檢視和下載，保留 7 天後自動清理；可以線上檢視火焰圖和函式排行，也可以下載後用 go tool pprof 開啟。Agent 的採集請至 Agent中心 → 效能診斷。",
     "collect": "採集",
     "collectTitle": {
       "server": "採集 Server 實例的效能剖析",
       "agent": "採集 Agent 的效能剖析"
     },
-    "collectStarted": "已發起採集，完成後列表會自動更新",
+    "collectStarted": "已發起採集，完成後可以在列表裡線上檢視或下載",
+    "resultPending": "採集完成後可以線上檢視和下載",
     "collectNotice": {
       "server": "採集期間目標實例會有少量額外負擔（CPU 剖析通常在 5% 以內）；同一實例一次只採集一份，後續請求會排隊等待。",
       "agent": "採集期間 Agent 會有少量額外負擔（CPU 剖析通常在 5% 以內）；同一 Agent 一次只採集一份，最多排入 5 個。Agent 需要升級到支援採集的版本。"

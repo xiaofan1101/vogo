@@ -298,13 +298,14 @@
   },
   "profiling": {
     "serverTitle": "Diagnóstico de desempenho",
-    "serverDescription": "Colete perfis pprof das instâncias do Server sob demanda: CPU, heap, goroutines, contenção de mutex e bloqueios. Selecione vários de uma vez e eles serão agrupados em um único zip. Os arquivos são mantidos no diretório de dados por 7 dias. Veja aqui gráficos de chamas e as principais funções ou baixe-os para usar com go tool pprof. Os Agents são analisados em Central de Agent → Diagnóstico de desempenho.",
+    "serverDescription": "Colete perfis pprof das instâncias do Server sob demanda: CPU, heap, goroutines, contenção de mutex e bloqueios. Selecione vários de uma vez e eles serão agrupados em um único zip. Os arquivos ficam no banco de dados, disponíveis em qualquer nó Server, e são mantidos por 7 dias. Veja aqui gráficos de chamas e as principais funções ou baixe-os para usar com go tool pprof. Os Agents são analisados em Central de Agent → Diagnóstico de desempenho.",
     "collect": "Coletar",
     "collectTitle": {
       "server": "Gerar perfil de uma instância do Server",
       "agent": "Gerar perfil de um Agent"
     },
-    "collectStarted": "Coleta iniciada. A lista é atualizada quando ela termina.",
+    "collectStarted": "Coleta iniciada. Quando terminar, você poderá vê-la ou baixá-la na lista.",
+    "resultPending": "Você poderá ver e baixar quando a coleta terminar",
     "collectNotice": {
       "server": "A geração de perfis adiciona uma pequena sobrecarga à instância (normalmente abaixo de 5% para perfis de CPU). Cada instância coleta um pacote por vez e coloca os demais na fila.",
       "agent": "A geração de perfis adiciona uma pequena sobrecarga ao Agent (normalmente abaixo de 5% para perfis de CPU). Cada Agent coleta um pacote por vez e coloca até 5 na fila. Os Agents precisam ser atualizados para uma versão que suporte a geração de perfis."

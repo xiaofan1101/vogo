@@ -298,13 +298,14 @@
   },
   "profiling": {
     "serverTitle": "Chẩn đoán hiệu năng",
-    "serverDescription": "Thu thập phân tích hiệu năng (pprof) của thực thể Server khi cần: CPU, bộ nhớ heap, goroutine, tranh chấp khóa và chặn, có thể chọn nhiều loại cùng lúc, đóng gói thành một tệp zip. Tệp được lưu trong thư mục dữ liệu, tự động dọn sau 7 ngày; có thể xem trực tuyến flame graph và xếp hạng hàm, hoặc tải xuống rồi mở bằng go tool pprof. Việc thu thập cho Agent nằm ở Trung tâm Agent → Chẩn đoán hiệu năng.",
+    "serverDescription": "Thu thập phân tích hiệu năng (pprof) của thực thể Server khi cần: CPU, bộ nhớ heap, goroutine, tranh chấp khóa và chặn, có thể chọn nhiều loại cùng lúc, đóng gói thành một tệp zip. Tệp được lưu trong cơ sở dữ liệu, nút Server nào cũng xem và tải được, tự động dọn sau 7 ngày; có thể xem trực tuyến flame graph và xếp hạng hàm, hoặc tải xuống rồi mở bằng go tool pprof. Việc thu thập cho Agent nằm ở Trung tâm Agent → Chẩn đoán hiệu năng.",
     "collect": "Thu thập",
     "collectTitle": {
       "server": "Thu thập phân tích hiệu năng của thực thể Server",
       "agent": "Thu thập phân tích hiệu năng của Agent"
     },
-    "collectStarted": "Đã bắt đầu thu thập, danh sách sẽ tự động cập nhật khi hoàn tất",
+    "collectStarted": "Đã bắt đầu thu thập, khi hoàn tất có thể xem hoặc tải xuống trong danh sách",
+    "resultPending": "Có thể xem và tải xuống sau khi thu thập hoàn tất",
     "collectNotice": {
       "server": "Trong thời gian thu thập, thực thể đích sẽ có thêm một ít chi phí (phân tích CPU thường dưới 5%); mỗi thực thể chỉ thu thập một gói mỗi lần, các yêu cầu sau sẽ xếp hàng chờ.",
       "agent": "Trong thời gian thu thập, Agent sẽ có thêm một ít chi phí (phân tích CPU thường dưới 5%); mỗi Agent chỉ thu thập một gói mỗi lần, xếp hàng tối đa 5 gói. Agent cần được nâng cấp lên phiên bản hỗ trợ thu thập."

@@ -298,13 +298,14 @@
   },
   "profiling": {
     "serverTitle": "Leistungsdiagnose",
-    "serverDescription": "Erfassen Sie bei Bedarf Leistungsprofile (pprof) von Server-Instanzen: CPU, Heap, Goroutinen, Lock-Konflikte und Blockierungen. Mehrere Arten können gleichzeitig gewählt und in einer ZIP-Datei gebündelt werden. Die Dateien liegen im Datenverzeichnis und werden nach 7 Tagen automatisch bereinigt; Flame Graphs und Funktionsranglisten können online angezeigt oder nach dem Herunterladen mit go tool pprof geöffnet werden. Agents werden unter „Agent-Center → Leistungsdiagnose“ erfasst.",
+    "serverDescription": "Erfassen Sie bei Bedarf Leistungsprofile (pprof) von Server-Instanzen: CPU, Heap, Goroutinen, Lock-Konflikte und Blockierungen. Mehrere Arten können gleichzeitig gewählt und in einer ZIP-Datei gebündelt werden. Die Dateien liegen in der Datenbank, sind über jeden Server-Knoten abrufbar und werden nach 7 Tagen automatisch bereinigt; Flame Graphs und Funktionsranglisten können online angezeigt oder nach dem Herunterladen mit go tool pprof geöffnet werden. Agents werden unter „Agent-Center → Leistungsdiagnose“ erfasst.",
     "collect": "Erfassen",
     "collectTitle": {
       "server": "Leistungsprofil einer Server-Instanz erfassen",
       "agent": "Leistungsprofil eines Agents erfassen"
     },
-    "collectStarted": "Erfassung gestartet; die Liste wird nach Abschluss automatisch aktualisiert",
+    "collectStarted": "Erfassung gestartet; nach Abschluss können Sie das Ergebnis in der Liste anzeigen oder herunterladen",
+    "resultPending": "Anzeigen und Herunterladen sind nach Abschluss der Erfassung möglich",
     "collectNotice": {
       "server": "Während der Erfassung entsteht auf der Zielinstanz geringer Mehraufwand (bei CPU-Profilen meist unter 5 %); pro Instanz wird jeweils nur eine Erfassung ausgeführt, weitere Anfragen warten in der Warteschlange.",
       "agent": "Während der Erfassung entsteht auf dem Agent geringer Mehraufwand (bei CPU-Profilen meist unter 5 %); pro Agent wird jeweils nur eine Erfassung ausgeführt, höchstens 5 warten in der Warteschlange. Der Agent muss auf eine Version aktualisiert werden, die die Erfassung unterstützt."

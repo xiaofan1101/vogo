@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 把上游 vue-vben-admin 的 main 合进当前开发分支，停在提交之前，由人核对后提交。
 # 上游文件整体放在 web/ 下，合并时要用 -X subtree=web 告诉 git；不带它，上游新增的文件会落到仓库根目录。
-# 说明见 docs/development/upstream-merge.md。
+# 说明见 docs/vogo/development/upstream-merge.md。
 set -euo pipefail
 
 WEB_DIR=web

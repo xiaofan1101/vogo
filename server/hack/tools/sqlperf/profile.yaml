@@ -1,4 +1,4 @@
-# SQL 大数据量性能测试：每张表的类和行数（设计见 docs/design/2026-12-14-sql-performance-test.md 第三节）。
+# SQL 大数据量性能测试：每张表的类和行数（设计见 docs/vogo/design/2026-12-14-sql-performance-test.md 第三节）。
 #
 # 行数按「档位基数 N × 类的系数」算：
 #   hot     甲·最热       N

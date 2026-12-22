@@ -85,7 +85,7 @@ func TestSQLContainsOnlyCurrentInitialization(t *testing.T) {
 			return nil
 		})
 		t.AssertNil(err)
-		// 除初始化 SQL 外，只有手工测试数据的装入和清理两个文件（见 docs/development/test-data.md）；
+		// 除初始化 SQL 外，只有手工测试数据的装入和清理两个文件（见 docs/vogo/development/test-data.md）；
 		// 它们不属于初始化，建库、集成测试和打包都按文件名只执行五个初始化文件。
 		t.Assert(sqlFiles, []string{
 			"../../../manifest/sql/devtool.sql",

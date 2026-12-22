@@ -1,6 +1,6 @@
 // Package scripts 是编译进 Task Agent 程序的内置脚本：Python 脚本（scripts/python，用 embed 编进程序）和
 // Go 脚本（scripts/gotask，在 init 里登记的函数）。Agent 只运行这里的脚本，不从磁盘或网络加载任何代码；
-// Server 只能按名称和参数启动它们（见 docs/design/2026-12-12-agent-builtin-scripts.md）。
+// Server 只能按名称和参数启动它们（见 docs/vogo/design/2026-12-12-agent-builtin-scripts.md）。
 package scripts
 
 import (

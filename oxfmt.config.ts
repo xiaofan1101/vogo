@@ -14,7 +14,7 @@ export default {
     'skills-lock.json',
     'web',
     // 后端生成器的输出，Go 测试逐字节比对，格式化后会对不上。
-    'docs/generated/admin-api-contract.md',
+    'docs/vogo/generated/admin-api-contract.md',
     'server/internal/router/admin-openapi.json',
   ],
   printWidth: 100,

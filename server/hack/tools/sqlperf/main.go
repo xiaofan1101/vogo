@@ -1,4 +1,4 @@
-// Command sqlperf 是 SQL 大数据量性能测试（设计见 docs/design/2026-12-14-sql-performance-test.md）。
+// Command sqlperf 是 SQL 大数据量性能测试（设计见 docs/vogo/design/2026-12-14-sql-performance-test.md）。
 // 一般通过 scripts/vogo/perf/sqlperf.sh 调用。子命令：
 //
 //	prepare   按档位和版本复用常驻大库，缺库时建库装数

@@ -20,7 +20,7 @@ import (
 
 // 连接目录：每个 Server 节点把本节点 Agent 网关上的全部通道连接写进 Redis 的一个哈希，一个 Agent 一个字段（见
 // connectionDirectoryField），管理页只取当前这一页 Agent 的字段，再把各节点的合起来看
-// （设计见 docs/design/2026-12-12-agent-gateway-multi-node.md 第 5.1 节）。本进程的 Registry 仍负责收发和断开，
+// （设计见 docs/vogo/design/2026-12-12-agent-gateway-multi-node.md 第 5.1 节）。本进程的 Registry 仍负责收发和断开，
 // Redis 里的只是给人看的副本。
 const (
 	// connectionDirectoryKeyPrefix 后面是 Server 节点号（server_node.node_id）。

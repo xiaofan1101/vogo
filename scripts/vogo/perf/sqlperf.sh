@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SQL 大数据量性能测试的入口（设计见 docs/design/2026-12-14-sql-performance-test.md）。
+# SQL 大数据量性能测试的入口（设计见 docs/vogo/design/2026-12-14-sql-performance-test.md）。
 #
 # 用法：scripts/vogo/perf/sqlperf.sh <命令> [参数]
 #   start              起性能测试专用的 PostgreSQL 容器（只监听 127.0.0.1，免密码，不碰开发用的 vogo-postgres）

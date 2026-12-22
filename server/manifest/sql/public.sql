@@ -13,7 +13,7 @@ CREATE SCHEMA IF NOT EXISTS public AUTHORIZATION pg_database_owner;
 
 -- 模糊搜索（列 ILIKE '%关键字%'）用的 trigram 索引（shared.sql 里 gin_trgm_ops 的索引）要 pg_trgm 扩展；
 -- 关键字和等值筛选（渠道、状态等）合成一个 GIN 索引要 btree_gin 扩展（2026-12-15 维护人定）。两个都是 PostgreSQL
--- 自带的可信扩展：在库上有 CREATE 权限的建表账号就能装。各家云和自建的要求见 docs/development/database.md
+-- 自带的可信扩展：在库上有 CREATE 权限的建表账号就能装。各家云和自建的要求见 docs/vogo/development/database.md
 -- 的「部署前数据库要满足的条件」。
 CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
 CREATE EXTENSION IF NOT EXISTS btree_gin WITH SCHEMA public;

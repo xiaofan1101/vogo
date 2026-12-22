@@ -16,7 +16,7 @@ const (
 
 func runReport(opt options) error {
 	var b strings.Builder
-	b.WriteString("# SQL 大数据量性能测试报告\n\n设计见 docs/design/2026-12-14-sql-performance-test.md。合格线：前台单条 SQL 50 ms，后台 1 秒（我拟的）。\n\n")
+	b.WriteString("# SQL 大数据量性能测试报告\n\n设计见 docs/vogo/design/2026-12-14-sql-performance-test.md。合格线：前台单条 SQL 50 ms，后台 1 秒（我拟的）。\n\n")
 	var prep prepareResult
 	if readJSON(opt.path("prepare.json"), &prep) == nil {
 		writePrepare(&b, &prep)

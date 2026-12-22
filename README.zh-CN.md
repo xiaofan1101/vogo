@@ -12,7 +12,7 @@ Vogo 是一个多租户业务系统，由 GoFrame Server、Vue/Vben 管理后台
 | [web/apps/web-antd-vogo](web/apps/web-antd-vogo/) | Vogo 主后台 | 构建后内嵌 Server，入口 `/admin/` |
 | [web/apps/portal](web/apps/portal/) | 会员网站；会员账号与会话独立于管理员 | 构建后内嵌 Server，入口 `/` |
 | [agent](agent/README.md) | `task` 执行器、共享 `client` 通信和 `bundle` 编解码模块 | 独立 Agent 程序，通过 WSS 主动连接 Server |
-| [web](web/README.zh-CN.md) | Vben 前端工作区，上游文件保持原样；合并上游见 [web 目录与上游合并](docs/development/upstream-merge.md) | 前端的安装、开发和构建命令都在这个目录运行 |
+| [web](web/README.zh-CN.md) | Vben 前端工作区，上游文件保持原样；合并上游见 [web 目录与上游合并](docs/vogo/development/upstream-merge.md) | 前端的安装、开发和构建命令都在这个目录运行 |
 | [web/packages](web/packages/) | 前端共享组件和库 | 由前端应用引用 |
 | [web/internal](web/internal/) | 前端构建、检查和开发工具 | 工作区工具，与 Go 的 `server/internal/` 职责不同 |
 | [docker](docker/) | 中间件环境定义 | 本地核心依赖为 PostgreSQL、Redis |
@@ -31,7 +31,7 @@ Vogo 是一个多租户业务系统，由 GoFrame Server、Vue/Vben 管理后台
 go install github.com/gogf/gf/cmd/gf/v2@v2.10.4
 ```
 
-由操作者准备**空 PostgreSQL 数据库**，先由建表账号（例如 Archery 用的账号）依次执行 [public.sql](server/manifest/sql/public.sql)、[tenant_partitions.sql](server/manifest/sql/tenant_partitions.sql) 和 [shared.sql](server/manifest/sql/shared.sql)，它们只建表、索引、行级安全、租户分区函数和写种子数据，不涉及任何数据库账号；租户业务表按租户分区，分区函数以建表账号的身份建分区，所以这个账号要一直保留本库的建对象权限；再由运维执行一次 [roles.sql](server/manifest/sql/roles.sql) 给运行账号授权，线上只需要这一个账号。开发库和测试库还要执行 [devtool.sql](server/manifest/sql/devtool.sql)，准备只在开发环境可用的可视化建表。它们是当前初始化快照，不是可以反复运行的升级脚本，不能在已初始化的库上重复执行。Server 运行使用受限应用角色，不使用初始化管理员权限；细则见 [数据库开发规范](docs/development/database.md)。
+由操作者准备**空 PostgreSQL 数据库**，先由建表账号（例如 Archery 用的账号）依次执行 [public.sql](server/manifest/sql/public.sql)、[tenant_partitions.sql](server/manifest/sql/tenant_partitions.sql) 和 [shared.sql](server/manifest/sql/shared.sql)，它们只建表、索引、行级安全、租户分区函数和写种子数据，不涉及任何数据库账号；租户业务表按租户分区，分区函数以建表账号的身份建分区，所以这个账号要一直保留本库的建对象权限；再由运维执行一次 [roles.sql](server/manifest/sql/roles.sql) 给运行账号授权，线上只需要这一个账号。开发库和测试库还要执行 [devtool.sql](server/manifest/sql/devtool.sql)，准备只在开发环境可用的可视化建表。它们是当前初始化快照，不是可以反复运行的升级脚本，不能在已初始化的库上重复执行。Server 运行使用受限应用角色，不使用初始化管理员权限；细则见 [数据库开发规范](docs/vogo/development/database.md)。
 
 在 [Server 启动配置](server/manifest/config/config.yaml) 中配置 PostgreSQL、Redis 连接和必需的安全设置，凭据按运行环境提供；业务配置通过系统后台管理。
 
@@ -78,9 +78,9 @@ pnpm build:portal
 (cd ../server && VOGO_RUN_DB_TESTS=0 VOGO_PG_INTEGRATION_DSN= VOGO_PG_INTEGRATION_RESET=0 VOGO_PG_SECURITY_ASSERT_INITIALIZED=0 go test ./...)
 ```
 
-上述 Go 命令跳过数据库集成测试。[完整验证](docs/development/full-verification.md) 说明完整验证范围、专用可销毁 PostgreSQL 测试库、角色与隔离断言、前端内嵌验证，以及 Agent 和脚本检查。数据库测试跳过不代表通过。
+上述 Go 命令跳过数据库集成测试。[完整验证](docs/vogo/development/full-verification.md) 说明完整验证范围、专用可销毁 PostgreSQL 测试库、角色与隔离断言、前端内嵌验证，以及 Agent 和脚本检查。数据库测试跳过不代表通过。
 
-项目按全新系统开发，只维护当前的一套契约，直接更新调用方并删除废弃实现，不保留历史兼容分支。开发遵循 [AGENTS.md](AGENTS.md) 和 [后端](docs/development/backend.md)、[前端](docs/development/frontend.md)、[数据库](docs/development/database.md) 开发规范。[架构审查及整改进度](docs/history/2026-09-27-architecture-review.md) 区分基线问题、已完成修改和待处理事项。
+项目按全新系统开发，只维护当前的一套契约，直接更新调用方并删除废弃实现，不保留历史兼容分支。开发遵循 [AGENTS.md](AGENTS.md) 和 [后端](docs/vogo/development/backend.md)、[前端](docs/vogo/development/frontend.md)、[数据库](docs/vogo/development/database.md) 开发规范。[架构审查及整改进度](docs/vogo/history/2026-09-27-architecture-review.md) 区分基线问题、已完成修改和待处理事项。
 
 ## 上游与许可证
 

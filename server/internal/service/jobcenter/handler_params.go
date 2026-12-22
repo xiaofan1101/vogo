@@ -18,7 +18,7 @@ import (
 	jobmodel "vogo/internal/model/jobcenter"
 )
 
-// 任务配置的两部分（见 docs/design/2026-12-12-agent-builtin-scripts.md）：
+// 任务配置的两部分（见 docs/vogo/design/2026-12-12-agent-builtin-scripts.md）：
 //
 //   - job_definition.handler_params：不加密的配置，原样复制进执行快照。
 //     python、go：{"script": 名称, "params": {不加密的参数}, "secretParams": [加密参数名]}

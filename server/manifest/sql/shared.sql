@@ -3918,7 +3918,7 @@ CREATE TABLE shared.flow_definition (
     UNIQUE(tenant_id,code),
     PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
-COMMENT ON TABLE shared.flow_definition IS '流程中心；关系及保留规则见 docs/features/system/flow-center.md';
+COMMENT ON TABLE shared.flow_definition IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
 COMMENT ON COLUMN shared.flow_definition.published_version_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 COMMENT ON COLUMN shared.flow_definition.created_by IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 COMMENT ON COLUMN shared.flow_definition.updated_by IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
@@ -3938,7 +3938,7 @@ CREATE TABLE shared.flow_version (
     UNIQUE(tenant_id,definition_id,version),
     PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
-COMMENT ON TABLE shared.flow_version IS '流程中心；关系及保留规则见 docs/features/system/flow-center.md';
+COMMENT ON TABLE shared.flow_version IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
 COMMENT ON COLUMN shared.flow_version.definition_id IS '同租户强关系，写入时验证，随父记录清理';
 COMMENT ON COLUMN shared.flow_version.created_by IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 ALTER TABLE shared.flow_version ENABLE ROW LEVEL SECURITY;
@@ -3952,7 +3952,7 @@ CREATE TABLE shared.flow_definition_role (
     UNIQUE(tenant_id,definition_id,role_id),
     PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
-COMMENT ON TABLE shared.flow_definition_role IS '流程中心；关系及保留规则见 docs/features/system/flow-center.md';
+COMMENT ON TABLE shared.flow_definition_role IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
 COMMENT ON COLUMN shared.flow_definition_role.definition_id IS '同租户强关系，写入时验证，随父记录清理';
 COMMENT ON COLUMN shared.flow_definition_role.role_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 ALTER TABLE shared.flow_definition_role ENABLE ROW LEVEL SECURITY;
@@ -3988,7 +3988,7 @@ CREATE TABLE shared.flow_instance (
     CHECK ((status IN ('approved','rejected','cancelled')) = (ended_at IS NOT NULL)),
     PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
-COMMENT ON TABLE shared.flow_instance IS '流程中心；关系及保留规则见 docs/features/system/flow-center.md';
+COMMENT ON TABLE shared.flow_instance IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
 COMMENT ON COLUMN shared.flow_instance.definition_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 COMMENT ON COLUMN shared.flow_instance.version_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 COMMENT ON COLUMN shared.flow_instance.initiator_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
@@ -4015,7 +4015,7 @@ CREATE TABLE shared.flow_task (
     UNIQUE(tenant_id,instance_id,round,step_index,assignee_id,kind),
     PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
-COMMENT ON TABLE shared.flow_task IS '流程中心；关系及保留规则见 docs/features/system/flow-center.md';
+COMMENT ON TABLE shared.flow_task IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
 COMMENT ON COLUMN shared.flow_task.instance_id IS '同租户强关系，写入时验证，随父记录清理';
 COMMENT ON COLUMN shared.flow_task.assignee_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 COMMENT ON COLUMN shared.flow_task.original_user_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
@@ -4038,7 +4038,7 @@ CREATE TABLE shared.flow_event (
     UNIQUE(tenant_id,instance_id,request_key),
     PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
-COMMENT ON TABLE shared.flow_event IS '流程中心；关系及保留规则见 docs/features/system/flow-center.md';
+COMMENT ON TABLE shared.flow_event IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
 COMMENT ON COLUMN shared.flow_event.instance_id IS '同租户强关系，写入时验证，随父记录清理';
 COMMENT ON COLUMN shared.flow_event.task_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 COMMENT ON COLUMN shared.flow_event.actor_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
@@ -4061,7 +4061,7 @@ CREATE TABLE shared.flow_delegation (
     UNIQUE(tenant_id,user_id),
     PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
-COMMENT ON TABLE shared.flow_delegation IS '流程中心；关系及保留规则见 docs/features/system/flow-center.md';
+COMMENT ON TABLE shared.flow_delegation IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
 COMMENT ON COLUMN shared.flow_delegation.user_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 COMMENT ON COLUMN shared.flow_delegation.delegate_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
 ALTER TABLE shared.flow_delegation ENABLE ROW LEVEL SECURITY;

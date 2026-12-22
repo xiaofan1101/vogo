@@ -6,7 +6,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parents[2]
-MAPPING = SERVER.parent / "docs/design/2026-12-20-gf-gen-ctrl-mapping.md"
+MAPPING = SERVER.parent / "docs/vogo/design/2026-12-20-gf-gen-ctrl-mapping.md"
 
 
 def operations(spec):

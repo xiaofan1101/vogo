@@ -21,6 +21,8 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
+import { balanceChangeOptions } from '../change-types';
+
 defineOptions({ name: 'TenantMemberBalanceLog' });
 const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
@@ -48,7 +50,8 @@ const pagination = reactive({
   total: 0,
   showTotal: listTotal.text,
 });
-const search = reactive({ changeType: '', memberId: '' });
+const search = reactive({ changeType: undefined as string | undefined, memberId: '' });
+const changeTypeOptions = computed(balanceChangeOptions);
 const columns = computed(() => [
   {
     fixed: 'left' as const,
@@ -57,7 +60,13 @@ const columns = computed(() => [
     width: LIST_WIDTH.account,
   },
   { dataIndex: 'memberId', title: $t('operations.member.memberId'), width: LIST_WIDTH.id },
-  { dataIndex: 'changeType', title: $t('operations.member.changeType'), width: 120 },
+  {
+    customRender: ({ text }: { text: string }) =>
+      changeTypeOptions.value.find((option) => option.value === text)?.label ?? text,
+    dataIndex: 'changeType',
+    title: $t('operations.member.changeType'),
+    width: 160,
+  },
   {
     dataIndex: 'amount',
     align: 'right' as const,
@@ -92,7 +101,7 @@ async function loadData() {
   try {
     const listParams = {
       ...buildListFilterParams(applied.value.extraFilters),
-      changeType: applied.value.search.changeType || undefined,
+      changeType: applied.value.search.changeType,
       memberId: applied.value.search.memberId || undefined,
       ...sorting.params,
       page: pagination.current,
@@ -156,10 +165,12 @@ useFieldAccess('member:balance-log');
             />
           </a-form-item>
           <a-form-item :label="$t('operations.member.changeType')">
-            <a-input
+            <a-select
               v-model:value="search.changeType"
-              :placeholder="$t('operations.member.changeType')"
+              :options="changeTypeOptions"
+              :placeholder="$t('listFilter.all')"
               allow-clear
+              style="width: 160px"
             />
           </a-form-item>
           <a-form-item>

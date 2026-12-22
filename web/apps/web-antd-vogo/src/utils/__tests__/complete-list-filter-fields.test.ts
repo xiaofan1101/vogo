@@ -2,8 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import catalog from '../../../../../../server/internal/library/listfilter/catalog.json';
 import enFilters from '../../locales/langs/en-US/listFilter.json';
+import enNotifications from '../../locales/langs/en-US/notification-center.json';
+import enSystem from '../../locales/langs/en-US/system.json';
 import enTasks from '../../locales/langs/en-US/task-center.json';
 import zhFilters from '../../locales/langs/zh-CN/listFilter.json';
+import zhNotifications from '../../locales/langs/zh-CN/notification-center.json';
+import zhSystem from '../../locales/langs/zh-CN/system.json';
 import zhTasks from '../../locales/langs/zh-CN/task-center.json';
 import {
   completeListFilterFields,
@@ -35,13 +39,25 @@ describe('complete list filters', () => {
       const fields = completeListFilterFields(resource, [], permissions);
       expect(new Set(fields.map((field) => field.key)).size).toBe(fields.length);
       for (const translations of [
-        { listFilter: zhFilters, 'task-center': zhTasks },
-        { listFilter: enFilters, 'task-center': enTasks },
+        {
+          listFilter: zhFilters,
+          'notification-center': zhNotifications,
+          system: zhSystem,
+          'task-center': zhTasks,
+        },
+        {
+          listFilter: enFilters,
+          'notification-center': enNotifications,
+          system: enSystem,
+          'task-center': enTasks,
+        },
       ]) {
         for (const key of fields.flatMap((field) => [
           field.label,
           ...(field.options ?? []).map((option) => option.label),
         ])) {
+          // S3、LOCAL 这类各语言写法相同的名称不经过译文。
+          if (!key.includes('.')) continue;
           let value: unknown = translations;
           for (const part of key.split('.'))
             value = (value as Record<string, unknown> | undefined)?.[part];

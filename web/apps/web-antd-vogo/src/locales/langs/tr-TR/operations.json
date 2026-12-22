@@ -384,6 +384,15 @@
     "bizNo": "İş numarası",
     "bulkSetGroup": "Toplu grup ata",
     "changeType": "Değişim türü",
+    "balanceChangeTypes": {
+      "credit": "Ekleme",
+      "debit": "Düşme"
+    },
+    "pointsChangeTypes": {
+      "adjust": "Elle düzeltme",
+      "checkin": "Check-in",
+      "data_cleared": "Veri silinince sıfırlandı"
+    },
     "changedAt": "Değişim zamanı",
     "checkinAt": "Check-in zamanı",
     "checkinDate": "Check-in tarihi",

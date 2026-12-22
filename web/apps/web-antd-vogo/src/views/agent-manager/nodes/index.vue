@@ -30,6 +30,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { agentTypeLabel } from '#/utils/code-labels';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { joinList } from '#/utils/list-text';
 
@@ -407,6 +408,9 @@ useFieldAccess('agent-manager:node');
         </template>
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'name'">{{ record.name || '—' }}</template>
+          <template v-else-if="column.dataIndex === 'agentType'">
+            {{ agentTypeLabel(record.agentType) }}
+          </template>
           <template v-else-if="column.dataIndex === 'machineId'">
             <span class="font-mono text-xs" :title="record.machineId">{{ record.machineId }}</span>
           </template>

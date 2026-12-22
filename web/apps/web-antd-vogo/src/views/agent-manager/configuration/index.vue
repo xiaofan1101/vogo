@@ -31,6 +31,7 @@ import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { certificateDaysLeft } from '#/utils/certificate-expiry';
+import { agentTypeLabel } from '#/utils/code-labels';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -389,7 +390,7 @@ async function reloadConfiguration() {
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'agentType'">
-                <a-tag>{{ record.agentType }}</a-tag>
+                <a-tag>{{ agentTypeLabel(record.agentType) }}</a-tag>
               </template>
               <template v-else-if="column.dataIndex === 'certificateValidityDays'">
                 {{

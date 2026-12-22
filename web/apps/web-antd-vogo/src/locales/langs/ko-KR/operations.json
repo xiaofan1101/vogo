@@ -384,6 +384,15 @@
     "bizNo": "업무 번호",
     "bulkSetGroup": "그룹 일괄 설정",
     "changeType": "변경 유형",
+    "balanceChangeTypes": {
+      "credit": "증가",
+      "debit": "차감"
+    },
+    "pointsChangeTypes": {
+      "adjust": "수동 조정",
+      "checkin": "출석",
+      "data_cleared": "데이터 삭제로 초기화"
+    },
     "changedAt": "변동 시간",
     "checkinAt": "출석 시간",
     "checkinDate": "출석 날짜",

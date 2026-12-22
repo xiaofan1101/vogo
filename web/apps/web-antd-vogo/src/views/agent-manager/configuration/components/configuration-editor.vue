@@ -11,6 +11,7 @@ import {
   updateAgentConfigurationApi,
 } from '#/api/agent-manager';
 import { $t } from '#/locales';
+import { agentTypeLabel } from '#/utils/code-labels';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
 defineOptions({ name: 'AgentConfigurationEditor' });
@@ -117,7 +118,7 @@ async function saveConfiguration() {
         />
       </a-form-item>
       <a-form-item :label="$t('agent-manager.common.agentType')">
-        <a-input value="task" disabled />
+        <a-input :value="agentTypeLabel('task')" disabled />
       </a-form-item>
       <a-form-item
         :label="$t('agent-manager.configuration.certificateAuthority')"

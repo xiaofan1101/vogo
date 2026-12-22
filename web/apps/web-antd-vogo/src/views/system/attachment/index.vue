@@ -38,13 +38,13 @@ import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
+import { storageDriverLabel } from '#/utils/code-labels';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { formatFileSize } from '#/utils/format-file-size';
 import { interfaceNow } from '#/utils/interface-time';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { joinList, labelValue } from '#/utils/list-text';
 
-import { storageDriverLabel } from '../storage-config/storage-drivers';
 import { ATTACHMENT_DRIVERS, uploadedRangeParams } from './attachment-filters';
 import { renamedFileName, splitFileName } from './attachment-rename';
 import { needsChunkedUpload } from './chunked-upload';
@@ -522,6 +522,9 @@ const access = useFieldAccess('system:attachment');
         </template>
         <template v-if="column.dataIndex === 'size'">
           {{ formatFileSize(record.size) }}
+        </template>
+        <template v-else-if="column.dataIndex === 'driver'">
+          {{ storageDriverLabel(record.driver) }}
         </template>
         <TableRowActions
           v-if="column.key === 'action'"

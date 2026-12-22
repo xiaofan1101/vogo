@@ -384,6 +384,15 @@
     "bizNo": "Mã nghiệp vụ",
     "bulkSetGroup": "Đặt nhóm hàng loạt",
     "changeType": "Loại thay đổi",
+    "balanceChangeTypes": {
+      "credit": "Cộng",
+      "debit": "Trừ"
+    },
+    "pointsChangeTypes": {
+      "adjust": "Điều chỉnh thủ công",
+      "checkin": "Điểm danh",
+      "data_cleared": "Đặt về 0 sau khi xóa dữ liệu"
+    },
     "changedAt": "Thời gian thay đổi",
     "checkinAt": "Thời gian điểm danh",
     "checkinDate": "Ngày điểm danh",

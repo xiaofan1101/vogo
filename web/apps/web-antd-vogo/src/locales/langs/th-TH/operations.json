@@ -384,6 +384,15 @@
     "bizNo": "เลขที่อ้างอิงทางธุรกิจ",
     "bulkSetGroup": "กำหนดกลุ่มแบบกลุ่ม",
     "changeType": "ประเภทการเปลี่ยนแปลง",
+    "balanceChangeTypes": {
+      "credit": "เพิ่ม",
+      "debit": "หัก"
+    },
+    "pointsChangeTypes": {
+      "adjust": "ปรับด้วยตนเอง",
+      "checkin": "เช็กอิน",
+      "data_cleared": "รีเซ็ตหลังลบข้อมูล"
+    },
     "changedAt": "เวลาที่เปลี่ยนแปลง",
     "checkinAt": "เวลาเช็กอิน",
     "checkinDate": "วันที่เช็กอิน",

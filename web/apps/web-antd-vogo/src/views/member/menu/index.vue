@@ -313,6 +313,13 @@ const siblingOrder = useSiblingOrder(
             :id="record.id"
             :order="siblingOrder"
           />
+          <template v-else-if="column.dataIndex === 'menuType'">
+            {{
+              record.menuType === 'link'
+                ? $t('operations.member.link')
+                : $t('operations.member.internalMenu')
+            }}
+          </template>
           <template v-else-if="column.dataIndex === 'external'">
             {{ record.external ? $t('operations.common.yes') : $t('operations.common.no') }}
           </template>

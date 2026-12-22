@@ -534,7 +534,8 @@
       },
       {
         "key": "provider",
-        "kind": "text"
+        "kind": "enum",
+        "choices": ["http", "aliyun", "tencent"]
       },
       {
         "key": "providerMessageId",
@@ -565,7 +566,8 @@
     "fields": [
       {
         "key": "driver",
-        "kind": "text"
+        "kind": "enum",
+        "choices": ["local", "s3", "minio", "oss", "cos", "us3"]
       },
       {
         "key": "error",

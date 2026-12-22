@@ -15,6 +15,7 @@ import { useListQuery } from '#/composables/use-list-query';
 import { useListTotal } from '#/composables/use-list-total';
 import { useTableExportSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { smsProviderLabel } from '#/utils/code-labels';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
@@ -57,7 +58,12 @@ const columns = computed(() => [
   { dataIndex: 'templateCode', title: $t('operations.sms.templateCode'), width: 180 },
   { dataIndex: 'phoneMasked', title: $t('operations.sms.phone'), width: 150 },
   { dataIndex: 'templateSnapshot', title: $t('operations.sms.content'), width: 320 },
-  { dataIndex: 'provider', title: $t('operations.sms.provider'), width: 120 },
+  {
+    customRender: ({ text }: { text: string }) => smsProviderLabel(text),
+    dataIndex: 'provider',
+    title: $t('operations.sms.provider'),
+    width: 180,
+  },
   { dataIndex: 'error', title: $t('operations.common.error'), width: 260 },
   {
     customRender: renderDateTimeCell,

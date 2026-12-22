@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { STORAGE_DRIVERS, storageDriverGuide, storageDriverLabel } from '../storage-drivers';
+import { storageDriverLabel } from '#/utils/code-labels';
+
+import { STORAGE_DRIVERS, storageDriverGuide } from '../storage-drivers';
 
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 

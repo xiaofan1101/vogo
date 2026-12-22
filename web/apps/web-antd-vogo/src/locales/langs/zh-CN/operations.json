@@ -384,6 +384,15 @@
     "bizNo": "业务号",
     "bulkSetGroup": "批量设置分组",
     "changeType": "变更类型",
+    "balanceChangeTypes": {
+      "credit": "增加",
+      "debit": "扣减"
+    },
+    "pointsChangeTypes": {
+      "adjust": "人工调整",
+      "checkin": "签到",
+      "data_cleared": "清除数据后清零"
+    },
     "changedAt": "变动时间",
     "checkinAt": "签到时间",
     "checkinDate": "签到日期",

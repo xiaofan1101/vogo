@@ -36,13 +36,13 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { alertChannelLabel, alertChannelOptions, alertMetricLabel } from '#/utils/code-labels';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { joinList } from '#/utils/list-text';
 
-import { alertChannelLabel, alertChannelOptions } from '../../task-center/shared';
-import { ALERT_METRICS, alertMetricLabel } from './metrics';
+import { ALERT_METRICS } from './metrics';
 
 defineOptions({ name: 'MonitorAlertRule' });
 

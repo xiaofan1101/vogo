@@ -23,12 +23,13 @@ import TableRowActions from '#/components/table-row-actions.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
+import { storageDriverLabel } from '#/utils/code-labels';
 import { formatFileSize } from '#/utils/format-file-size';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
 import StorageMigrations from './migrations.vue';
-import { STORAGE_DRIVERS, storageDriverGuide, storageDriverLabel } from './storage-drivers';
+import { STORAGE_DRIVERS, storageDriverGuide } from './storage-drivers';
 import { canMigrateFrom, migrationTargets } from './storage-migration';
 
 defineOptions({ name: 'StorageConfigManagement' });

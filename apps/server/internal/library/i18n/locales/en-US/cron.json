@@ -51,7 +51,7 @@
   "cron.seed.open_api_token_expiry_notify": "API token expiry reminder",
   "cron.seed.open_api_token_expiry_notify_remark": "Emails a reminder 30 and 7 days before an API token expires: to the developer for developer apps, to the contact email for own apps",
   "cron.seed.ops_retention_cleanup": "Operations history cleanup",
-  "cron.seed.ops_retention_cleanup_remark": "Cleans up expired telemetry, monitoring samples, finished queue items, system job logs, offline instances, export files, expired tenant data exports, and config releases beyond the retention count.",
+  "cron.seed.ops_retention_cleanup_remark": "Cleans up expired telemetry, monitoring samples, finished queue items, system job logs, export files, and expired tenant data exports.",
   "cron.seed.orphan_integrity_scan": "Data integrity scan",
   "cron.seed.orphan_integrity_scan_remark": "Checks orphaned relations read-only and logs failures without deleting any data.",
   "cron.seed.sms_send_recovery": "SMS send result recovery",

@@ -51,7 +51,7 @@
   "cron.seed.open_api_token_expiry_notify": "API belirteci bitiş hatırlatması",
   "cron.seed.open_api_token_expiry_notify_remark": "API belirtecinin süresi dolmadan 30 ve 7 gün önce hatırlatma gönderir: geliştirici uygulamalarında geliştiriciye, kendi uygulamalarda ilgili kişi e-postasına",
   "cron.seed.ops_retention_cleanup": "Operasyon geçmişi temizleme",
-  "cron.seed.ops_retention_cleanup_remark": "Süresi dolmuş telemetriyi, izleme örneklerini, son durumdaki kuyruk öğelerini, sistem görevi günlüklerini, çevrimdışı örnekleri, dışa aktarma dosyalarını, süresi dolmuş kiracı veri dışa aktarma dosyalarını ve saklama sayısını aşan yapılandırma yayın kayıtlarını temizler.",
+  "cron.seed.ops_retention_cleanup_remark": "Süresi dolmuş telemetriyi, izleme örneklerini, son durumdaki kuyruk öğelerini, sistem görevi günlüklerini, dışa aktarma dosyalarını ve süresi dolmuş kiracı veri dışa aktarma dosyalarını temizler.",
   "cron.seed.orphan_integrity_scan": "Veri bütünlüğü taraması",
   "cron.seed.orphan_integrity_scan_remark": "Sahipsiz ilişkileri salt okunur olarak denetler ve hataları günlüğe yazar; hiçbir veriyi otomatik olarak silmez.",
   "cron.seed.sms_send_recovery": "SMS gönderim sonucu kurtarma",

@@ -51,7 +51,7 @@
   "cron.seed.open_api_token_expiry_notify": "API Token 만료 알림",
   "cron.seed.open_api_token_expiry_notify_remark": "API Token 만료 30일 전과 7일 전에 메일로 알립니다. 개발자 앱은 개발자에게, 자체 앱은 담당자 이메일로 보냅니다",
   "cron.seed.ops_retention_cleanup": "운영 이력 데이터 정리",
-  "cron.seed.ops_retention_cleanup_remark": "만료된 텔레메트리, 모니터링 샘플, 최종 상태 큐 항목, 시스템 작업 로그, 오프라인 인스턴스, 내보내기 파일, 만료된 테넌트 데이터 내보내기 파일, 보존 개수를 초과한 구성 게시 기록을 정리합니다.",
+  "cron.seed.ops_retention_cleanup_remark": "만료된 텔레메트리, 모니터링 샘플, 최종 상태 큐 항목, 시스템 작업 로그, 내보내기 파일, 만료된 테넌트 데이터 내보내기 파일을 정리합니다.",
   "cron.seed.orphan_integrity_scan": "데이터 무결성 점검",
   "cron.seed.orphan_integrity_scan_remark": "고아 관계를 읽기 전용으로 검사하고 실패 로그를 기록하며, 데이터를 자동으로 삭제하지 않습니다.",
   "cron.seed.sms_send_recovery": "SMS 발송 결과 복구",

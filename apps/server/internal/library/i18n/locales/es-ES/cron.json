@@ -51,7 +51,7 @@
   "cron.seed.open_api_token_expiry_notify": "Aviso de caducidad de tokens de API",
   "cron.seed.open_api_token_expiry_notify_remark": "Envía un aviso 30 y 7 días antes de que caduque un token de API: al desarrollador en sus aplicaciones y al correo de contacto en las propias",
   "cron.seed.ops_retention_cleanup": "Limpieza del historial de operaciones",
-  "cron.seed.ops_retention_cleanup_remark": "Limpia la telemetría caducada, las muestras de monitorización, los elementos de cola finalizados, los registros de tareas del sistema, las instancias sin conexión, los archivos de exportación, las exportaciones de datos de inquilinos caducadas y los registros de publicación de configuración que superan el número de conservación.",
+  "cron.seed.ops_retention_cleanup_remark": "Limpia la telemetría caducada, las muestras de monitorización, los elementos de cola finalizados, los registros de tareas del sistema, los archivos de exportación y las exportaciones de datos de inquilinos caducadas.",
   "cron.seed.orphan_integrity_scan": "Análisis de integridad de datos",
   "cron.seed.orphan_integrity_scan_remark": "Comprueba en modo de solo lectura las relaciones huérfanas y registra los fallos sin eliminar ningún dato.",
   "cron.seed.sms_send_recovery": "Recuperación de resultados de envío de SMS",

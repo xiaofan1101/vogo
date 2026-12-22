@@ -156,7 +156,7 @@ for code in ('system:notice','sms:template','sms:log'):
 ROUTES={}; EXCLUSIONS={}
 
 # Column names shared with other tables (e.g. notice target_ids) carry a different meaning in the operation log.
-FIELD_NAMES={('security:oper-log','targetIds'):('操作对象编号','Target IDs'),('security:oper-log','targetType'):('操作对象类型','Target type'),('security:oper-log','traceId'):('链路编号','Trace ID')}
+FIELD_NAMES={('security:oper-log','targetIds'):('操作对象编号','Target IDs'),('security:oper-log','targetType'):('操作对象类型','Target type'),('security:oper-log','traceId'):('链路编号','Trace ID'),('dev:gen','comment'):('字段说明','Comment')}
 
 def add_field(resource,key,output=False,writable=False):
  info=RESOURCES[resource]; cols=TABLEINFO[info['table']]['columns']; col=snake(key)

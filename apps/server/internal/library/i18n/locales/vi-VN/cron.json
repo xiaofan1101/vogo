@@ -51,7 +51,7 @@
   "cron.seed.open_api_token_expiry_notify": "Nhắc hạn API token",
   "cron.seed.open_api_token_expiry_notify_remark": "Gửi email nhắc trước 30 và 7 ngày khi API token hết hạn: ứng dụng nhà phát triển gửi cho nhà phát triển, ứng dụng nội bộ gửi tới email người phụ trách",
   "cron.seed.ops_retention_cleanup": "Dọn dẹp dữ liệu lịch sử vận hành",
-  "cron.seed.ops_retention_cleanup_remark": "Dọn dẹp dữ liệu đo từ xa hết hạn, mẫu giám sát, hàng đợi đã kết thúc, nhật ký tác vụ hệ thống, instance ngoại tuyến, tệp xuất, tệp xuất dữ liệu tenant hết hạn và các bản ghi phát hành cấu hình vượt quá số lượng lưu giữ",
+  "cron.seed.ops_retention_cleanup_remark": "Dọn dẹp dữ liệu đo từ xa hết hạn, mẫu giám sát, hàng đợi đã kết thúc, nhật ký tác vụ hệ thống, tệp xuất và tệp xuất dữ liệu tenant hết hạn",
   "cron.seed.orphan_integrity_scan": "Kiểm tra định kỳ tính toàn vẹn dữ liệu",
   "cron.seed.orphan_integrity_scan_remark": "Chỉ kiểm tra (chỉ đọc) các quan hệ mồ côi và ghi nhật ký lỗi, không tự động xóa dữ liệu",
   "cron.seed.sms_send_recovery": "Khôi phục kết quả gửi SMS",

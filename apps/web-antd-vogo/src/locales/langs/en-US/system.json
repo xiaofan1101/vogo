@@ -646,7 +646,7 @@
     "description": "Package all of this tenant's data and attachments into one zip file to keep or to move to another system.",
     "noticeTitle": "About the export",
     "includes": "Included: the data of every business table of this tenant (one JSONL file per table, taken from a single point-in-time snapshot), all attachment files that are not deleted, and a README.md that lists row counts, removed columns and missing attachments.",
-    "stripped": "Not included: passwords, two-step verification secrets, tokens and API secrets, third-party sign-in credentials, provider secrets in settings, and other sensitive values. These columns are removed entirely, and encrypted configuration values are blanked. Member notifications include only merchant announcements and their delivery records. Personal security alerts are excluded.",
+    "stripped": "Not included: passwords, two-step verification secrets, tokens and API secrets, third-party sign-in credentials, provider secrets in settings, and other sensitive values. These columns are removed entirely. Member notifications include only merchant announcements and their delivery records. Personal security alerts are excluded.",
     "notBackup": "The export is for reading and migration. It is not a backup and cannot be used to restore the tenant.",
     "retention": "Export files are kept for {days} days and then deleted automatically. Export again if you need a new copy.",
     "limit": "Only one export can be in progress at a time. Exports run in the background; download them from the list below when they finish.",

@@ -51,7 +51,7 @@
   "cron.seed.open_api_token_expiry_notify": "Rappel d'expiration des jetons d'API",
   "cron.seed.open_api_token_expiry_notify_remark": "Envoie un rappel 30 et 7 jours avant l'expiration d'un jeton d'API : au développeur pour ses applications, à l'e-mail de contact pour les applications internes",
   "cron.seed.ops_retention_cleanup": "Nettoyage de l'historique d'exploitation",
-  "cron.seed.ops_retention_cleanup_remark": "Nettoie la télémétrie expirée, les échantillons de surveillance, les éléments de file d'attente terminés, les journaux des tâches système, les instances hors ligne, les fichiers d'exportation, les exportations de données de locataire expirées et les publications de configuration au-delà du nombre conservé.",
+  "cron.seed.ops_retention_cleanup_remark": "Nettoie la télémétrie expirée, les échantillons de surveillance, les éléments de file d'attente terminés, les journaux des tâches système, les fichiers d'exportation et les exportations de données de locataire expirées.",
   "cron.seed.orphan_integrity_scan": "Contrôle de l'intégrité des données",
   "cron.seed.orphan_integrity_scan_remark": "Vérifie en lecture seule les relations orphelines et journalise les anomalies sans supprimer aucune donnée.",
   "cron.seed.sms_send_recovery": "Récupération des résultats d'envoi de SMS",

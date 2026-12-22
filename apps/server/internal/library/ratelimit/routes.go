@@ -131,7 +131,7 @@ var routeClasses = map[string]Class{
 	"GET /api/v1/admin/agent-manager/profiling/analysis": ClassAdminCostlyRead,
 	"GET /api/v1/admin/platform/gen/preview":             ClassAdminCostlyRead,
 	"GET /api/v1/admin/platform/package/sync-preview":    ClassAdminCostlyRead,
-	// 高成本只读：仪表盘、统计、监控和跨命名空间搜索；服务器监控页每 5 秒自动刷新 monitor/info 和 hosts/trend。
+	// 高成本只读：仪表盘、统计和监控；服务器监控页每 5 秒自动刷新 monitor/info 和 hosts/trend。
 	"GET /api/v1/admin/dashboard/stats":          ClassAdminCostlyRead,
 	"GET /api/v1/admin/platform/tenant/stats":    ClassAdminCostlyRead,
 	"GET /api/v1/admin/storage-config/usage":     ClassAdminCostlyRead,

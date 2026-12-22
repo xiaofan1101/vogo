@@ -51,7 +51,7 @@
   "cron.seed.open_api_token_expiry_notify": "Erinnerung an API-Token-Ablauf",
   "cron.seed.open_api_token_expiry_notify_remark": "Sendet 30 und 7 Tage vor Ablauf eines API-Tokens eine Erinnerung: bei Entwickler-Apps an den Entwickler, bei eigenen Apps an die Kontakt-E-Mail",
   "cron.seed.ops_retention_cleanup": "Bereinigung historischer Betriebsdaten",
-  "cron.seed.ops_retention_cleanup_remark": "Bereinigt abgelaufene Telemetrie, Überwachungsstichproben, abgeschlossene Warteschlangeneinträge, System-Aufgabenprotokolle, Offline-Instanzen, Exportdateien, abgelaufene Datenexportdateien der Mandanten sowie Konfigurationsveröffentlichungen, die über die Aufbewahrungsanzahl hinausgehen.",
+  "cron.seed.ops_retention_cleanup_remark": "Bereinigt abgelaufene Telemetrie, Überwachungsstichproben, abgeschlossene Warteschlangeneinträge, System-Aufgabenprotokolle, Exportdateien sowie abgelaufene Datenexportdateien der Mandanten.",
   "cron.seed.orphan_integrity_scan": "Datenintegritätsprüfung",
   "cron.seed.orphan_integrity_scan_remark": "Prüft verwaiste Beziehungen schreibgeschützt und protokolliert Fehler, ohne Daten automatisch zu löschen.",
   "cron.seed.sms_send_recovery": "Wiederherstellung von SMS-Versandergebnissen",

@@ -28,7 +28,7 @@ func redactRow(t *testing.T, qualified, line string) map[string]json.RawMessage 
 	return row
 }
 
-// 剔除的列整列不出现；密文配置项和配置发布快照里的密文值置空，其余值原样保留；不涉及剔除的表原样写出。
+// 剔除的列整列不出现，其余值原样保留；不涉及剔除的表原样写出。
 func TestDataExportRedactsSecretColumnsAndValues(t *testing.T) {
 	user := redactRow(t, "shared.admin_user", `{"id":1,"username":"a","password":"hash","mfa_secret":"s","mfa_recovery_codes":["x"],"email":"a@example.com"}`)
 	if user["password"] != nil || user["mfa_secret"] != nil || user["mfa_recovery_codes"] != nil || string(user["email"]) != `"a@example.com"` {

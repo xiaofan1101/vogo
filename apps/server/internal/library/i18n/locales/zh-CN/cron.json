@@ -51,7 +51,7 @@
   "cron.seed.open_api_token_expiry_notify": "API Token 到期提醒",
   "cron.seed.open_api_token_expiry_notify_remark": "API Token 到期前 30 天、7 天各发一封邮件提醒；开发者应用发给开发者，自有应用发给负责人邮箱",
   "cron.seed.ops_retention_cleanup": "运维历史数据清理",
-  "cron.seed.ops_retention_cleanup_remark": "清理到期遥测、监控样本、终态队列、系统任务日志、离线实例、导出文件、到期的租户数据导出文件，以及超出保留数的配置发布记录",
+  "cron.seed.ops_retention_cleanup_remark": "清理到期遥测、监控样本、终态队列、系统任务日志、导出文件和到期的租户数据导出文件",
   "cron.seed.orphan_integrity_scan": "数据完整性巡检",
   "cron.seed.orphan_integrity_scan_remark": "只读检查孤儿关系并记录失败日志，不自动删除数据",
   "cron.seed.sms_send_recovery": "短信发送结果恢复",

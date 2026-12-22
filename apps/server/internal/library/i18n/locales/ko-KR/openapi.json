@@ -26,7 +26,7 @@
   "openapi.developer_name_required": "회사명 또는 개인 이름을 입력하세요",
   "openapi.developer_portal_disabled": "개발자 센터가 열려 있지 않습니다",
   "openapi.developer_profile_required": "먼저 개발자 정보를 입력하세요",
-  "openapi.developer_request_nothing_new": "선택한 API는 모두 이미 권한이 있습니다",
+  "openapi.developer_request_nothing_new": "선택한 API는 모두 이미 권한이 있거나 승인 대기 중입니다",
   "openapi.developer_suspended": "개발자 자격이 정지되었습니다",
   "openapi.developer_text_too_long": "이름과 담당자는 100자, 웹사이트는 255자 이내여야 합니다",
   "openapi.developer_token_admin_forbidden": "개발자 앱의 Token은 개발자 본인만 발급하고 교체할 수 있습니다",

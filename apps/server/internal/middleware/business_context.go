@@ -50,8 +50,10 @@ func deviceIDFromHeader(value string) string {
 	return value
 }
 
-// truncateUserAgent 保留 User-Agent 的前 maxUserAgentChars 个字符，按字符截断不会切开多字节字符。
+// truncateUserAgent 保留 User-Agent 的前 maxUserAgentChars 个字符，按字符截断不会切开多字节字符。请求头可以有任意字节，
+// PostgreSQL 不收非法的 UTF-8，先去掉，否则操作日志和登录日志写不进去。
 func truncateUserAgent(value string) string {
+	value = strings.ToValidUTF8(value, "")
 	if len(value) <= maxUserAgentChars { // 字节数不超过上限时字符数也不超过，常见请求不必转换
 		return value
 	}

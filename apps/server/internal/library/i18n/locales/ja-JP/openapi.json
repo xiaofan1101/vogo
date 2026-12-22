@@ -26,7 +26,7 @@
   "openapi.developer_name_required": "会社名または個人名を入力してください",
   "openapi.developer_portal_disabled": "開発者センターは利用できません",
   "openapi.developer_profile_required": "先に開発者情報を入力してください",
-  "openapi.developer_request_nothing_new": "選択した API はすべて付与済みです",
+  "openapi.developer_request_nothing_new": "選択した API はすべて付与済みか審査待ちです",
   "openapi.developer_suspended": "開発者資格は停止されています",
   "openapi.developer_text_too_long": "名称・担当者は 100 文字以内、ウェブサイトは 255 文字以内で入力してください",
   "openapi.developer_token_admin_forbidden": "開発者アプリの Token は開発者本人のみが発行・ローテーションできます",

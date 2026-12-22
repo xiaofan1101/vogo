@@ -327,6 +327,43 @@ describe('app tokens', () => {
       ),
     );
   });
+
+  // 先开一个应用、Token 还没回来就换到另一个：前一个应用的 Token 后到时不能盖上去，否则会在这个应用里吊销别人的 Token。
+  it('ignores tokens of the previously opened app that arrive late', async () => {
+    serveApp('tenant');
+    const serve = mocks.get.getMockImplementation()!;
+    const second = { ...app, id: '12', name: 'Second app' };
+    let answerFirst: (value: unknown) => void = () => {};
+    mocks.get.mockImplementation(
+      async (url: string, config: { params: { appId?: string; id?: string } }) => {
+        if (url === '/admin/open-api/apps') return { items: [app, second], total: 2 };
+        if (url === '/admin/open-api/app-tokens') {
+          if (config.params.appId === second.id)
+            return { items: [{ ...token, name: 'Second token' }] };
+          return new Promise((resolve) => (answerFirst = resolve));
+        }
+        const result = await serve(url, config);
+        return config?.params?.id === second.id ? { ...result, ...second } : result;
+      },
+    );
+    const { host } = await mountPage('apps');
+    for (const row of host.querySelectorAll('.table-row-actions')) {
+      buttonByText(row, labels.details)!.click();
+      await flush();
+      if (row !== [...host.querySelectorAll('.table-row-actions')].at(-1))
+        document.querySelector<HTMLElement>('.ant-drawer-close')!.click();
+      await flush();
+    }
+    answerFirst({ items: [{ ...token, name: 'First token' }] });
+    await flush();
+    [...document.querySelectorAll<HTMLElement>('.ant-drawer .ant-tabs-tab')]
+      .find((item) => item.textContent?.includes(labels.tokens))!
+      .click();
+    await flush();
+    const drawer = document.querySelector<HTMLElement>('.ant-drawer-body')!;
+    expect(drawer.textContent).toContain('Second token');
+    expect(drawer.textContent).not.toContain('First token');
+  });
 });
 
 describe('app usage', () => {

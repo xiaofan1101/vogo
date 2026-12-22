@@ -26,7 +26,7 @@
   "openapi.developer_name_required": "Введите название компании или имя",
   "openapi.developer_portal_disabled": "Центр разработчиков недоступен",
   "openapi.developer_profile_required": "Сначала заполните профиль разработчика",
-  "openapi.developer_request_nothing_new": "Все выбранные API уже предоставлены",
+  "openapi.developer_request_nothing_new": "Все выбранные API уже предоставлены или ожидают рассмотрения",
   "openapi.developer_suspended": "Ваш доступ разработчика приостановлен",
   "openapi.developer_text_too_long": "Название и контакт — не более 100 символов, сайт — не более 255",
   "openapi.developer_token_admin_forbidden": "Токены приложений разработчика выпускает и меняет только сам разработчик",

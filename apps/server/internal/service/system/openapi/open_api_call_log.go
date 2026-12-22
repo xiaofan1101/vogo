@@ -2,6 +2,7 @@ package openapi
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -48,11 +49,19 @@ type CallRecord struct {
 // CallLogWriter 把调用记录攒成批，按租户分组写调用日志、累加用量统计；写入在后台协程里做，不拖慢调用。
 type CallLogWriter struct {
 	queue   chan CallRecord
+	write   func(ctx context.Context, batch []CallRecord) error
 	dropped atomic.Int64
 	start   sync.Once
+	// stop 让写入协程写完缓冲后退出，done 在它退出后关闭；没启动时都是 nil。
+	stop context.CancelFunc
+	done chan struct{}
 }
 
-var callLogWriter = &CallLogWriter{queue: make(chan CallRecord, callLogBufferSize)}
+var callLogWriter = newCallLogWriter(callLogBufferSize, writeCallBatch)
+
+func newCallLogWriter(size int, write func(ctx context.Context, batch []CallRecord) error) *CallLogWriter {
+	return &CallLogWriter{queue: make(chan CallRecord, size), write: write}
+}
 
 // CallLogs 返回进程内唯一的调用日志写入器。
 func CallLogs() *CallLogWriter { return callLogWriter }
@@ -71,12 +80,37 @@ func (w *CallLogWriter) Record(rec CallRecord) bool {
 	}
 }
 
-// Start 启动后台写入协程，多次调用只启动一次；ctx 结束时最多等 callLogShutdownWait 把缓冲写完。
+// Start 启动后台写入协程，多次调用只启动一次；ctx 结束或调用 Shutdown 时把缓冲写完再退出。
 func (w *CallLogWriter) Start(ctx context.Context) {
-	w.start.Do(func() { go w.run(ctx) })
+	w.start.Do(func() {
+		runCtx, stop := context.WithCancel(ctx)
+		w.stop, w.done = stop, make(chan struct{})
+		go func() {
+			defer close(w.done)
+			w.run(runCtx)
+		}()
+	})
+}
+
+// Shutdown 在 HTTP 服务停止后、进程退出前调用：把缓冲里的记录写完，最多等 callLogShutdownWait。正式进程的启动 ctx 不会取消，
+// 不调用它时每次停服都会丢掉最近一秒内的记录。
+func (w *CallLogWriter) Shutdown(ctx context.Context) {
+	if w.done == nil {
+		return
+	}
+	w.stop()
+	timer := time.NewTimer(callLogShutdownWait)
+	defer timer.Stop()
+	select {
+	case <-w.done:
+	case <-timer.C:
+		g.Log().Warningf(ctx, "停服时开放接口调用日志没有写完 remaining=%d", len(w.queue))
+	}
 }
 
 func (w *CallLogWriter) run(ctx context.Context) {
+	// 写库不跟着 ctx 取消：停服的那一刻可能正在写一批，或者选中的是写入而不是退出，用已取消的 ctx 写会整批丢掉。
+	writeCtx := context.WithoutCancel(ctx)
 	ticker := time.NewTicker(callLogFlushInterval)
 	defer ticker.Stop()
 	batch := make([]CallRecord, 0, callLogBatchSize)
@@ -85,7 +119,7 @@ func (w *CallLogWriter) run(ctx context.Context) {
 		if len(batch) == 0 {
 			return
 		}
-		if err := writeCallBatch(ctx, batch); err != nil {
+		if err := w.write(ctx, batch); err != nil {
 			g.Log().Warningf(ctx, "写开放接口调用日志失败 count=%d error=%s", len(batch), safelog.DiagnosticError(err))
 		}
 		batch = batch[:0]
@@ -94,10 +128,10 @@ func (w *CallLogWriter) run(ctx context.Context) {
 		select {
 		case rec := <-w.queue:
 			if batch = append(batch, rec); len(batch) >= callLogBatchSize {
-				flush(ctx)
+				flush(writeCtx)
 			}
 		case <-ticker.C:
-			flush(ctx)
+			flush(writeCtx)
 			if time.Since(lastWarn) >= callLogDropWarnInterval {
 				if n := w.dropped.Swap(0); n > 0 {
 					g.Log().Warningf(ctx, "开放接口调用日志缓冲已满，丢弃了部分记录 dropped=%d", n)
@@ -105,7 +139,7 @@ func (w *CallLogWriter) run(ctx context.Context) {
 				}
 			}
 		case <-ctx.Done():
-			drainCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), callLogShutdownWait)
+			drainCtx, cancel := context.WithTimeout(writeCtx, callLogShutdownWait)
 			w.drain(drainCtx, &batch, flush)
 			cancel()
 			return
@@ -123,22 +157,6 @@ func (w *CallLogWriter) drain(ctx context.Context, batch *[]CallRecord, flush fu
 		default:
 			flush(ctx)
 			return
-		}
-	}
-}
-
-// Flush 立即把缓冲里的记录写完，测试用。
-func (w *CallLogWriter) Flush(ctx context.Context) error {
-	batch := []CallRecord{}
-	for {
-		select {
-		case rec := <-w.queue:
-			batch = append(batch, rec)
-		default:
-			if len(batch) == 0 {
-				return nil
-			}
-			return writeCallBatch(ctx, batch)
 		}
 	}
 }
@@ -233,8 +251,10 @@ func upsertUsageTx(ctx context.Context, tx gdb.TX, tenant string, key usageKey, 
 	return err
 }
 
-// clip 截到列宽（按字符），不切断多字节字符。
+// clip 整理成能写进数据库的文字再截到列宽（按字符，不切断多字节字符）。User-Agent、路径由调用方填，可以有任意字节；PostgreSQL
+// 不收非法的 UTF-8 和 0 字节，一条这样的记录会让整批写入失败，所以先去掉。
 func clip(value string, limit int) string {
+	value = strings.ReplaceAll(strings.ToValidUTF8(value, ""), "\x00", "")
 	if utf8.RuneCountInString(value) <= limit {
 		return value
 	}

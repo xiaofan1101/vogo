@@ -10,7 +10,20 @@ describe('developer center helpers', () => {
   });
 
   it('expires at the end of the chosen local day', () => {
-    expect(expiryFromDate('2027-01-31')).toBe(new Date(2027, 0, 31, 23, 59, 59).toISOString());
+    const now = new Date(2026, 11, 22, 10, 0, 0);
+    expect(expiryFromDate('2027-01-31', now, 3650)).toBe(
+      new Date(2027, 0, 31, 23, 59, 59).toISOString(),
+    );
+  });
+
+  // 日期框里能选的最晚一天，服务器必须接受：它按「现在起 maxDays 天」算上限，当天结束会超出。
+  it.each([1, 30, 3650])('keeps the last selectable day within %i days', (maxDays) => {
+    const now = new Date(2026, 11, 22, 10, 0, 0);
+    const { max } = expiryDateRange(now, maxDays);
+    const expiry = new Date(expiryFromDate(max, now, maxDays)).getTime();
+    const limit = now.getTime() + maxDays * 24 * 60 * 60 * 1000;
+    expect(expiry).toBeLessThan(limit);
+    expect(expiry).toBeGreaterThan(limit - 60 * 60 * 1000);
   });
 
   // 用量按 UTC 日期统计，含今天。

@@ -26,7 +26,7 @@
   "openapi.developer_name_required": "กรอกชื่อบริษัทหรือชื่อบุคคล",
   "openapi.developer_portal_disabled": "ศูนย์นักพัฒนายังไม่เปิดให้บริการ",
   "openapi.developer_profile_required": "กรอกข้อมูลนักพัฒนาก่อน",
-  "openapi.developer_request_nothing_new": "API ที่เลือกทั้งหมดได้รับสิทธิ์แล้ว",
+  "openapi.developer_request_nothing_new": "API ที่เลือกทั้งหมดได้รับสิทธิ์แล้วหรือกำลังรอการอนุมัติ",
   "openapi.developer_suspended": "สิทธิ์นักพัฒนาของคุณถูกระงับ",
   "openapi.developer_text_too_long": "ชื่อและผู้ติดต่อไม่เกิน 100 ตัวอักษร เว็บไซต์ไม่เกิน 255",
   "openapi.developer_token_admin_forbidden": "Token ของแอปนักพัฒนาออกและหมุนเวียนได้โดยนักพัฒนาเท่านั้น",

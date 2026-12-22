@@ -26,7 +26,7 @@
   "openapi.developer_name_required": "Geben Sie einen Firmen- oder Personennamen ein",
   "openapi.developer_portal_disabled": "Das Entwicklerzentrum ist nicht verfügbar",
   "openapi.developer_profile_required": "Füllen Sie zuerst Ihr Entwicklerprofil aus",
-  "openapi.developer_request_nothing_new": "Alle gewählten APIs sind bereits freigegeben",
+  "openapi.developer_request_nothing_new": "Alle gewählten APIs sind bereits freigegeben oder warten auf Prüfung",
   "openapi.developer_suspended": "Ihr Entwicklerzugang wurde gesperrt",
   "openapi.developer_text_too_long": "Name und Ansprechpartner höchstens 100 Zeichen, Website höchstens 255",
   "openapi.developer_token_admin_forbidden": "Tokens von Entwickler-Apps kann nur der Entwickler ausstellen und rotieren",

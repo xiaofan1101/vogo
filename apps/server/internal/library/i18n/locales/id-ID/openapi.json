@@ -26,7 +26,7 @@
   "openapi.developer_name_required": "Masukkan nama perusahaan atau pribadi",
   "openapi.developer_portal_disabled": "Pusat pengembang belum tersedia",
   "openapi.developer_profile_required": "Isi profil pengembang terlebih dahulu",
-  "openapi.developer_request_nothing_new": "Semua API yang dipilih sudah diberikan",
+  "openapi.developer_request_nothing_new": "Semua API yang dipilih sudah diberikan atau sedang menunggu persetujuan",
   "openapi.developer_suspended": "Akses pengembang Anda ditangguhkan",
   "openapi.developer_text_too_long": "Nama dan kontak maksimal 100 karakter, situs web maksimal 255",
   "openapi.developer_token_admin_forbidden": "Token aplikasi pengembang hanya dapat diterbitkan dan dirotasi oleh pengembang",

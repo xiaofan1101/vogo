@@ -26,7 +26,7 @@
   "openapi.developer_name_required": "أدخل اسم الشركة أو الاسم الشخصي",
   "openapi.developer_portal_disabled": "مركز المطورين غير متاح",
   "openapi.developer_profile_required": "املأ ملف المطور أولًا",
-  "openapi.developer_request_nothing_new": "جميع واجهات API المختارة ممنوحة بالفعل",
+  "openapi.developer_request_nothing_new": "جميع واجهات API المختارة ممنوحة بالفعل أو قيد المراجعة",
   "openapi.developer_suspended": "تم إيقاف صلاحية المطور الخاصة بك",
   "openapi.developer_text_too_long": "يجب ألا يزيد الاسم وجهة الاتصال عن 100 حرف والموقع عن 255",
   "openapi.developer_token_admin_forbidden": "لا يصدر رموز تطبيقات المطورين ويدورها إلا المطور نفسه",

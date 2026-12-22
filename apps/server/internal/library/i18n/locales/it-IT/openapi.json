@@ -26,7 +26,7 @@
   "openapi.developer_name_required": "Inserisci il nome dell'azienda o della persona",
   "openapi.developer_portal_disabled": "Il centro sviluppatori non è disponibile",
   "openapi.developer_profile_required": "Compila prima il tuo profilo sviluppatore",
-  "openapi.developer_request_nothing_new": "Tutte le API selezionate sono già concesse",
+  "openapi.developer_request_nothing_new": "Tutte le API selezionate sono già concesse o in attesa di approvazione",
   "openapi.developer_suspended": "Il tuo accesso sviluppatore è sospeso",
   "openapi.developer_text_too_long": "Nome e contatto al massimo 100 caratteri, sito web al massimo 255",
   "openapi.developer_token_admin_forbidden": "Solo lo sviluppatore può emettere e ruotare i token delle proprie app",

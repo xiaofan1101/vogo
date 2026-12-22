@@ -273,15 +273,16 @@ func registrationGate(registration entity.OpenApiRegistration, mode string) erro
 	return nil
 }
 
-// touchManagedAPILastUsedTx 更新 Token 和应用的最后调用时间，lastUsedWriteInterval 内只写一次；不改 updated_at。
+// touchManagedAPILastUsedTx 更新应用和 Token 的最后调用时间，lastUsedWriteInterval 内只写一次；不改 updated_at。
+// 先写应用再写 Token，和删除应用的加锁顺序一致，两边同时进行时不会互相等待。
 func touchManagedAPILastUsedTx(ctx context.Context, tx gdb.TX, identity model.OpenAPIAccess) error {
 	now := gtime.Now()
 	cutoff := now.Add(-lastUsedWriteInterval)
 	stale := "(last_used_at IS NULL OR last_used_at < ?)"
-	if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Unscoped().Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: identity.Key}).Where(stale, cutoff).Data(do.OpenApiToken{LastUsedAt: now}).Update(); err != nil {
+	if _, err := dao.OpenApiApp.Ctx(ctx).TX(tx).Unscoped().Where(do.OpenApiApp{TenantId: identity.TenantId, Id: identity.AppId}).Where(stale, cutoff).Data(do.OpenApiApp{LastUsedAt: now}).Update(); err != nil {
 		return err
 	}
-	_, err := dao.OpenApiApp.Ctx(ctx).TX(tx).Unscoped().Where(do.OpenApiApp{TenantId: identity.TenantId, Id: identity.AppId}).Where(stale, cutoff).Data(do.OpenApiApp{LastUsedAt: now}).Update()
+	_, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Unscoped().Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: identity.Key}).Where(stale, cutoff).Data(do.OpenApiToken{LastUsedAt: now}).Update()
 	return err
 }
 

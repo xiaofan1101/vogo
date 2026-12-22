@@ -108,6 +108,18 @@ func lockTokenAppTx(ctx context.Context, tx gdb.TX, tenant string, appID int64, 
 	return app, nil
 }
 
+// tokenAppIDTx 读出 Token 所属的应用（不会变，不加锁）：改 Token 前先锁应用再锁 Token，和删除应用的顺序一致，避免互相等待。
+func tokenAppIDTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (int64, error) {
+	appID, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields("app_id").Where(do.OpenApiToken{TenantId: tenant, Id: id}).Value()
+	if err != nil {
+		return 0, err
+	}
+	if appID.Int64() == 0 {
+		return 0, managedAPIInvalid("openapi.token_not_found")
+	}
+	return appID.Int64(), nil
+}
+
 // activeTokenCountTx 数应用里启用且未过期的 Token，except 不计入。
 func activeTokenCountTx(ctx context.Context, tx gdb.TX, tenant string, appID, except int64) (int, error) {
 	q := dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: tenant, AppId: appID, Status: 1}).Where("(expires_at IS NULL OR expires_at > now())")
@@ -234,19 +246,23 @@ func rotateTokenTx(ctx context.Context, tx gdb.TX, tenant string, in model.OpenA
 	if err != nil {
 		return "", err
 	}
+	appID, err := tokenAppIDTx(ctx, tx, tenant, in.Id)
+	if err != nil {
+		return "", err
+	}
+	app, err := lockTokenAppTx(ctx, tx, tenant, appID, false)
+	if err != nil {
+		return "", err
+	}
+	if err := check(app); err != nil {
+		return "", err
+	}
 	var old entity.OpenApiToken
 	if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields(appTokenFields).Where(do.OpenApiToken{TenantId: tenant, Id: in.Id}).LockUpdate().Scan(&old); err != nil && !pgmodel.IsNoRows(err) {
 		return "", err
 	}
 	if old.Id == 0 {
 		return "", managedAPIInvalid("openapi.token_not_found")
-	}
-	app, err := lockTokenAppTx(ctx, tx, tenant, old.AppId, false)
-	if err != nil {
-		return "", err
-	}
-	if err := check(app); err != nil {
-		return "", err
 	}
 	others, err := activeTokenCountTx(ctx, tx, tenant, app.Id, old.Id)
 	if err != nil {
@@ -267,7 +283,9 @@ func rotateTokenTx(ctx context.Context, tx gdb.TX, tenant string, in model.OpenA
 	if old.ExpiresAt != nil && old.ExpiresAt.Before(end) {
 		end = old.ExpiresAt
 	}
-	return plain, apiAffected(dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: tenant, Id: old.Id}).Data(do.OpenApiToken{ExpiresAt: end, UpdatedBy: bizctx.UserID(ctx)}).Update())
+	// 旧 Token 到期是轮换的预期结果，记成已提醒，不再发「即将到期」邮件。
+	return plain, apiAffected(dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: tenant, Id: old.Id}).
+		Data(do.OpenApiToken{ExpiresAt: end, ExpiryReminded: expiryRemind7, UpdatedBy: bizctx.UserID(ctx)}).Update())
 }
 
 func boolInt(value bool) int {

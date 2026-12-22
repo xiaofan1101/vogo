@@ -32,6 +32,7 @@ const dialogOpen = ref(false);
 const rotating = ref<APIToken>();
 const secret = ref('');
 let openCount = 0;
+let tokensVersion = 0;
 // 管理员只能给自有应用签发、轮换 Token：开发者应用的明文只交给开发者本人。
 const ownApp = computed(() => app.value?.ownerType === 'tenant');
 const apiName = (code: string) =>
@@ -61,12 +62,14 @@ async function load() {
   await loadTokens();
 }
 async function loadTokens() {
+  // 切到另一个应用后，前一个应用后返回的 Token 不能盖到现在这个上。
+  const current = ++tokensVersion;
   tokensLoading.value = true;
   try {
     const { items } = await getAppTokensApi(props.appId);
-    tokens.value = items;
+    if (current === tokensVersion) tokens.value = items;
   } finally {
-    tokensLoading.value = false;
+    if (current === tokensVersion) tokensLoading.value = false;
   }
 }
 watch(open, (visible) => {

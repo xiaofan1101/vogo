@@ -26,7 +26,7 @@
   "openapi.developer_name_required": "Saisissez un nom d'entreprise ou de personne",
   "openapi.developer_portal_disabled": "Le centre des développeurs n'est pas disponible",
   "openapi.developer_profile_required": "Renseignez d'abord votre profil de développeur",
-  "openapi.developer_request_nothing_new": "Toutes les API choisies sont déjà accordées",
+  "openapi.developer_request_nothing_new": "Toutes les API choisies sont déjà accordées ou en attente d'approbation",
   "openapi.developer_suspended": "Votre accès développeur est suspendu",
   "openapi.developer_text_too_long": "Nom et contact : 100 caractères au maximum ; site web : 255",
   "openapi.developer_token_admin_forbidden": "Seul le développeur peut émettre et renouveler les jetons de ses applications",

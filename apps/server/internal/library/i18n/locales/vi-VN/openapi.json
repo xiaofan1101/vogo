@@ -26,7 +26,7 @@
   "openapi.developer_name_required": "Nhập tên công ty hoặc tên cá nhân",
   "openapi.developer_portal_disabled": "Trung tâm nhà phát triển chưa mở",
   "openapi.developer_profile_required": "Hãy điền hồ sơ nhà phát triển trước",
-  "openapi.developer_request_nothing_new": "Tất cả API đã chọn đều đã được cấp quyền",
+  "openapi.developer_request_nothing_new": "Tất cả API đã chọn đều đã được cấp quyền hoặc đang chờ duyệt",
   "openapi.developer_suspended": "Quyền nhà phát triển của bạn đã bị tạm ngưng",
   "openapi.developer_text_too_long": "Tên và người liên hệ tối đa 100 ký tự, website tối đa 255",
   "openapi.developer_token_admin_forbidden": "Chỉ nhà phát triển mới được cấp và xoay vòng token của ứng dụng nhà phát triển",

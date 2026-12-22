@@ -221,6 +221,12 @@ func (s *Service) DeveloperApp(ctx context.Context, caller model.OpenAPIDevelope
 	return out, err
 }
 
+// lockDeveloperTx 锁住开发者这一行：同一个开发者同时新建应用时逐个数、逐个插，不会超过 developerAppsMax。
+func lockDeveloperTx(ctx context.Context, tx gdb.TX, tenant string, developerID int64) error {
+	_, err := dao.OpenApiDeveloper.Ctx(ctx).TX(tx).Fields("id").Where(do.OpenApiDeveloper{TenantId: tenant, Id: developerID}).LockUpdate().Value()
+	return err
+}
+
 // CreateDeveloperApp 开发者创建应用并申请接口，应用状态为待审批；每个开发者最多 developerAppsMax 个应用。
 func (s *Service) CreateDeveloperApp(ctx context.Context, caller model.OpenAPIDeveloperCaller, in model.OpenAPIDeveloperAppInput) (int64, error) {
 	if err := validateAppText(in.Name, in.Description, ""); err != nil {
@@ -232,6 +238,9 @@ func (s *Service) CreateDeveloperApp(ctx context.Context, caller model.OpenAPIDe
 	codes := uniqueStrings(in.ApiCodes)
 	id := snowflake.GenID()
 	err := activeDeveloperTx(ctx, caller, func(ctx context.Context, tx gdb.TX, developer entity.OpenApiDeveloper) error {
+		if err := lockDeveloperTx(ctx, tx, caller.TenantId, developer.Id); err != nil {
+			return err
+		}
 		count, err := dao.OpenApiApp.Ctx(ctx).TX(tx).Where(do.OpenApiApp{TenantId: caller.TenantId, DeveloperId: developer.Id}).Count()
 		if err != nil {
 			return err
@@ -278,7 +287,8 @@ func (s *Service) UpdateDeveloperApp(ctx context.Context, caller model.OpenAPIDe
 	})
 }
 
-// RequestDeveloperAppAPIs 开发者为应用申请接口：只记新增的接口；已驳回的应用重新提交后回到待审批；审批期间已有授权照常可用。
+// RequestDeveloperAppAPIs 开发者为应用申请接口：只记新增的接口，和还没审批的上一次申请合在一起；没有新增（都已授权或已在审批中）时拒绝，
+// 也不再通知审批人。已驳回的应用重新提交后回到待审批；审批期间已有授权照常可用。
 func (s *Service) RequestDeveloperAppAPIs(ctx context.Context, caller model.OpenAPIDeveloperCaller, in model.OpenAPIDeveloperRequestInput) error {
 	if err := validateDeveloperReason(in.Reason); err != nil {
 		return err
@@ -292,13 +302,15 @@ func (s *Service) RequestDeveloperAppAPIs(ctx context.Context, caller model.Open
 		if err := checkDeveloperCodesTx(ctx, tx, caller.TenantId, codes); err != nil {
 			return err
 		}
-		granted := apiJSONStrings(app.ApiCodes)
-		added := slices.DeleteFunc(slices.Clone(codes), func(code string) bool { return slices.Contains(granted, code) })
+		granted, pending := apiJSONStrings(app.ApiCodes), apiJSONStrings(app.PendingApiCodes)
+		added := slices.DeleteFunc(slices.Clone(codes), func(code string) bool {
+			return slices.Contains(granted, code) || slices.Contains(pending, code)
+		})
 		if len(added) == 0 {
 			return managedAPIInvalid("openapi.developer_request_nothing_new")
 		}
 		now := gtime.Now()
-		data := do.OpenApiApp{PendingApiCodes: gjson.New(added), PendingReason: strings.TrimSpace(in.Reason), PendingAt: now}
+		data := do.OpenApiApp{PendingApiCodes: gjson.New(slices.Concat(pending, added)), PendingReason: pendingReason(app.PendingReason, in.Reason), PendingAt: now}
 		if app.Status == AppStatusRejected {
 			data.Status = AppStatusPending
 		}
@@ -307,6 +319,11 @@ func (s *Service) RequestDeveloperAppAPIs(ctx context.Context, caller model.Open
 		}
 		return notifyReviewersTx(ctx, tx, caller.TenantId, app, now.Time)
 	})
+}
+
+// pendingReason 把这次的申请理由放在还没审批的上一次理由前面；超过列宽时截掉旧的部分。审批或驳回后旧理由已清空。
+func pendingReason(previous, reason string) string {
+	return clip(strings.TrimSpace(strings.TrimSpace(reason)+"\n"+previous), appTextMaxLength)
 }
 
 // DeleteDeveloperApp 开发者删除自己的应用，同时撤销它的 Token。
@@ -423,14 +440,11 @@ func (s *Service) RotateDeveloperToken(ctx context.Context, caller model.OpenAPI
 // DeleteDeveloperToken 开发者撤销自己应用的一把 Token。
 func (s *Service) DeleteDeveloperToken(ctx context.Context, caller model.OpenAPIDeveloperCaller, id int64) error {
 	return activeDeveloperTx(ctx, caller, func(ctx context.Context, tx gdb.TX, developer entity.OpenApiDeveloper) error {
-		var token entity.OpenApiToken
-		if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields("id,app_id").Where(do.OpenApiToken{TenantId: caller.TenantId, Id: id}).LockUpdate().Scan(&token); err != nil && !pgmodel.IsNoRows(err) {
+		appID, err := tokenAppIDTx(ctx, tx, caller.TenantId, id)
+		if err != nil {
 			return err
 		}
-		if token.Id == 0 {
-			return managedAPIInvalid("openapi.token_not_found")
-		}
-		if _, err := lockDeveloperAppTx(ctx, tx, caller.TenantId, developer.Id, token.AppId); err != nil {
+		if _, err := lockDeveloperAppTx(ctx, tx, caller.TenantId, developer.Id, appID); err != nil {
 			return managedAPIInvalid("openapi.token_not_found")
 		}
 		return deleteTokensTx(ctx, tx, caller.TenantId, []int64{id})

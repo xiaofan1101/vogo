@@ -26,7 +26,7 @@
   "openapi.developer_name_required": "请填写公司或个人名称",
   "openapi.developer_portal_disabled": "开发者中心未开放",
   "openapi.developer_profile_required": "请先填写开发者资料",
-  "openapi.developer_request_nothing_new": "所选接口都已授权，没有要申请的新接口",
+  "openapi.developer_request_nothing_new": "所选接口都已授权或正在等待审批，没有要申请的新接口",
   "openapi.developer_suspended": "开发者资格已被停用",
   "openapi.developer_text_too_long": "名称、联系人不能超过 100 个字，网站不能超过 255 个字符",
   "openapi.developer_token_admin_forbidden": "开发者应用的 Token 只能由开发者本人签发和轮换",

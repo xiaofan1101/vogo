@@ -59,7 +59,7 @@ async function submit() {
   }
   saving.value = true;
   try {
-    const expiresAt = expiryFromDate(form.expiry);
+    const expiresAt = expiryFromDate(form.expiry, new Date(), props.maxDays);
     const result = rotating.value
       ? await rotateDeveloperTokenApi({ expiresAt, grace: form.grace, id: rotating.value.id })
       : await createDeveloperTokenApi({

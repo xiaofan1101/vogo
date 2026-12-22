@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -185,6 +186,41 @@ func TestDeveloperPortalFlowPostgres(t *testing.T) {
 	})
 }
 
+// 待审批期间再申请别的接口，前一次申请的要留着；同一份申请重复提交不改内容，也不再给审批人发站内信。
+func TestDeveloperRequestsAccumulateUntilReviewedPostgres(t *testing.T) {
+	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
+		if err := f.register(ctx); err != nil {
+			return err
+		}
+		if err := enableDeveloperPortal(ctx, tx, f); err != nil {
+			return err
+		}
+		member, _, app, err := insertDeveloperAppTx(ctx, tx, f, []string{"earlier.request"})
+		if err != nil {
+			return err
+		}
+		caller := model.OpenAPIDeveloperCaller{TenantId: f.tenant, MemberId: member, EmailVerified: true}
+		request := model.OpenAPIDeveloperRequestInput{Id: app, ApiCodes: []string{OpenAPIJobTrigger}, Reason: "also trigger"}
+		if err := New().RequestDeveloperAppAPIs(ctx, caller, request); err != nil {
+			return err
+		}
+		if err := New().RequestDeveloperAppAPIs(ctx, caller, request); err == nil || !strings.Contains(err.Error(), "没有要申请的新接口") {
+			return fmt.Errorf("repeating a pending request must be rejected, got %v", err)
+		}
+		pending, err := dao.OpenApiApp.Ctx(ctx).TX(tx).Where(do.OpenApiApp{TenantId: f.tenant, Id: app}).Value("pending_api_codes")
+		if err != nil {
+			return err
+		}
+		if got := pending.Strings(); !slices.Equal(got, []string{"earlier.request", OpenAPIJobTrigger}) {
+			return fmt.Errorf("pending APIs = %v, want the earlier request kept", got)
+		}
+		if got, err := reviewNoticeCount(ctx, tx, f); err != nil || got != 1 {
+			return fmt.Errorf("review notices = %d (err=%v), want one for the only new request", got, err)
+		}
+		return nil
+	})
+}
+
 // waitForMails 等后台发信的协程把邮件交给 sendMail。
 func waitForMails(mails func() []string, want int) error {
 	deadline := time.Now().Add(2 * time.Second)
@@ -250,7 +286,7 @@ func TestCallLogWriterRecordsLogsAndUsagePostgres(t *testing.T) {
 		}
 		return nil
 	})
-	writer := &CallLogWriter{queue: make(chan CallRecord, 1)}
+	writer := newCallLogWriter(1, writeCallBatch)
 	if !writer.Record(CallRecord{TenantId: "t", ApiCode: OpenAPIJobTrigger}) || writer.Record(CallRecord{TenantId: "t", ApiCode: OpenAPIJobTrigger}) || writer.dropped.Load() != 1 {
 		t.Fatal("a full buffer must drop new records and count them")
 	}

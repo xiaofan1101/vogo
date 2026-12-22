@@ -54,4 +54,8 @@ func TestBusinessContextTruncatesTheUserAgent(t *testing.T) {
 	if values := businessContextValues(request); values.UserAgent != "Mozilla/5.0" {
 		t.Fatalf("a short user agent must be kept as is, got %q", values.UserAgent)
 	}
+	request.Header.Set("User-Agent", "caf\xe9/1.0")
+	if values := businessContextValues(request); values.UserAgent != "caf/1.0" {
+		t.Fatalf("invalid UTF-8 must be dropped so the audit log can be written, got %q", values.UserAgent)
+	}
 }

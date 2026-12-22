@@ -26,7 +26,7 @@
   "openapi.developer_name_required": "Şirket veya kişi adı girin",
   "openapi.developer_portal_disabled": "Geliştirici merkezi kullanılamıyor",
   "openapi.developer_profile_required": "Önce geliştirici profilinizi doldurun",
-  "openapi.developer_request_nothing_new": "Seçilen tüm API'ler zaten verilmiş",
+  "openapi.developer_request_nothing_new": "Seçilen tüm API'ler zaten verilmiş veya onay bekliyor",
   "openapi.developer_suspended": "Geliştirici erişiminiz askıya alındı",
   "openapi.developer_text_too_long": "Ad ve ilgili kişi en fazla 100, web sitesi en fazla 255 karakter",
   "openapi.developer_token_admin_forbidden": "Geliştirici uygulamalarının belirteçlerini yalnızca geliştirici verebilir ve döndürebilir",

@@ -7,7 +7,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/util/gconv"
 
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/notification"
@@ -16,6 +18,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	notificationinbox "vogo/internal/service/notification/inbox"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 const (
@@ -27,27 +30,30 @@ const (
 	expiryNotifyBatch = 500
 	// expiryRemind30、expiryRemind7 是到期前多少天发提醒。
 	expiryRemind30 = 30
-	expiryRemind7  = 7
+	// 轮换时旧 Token 直接记成 expiryRemind7，之后不再提醒（见 rotateTokenTx）。
+	expiryRemind7 = 7
 )
 
-// reviewersSQL 是本租户有「审批应用」权限的启用后台用户：经启用的角色、启用的菜单按钮授权。
-const reviewersSQL = `SELECT DISTINCT u.id FROM admin_user u
-JOIN admin_user_role ur ON ur.tenant_id = u.tenant_id AND ur.user_id = u.id AND ur.deleted_at IS NULL
-JOIN admin_role r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id AND r.status = 1 AND r.deleted_at IS NULL
-JOIN admin_role_menu rm ON rm.tenant_id = r.tenant_id AND rm.role_id = r.id AND rm.deleted_at IS NULL
-JOIN admin_menu m ON m.tenant_id = rm.tenant_id AND m.id = rm.menu_id AND m.status = 1 AND m.deleted_at IS NULL AND m.auth_code = 'open-api:app:review'
-WHERE u.tenant_id = ? AND u.status = 1 AND u.deleted_at IS NULL
-ORDER BY u.id LIMIT ?`
+// reviewersTx 是本租户此刻能审批应用的后台账号：审批按钮的有效授权与鉴权用同一个口径（角色、上级菜单、有效期），账号本身启用且在有效期内。
+func reviewersTx(ctx context.Context, tx gdb.TX, tenant string) ([]int64, error) {
+	holders, err := systemaccess.UsersWithRolesOrButtonsTx(ctx, tx, tenant, []string{consts.RoleCodePlatformSuperAdmin}, []string{"open-api:app:review"})
+	if err != nil || len(holders) == 0 {
+		return nil, err
+	}
+	ids, err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id").Where(do.AdminUser{TenantId: tenant, Status: consts.StatusEnabled}).WhereIn("id", holders).
+		Where("(valid_from IS NULL OR valid_from <= now())").Where("(valid_until IS NULL OR valid_until >= now())").
+		OrderAsc("id").Limit(reviewNotifyLimit).Array()
+	return gconv.Int64s(ids), err
+}
 
 // notifyReviewersTx 有新的应用申请或授权申请时，给有审批权限的人各写一条站内信（同一次申请只写一次）。
 func notifyReviewersTx(ctx context.Context, tx gdb.TX, tenant string, app entity.OpenApiApp, at time.Time) error {
-	rows, err := tx.Ctx(ctx).GetAll(reviewersSQL, tenant, reviewNotifyLimit)
+	reviewers, err := reviewersTx(ctx, tx, tenant)
 	if err != nil {
 		return err
 	}
 	text := notificationinbox.SystemText{TitleKey: "openapi.inbox_review_title", ContentKey: "openapi.inbox_review_content", Params: i18n.Params{"app": app.Name}}
-	for _, row := range rows {
-		user := row["id"].Int64()
+	for _, user := range reviewers {
 		key := "open-api-review:" + strconv.FormatInt(app.Id, 10) + ":" + strconv.FormatInt(at.UnixNano(), 10) + ":" + strconv.FormatInt(user, 10)
 		if err := notificationinbox.RecordSystemTx(ctx, tx, tenant, "system", key, user, text); err != nil {
 			return err
@@ -142,11 +148,14 @@ func notifyTenantExpiringTokens(ctx context.Context, tenant string) error {
 	return nil
 }
 
-// expiringTokensTx 找出该发提醒的 Token：启用、30 天内到期、这一档还没发过，并带上收件人和应用名。
+// expiringTokensTx 找出该发提醒的 Token：启用、30 天内到期、这一档还没发过，并带上收件人和应用名。这一档发过的在查询里就去掉，
+// 不占每次处理的名额。
 func expiringTokensTx(ctx context.Context, tx gdb.TX, tenant string, now time.Time) ([]expiringToken, error) {
 	rows := []entity.OpenApiToken{}
+	remind7Until := now.AddDate(0, 0, expiryRemind7)
 	if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields("id,app_id,name,expires_at,expiry_reminded").Where(do.OpenApiToken{TenantId: tenant, Status: 1}).
 		WhereGT("expires_at", now).WhereLTE("expires_at", now.AddDate(0, 0, expiryRemind30)).WhereNot("expiry_reminded", expiryRemind7).
+		Where("(expiry_reminded = 0 OR expires_at <= ?)", remind7Until).
 		OrderAsc("expires_at").Limit(expiryNotifyBatch).Scan(&rows); err != nil {
 		return nil, err
 	}
@@ -154,11 +163,8 @@ func expiringTokensTx(ctx context.Context, tx gdb.TX, tenant string, now time.Ti
 	apps := map[int64]entity.OpenApiApp{}
 	for _, row := range rows {
 		threshold := expiryRemind30
-		if row.ExpiresAt.Time.Sub(now) <= expiryRemind7*24*time.Hour {
+		if !row.ExpiresAt.Time.After(remind7Until) {
 			threshold = expiryRemind7
-		}
-		if row.ExpiryReminded == threshold {
-			continue
 		}
 		app, ok := apps[row.AppId]
 		if !ok {

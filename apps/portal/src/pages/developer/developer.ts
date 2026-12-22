@@ -8,6 +8,8 @@ import { useMember } from '../../member/use-member';
 
 const FEEDBACK_MS = 4000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** 到期时间贴着最长有效期时留出的余量：浏览器时钟比服务器快这么多以内不会被拒绝。 */
+const EXPIRY_CLOCK_MARGIN_MS = 5 * 60 * 1000;
 
 export function errorText(error: unknown): string {
   return error instanceof Error && error.message ? error.message : copy.requestFailed;
@@ -77,9 +79,14 @@ export function expiryDateRange(now: Date, maxDays: number): { max: string; min:
   };
 }
 
-/** 选中的到期日在当天结束时（浏览器本地时间）到期，按 UTC 的 RFC 3339 提交。 */
-export function expiryFromDate(date: string): string {
-  return new Date(`${date}T23:59:59`).toISOString();
+/**
+ * 选中的到期日在当天结束时（浏览器本地时间）到期，按 UTC 的 RFC 3339 提交。选最晚一天时，当天结束已超过最长有效期
+ * （从现在起 maxDays 天），改为到上限为止；再留一点余量，浏览器时钟比服务器快一点时也不会被拒绝。
+ */
+export function expiryFromDate(date: string, now: Date, maxDays: number): string {
+  const endOfDay = new Date(`${date}T23:59:59`).getTime();
+  const latest = now.getTime() + maxDays * DAY_MS - EXPIRY_CLOCK_MARGIN_MS;
+  return new Date(Math.min(endOfDay, latest)).toISOString();
 }
 
 /** 用量按 UTC 日期统计：从今天（UTC）往前数 days 天，含今天。 */

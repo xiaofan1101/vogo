@@ -26,7 +26,7 @@
   "openapi.developer_name_required": "Enter a company or personal name",
   "openapi.developer_portal_disabled": "The developer center is not available",
   "openapi.developer_profile_required": "Fill in your developer profile first",
-  "openapi.developer_request_nothing_new": "All selected APIs are already granted",
+  "openapi.developer_request_nothing_new": "All selected APIs are already granted or awaiting review",
   "openapi.developer_suspended": "Your developer access has been suspended",
   "openapi.developer_text_too_long": "Name and contact can be at most 100 characters, website at most 255",
   "openapi.developer_token_admin_forbidden": "Tokens of developer apps can only be issued and rotated by the developer",

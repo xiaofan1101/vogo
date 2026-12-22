@@ -4069,7 +4069,9 @@ ALTER TABLE shared.flow_delegation FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_delegation ON shared.flow_delegation USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 CREATE INDEX IF NOT EXISTS flow_definition_list_idx ON shared.flow_definition(tenant_id,updated_at DESC,id DESC);
 CREATE INDEX IF NOT EXISTS flow_instance_list_idx ON shared.flow_instance(tenant_id,created_at DESC,id DESC);
-CREATE INDEX IF NOT EXISTS flow_instance_active_idx ON shared.flow_instance(tenant_id,id) WHERE status IN ('running','blocked');
+-- 流程健康检查按关键字数运行中、已阻塞的实例。带上标题和数据范围用的两列，只读索引就能数完：常见关键字命中分散在整张表里，
+-- 逐行回表时 100 万行的租户要读约 5.9 万个数据块。
+CREATE INDEX IF NOT EXISTS flow_instance_active_idx ON shared.flow_instance(tenant_id,id) INCLUDE (title,dept_id,initiator_id) WHERE status IN ('running','blocked');
 CREATE INDEX IF NOT EXISTS flow_instance_creator_idx ON shared.flow_instance(tenant_id,initiator_id,status);
 CREATE UNIQUE INDEX IF NOT EXISTS flow_instance_business_active_idx ON shared.flow_instance(tenant_id,definition_id,business_key) WHERE business_key<>'' AND status IN ('running','returned','blocked');
 CREATE INDEX IF NOT EXISTS flow_instance_retention_idx ON shared.flow_instance(tenant_id,ended_at,id) WHERE ended_at IS NOT NULL;

@@ -227,10 +227,11 @@ func parseCreateIndexes(t *testing.T, sql string) []sharedIndex {
 		if loc[8] >= 0 {
 			method = sql[loc[8]:loc[9]]
 		}
-		tail := strings.TrimSpace(sql[closing+1 : closing+end])
+		// 列后面可以先有 INCLUDE (...) 再有 WHERE，所以不能只看开头。
+		tail := sql[closing+1 : closing+end]
 		indexes = append(indexes, sharedIndex{
 			name: sql[loc[4]:loc[5]], table: sql[loc[6]:loc[7]], method: method,
-			columns: splitIndexColumns(sql[open+1 : closing]), isPartial: strings.HasPrefix(tail, "WHERE"),
+			columns: splitIndexColumns(sql[open+1 : closing]), isPartial: strings.Contains(tail, "WHERE"),
 			isUnique: loc[2] >= 0,
 		})
 	}

@@ -88,16 +88,6 @@ func opsID(res response) string {
 	return opsText(opsData(res)["id"])
 }
 
-// opsFind 在列表里找字段等于 want 的第一行的 id，找不到返回空字符串。
-func opsFind(items []map[string]any, field, want string) string {
-	for _, item := range items {
-		if opsText(item[field]) == want {
-			return opsText(item["id"])
-		}
-	}
-	return ""
-}
-
 // opsUnique 生成本轮唯一的编码后缀（巡检会建很多同类记录，编码、名称要唯一）。
 func opsUnique(prefix string) string {
 	return prefix + strconv.FormatInt(uniqueSeq.Add(1), 10)

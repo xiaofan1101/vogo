@@ -414,10 +414,3 @@ func average(sum, count int64) float64 {
 	}
 	return float64(sum) / float64(count)
 }
-
-func timeFromGTime(value *gtime.Time) time.Time {
-	if value == nil {
-		return time.Time{}
-	}
-	return value.Time
-}

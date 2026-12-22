@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "Tenant activities",
   "operlog.actions.test": "Test",
   "operlog.actions.test-channel": "Test channel",
+  "operlog.actions.test-email": "Send test email",
   "operlog.actions.tokens": "Tokens",
   "operlog.actions.trend": "Trend",
   "operlog.actions.trigger": "Trigger",

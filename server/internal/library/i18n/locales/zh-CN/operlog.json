@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "租户最近操作",
   "operlog.actions.test": "测试",
   "operlog.actions.test-channel": "测试通知渠道",
+  "operlog.actions.test-email": "发送测试邮件",
   "operlog.actions.tokens": "Token 列表",
   "operlog.actions.trend": "趋势",
   "operlog.actions.trigger": "手动触发",

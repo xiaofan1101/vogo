@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "テナントの最近の操作",
   "operlog.actions.test": "テスト",
   "operlog.actions.test-channel": "通知チャネルのテスト",
+  "operlog.actions.test-email": "テストメールを送信",
   "operlog.actions.tokens": "Token 一覧",
   "operlog.actions.trend": "トレンド",
   "operlog.actions.trigger": "手動トリガー",

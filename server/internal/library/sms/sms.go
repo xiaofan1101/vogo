@@ -57,7 +57,8 @@ type Message struct {
 }
 
 // Send 按渠道配置的服务商发送一条短信，返回服务商消息 ID。
-// 网络错误、超时、5xx 和无法解析的响应返回 DeliveryOutcomeUnknown 为真的错误，其他错误表示明确失败。
+// 请求发出后的断开、超时、5xx 和无法解析的响应返回 DeliveryOutcomeUnknown 为真的错误，其他错误表示明确失败，
+// 其中过一会儿再发可能成功的 DeliveryTemporary 为真。
 func Send(ctx context.Context, config Config, message Message, phone string, timeout time.Duration) (string, error) {
 	switch config.Provider {
 	case ProviderHTTP:
@@ -144,14 +145,38 @@ func smsProviderCode(code string) any {
 	return code
 }
 
-// smsSendFailed 是服务商明确拒绝发送的报错：code 是 smsProviderCode 处理过的错误码。
-func smsSendFailed(provider i18n.Message, code any) error {
-	return inputerror.Internal("sms.provider_send_failed", i18n.Params{"provider": provider, "code": code})
+// smsSendFailed 是服务商明确拒绝发送的报错，code 是服务商返回的错误码。接口限流（throttledPrefix 开头的错误码）时短信没有发出，
+// 过一会儿可以再发；单个号码的发送限额不算，十几秒后再发一样会被拒绝。
+func smsSendFailed(provider i18n.Message, code, throttledPrefix string) error {
+	failure := inputerror.Internal("sms.provider_send_failed", i18n.Params{"provider": provider, "code": smsProviderCode(code)})
+	if strings.HasPrefix(code, throttledPrefix) {
+		return &smsDeliveryTemporaryError{err: failure}
+	}
+	return failure
 }
 
 // smsSendFailedHTTP 是服务商返回非成功的 HTTP 状态、又没有可用错误码时的报错。
 func smsSendFailedHTTP(provider i18n.Message, status int) error {
-	return inputerror.Internal("sms.provider_send_failed_http", i18n.Params{"provider": provider, "status": status})
+	failure := inputerror.Internal("sms.provider_send_failed_http", i18n.Params{"provider": provider, "status": status})
+	if status == http.StatusTooManyRequests {
+		return &smsDeliveryTemporaryError{err: failure}
+	}
+	return failure
+}
+
+// smsRequestFailed 是没有收到服务商响应的报错：请求确定没有发出的是明确失败，其余的标记为结果未确认。
+func smsRequestFailed(provider i18n.Message, err error) error {
+	if !outboundhttp.IsNotSent(err) {
+		return smsUnknownDelivery(smsProviderError("sms.provider_request_failed", provider))
+	}
+	if outboundhttp.IsBlocked(err) {
+		return inputerror.Internal("sms.endpoint_unsafe")
+	}
+	failure := smsProviderError("sms.provider_unreachable", provider)
+	if outboundhttp.IsRetryable(err) {
+		return &smsDeliveryTemporaryError{err: failure}
+	}
+	return failure
 }
 
 // smsProviderHTTPStatus 是服务商返回 5xx 的报错，调用方再标记为结果未确认。
@@ -181,20 +206,30 @@ func smsUnknownDelivery(err error) error {
 	return &smsDeliveryUnknownError{err: err}
 }
 
-// DeliveryOutcomeUnknown 报告发送结果是否未确认：网络错误、超时、5xx 和无法解析的响应都无法确定短信是否已发出，
+// smsDeliveryTemporaryError 标记短信确定没有发出、过一会儿再发可能成功的失败。
+type smsDeliveryTemporaryError struct {
+	err error
+}
+
+func (e *smsDeliveryTemporaryError) Error() string { return e.err.Error() }
+func (e *smsDeliveryTemporaryError) Unwrap() error { return e.err }
+
+// DeliveryTemporary 报告短信是否确定没有发出、过一会儿再发可能成功：连不上服务商，或服务商说请求太频繁。
+func DeliveryTemporary(err error) bool {
+	var temporary *smsDeliveryTemporaryError
+	return errors.As(err, &temporary)
+}
+
+// DeliveryOutcomeUnknown 报告发送结果是否未确认：请求发出后的断开、超时、5xx 和无法解析的响应都无法确定短信是否已发出，
 // 调用方要按「待对账」处理，不能当作失败重发。
 func DeliveryOutcomeUnknown(err error) bool {
 	var unknown *smsDeliveryUnknownError
 	return errors.As(err, &unknown)
 }
 
-// smsOutboundClient 返回受项目出站地址策略保护的 HTTP 客户端（内网地址只放行后台配置的部署允许访问的内网地址和网段），先校验目标地址。
-func smsOutboundClient(ctx context.Context, rawURL string, timeout time.Duration) (*http.Client, error) {
-	policy := outboundhttp.DeploymentPolicy()
-	if err := policy.ValidateURL(ctx, rawURL); err != nil {
-		return nil, inputerror.Internal("sms.endpoint_unsafe")
-	}
-	return outboundhttp.NewClient(policy, timeout), nil
+// smsOutboundClient 返回受项目出站地址策略保护的 HTTP 客户端（内网地址只放行后台配置的部署允许访问的内网地址和网段）。
+func smsOutboundClient(timeout time.Duration) *http.Client {
+	return outboundhttp.NewClient(outboundhttp.DeploymentPolicy(), timeout)
 }
 
 // readSMSResponse 读取并关闭服务商响应，超过 smsResponseMaxSize 视为响应无效。

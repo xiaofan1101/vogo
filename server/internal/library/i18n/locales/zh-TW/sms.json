@@ -24,6 +24,7 @@
   "sms.provider_send_failed_http": "{provider}發送失敗：HTTP {status}",
   "sms.provider_template_id_filter_too_long": "供應商範本ID不能超過200個字元",
   "sms.provider_template_id_too_long": "供應商範本ID不能超過128個字元",
+  "sms.provider_unreachable": "無法連線到{provider}，簡訊沒有發出",
   "sms.rendered_too_long": "套用變數後的簡訊內容過長",
   "sms.request_build_failed": "簡訊請求產生失敗：{error}",
   "sms.request_id_filter_too_long": "請求識別碼不能超過200個字元",

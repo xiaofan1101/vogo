@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "Operações recentes do locatário",
   "operlog.actions.test": "Testar",
   "operlog.actions.test-channel": "Testar canal de notificação",
+  "operlog.actions.test-email": "Enviar e-mail de teste",
   "operlog.actions.tokens": "Lista de tokens",
   "operlog.actions.trend": "Tendência",
   "operlog.actions.trigger": "Disparar manualmente",

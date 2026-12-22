@@ -24,6 +24,7 @@
   "sms.provider_send_failed_http": "Falha no envio por {provider}: HTTP {status}",
   "sms.provider_template_id_filter_too_long": "O ID do modelo no provedor não pode exceder 200 caracteres.",
   "sms.provider_template_id_too_long": "O ID do modelo no provedor não pode exceder 128 caracteres.",
+  "sms.provider_unreachable": "Não foi possível conectar a {provider}. O SMS não foi enviado.",
   "sms.rendered_too_long": "O conteúdo do SMS renderizado é longo demais.",
   "sms.request_build_failed": "Não foi possível gerar a solicitação de SMS: {error}",
   "sms.request_id_filter_too_long": "O identificador da solicitação não pode exceder 200 caracteres.",

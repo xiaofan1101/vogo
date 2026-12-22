@@ -1,5 +1,7 @@
 package model
 
+import "vogo/internal/library/i18n"
+
 type SmsTemplateListInput struct {
 	Filters            string
 	Signature          string
@@ -65,6 +67,10 @@ type SmsSendInput struct {
 type SmsSendOutput struct {
 	LogId  int64
 	Status string
+	// Reason 是没有送达的原因（不含服务商返回的原文），给通知投递记录用；手动发送的原因在发送日志里看。
+	Reason i18n.Message
+	// Temporary 表示短信确定没有发出、过一会儿再发可能成功。
+	Temporary bool
 }
 
 type SmsLogListInput struct {

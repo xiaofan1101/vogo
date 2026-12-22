@@ -24,6 +24,7 @@
   "sms.provider_send_failed_http": "{provider}发送失败：HTTP {status}",
   "sms.provider_template_id_filter_too_long": "供应商模板ID不能超过200个字符",
   "sms.provider_template_id_too_long": "供应商模板ID不能超过128个字符",
+  "sms.provider_unreachable": "连不上{provider}，短信没有发出",
   "sms.rendered_too_long": "渲染后的短信内容过长",
   "sms.request_build_failed": "短信请求生成失败：{error}",
   "sms.request_id_filter_too_long": "请求标识不能超过200个字符",

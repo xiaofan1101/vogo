@@ -24,6 +24,7 @@
   "sms.provider_send_failed_http": "Sending through {provider} failed: HTTP {status}.",
   "sms.provider_template_id_filter_too_long": "The provider template ID cannot exceed 200 characters.",
   "sms.provider_template_id_too_long": "The provider template ID cannot exceed 128 characters.",
+  "sms.provider_unreachable": "Could not connect to {provider}. The SMS was not sent.",
   "sms.rendered_too_long": "The rendered SMS content is too long.",
   "sms.request_build_failed": "The SMS request could not be built: {error}",
   "sms.request_id_filter_too_long": "The request ID cannot exceed 200 characters.",

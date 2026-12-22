@@ -24,6 +24,7 @@
   "sms.provider_send_failed_http": "فشل الإرسال عبر {provider}: HTTP {status}",
   "sms.provider_template_id_filter_too_long": "لا يمكن أن يتجاوز معرّف قالب المزوّد 200 حرف",
   "sms.provider_template_id_too_long": "لا يمكن أن يتجاوز معرّف قالب المزوّد 128 حرفًا",
+  "sms.provider_unreachable": "تعذر الاتصال بـ {provider}، ولم تُرسل الرسالة النصية",
   "sms.rendered_too_long": "محتوى الرسالة النصية بعد العرض طويل جدًا",
   "sms.request_build_failed": "فشل إنشاء طلب الرسالة النصية: {error}",
   "sms.request_id_filter_too_long": "لا يمكن أن يتجاوز معرّف الطلب 200 حرف",

@@ -20,6 +20,8 @@ type Result struct {
 	Status     string
 	Reason     i18n.Message
 	RetryAfter time.Duration
+	// Temporary 表示消息确定没有发出，过一会儿再发可能成功。限速另用 StatusRetry。
+	Temporary bool
 	// InvalidUser 表示平台说这个用户编号不存在或不可用，保存的账号对应应当作废重查。
 	InvalidUser bool
 	// tokenRejected 表示令牌失效，重取一次令牌后可以再发。
@@ -58,8 +60,12 @@ func permissionMissing() Result { return failed(i18n.M("bot.reason_permission"))
 func contentRejected() Result   { return failed(i18n.M("bot.reason_content_rejected")) }
 func webhookInvalid() Result    { return failed(i18n.M("bot.reason_webhook_invalid")) }
 func webhookSecurity() Result   { return failed(i18n.M("bot.reason_webhook_security")) }
-func platformBusy() Result      { return failed(i18n.M("bot.reason_platform_unavailable")) }
 func limitedByPlatform() Result { return rateLimited(0) }
+func platformBusy() Result {
+	result := failed(i18n.M("bot.reason_platform_unavailable"))
+	result.Temporary = true
+	return result
+}
 func tokenRejectedOnce() Result {
 	result := credentialsRejected()
 	result.tokenRejected = true

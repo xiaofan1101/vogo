@@ -24,6 +24,7 @@
   "sms.provider_send_failed_http": "Pengiriman melalui {provider} gagal: HTTP {status}.",
   "sms.provider_template_id_filter_too_long": "ID templat penyedia tidak boleh lebih dari 200 karakter.",
   "sms.provider_template_id_too_long": "ID templat penyedia tidak boleh lebih dari 128 karakter.",
+  "sms.provider_unreachable": "Tidak dapat terhubung ke {provider}. SMS tidak dikirim.",
   "sms.rendered_too_long": "Konten SMS yang dirender terlalu panjang.",
   "sms.request_build_failed": "Permintaan SMS tidak dapat dibuat: {error}",
   "sms.request_id_filter_too_long": "ID permintaan tidak boleh lebih dari 200 karakter.",

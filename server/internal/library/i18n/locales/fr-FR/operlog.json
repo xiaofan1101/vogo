@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "Activités récentes des locataires",
   "operlog.actions.test": "Tester",
   "operlog.actions.test-channel": "Tester le canal de notification",
+  "operlog.actions.test-email": "Envoyer un e-mail de test",
   "operlog.actions.tokens": "Liste des jetons",
   "operlog.actions.trend": "Tendance",
   "operlog.actions.trigger": "Déclencher manuellement",

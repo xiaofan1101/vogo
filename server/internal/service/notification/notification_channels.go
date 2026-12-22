@@ -95,10 +95,6 @@ func (s *NotificationCenterService) UpdateChannel(ctx context.Context, input mod
 	if err := requireNotificationPermission(ctx, "notification:channel:manage"); err != nil {
 		return err
 	}
-	input.Host = strings.TrimSpace(input.Host)
-	input.From = strings.TrimSpace(input.From)
-	input.Endpoint = strings.TrimSpace(input.Endpoint)
-	input = notificationchannel.NormalizeSMSProviderFields(input)
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		// Tenant row serializes channel creation and configuration changes.
@@ -113,18 +109,8 @@ func (s *NotificationCenterService) UpdateChannel(ctx context.Context, input mod
 		if id == 0 {
 			id = snowflake.GenID()
 		}
-		input, err = inheritNotificationChannelSecrets(input, previous)
-		if err != nil {
+		if input, err = completeNotificationChannelInput(input, previous); err != nil {
 			return err
-		}
-		if err := notificationchannel.ValidateNotificationChannel(input); err != nil {
-			return err
-		}
-		if input.Status == 1 && ((input.Channel == "email" && (input.Username == "") != (input.Password == "")) || (input.Channel == "sms" && !notificationchannel.SMSCredentialsComplete(input))) {
-			return inputerror.Invalid("notification.channel_credentials_incomplete")
-		}
-		if strings.ContainsAny(input.Token, "\r\n") {
-			return inputerror.Invalid("notification.gateway_token_invalid")
 		}
 		encrypted, err := envelope.EncryptJSONObject(ctx, tenant, id, notificationchannel.NotificationChannelPurpose, gconv.Map(input))
 		if err != nil {
@@ -195,6 +181,27 @@ func (s *NotificationCenterService) ChannelOptions(ctx context.Context) ([]model
 	return result, err
 }
 
+// completeNotificationChannelInput 整理表单内容、把留空的密钥补成已保存的值并校验，保存和发测试邮件用同一套规则。
+func completeNotificationChannelInput(input, previous model.NotificationChannelInput) (model.NotificationChannelInput, error) {
+	input.Host = strings.TrimSpace(input.Host)
+	input.From = strings.TrimSpace(input.From)
+	input.Endpoint = strings.TrimSpace(input.Endpoint)
+	input, err := inheritNotificationChannelSecrets(notificationchannel.NormalizeSMSProviderFields(input), previous)
+	if err != nil {
+		return input, err
+	}
+	if err := notificationchannel.ValidateNotificationChannel(input); err != nil {
+		return input, err
+	}
+	if input.Status == 1 && ((input.Channel == "email" && (input.Username == "") != (input.Password == "")) || (input.Channel == "sms" && !notificationchannel.SMSCredentialsComplete(input))) {
+		return input, inputerror.Invalid("notification.channel_credentials_incomplete")
+	}
+	if strings.ContainsAny(input.Token, "\r\n") {
+		return input, inputerror.Invalid("notification.gateway_token_invalid")
+	}
+	return input, nil
+}
+
 // inheritNotificationChannelSecrets 未填写的密钥沿用已保存的值；改了发送地址或邮件服务器后必须重新填写，
 // 否则不知道密钥的管理员可以把它发往自己的服务器。换了短信服务商时旧服务商的凭据一律不沿用；
 // 云短信改了 AccessKey ID（SecretId）或接入地址后也要重新填写密钥。
@@ -221,7 +228,7 @@ func inheritNotificationChannelSecrets(input, previous model.NotificationChannel
 		}
 		input.Password = previous.Password
 	}
-	if endpointChanged && ((input.Token == "" && previous.Token != "") || (input.Secret == "" && previous.Secret != "" && !input.ClearSecret)) {
+	if endpointChanged && ((input.Token == "" && previous.Token != "" && !input.ClearToken) || (input.Secret == "" && previous.Secret != "" && !input.ClearSecret)) {
 		return input, inputerror.Invalid("notification.endpoint_secret_reenter")
 	}
 	if input.ClearSecret {
@@ -229,9 +236,11 @@ func inheritNotificationChannelSecrets(input, previous model.NotificationChannel
 	} else if input.Secret == "" {
 		input.Secret = previous.Secret
 	}
-	input.ClearSecret = false
-	if input.Token == "" {
+	if input.ClearToken {
+		input.Token = ""
+	} else if input.Token == "" {
 		input.Token = previous.Token
 	}
+	input.ClearSecret, input.ClearToken = false, false
 	return input, nil
 }

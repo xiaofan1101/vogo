@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "การดำเนินการล่าสุดของผู้เช่า",
   "operlog.actions.test": "ทดสอบ",
   "operlog.actions.test-channel": "ทดสอบช่องทางการแจ้งเตือน",
+  "operlog.actions.test-email": "ส่งอีเมลทดสอบ",
   "operlog.actions.tokens": "รายการโทเค็น",
   "operlog.actions.trend": "แนวโน้ม",
   "operlog.actions.trigger": "ทริกเกอร์ด้วยตนเอง",

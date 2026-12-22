@@ -153,6 +153,7 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/notification-center/channels":           {codes: []string{"notification:channel:list"}},
 
 	"POST /admin/notification-center/channels/update-bot": {codes: []string{"notification:channel:manage"}},
+	"POST /admin/notification-center/channels/test-email": {codes: []string{"notification:channel:manage"}},
 	"POST /admin/notification-center/channels/update":     {codes: []string{"notification:channel:manage"}},
 	"GET /admin/notification-center/deliveries":           {codes: []string{"notification:delivery:list"}},
 	"POST /admin/notification-center/deliveries/retry":    {codes: []string{"notification:delivery:retry"}},

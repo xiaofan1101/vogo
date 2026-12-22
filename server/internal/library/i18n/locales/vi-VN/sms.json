@@ -24,6 +24,7 @@
   "sms.provider_send_failed_http": "Gửi qua {provider} thất bại: HTTP {status}",
   "sms.provider_template_id_filter_too_long": "ID mẫu của nhà cung cấp không được vượt quá 200 ký tự.",
   "sms.provider_template_id_too_long": "ID mẫu của nhà cung cấp không được vượt quá 128 ký tự.",
+  "sms.provider_unreachable": "Không thể kết nối tới {provider}. SMS chưa được gửi.",
   "sms.rendered_too_long": "Nội dung SMS sau khi kết xuất quá dài.",
   "sms.request_build_failed": "Tạo yêu cầu SMS thất bại: {error}",
   "sms.request_id_filter_too_long": "Mã định danh yêu cầu không được vượt quá 200 ký tự.",

@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "Thao tác gần đây của tenant",
   "operlog.actions.test": "Kiểm tra",
   "operlog.actions.test-channel": "Kiểm tra kênh thông báo",
+  "operlog.actions.test-email": "Gửi email thử nghiệm",
   "operlog.actions.tokens": "Danh sách Token",
   "operlog.actions.trend": "Xu hướng",
   "operlog.actions.trigger": "Kích hoạt thủ công",

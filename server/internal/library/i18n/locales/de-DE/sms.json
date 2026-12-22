@@ -24,6 +24,7 @@
   "sms.provider_send_failed_http": "Versand über {provider} fehlgeschlagen: HTTP {status}.",
   "sms.provider_template_id_filter_too_long": "Die Vorlagen-ID des Anbieters darf höchstens 200 Zeichen lang sein.",
   "sms.provider_template_id_too_long": "Die Vorlagen-ID des Anbieters darf höchstens 128 Zeichen lang sein.",
+  "sms.provider_unreachable": "Es konnte keine Verbindung zu {provider} hergestellt werden. Die SMS wurde nicht gesendet.",
   "sms.rendered_too_long": "Der gerenderte SMS-Inhalt ist zu lang.",
   "sms.request_build_failed": "Die SMS-Anfrage konnte nicht erstellt werden: {error}",
   "sms.request_id_filter_too_long": "Die Anfrage-ID darf höchstens 200 Zeichen lang sein.",

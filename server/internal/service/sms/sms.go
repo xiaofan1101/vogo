@@ -576,10 +576,11 @@ func (s *Service) SendForNotification(ctx context.Context, input *model.SmsSendI
 		return nil, finishErr
 	}
 	if sendErr != nil {
+		output := &model.SmsSendOutput{LogId: prepared.LogID, Status: status, Reason: publicError, Temporary: smsprovider.DeliveryTemporary(sendErr)}
 		if status == "unknown" {
-			return &model.SmsSendOutput{LogId: prepared.LogID, Status: status}, inputerror.New(gcode.CodeInternalError.Code(), "sms.send_result_unknown")
+			return output, inputerror.New(gcode.CodeInternalError.Code(), "sms.send_result_unknown")
 		}
-		return &model.SmsSendOutput{LogId: prepared.LogID, Status: status}, inputerror.New(gcode.CodeInternalError.Code(), "sms.send_failed")
+		return output, inputerror.New(gcode.CodeInternalError.Code(), "sms.send_failed")
 	}
 	return &model.SmsSendOutput{LogId: prepared.LogID, Status: status}, nil
 }

@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "Operazioni recenti dei tenant",
   "operlog.actions.test": "Testa",
   "operlog.actions.test-channel": "Testa canale di notifica",
+  "operlog.actions.test-email": "Invia e-mail di prova",
   "operlog.actions.tokens": "Elenco token",
   "operlog.actions.trend": "Andamento",
   "operlog.actions.trigger": "Attiva manualmente",

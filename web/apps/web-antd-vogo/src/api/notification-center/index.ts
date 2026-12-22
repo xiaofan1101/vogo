@@ -76,12 +76,27 @@ export async function updateNotificationChannelApi(
   data: Omit<ChannelConfiguration, 'bot' | 'hasSecret' | 'id'> & {
     accessKeySecret?: string;
     clearSecret?: boolean;
+    clearToken?: boolean;
     password?: string;
     secret?: string;
     token?: string;
   },
 ) {
   return requestClient.post('/admin/notification-center/channels/update', data);
+}
+/** 用表单里的邮件配置给当前账号自己的邮箱发一封真实邮件，不保存配置。 */
+export async function testNotificationEmailApi(
+  data: Pick<ChannelConfiguration, 'from' | 'host' | 'port' | 'tlsMode' | 'username'> & {
+    password?: string;
+  },
+) {
+  return requestClient.post<{
+    /** 没有成功时的原因。 */
+    reason: string;
+    /** 收件邮箱，已脱敏。 */
+    receiver: string;
+    status: 'failed' | 'sent' | 'unknown';
+  }>('/admin/notification-center/channels/test-email', data);
 }
 export async function getNotificationDeliveriesApi(
   params: {

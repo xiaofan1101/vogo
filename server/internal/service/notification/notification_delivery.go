@@ -347,25 +347,20 @@ func (s *NotificationCenterService) Retry(ctx context.Context, id int64) error {
 		if err != nil {
 			return err
 		}
-		receiver := user["email"].String()
-		if row.Channel == "sms" {
-			receiver = user["phone"].String()
+		// 只有明确失败的投递能重试，以前的请求没有送达；每次发送的请求标识都带新的次数，换地址不会和以前的请求混淆。
+		// 所以重试一律发到账号当前的邮箱、手机号。
+		receiver, err := deliveryAddress(row.Channel, user["email"].String(), user["phone"].String())
+		if err != nil {
+			return err
 		}
-		if receiver == "" {
-			return inputerror.Invalid("notification.recipient_address_missing")
-		}
-		// Correct a missing/invalid address before an attempt. Already attempted deliveries
-		// keep their original payload to preserve provider idempotency.
-		if row.Attempts == 0 {
-			plain["receiver"] = receiver
-		}
+		plain["receiver"] = receiver
 		encrypted, err := envelope.EncryptJSONObject(ctx, tenant, row.Id, notificationchannel.NotificationPayloadPurpose, plain)
 		if err != nil {
 			return err
 		}
-		masked := notificationreceiver.MaskMonitorReceiver(gconv.String(plain["receiver"]))
+		masked := notificationreceiver.MaskMonitorReceiver(receiver)
 		if row.Channel == "sms" {
-			masked = smsservice.MaskSMSPhone(gconv.String(plain["receiver"]))
+			masked = smsservice.MaskSMSPhone(receiver)
 		}
 		result, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: id, Status: "failed"}).Data(do.NotificationDelivery{Status: "queued", Error: "", TextParams: i18n.ParamsJSON(nil), ScheduledAt: gtime.Now(), Payload: gjson.New(encrypted), ReceiverMasked: masked}).Update()
 		if err != nil {
@@ -374,6 +369,28 @@ func (s *NotificationCenterService) Retry(ctx context.Context, id int64) error {
 		return pgmodel.RequireSingleRow(result, "notification.delivery_changed")
 	})
 }
+
+// deliveryAddress 返回重试时要发到的地址，账号没有登记或格式不对时直接报清楚，不放回队列。
+func deliveryAddress(channel, email, phone string) (string, error) {
+	receiver := strings.TrimSpace(email)
+	if channel == "sms" {
+		receiver = strings.TrimSpace(phone)
+	}
+	if receiver == "" {
+		return "", inputerror.Invalid("notification.recipient_address_missing")
+	}
+	if channel == "sms" {
+		if phonevalidation.ValidateOptionalPhone(receiver) != nil {
+			return "", inputerror.Invalid(deliveryReasonPhoneInvalid)
+		}
+		return receiver, nil
+	}
+	if notification.ValidateReceiver("email", receiver) != nil {
+		return "", inputerror.Invalid(deliveryReasonEmailInvalid)
+	}
+	return receiver, nil
+}
+
 func validateNotificationDeliveryParentTx(ctx context.Context, tx gdb.TX, row entity.NotificationDelivery) error {
 	if err := systemopenapi.ActiveManagedAPITenantTx(ctx, tx, row.TenantId); err != nil {
 		if gerror.Code(err).Code() == consts.CodeNoPermission {

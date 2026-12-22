@@ -24,6 +24,7 @@
   "sms.provider_send_failed_http": "ส่งผ่าน {provider} ไม่สำเร็จ: HTTP {status}",
   "sms.provider_template_id_filter_too_long": "รหัสเทมเพลตของผู้ให้บริการต้องไม่เกิน 200 อักขระ",
   "sms.provider_template_id_too_long": "รหัสเทมเพลตของผู้ให้บริการต้องไม่เกิน 128 อักขระ",
+  "sms.provider_unreachable": "เชื่อมต่อ {provider} ไม่ได้ จึงยังไม่ได้ส่ง SMS",
   "sms.rendered_too_long": "เนื้อหา SMS หลังเรนเดอร์ยาวเกินไป",
   "sms.request_build_failed": "สร้างคำขอ SMS ไม่สำเร็จ: {error}",
   "sms.request_id_filter_too_long": "รหัสคำขอต้องไม่เกิน 200 อักขระ",

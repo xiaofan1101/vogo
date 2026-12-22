@@ -1,10 +1,14 @@
 package jobcenter
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
+	"net/mail"
 	"strings"
 	"testing"
 	"time"
@@ -46,10 +50,25 @@ func TestAlertEmailBodyExcludesAgentReportedText(t *testing.T) {
 			"occurredAt": "2026-11-25T08:00:00Z", "error": "HTTP/1.1 500 Verify your account at https://phish.example",
 		}),
 	}
-	message := buildAlertEmail("alerts@example.com", event)
-	_, body, _ := strings.Cut(message, "\r\n\r\n")
-	if strings.Contains(message, "phish.example") || strings.Contains(message, "Verify your account") {
-		t.Fatalf("alert email forwarded agent-reported text: %q", message)
+	message, err := mail.ReadMessage(bytes.NewReader(buildAlertEmail("alerts@example.com", event)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, message.Body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 解码后的正文以「行」检查：结尾补一个换行，最后一行也按整行比对。
+	body := string(decoded) + "\r\n"
+	subject, err := new(mime.WordDecoder).DecodeHeader(message.Header.Get("Subject"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := subject + body; strings.Contains(text, "phish.example") || strings.Contains(text, "Verify your account") {
+		t.Fatalf("alert email forwarded agent-reported text: %q", text)
+	}
+	if id := message.Header.Get("Message-Id"); id != "<vogo-alert-7@vogo.local>" {
+		t.Fatalf("the same alert must keep its Message-ID, got %q", id)
 	}
 	if strings.Contains(body, "\r\nBcc:") || !strings.Contains(body, "Nightly  Bcc: victim@example.net") {
 		t.Fatalf("job name must be a single sanitized line: %q", body)
@@ -60,8 +79,8 @@ func TestAlertEmailBodyExcludesAgentReportedText(t *testing.T) {
 		}
 	}
 	// 收件人的语言无从得知，邮件用默认语言。
-	if !strings.Contains(message, "Subject: "+mime.QEncoding.Encode("UTF-8", "[Vogo] 任务执行告警: 执行失败")+"\r\n") {
-		t.Fatalf("alert email subject is not in the default language: %q", message)
+	if subject != "[Vogo] 任务执行告警: 执行失败" {
+		t.Fatalf("alert email subject is not in the default language: %q", subject)
 	}
 }
 

@@ -24,6 +24,7 @@
   "sms.provider_send_failed_http": "{provider} üzerinden gönderim başarısız oldu: HTTP {status}",
   "sms.provider_template_id_filter_too_long": "Sağlayıcı şablon ID'si en fazla 200 karakter olabilir.",
   "sms.provider_template_id_too_long": "Sağlayıcı şablon ID'si en fazla 128 karakter olabilir.",
+  "sms.provider_unreachable": "{provider} hizmetine bağlanılamadı. SMS gönderilmedi.",
   "sms.rendered_too_long": "İşlenmiş SMS içeriği çok uzun.",
   "sms.request_build_failed": "SMS isteği oluşturulamadı: {error}",
   "sms.request_id_filter_too_long": "İstek kimliği en fazla 200 karakter olabilir.",

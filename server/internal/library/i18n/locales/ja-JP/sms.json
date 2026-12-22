@@ -24,6 +24,7 @@
   "sms.provider_send_failed_http": "{provider}での送信に失敗しました：HTTP {status}",
   "sms.provider_template_id_filter_too_long": "プロバイダーのテンプレート ID は200文字以内で入力してください",
   "sms.provider_template_id_too_long": "プロバイダーのテンプレート ID は128文字以内で入力してください",
+  "sms.provider_unreachable": "{provider}に接続できず、SMS は送信されていません",
   "sms.rendered_too_long": "レンダリング後の SMS の内容が長すぎます",
   "sms.request_build_failed": "SMS リクエストの生成に失敗しました：{error}",
   "sms.request_id_filter_too_long": "リクエスト識別子は200文字以内で入力してください",

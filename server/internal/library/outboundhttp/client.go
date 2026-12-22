@@ -161,14 +161,15 @@ func (t safeRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req == nil || req.URL == nil {
 		return nil, gerror.New("outbound HTTP request URL is required")
 	}
-	if err := t.policy.ValidateURL(req.Context(), req.URL.String()); err != nil {
+	ctx := trackProgress(req.Context())
+	if err := t.policy.ValidateURL(ctx, req.URL.String()); err != nil {
 		return nil, err
 	}
 	origin, err := normalizedOrigin(req.URL)
 	if err != nil {
 		return nil, err
 	}
-	request := req.Clone(context.WithValue(req.Context(), requestOriginContextKey{}, origin))
+	request := req.Clone(context.WithValue(ctx, requestOriginContextKey{}, origin))
 	return t.next.RoundTrip(request)
 }
 
@@ -249,7 +250,7 @@ func (p Policy) validateResolvedIPs(origin string, addresses []net.IPAddr) error
 			return gerror.New("outbound HTTP DNS returned an invalid address")
 		}
 		if isNeverAllowedIP(ip) {
-			return gerror.New("outbound HTTP endpoint resolves to a forbidden address")
+			return gerror.Wrap(errBlocked, "outbound HTTP endpoint resolves to a forbidden address")
 		}
 		if !isRestrictedIP(ip) {
 			continue
@@ -257,7 +258,7 @@ func (p Policy) validateResolvedIPs(origin string, addresses []net.IPAddr) error
 		if originAllowed || p.ipAllowedByCIDR(ip) {
 			continue
 		}
-		return gerror.New("outbound HTTP endpoint resolves to a restricted address")
+		return gerror.Wrap(errBlocked, "outbound HTTP endpoint resolves to a restricted address")
 	}
 	return nil
 }
@@ -310,7 +311,7 @@ func normalizedNetIP(ip net.IP) (netip.Addr, bool) {
 
 func normalizedOrigin(parsed *url.URL) (string, error) {
 	if parsed == nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" || parsed.User != nil {
-		return "", gerror.New("outbound HTTP endpoint must use http(s) without userinfo")
+		return "", gerror.Wrap(errBlocked, "outbound HTTP endpoint must use http(s) without userinfo")
 	}
 	port := parsed.Port()
 	if port == "" {

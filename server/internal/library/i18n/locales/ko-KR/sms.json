@@ -24,6 +24,7 @@
   "sms.provider_send_failed_http": "{provider} 발송 실패: HTTP {status}",
   "sms.provider_template_id_filter_too_long": "공급업체 템플릿 ID는 200자를 초과할 수 없습니다.",
   "sms.provider_template_id_too_long": "공급업체 템플릿 ID는 128자를 초과할 수 없습니다.",
+  "sms.provider_unreachable": "{provider}에 연결할 수 없어 SMS를 보내지 못했습니다.",
   "sms.rendered_too_long": "렌더링된 SMS 내용이 너무 깁니다.",
   "sms.request_build_failed": "SMS 요청을 생성하지 못했습니다: {error}",
   "sms.request_id_filter_too_long": "요청 식별자는 200자를 초과할 수 없습니다.",

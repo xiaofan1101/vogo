@@ -18,6 +18,7 @@ import {
   getNotificationChannelsApi,
   simulateNotificationApi,
   smsProviders,
+  testNotificationEmailApi,
   updateNotificationChannelApi,
 } from '#/api/notification-center';
 import BotConfigForm from '#/components/bot-config/bot-config-form.vue';
@@ -57,6 +58,7 @@ const form = ref<
   ChannelConfiguration & {
     accessKeySecret?: string;
     clearSecret?: boolean;
+    clearToken?: boolean;
     password?: string;
     secret?: string;
     token?: string;
@@ -149,7 +151,9 @@ function edit(item: ChannelConfiguration) {
     secret: '',
     accessKeySecret: '',
     clearSecret: false,
+    clearToken: false,
   };
+  emailTest.value = undefined;
   open.value = true;
 }
 function changeSmsProvider(provider: SmsProvider) {
@@ -188,6 +192,26 @@ async function save() {
     await load();
   } finally {
     saving.value = false;
+  }
+}
+const emailTesting = ref(false);
+const emailTest = ref<Awaited<ReturnType<typeof testNotificationEmailApi>>>();
+async function testEmail() {
+  if (!form.value) return;
+  const { from, host, password, port, tlsMode, username } = form.value;
+  emailTesting.value = true;
+  emailTest.value = undefined;
+  try {
+    emailTest.value = await testNotificationEmailApi({
+      from,
+      host,
+      password,
+      port,
+      tlsMode,
+      username,
+    });
+  } finally {
+    emailTesting.value = false;
   }
 }
 function simulate(channel: NotificationChannel) {
@@ -456,9 +480,12 @@ onMounted(load);
             <a-form-item :label="t('gatewayToken')">
               <a-input-password
                 v-model:value="form.token"
+                :disabled="form.clearToken"
                 autocomplete="new-password"
-                :placeholder="form.hasSecret ? t('keepSecret') : t('enterSecret')"
-              />
+                :placeholder="form.hasSecret ? t('keepSecret') : t('optionalSecret')"
+              /><a-checkbox v-if="form.hasSecret" v-model:checked="form.clearToken" class="mt-2">
+                {{ t('clearGatewayToken') }}
+              </a-checkbox>
             </a-form-item>
             <a-form-item :label="t('signingSecret')">
               <a-input-password
@@ -476,6 +503,28 @@ onMounted(load);
             </a-form-item>
             <a-alert type="info" :message="t('webhookConfigHint')" show-icon />
           </template>
+        </FormSection>
+        <FormSection
+          v-if="form.channel === 'email'"
+          :columns="1"
+          :title="t('testEmailTitle')"
+          icon="lucide:send"
+        >
+          <a-form-item>
+            <a-button :loading="emailTesting" @click="testEmail">{{ t('testEmail') }}</a-button>
+            <div class="mt-2 text-sm text-muted-foreground">{{ t('testEmailHint') }}</div>
+            <div
+              v-if="emailTest"
+              class="mt-3 flex flex-wrap items-center gap-2"
+              data-test="email-result"
+            >
+              <a-tag :color="emailTest.status === 'sent' ? 'green' : 'red'" class="me-0">
+                {{ t(emailTest.status) }}
+              </a-tag>
+              <span dir="ltr">{{ emailTest.receiver }}</span>
+              <span class="text-muted-foreground">{{ emailTest.reason }}</span>
+            </div>
+          </a-form-item>
         </FormSection>
       </a-form>
     </FormDrawer>

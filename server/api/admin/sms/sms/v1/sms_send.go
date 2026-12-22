@@ -12,6 +12,7 @@ type SendReq struct {
 	Variables  map[string]string `json:"variables" v:"max-length:20#sms.variables_too_many"`
 }
 
+// SendRes 是发送结果：已经交给服务商的，失败（failed）和结果待确认（unknown、sending）也在 Status 里返回，不作为报错。
 type SendRes struct {
 	LogId  int64  `json:"logId,string"`
 	Status string `json:"status"`

@@ -121,7 +121,7 @@ func (s *NotificationCenterService) drainTenantDeliveries(ctx context.Context, t
 
 type notificationDeliverySender func(context.Context, entity.NotificationDelivery, model.NotificationChannelInput, map[string]any) (string, error)
 
-// claimNotificationDeliveryTx 领取租户下一条排队的投递：可以投递的改成「发送中」后返回；父记录已失效的改成已取消，
+// claimNotificationDeliveryTx 领取租户下一条排队的投递：可以投递的改成「发送中」后返回；父记录已失效、接收人关闭了「系统消息」的改成已取消，
 // 返回的 Status 是 cancelled，调用方不发送、接着领下一条；队列空了返回零值。
 func claimNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) (entity.NotificationDelivery, error) {
 	var row entity.NotificationDelivery
@@ -157,6 +157,9 @@ func claimNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) 
 		}
 		row.Status = "cancelled"
 		return row, nil
+	}
+	if row, optedOut, err := cancelOptedOutDeliveryTx(ctx, tx, row); err != nil || optedOut {
+		return row, err
 	}
 	row.Attempts++
 	result, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: row.Id, Status: "queued"}).Data(do.NotificationDelivery{Status: "sending", Attempts: row.Attempts, LeaseUntil: gtime.New(time.Now().Add(notificationSendingLease))}).Update()

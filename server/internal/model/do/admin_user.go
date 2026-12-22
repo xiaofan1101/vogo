@@ -23,7 +23,7 @@ type AdminUser struct {
 	AvatarAttachmentId      any         // 头像附件ID；NULL 表示没有设置头像，接口按附件签名下发访问地址
 	Email                   any         // 邮箱
 	Phone                   any         // 手机号
-	NotificationPreferences *gjson.Json // 站内消息推送偏好
+	NotificationPreferences *gjson.Json // 站外通知开关：accountSecurity 账户安全、systemMessage 系统消息、todoTask 待办任务；只管邮件、短信和机器人私信，站内信始终保留
 	Gender                  any         // 性别(0未知 1男 2女)
 	DeptId                  any         // 账号所属部门，数据权限依据，0 表示未分配；本地账号与人员主部门一致
 	PostIds                 any         // 岗位ID列表(逗号分隔)

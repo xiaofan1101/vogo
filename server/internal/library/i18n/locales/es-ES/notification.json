@@ -29,6 +29,7 @@
   "notification.delivery_notice_withdrawn": "El mensaje se ha desactivado o eliminado.",
   "notification.delivery_payload_unreadable": "No se pudo descifrar la configuración del canal o el contenido; el envío se detuvo. Revise la clave maestra de cifrado y el canal y vuelva a intentarlo",
   "notification.delivery_phone_invalid": "El formato del número de teléfono móvil del destinatario no es válido.",
+  "notification.delivery_recipient_opted_out": "El destinatario desactivó «Mensajes del sistema» en su perfil y solo recibe el mensaje en la bandeja de entrada.",
   "notification.delivery_sending_interrupted": "El envío se ha interrumpido o se ha agotado el tiempo de espera del resultado. Compruébelo con el canal antes de actuar.",
   "notification.delivery_status_invalid": "El estado de la entrega no es válido.",
   "notification.delivery_target_inactive": "El mensaje, el destinatario o el canal ya no es válido.",

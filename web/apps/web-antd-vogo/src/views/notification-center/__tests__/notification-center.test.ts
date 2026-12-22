@@ -43,7 +43,7 @@ vi.mock('#/components/business-data-view.vue', () => ({
     },
   },
 }));
-vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }));
+vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: vi.fn() }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => api.manage }) }));
 vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
 vi.mock('@vben/preferences', () => ({ preferences: { app: { locale: 'zh-CN' } } }));

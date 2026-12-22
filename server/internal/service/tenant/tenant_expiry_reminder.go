@@ -22,6 +22,7 @@ import (
 	"vogo/internal/model/entity"
 	notificationchannel "vogo/internal/service/notification/channel"
 	"vogo/internal/service/notification/inbox"
+	"vogo/internal/service/notification/preference"
 	smsservice "vogo/internal/service/sms"
 	phonevalidation "vogo/utility/phone"
 )
@@ -43,18 +44,6 @@ type expiryReminderContact struct {
 	Email       string      `json:"email"`
 	Phone       string      `json:"phone"`
 	Preferences *gjson.Json `json:"notification_preferences"`
-}
-
-// wantsSystemMessage 读取个人中心「系统消息」开关；没有设置时按开启处理，与个人中心的默认值一致。
-func (c expiryReminderContact) wantsSystemMessage() bool {
-	if c.Preferences == nil {
-		return true
-	}
-	value := c.Preferences.Get("systemMessage")
-	if value == nil || value.IsNil() {
-		return true
-	}
-	return value.Bool()
 }
 
 // expiryReminderMessage 是一次到期提醒的内容，站内信、邮件、短信使用同一份。站内信存编码，读出时按查看人的语言渲染；
@@ -152,7 +141,7 @@ func dispatchExpiryReminder(ctx context.Context, tenantId string, message expiry
 		return
 	}
 	for _, contact := range contacts {
-		if !contact.wantsSystemMessage() {
+		if !preference.Of(contact.Preferences).SystemMessage {
 			g.Log().Infof(ctx, "租户到期提醒: 用户关闭了系统消息，只发站内信 tenant=%s user=%d", tenantId, contact.Id)
 			continue
 		}

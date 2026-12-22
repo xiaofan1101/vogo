@@ -22,6 +22,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	notificationchannel "vogo/internal/service/notification/channel"
+	"vogo/internal/service/notification/preference"
 	smsservice "vogo/internal/service/sms"
 	phonevalidation "vogo/utility/phone"
 )
@@ -45,18 +46,6 @@ type noticeContact struct {
 	Email       string      `json:"email"`
 	Phone       string      `json:"phone"`
 	Preferences *gjson.Json `json:"notification_preferences"`
-}
-
-// wantsSystemMessage 读个人中心「系统消息」开关；没设置时按开启，与个人中心的默认值一致。
-func (c noticeContact) wantsSystemMessage() bool {
-	if c.Preferences == nil {
-		return true
-	}
-	value := c.Preferences.Get("systemMessage")
-	if value == nil || value.IsNil() {
-		return true
-	}
-	return value.Bool()
 }
 
 // noticeOutboundChannels 是平台可用的站外渠道；nil 表示没配置或没启用。
@@ -188,7 +177,7 @@ func dispatchNoticeOutbound(ctx context.Context, target entity.LogForwardTarget,
 	body := i18n.Text(i18n.Default, text.ContentKey, text.Params)
 	variables := map[string]string{"tenant_name": tenantName, "event": i18n.Text(i18n.Default, "logforward.events."+event, nil)}
 	for _, contact := range contacts {
-		if !contact.wantsSystemMessage() {
+		if !preference.Of(contact.Preferences).SystemMessage {
 			g.Log().Infof(ctx, "日志外发通知: 用户关闭了系统消息，只发站内信 tenant=%s user=%d", tenantID, contact.Id)
 			continue
 		}

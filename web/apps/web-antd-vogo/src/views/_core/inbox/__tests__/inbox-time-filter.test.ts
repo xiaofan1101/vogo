@@ -10,7 +10,7 @@ import Inbox from '../index.vue';
 const api = vi.hoisted(() => ({ inbox: vi.fn() }));
 
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
-vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }));
+vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: vi.fn() }));
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     setup(_: unknown, { slots }: { slots: Slots }) {

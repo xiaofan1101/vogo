@@ -13,7 +13,7 @@ import {
   ref,
   watch,
 } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 import { formatDateTime } from '@vben/utils';
 
@@ -44,6 +44,12 @@ import { setFilterDateRange } from '#/utils/list-filters';
 defineOptions({ name: 'Inbox' });
 const t = (key: string) => $t(`notification-center.${key}`);
 const route = useRoute();
+const router = useRouter();
+// 顶部铃铛用 ?id= 指定要打开的消息。页面会被缓存，切到别的页面后 useRoute 跟着变，只认自己这个地址上的 id。
+const pagePath = route.path;
+const addressedId = computed(() =>
+  route.path === pagePath && typeof route.query.id === 'string' ? route.query.id : undefined,
+);
 const detail = ref<NoticeApi.InboxItem>();
 const detailOpen = ref(false);
 const items = ref<NoticeApi.InboxItem[]>([]);
@@ -121,14 +127,39 @@ function reset() {
   range.value = undefined;
   search();
 }
+let detailSerial = 0;
 async function openDetail(id: string) {
+  const serial = ++detailSerial;
   const result = await getInboxDetailApi(id);
+  if (serial !== detailSerial) return;
   detail.value = result.item;
   detailOpen.value = true;
   if (!detail.value.isRead) {
     await markInboxReadApi(id);
     detail.value.isRead = true;
     await refreshAfterChange();
+  }
+}
+/** 关闭详情并去掉地址里的 id：留着的话，再点同一条消息地址不变，详情打不开。 */
+function closeDetail() {
+  detailSerial++;
+  detailOpen.value = false;
+  if (addressedId.value === undefined) return;
+  const query = { ...route.query };
+  delete query.id;
+  void router.replace({ query });
+}
+async function openAddressed() {
+  const id = addressedId.value;
+  if (id === undefined) {
+    closeDetail();
+    return;
+  }
+  try {
+    await openDetail(id);
+  } catch {
+    // 请求层已提示。没能打开的去掉地址里的 id，再点一次可以重试。
+    if (!detailOpen.value && addressedId.value === id) closeDetail();
   }
 }
 async function refreshAfterChange() {
@@ -181,16 +212,11 @@ function stopRefresh() {
   if (refreshTimer !== undefined) window.clearInterval(refreshTimer);
   refreshTimer = undefined;
 }
-watch(
-  () => route.query.id,
-  (id) => {
-    if (typeof id === 'string') void openDetail(id);
-  },
-);
+watch(addressedId, openAddressed);
 onMounted(() => {
   reload();
   startRefresh();
-  if (typeof route.query.id === 'string') void openDetail(route.query.id);
+  if (addressedId.value !== undefined) void openAddressed();
 });
 onActivated(() => {
   if (wasDeactivated) reload();
@@ -313,9 +339,10 @@ onBeforeUnmount(() => {
       </template>
     </a-table>
     <a-drawer
-      v-model:open="detailOpen"
+      :open="detailOpen"
       :width="600"
       :title="detail?.title"
+      @close="closeDetail"
       @after-open-change="
         (value: boolean) => {
           if (!value) detail = undefined;

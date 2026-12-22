@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -21,6 +22,7 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/service/notification/inbox"
+	"vogo/internal/service/notification/preference"
 	"vogo/internal/service/securityevent"
 	"vogo/internal/service/sms"
 	systemguard "vogo/internal/service/system/guard"
@@ -42,6 +44,13 @@ const (
 type recipient struct {
 	Id                   int64
 	Email, Phone, Locale string
+	Preferences          *gjson.Json `json:"notification_preferences"`
+}
+
+// wantsDelivery 表示这类提醒要不要发邮件和短信：本人关闭了「账户安全」就只留站内信。联系方式变更例外，必须通知旧邮箱
+// 和旧手机号：改完之后本人只剩旧地址能收到提醒（docs/vogo/design/2026-12-18-admin-credential-change-protection.md 的 R8）。
+func (r recipient) wantsDelivery(kind string) bool {
+	return kind == contactChanged || preference.Of(r.Preferences).AccountSecurity
 }
 
 type change struct {
@@ -133,7 +142,7 @@ func notifyTx(ctx context.Context, tx gdb.TX, tenant string, ids []int64, kind s
 	jobs := make([]delivery, 0, len(ids))
 	for batch := range slices.Chunk(ids, recipientBatchSize) {
 		var recipients []recipient
-		if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id,email,phone,preferences->'app'->>'locale' AS locale").
+		if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id,email,phone,notification_preferences,preferences->'app'->>'locale' AS locale").
 			Where(do.AdminUser{TenantId: tenant}).WhereIn("id", batch).OrderAsc("id").Scan(&recipients); err != nil {
 			return err
 		}
@@ -145,6 +154,9 @@ func notifyTx(ctx context.Context, tx gdb.TX, tenant string, ids []int64, kind s
 			key := inbox.AccountSecurityPrefix + strconv.FormatInt(snowflake.GenID(), 10)
 			if err := inbox.RecordSystemTx(ctx, tx, tenant, "system", key, to.Id, text); err != nil {
 				return err
+			}
+			if !to.wantsDelivery(kind) {
+				continue
 			}
 			actor := bizctx.Username(ctx)
 			if c.platform != nil {

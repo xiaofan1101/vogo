@@ -4,11 +4,13 @@ import type { NotificationItem } from '@vben/layouts';
 
 import { createApp, nextTick } from 'vue';
 
+import { Modal } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import BasicLayout from '../basic.vue';
 
 const state = vi.hoisted(() => ({
+  clear: vi.fn(),
   inbox: vi.fn(),
   logout: vi.fn(),
   markRead: vi.fn(),
@@ -79,10 +81,10 @@ vi.mock('@vben/layouts', async () => {
     // 顶栏通知面板：逐条显示标题，点击时把这条通知交回页面。
     Notification: define({
       props: { notifications: { default: () => [], type: Array as PropType<NotificationItem[]> } },
-      emits: ['onClick'],
+      emits: ['clear', 'onClick'],
       setup:
         (props, { emit }) =>
-        () =>
+        () => [
           render(
             'ul',
             { 'data-test': 'notifications' },
@@ -96,6 +98,12 @@ vi.mock('@vben/layouts', async () => {
               ]),
             ),
           ),
+          render('button', {
+            'data-test': 'clear-notifications',
+            onClick: () => emit('clear'),
+            type: 'button',
+          }),
+        ],
     }),
     UserDropdown: emitter('dropdown-logout', 'logout'),
   };
@@ -111,7 +119,7 @@ vi.mock('#/api/core/lock-screen', () => ({
   getLockScreenPreferencesApi: vi.fn(async () => ({ autoLock: { minutes: 0 } })),
 }));
 vi.mock('#/api/notification-center/notice', () => ({
-  clearInboxApi: vi.fn(),
+  clearInboxApi: state.clear,
   dismissInboxItemApi: vi.fn(),
   getInboxApi: state.inbox,
   markAllInboxReadApi: vi.fn(),
@@ -177,6 +185,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
+  Modal.destroyAll();
   document.body.innerHTML = '';
   vi.clearAllMocks();
 });
@@ -230,6 +239,39 @@ describe('basic layout inbox', () => {
 
     expect(state.markRead).toHaveBeenCalledWith('11');
     expect(state.push).toHaveBeenCalledWith({ name: 'Inbox', query: { id: '11' } });
+  });
+});
+
+describe('clearing the inbox from the header', () => {
+  async function askToClear() {
+    const host = await mountLayout();
+    host.querySelector<HTMLButtonElement>('[data-test="clear-notifications"]')!.click();
+    await flush();
+    const dialog = document.querySelector<HTMLElement>('.ant-modal-confirm')!;
+    expect(dialog.textContent).toContain('core.inbox.clearConfirm');
+    expect(state.clear).not.toHaveBeenCalled();
+    return { dialog, host };
+  }
+
+  it('asks first and clears only after confirmation', async () => {
+    const { dialog, host } = await askToClear();
+    state.inbox.mockResolvedValue(inboxPage([], 0));
+
+    dialog.querySelector<HTMLButtonElement>('.ant-btn-primary')!.click();
+    await flush();
+
+    expect(state.clear).toHaveBeenCalledTimes(1);
+    expect(titles(host)).toEqual([]);
+  });
+
+  it('keeps the messages when cancelled', async () => {
+    const { dialog, host } = await askToClear();
+
+    dialog.querySelector<HTMLButtonElement>('.ant-btn:not(.ant-btn-primary)')!.click();
+    await flush();
+
+    expect(state.clear).not.toHaveBeenCalled();
+    expect(titles(host)).toEqual(['Maintenance tonight']);
   });
 });
 

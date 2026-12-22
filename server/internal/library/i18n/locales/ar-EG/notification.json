@@ -29,6 +29,7 @@
   "notification.delivery_notice_withdrawn": "عُطّلت الرسالة أو حُذفت",
   "notification.delivery_payload_unreadable": "تعذر فك تشفير إعدادات القناة أو محتوى الإرسال فتوقف الإرسال. تحقق من مفتاح التشفير الرئيسي وإعدادات القناة ثم أعد المحاولة",
   "notification.delivery_phone_invalid": "تنسيق رقم هاتف المستلم غير صالح",
+  "notification.delivery_recipient_opted_out": "أوقف المستلم «رسائل النظام» في ملفه الشخصي، لذلك تصله الرسالة في صندوق الوارد فقط",
   "notification.delivery_sending_interrupted": "انقطعت عملية الإرسال أو انتهت مهلة النتيجة، يرجى التحقق مع القناة قبل المعالجة",
   "notification.delivery_status_invalid": "حالة التسليم غير صالحة",
   "notification.delivery_target_inactive": "الرسالة أو المستخدم المستلم أو القناة لم تعد صالحة",

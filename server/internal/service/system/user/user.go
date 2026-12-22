@@ -19,6 +19,7 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/notification/preference"
 	systemaccess "vogo/internal/service/system/access"
 	attachmentservice "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
@@ -138,11 +139,6 @@ func (s *UserService) UpdateCurrentProfile(ctx context.Context, input model.Upda
 }
 
 func (s *UserService) GetNotificationPreferences(ctx context.Context) (model.NotificationPreferences, error) {
-	preferences := model.NotificationPreferences{
-		AccountSecurity: true,
-		SystemMessage:   true,
-		TodoTask:        true,
-	}
 	var row struct {
 		Preferences *gjson.Json `json:"notification_preferences"`
 	}
@@ -151,16 +147,11 @@ func (s *UserService) GetNotificationPreferences(ctx context.Context) (model.Not
 		Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: bizctx.TenantIDOrDefault(ctx)}).
 		Scan(&row); err != nil {
 		if pgmodel.IsNoRows(err) {
-			return preferences, inputerror.New(consts.CodeUserNotFound, "user.not_found")
+			return model.NotificationPreferences{}, inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
-		return preferences, err
+		return model.NotificationPreferences{}, err
 	}
-	if row.Preferences != nil {
-		if err := row.Preferences.Scan(&preferences); err != nil {
-			return preferences, err
-		}
-	}
-	return preferences, nil
+	return preference.Of(row.Preferences), nil
 }
 
 func (s *UserService) UpdateNotificationPreferences(ctx context.Context, preferences model.NotificationPreferences) error {

@@ -2,8 +2,11 @@ package logforward
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/gogf/gf/v2/encoding/gjson"
 
 	"vogo/internal/library/notification"
 	"vogo/internal/model"
@@ -60,5 +63,29 @@ func TestQueuedNoticeOutboundDoesNotWaitForTheMailServer(t *testing.T) {
 	waitNoticeOutbound(t)
 	if len(sent) == 0 || len(sent) > noticeOutboundQueueSize+1 {
 		t.Fatalf("sent %d emails, want the queued ones sent and the overflow skipped", len(sent))
+	}
+}
+
+// 管理员关了「系统消息」就不发邮件，开着或从没设置过时照发；站内信在这之前已经写好，不受开关影响。
+func TestNoticeOutboundFollowsTheSystemMessageSwitch(t *testing.T) {
+	previousLoad, previousEmail := loadNoticeChannels, sendNoticeEmail
+	t.Cleanup(func() { loadNoticeChannels, sendNoticeEmail = previousLoad, previousEmail })
+	loadNoticeChannels = func(context.Context) (noticeOutboundChannels, error) {
+		return noticeOutboundChannels{Email: &model.NotificationChannelInput{}}, nil
+	}
+	var sent []string
+	sendNoticeEmail = func(_ context.Context, _ notification.SMTPConfig, receiver, _, _ string) error {
+		sent = append(sent, receiver)
+		return nil
+	}
+
+	dispatchNoticeOutbound(context.Background(), entity.LogForwardTarget{Id: 1, Name: "SIEM", Kind: "http"}, "t1", "租户", "started", []noticeContact{
+		{Id: 1, Email: "on@example.com", Preferences: gjson.New(map[string]bool{"systemMessage": true})},
+		{Id: 2, Email: "off@example.com", Preferences: gjson.New(map[string]bool{"systemMessage": false})},
+		{Id: 3, Email: "unset@example.com"},
+	})
+
+	if !slices.Equal(sent, []string{"on@example.com", "unset@example.com"}) {
+		t.Fatalf("emails went to %v, want only the administrators who keep system messages on", sent)
 	}
 }

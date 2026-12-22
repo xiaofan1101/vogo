@@ -29,6 +29,7 @@
   "notification.delivery_notice_withdrawn": "Сообщение было отключено или удалено.",
   "notification.delivery_payload_unreadable": "Не удалось расшифровать настройки канала или содержимое, доставка остановлена. Проверьте главный ключ шифрования и канал и повторите попытку",
   "notification.delivery_phone_invalid": "Недопустимый номер телефона получателя.",
+  "notification.delivery_recipient_opted_out": "Получатель отключил «Системные сообщения» в профиле и получает только сообщение во «Входящие».",
   "notification.delivery_sending_interrupted": "Отправка была прервана или истекло время ожидания. Уточните результат в канале, прежде чем предпринимать действия.",
   "notification.delivery_status_invalid": "Недопустимый статус доставки.",
   "notification.delivery_target_inactive": "Сообщение, получатель или канал больше недействительны.",

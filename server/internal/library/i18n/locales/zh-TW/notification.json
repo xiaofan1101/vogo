@@ -29,6 +29,7 @@
   "notification.delivery_notice_withdrawn": "訊息已停用或刪除",
   "notification.delivery_payload_unreadable": "通路設定或投遞內容無法解開，已停止投遞；請檢查加密主金鑰和通路設定後重試",
   "notification.delivery_phone_invalid": "接收手機號碼格式無效",
+  "notification.delivery_recipient_opted_out": "接收人在個人中心關閉了「系統訊息」，只傳送站內信",
   "notification.delivery_sending_interrupted": "發送行程中斷或結果逾時，請與管道核對後處理",
   "notification.delivery_status_invalid": "傳遞狀態無效",
   "notification.delivery_target_inactive": "訊息、接收使用者或管道已失效",

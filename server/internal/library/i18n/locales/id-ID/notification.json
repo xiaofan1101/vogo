@@ -29,6 +29,7 @@
   "notification.delivery_notice_withdrawn": "Pesan telah dinonaktifkan atau dihapus.",
   "notification.delivery_payload_unreadable": "Pengaturan kanal atau isi pengiriman tidak dapat didekripsi sehingga pengiriman dihentikan. Periksa kunci utama enkripsi dan pengaturan kanal lalu coba lagi",
   "notification.delivery_phone_invalid": "Nomor ponsel penerima tidak valid.",
+  "notification.delivery_recipient_opted_out": "Penerima menonaktifkan “Pesan sistem” di profilnya sehingga hanya menerima pesan kotak masuk.",
   "notification.delivery_sending_interrupted": "Pengiriman terputus atau kehabisan waktu. Periksa dengan saluran sebelum mengambil tindakan.",
   "notification.delivery_status_invalid": "Status pengiriman tidak valid.",
   "notification.delivery_target_inactive": "Pesan, penerima, atau saluran tidak berlaku lagi.",

@@ -139,3 +139,48 @@ func TestFlowBotSettingsPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 审批人关了「待办任务」：流程机器人不再私信他，站内信照样收到；另外两个开关关着、或从没设置过时照常私信。
+func TestFlowBotFollowsTheTodoTaskSwitchPostgres(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		preferences  map[string]bool
+		wantMessages int
+	}{
+		{"on", map[string]bool{"todoTask": true, "systemMessage": false, "accountSecurity": false}, 1},
+		{"never set", map[string]bool{}, 1},
+		{"off", map[string]bool{"todoTask": false}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
+				if _, e := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: "default", Id: f.reviewer}).
+					Data(do.AdminUser{NotificationPreferences: gjson.New(tc.preferences)}).Update(); e != nil {
+					return e
+				}
+				if e := New().SaveBot(ctx, consts.StatusEnabled, flowBotConfig()); e != nil {
+					return e
+				}
+				definition, e := publishSteps(ctx, f, validConfig().Fields, []fm.Step{approvalBy("approve", f.reviewer)})
+				if e != nil {
+					return e
+				}
+				instance, e := startFixture(ctx, definition)
+				if e != nil {
+					return e
+				}
+				rows, e := flowMessagesTx(ctx, tx)
+				if e != nil {
+					return e
+				}
+				inbox, e := flowInboxTx(ctx, tx, instance)
+				if e != nil {
+					return e
+				}
+				if len(rows) != tc.wantMessages || inbox != 1 {
+					return fmt.Errorf("bot messages %d, inbox %d, want %d and 1", len(rows), inbox, tc.wantMessages)
+				}
+				return nil
+			})
+		})
+	}
+}

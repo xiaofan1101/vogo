@@ -381,11 +381,12 @@ func (s *Service) Preview(ctx context.Context, input *model.SmsPreviewInput) (*m
 				values[code] = "[" + code + "]"
 			}
 		}
-		rendered, variables, err := RenderSmsTemplate(template.Content, values)
+		rendered, _, err := RenderSmsTemplate(template.Content, values)
 		if err != nil {
 			return err
 		}
-		output.Content, output.Variables = rendered, variables
+		// 变量按在正文里出现的顺序返回，手动发送的弹窗照这个顺序逐个显示输入框。
+		output.Content, output.Variables = rendered, SmsTemplateVariablesInOrder(template.Content)
 		return nil
 	})
 	return output, err
@@ -406,9 +407,17 @@ type SmsPreparedSend struct {
 	SkipProvider  bool
 }
 
+// Send 后台手动发送一条短信。已经交给服务商的，失败和结果待确认都是这次发送的结果（记在发送记录里），通过 Status 返回：
+// 当成报错的话页面只剩「系统内部错误」，操作人分不清短信发没发出。没交给服务商就被拒绝的仍返回报错。
 func (s *Service) Send(ctx context.Context, input *model.SmsSendInput) (*model.SmsSendOutput, error) {
-	return s.SendForNotification(ctx, input, nil)
+	output, err := s.SendForNotification(ctx, input, nil)
+	if err != nil && output != nil && output.LogId != 0 {
+		g.Log().Warningf(ctx, "后台手动发短信没有成功 log=%d status=%s", output.LogId, output.Status)
+		return output, nil
+	}
+	return output, err
 }
+
 func (s *Service) SendForNotification(ctx context.Context, input *model.SmsSendInput, channel *model.NotificationChannelInput) (*model.SmsSendOutput, error) {
 	// A caller-owned transaction would delay the sending intent commit until
 	// after the provider call, and roll it back on an unknown delivery outcome.

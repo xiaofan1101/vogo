@@ -12,8 +12,6 @@ import {
   createSmsTemplateApi,
   deleteSmsTemplateApi,
   getSmsTemplateListApi,
-  previewSmsApi,
-  sendSmsApi,
   setSmsTemplateStatusApi,
   updateSmsTemplateApi,
 } from '#/api/notification-center/sms';
@@ -37,6 +35,8 @@ import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
+import SmsSend from './sms-send.vue';
+
 defineOptions({ name: 'SmsTemplate' });
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
@@ -57,6 +57,7 @@ const loading = ref(false);
 const saving = ref(false);
 const open = ref(false);
 const sendOpen = ref(false);
+const sendTemplate = ref<SmsApi.TemplateItem>();
 const rows = ref<SmsApi.TemplateItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const search = reactive({ keyword: '', status: undefined as number | undefined });
@@ -70,8 +71,6 @@ const form = reactive({
   signature: '',
   status: 1,
 });
-const sendForm = reactive({ phone: '', requestId: '', templateId: '', variablesText: '{}' });
-const preview = ref('');
 const columns = computed(() => [
   {
     fixed: 'left' as const,
@@ -180,42 +179,8 @@ async function toggle(record: SmsApi.TemplateItem, checked: boolean) {
   await loadData();
 }
 function prepareSend(record: SmsApi.TemplateItem) {
-  Object.assign(sendForm, {
-    phone: '',
-    requestId: crypto.randomUUID(),
-    templateId: record.id,
-    variablesText: '{}',
-  });
-  preview.value = '';
+  sendTemplate.value = record;
   sendOpen.value = true;
-}
-function parseVariables() {
-  try {
-    return JSON.parse(sendForm.variablesText || '{}') as Record<string, string>;
-  } catch {
-    message.warning($t('operations.sms.invalidVariables'));
-    return undefined;
-  }
-}
-async function previewMessage() {
-  const variables = parseVariables();
-  if (!variables) return;
-  const data = await previewSmsApi(sendForm.templateId, variables);
-  preview.value = data.content;
-}
-async function sendMessage() {
-  const variables = parseVariables();
-  if (!variables || !sendForm.phone.trim()) return;
-  const result = await sendSmsApi(
-    sendForm.templateId,
-    sendForm.requestId,
-    sendForm.phone.trim(),
-    variables,
-  );
-  message.success(
-    $t('operations.sms.sendAccepted', { status: $t(`operations.sms.statuses.${result.status}`) }),
-  );
-  sendOpen.value = false;
 }
 
 onMounted(loadData);
@@ -412,25 +377,7 @@ useFieldAccess('sms:template');
           </FormSection>
         </a-form>
       </FormDrawer>
-      <a-modal
-        centered
-        v-model:open="sendOpen"
-        :title="$t('operations.sms.previewSend')"
-        @ok="sendMessage"
-      >
-        <a-form layout="vertical">
-          <a-form-item :label="$t('operations.sms.phone')" required>
-            <a-input v-model:value="sendForm.phone" />
-          </a-form-item>
-          <a-form-item :label="$t('operations.sms.variablesJson')">
-            <a-textarea v-model:value="sendForm.variablesText" :rows="6" />
-          </a-form-item>
-          <a-button class="mb-3" @click="previewMessage">
-            {{ $t('operations.common.preview') }}
-          </a-button>
-          <a-alert v-if="preview" :message="preview" type="info" />
-        </a-form>
-      </a-modal>
+      <SmsSend v-model:open="sendOpen" :template="sendTemplate" />
     </div>
   </BusinessDataView>
 </template>

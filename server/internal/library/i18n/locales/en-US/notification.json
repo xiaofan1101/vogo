@@ -29,6 +29,7 @@
   "notification.delivery_notice_withdrawn": "The message was disabled or deleted.",
   "notification.delivery_payload_unreadable": "The channel settings or delivery content could not be decrypted, so delivery stopped. Check the encryption master key and channel settings, then retry",
   "notification.delivery_phone_invalid": "The recipient's phone number is invalid.",
+  "notification.delivery_recipient_opted_out": "The recipient turned off System Messages in their profile and only gets the inbox message.",
   "notification.delivery_retry_scheduled": "Retrying soon ({attempt}/{max}): {reason}",
   "notification.delivery_sending_interrupted": "Sending was interrupted or timed out. Check with the channel before taking action.",
   "notification.delivery_status_invalid": "The delivery status is invalid.",

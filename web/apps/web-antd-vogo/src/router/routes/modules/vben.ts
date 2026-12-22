@@ -16,6 +16,8 @@ const routes: RouteRecordRaw[] = [
     path: '/inbox',
     component: () => import('#/views/_core/inbox/index.vue'),
     meta: {
+      // ?id= only selects the open message, so every message shares one tab.
+      fullPathKey: false,
       icon: 'lucide:inbox',
       hideInMenu: true,
       title: 'navigation.Inbox',

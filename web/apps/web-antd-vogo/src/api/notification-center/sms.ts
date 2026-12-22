@@ -33,6 +33,9 @@ export namespace SmsApi {
     remark: string;
   }
 
+  /** sending、unknown 表示还不能确定短信有没有发出。 */
+  export type SendStatus = 'failed' | 'sending' | 'sent' | 'unknown';
+
   export interface LogItem {
     id: string;
     requestId: string;
@@ -73,6 +76,7 @@ export function setSmsTemplateStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/sms/template/status', { ids, status });
 }
 
+/** 变量可以不填全：没填的在 content 里显示成 [变量名]；返回的 variables 是要填写的变量，按正文里出现的顺序。 */
 export function previewSmsApi(templateId: string, variables: Record<string, string>) {
   return requestClient.post<{ content: string; variables: string[] }>('/admin/sms/preview', {
     templateId,
@@ -80,13 +84,14 @@ export function previewSmsApi(templateId: string, variables: Record<string, stri
   });
 }
 
+/** 短信交给服务商之后的结果都在 status 里；报错表示没有发送，或没有拿到结果。 */
 export function sendSmsApi(
   templateId: string,
   requestId: string,
   phone: string,
   variables: Record<string, string>,
 ) {
-  return requestClient.post<{ logId: string; status: string }>('/admin/sms/send', {
+  return requestClient.post<{ logId: string; status: SmsApi.SendStatus }>('/admin/sms/send', {
     phone,
     requestId,
     templateId,

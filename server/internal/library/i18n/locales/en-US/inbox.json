@@ -9,6 +9,8 @@
   "inbox.account_security_notify": "Review your security settings. Contact an administrator if you have questions.",
   "inbox.account_security_renew-codes": "Current recovery codes will stop working. The owner must generate new codes in security settings.",
   "inbox.account_security_title": "Account security",
+  "inbox.admin_alerts_off_body": "Account security alerts were turned off by {actor} at {time}. If your password is reset or your administrator access is removed, you will only get an inbox message, not an email or SMS. If this was not you, change your password immediately and contact your administrator.",
+  "inbox.admin_alerts_off_title": "Account security alerts were turned off",
   "inbox.admin_contact_body": "Your contact details were changed by {actor} at {time}.{email}{phone} If this was unexpected, contact your administrator immediately.",
   "inbox.admin_contact_title": "Your contact details changed",
   "inbox.admin_new_email": " (New email {value})",

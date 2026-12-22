@@ -11,6 +11,7 @@ import { message } from 'ant-design-vue';
 
 import { getNotificationPreferencesApi, updateNotificationPreferencesApi } from '#/api/system/user';
 import { $t } from '#/locales';
+import { StepUpInterrupted } from '#/utils/response-error-code';
 
 defineOptions({ name: 'ProfileNotificationSetting' });
 
@@ -54,7 +55,7 @@ async function handleChange({ fieldName, value }: Recordable<unknown>) {
     message.success($t('core.profile.notificationUpdated'));
   } catch (error) {
     preferences[key] = previous;
-    throw error;
+    if (!(error instanceof StepUpInterrupted)) throw error;
   }
 }
 

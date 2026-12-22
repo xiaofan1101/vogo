@@ -11,6 +11,8 @@ import { preferences } from '@vben/preferences';
 import { useAccessStore, useUserStore } from '@vben/stores';
 import { formatDateTime } from '@vben/utils';
 
+import { Modal } from 'ant-design-vue';
+
 import { unlockScreenApi } from '#/api/core/auth';
 import { getLockScreenPreferencesApi } from '#/api/core/lock-screen';
 import { createInboxStreamLoop } from '#/api/notification-center/inbox-stream';
@@ -20,6 +22,7 @@ import {
   getInboxApi,
   markAllInboxReadApi,
   markInboxReadApi,
+  notifyInboxChanged,
   subscribeInboxApi,
 } from '#/api/notification-center/notice';
 import { $t } from '#/locales';
@@ -110,24 +113,31 @@ async function handleLogout() {
   await authStore.logout(false);
 }
 
-async function handleNoticeClear() {
-  await clearInboxApi();
-  await loadInbox();
+/** 清掉的是整个收件箱，不只是铃铛里列出的这些，而且不能恢复。 */
+function handleNoticeClear() {
+  Modal.confirm({
+    title: $t('core.inbox.clearTitle'),
+    content: $t('core.inbox.clearConfirm'),
+    async onOk() {
+      await clearInboxApi();
+      notifyInboxChanged();
+    },
+  });
 }
 
 async function markRead(id: number | string) {
   await markInboxReadApi(String(id));
-  await loadInbox();
+  notifyInboxChanged();
 }
 
 async function remove(id: number | string) {
   await dismissInboxItemApi([String(id)]);
-  await loadInbox();
+  notifyInboxChanged();
 }
 
 async function handleMakeAll() {
   await markAllInboxReadApi();
-  await loadInbox();
+  notifyInboxChanged();
 }
 
 async function handleNoticeClick(item: NotificationItem) {

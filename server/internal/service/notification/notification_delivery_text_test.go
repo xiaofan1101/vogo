@@ -14,6 +14,7 @@ func TestDeliveryReasonsRenderInEachLanguage(t *testing.T) {
 	for _, key := range []string{
 		deliveryReasonAddressMissing, deliveryReasonEmailInvalid, deliveryReasonPhoneInvalid, deliveryReasonNoticeWithdrawn,
 		deliveryReasonSendingInterrupted, deliveryReasonTargetInactive, deliveryReasonChannelFailed, deliveryReasonUnconfirmed,
+		deliveryReasonRecipientOptedOut,
 	} {
 		if !i18n.Has(key) {
 			t.Errorf("delivery reason %q is not registered", key)

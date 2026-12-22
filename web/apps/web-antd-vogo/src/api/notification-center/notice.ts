@@ -6,6 +6,7 @@ import { readSessionEvents } from '#/api/session-stream';
 
 import { InboxStreamError } from './inbox-stream';
 
+/** 收件箱改过之后调用：顶部铃铛和正在显示的「我的通知」页都会重新读取。 */
 export function notifyInboxChanged() {
   window.dispatchEvent(new Event('vogo:inbox-changed'));
 }

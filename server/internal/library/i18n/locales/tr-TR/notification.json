@@ -29,6 +29,7 @@
   "notification.delivery_notice_withdrawn": "Mesaj devre dışı bırakılmış veya silinmiş.",
   "notification.delivery_payload_unreadable": "Kanal ayarları veya gönderim içeriği çözülemediği için gönderim durduruldu. Şifreleme ana anahtarını ve kanal ayarlarını kontrol edip yeniden deneyin",
   "notification.delivery_phone_invalid": "Alıcının cep telefonu numarası geçersiz.",
+  "notification.delivery_recipient_opted_out": "Alıcı profilinde “Sistem mesajları” seçeneğini kapattı; yalnızca gelen kutusu mesajı gönderildi.",
   "notification.delivery_retry_scheduled": "Birazdan yeniden denenecek ({attempt}/{max}): {reason}",
   "notification.delivery_sending_interrupted": "Gönderim kesildi veya sonuç zaman aşımına uğradı. İşlem yapmadan önce kanal tarafında kontrol edin.",
   "notification.delivery_status_invalid": "Teslim durumu geçersiz.",

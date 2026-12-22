@@ -20,6 +20,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/service/bot"
 	notificationinbox "vogo/internal/service/notification/inbox"
+	"vogo/internal/service/notification/preference"
 	"vogo/utility/snowflake"
 )
 
@@ -136,12 +137,16 @@ func (s *Service) SaveBot(ctx context.Context, status int, input botplatform.Con
 	})
 }
 
-// remindByBotTx 把一条流程站内信同时放进机器人发送队列，私信给同一个人。没有启用流程机器人时什么也不做。
+// remindByBotTx 把一条流程站内信同时放进机器人发送队列，私信给同一个人。没有启用流程机器人、本人关闭了「待办任务」时什么也不做。
 // 放在保存点里：主密钥或 KMS 暂时不可用时只少一条私信，不影响流程流转和站内信。
 func remindByBotTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, user int64, key string, text notificationinbox.SystemText) {
 	err := tx.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		row, err := flowBotTx(ctx, tx, i.TenantId)
 		if err != nil || row.Id == 0 || row.Status != consts.StatusEnabled {
+			return err
+		}
+		switches, err := preference.UserTx(ctx, tx, i.TenantId, user)
+		if err != nil || !switches.TodoTask {
 			return err
 		}
 		ref := bot.ConfigRef{Owner: botOwner, ID: row.Id}

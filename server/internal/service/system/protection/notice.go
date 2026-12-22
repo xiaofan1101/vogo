@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -21,6 +22,7 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/service/notification/inbox"
+	"vogo/internal/service/notification/preference"
 	"vogo/internal/service/securityevent"
 	"vogo/internal/service/sms"
 	systemguard "vogo/internal/service/system/guard"
@@ -32,6 +34,7 @@ const (
 	passwordReset    = "admin_password_reset_notice"
 	contactChanged   = "admin_contact_changed_notice"
 	privilegeRemoved = "admin_privilege_removed_notice"
+	alertsDisabled   = "admin_alerts_disabled_notice"
 	deliveryTimeout  = 30 * time.Second
 	// 大角色降权时不按人数启动协程。每批分组投递，全部收件人都处理。
 	deliveryWorkers = 4
@@ -42,6 +45,14 @@ const (
 type recipient struct {
 	Id                   int64
 	Email, Phone, Locale string
+	Preferences          *gjson.Json `json:"notification_preferences"`
+}
+
+// wantsDelivery 表示这类提醒要不要发邮件和短信：本人关闭了「账户安全」就只留站内信。两种例外始终发：联系方式变更必须通知
+// 旧邮箱和旧手机号，改完之后本人只剩旧地址能收到提醒（docs/vogo/design/2026-12-18-admin-credential-change-protection.md
+// 的 R8）；关闭提醒本身是最后一次通知。
+func (r recipient) wantsDelivery(kind string) bool {
+	return kind == contactChanged || kind == alertsDisabled || preference.Of(r.Preferences).AccountSecurity
 }
 
 type change struct {
@@ -75,6 +86,19 @@ func ProtectContactsTx(ctx context.Context, tx gdb.TX, tenant string, id int64, 
 		c.phone = maskedChange(phone)
 	}
 	return notifyTx(ctx, tx, tenant, []int64{id}, contactChanged, c)
+}
+
+// ProtectAlertsOffTx 在本人关闭「账户安全」提醒之前调用。管理员账号要先复核动态码，并给登记的邮箱和手机号发最后一次通知：
+// 否则盗用会话的人可以先悄悄关掉提醒，之后本人收不到密码被重置、管理权限被移除的邮件和短信。普通账号没有这类提醒，不复核。
+func ProtectAlertsOffTx(ctx context.Context, tx gdb.TX, tenant string, id int64) error {
+	privileged, err := systemguard.IsPrivilegedAccountTx(ctx, tx, tenant, id)
+	if err != nil || !privileged {
+		return err
+	}
+	if err = Require(ctx); err != nil {
+		return err
+	}
+	return notifyTx(ctx, tx, tenant, []int64{id}, alertsDisabled, change{})
 }
 
 func maskedChange(value string) string {
@@ -115,6 +139,9 @@ func message(ctx context.Context, id int64, kind string, c change, at string) in
 	case privilegeRemoved:
 		text.TitleKey = "inbox.admin_removed_title"
 		text.ContentKey = "inbox.admin_removed_body"
+	case alertsDisabled:
+		text.TitleKey = "inbox.admin_alerts_off_title"
+		text.ContentKey = "inbox.admin_alerts_off_body"
 	}
 	return text
 }
@@ -133,7 +160,7 @@ func notifyTx(ctx context.Context, tx gdb.TX, tenant string, ids []int64, kind s
 	jobs := make([]delivery, 0, len(ids))
 	for batch := range slices.Chunk(ids, recipientBatchSize) {
 		var recipients []recipient
-		if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id,email,phone,preferences->'app'->>'locale' AS locale").
+		if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id,email,phone,notification_preferences,preferences->'app'->>'locale' AS locale").
 			Where(do.AdminUser{TenantId: tenant}).WhereIn("id", batch).OrderAsc("id").Scan(&recipients); err != nil {
 			return err
 		}
@@ -145,6 +172,9 @@ func notifyTx(ctx context.Context, tx gdb.TX, tenant string, ids []int64, kind s
 			key := inbox.AccountSecurityPrefix + strconv.FormatInt(snowflake.GenID(), 10)
 			if err := inbox.RecordSystemTx(ctx, tx, tenant, "system", key, to.Id, text); err != nil {
 				return err
+			}
+			if !to.wantsDelivery(kind) {
+				continue
 			}
 			actor := bizctx.Username(ctx)
 			if c.platform != nil {

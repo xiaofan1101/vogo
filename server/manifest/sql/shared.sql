@@ -199,7 +199,7 @@ CREATE TABLE shared.admin_user (
     avatar_attachment_id bigint,
     email character varying(128) DEFAULT ''::character varying,
     phone character varying(20) DEFAULT ''::character varying,
-    notification_preferences jsonb DEFAULT '{"systemMessage": true, "announcement": true}'::jsonb NOT NULL,
+    notification_preferences jsonb DEFAULT '{"accountSecurity": true, "systemMessage": true, "todoTask": true}'::jsonb NOT NULL,
     gender smallint DEFAULT 0,
     dept_id bigint DEFAULT 0,
     post_ids character varying(255) DEFAULT ''::character varying,
@@ -2252,7 +2252,7 @@ COMMENT ON COLUMN shared.admin_user.real_name IS '真实姓名';
 COMMENT ON COLUMN shared.admin_user.avatar_attachment_id IS '头像附件ID；NULL 表示没有设置头像，接口按附件签名下发访问地址';
 COMMENT ON COLUMN shared.admin_user.email IS '邮箱';
 COMMENT ON COLUMN shared.admin_user.phone IS '手机号';
-COMMENT ON COLUMN shared.admin_user.notification_preferences IS '站内消息推送偏好';
+COMMENT ON COLUMN shared.admin_user.notification_preferences IS '站外通知开关：accountSecurity 账户安全、systemMessage 系统消息、todoTask 待办任务；只管邮件、短信和机器人私信，站内信始终保留';
 COMMENT ON COLUMN shared.admin_user.restore_renamed_from IS '恢复租户备份时账号名和别的管理员撞上、被自动改名前的账号名；NULL 表示没有待处理的自动改名。管理员改了这个账号的账号名或在用户列表点「已处理」时清空';
 COMMENT ON COLUMN shared.admin_user.restore_renamed_at IS '恢复租户备份时自动改名的时间，和 restore_renamed_from 同时有值、同时清空';
 COMMENT ON COLUMN shared.admin_user.inbox_cleared_at IS '最近一次清空收件箱的时间：收件箱只显示消息时间（COALESCE(published_at, created_at)）晚于它的消息，清空不逐条改收件记录；只往后挪，NULL 表示没清空过；清空不计为修改账号';
@@ -3041,7 +3041,7 @@ WHERE tenant_id = 'default' AND role_id = 1;
 -- seed: shared.admin_user
 INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, email, phone, notification_preferences, gender, dept_id, post_ids, status, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, must_change_password)
 VALUES
-  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '{"systemMessage": true, "announcement": true}', 0, 1, '', 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, TRUE);
+  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '{"accountSecurity": true, "systemMessage": true, "todoTask": true}', 0, 1, '', 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, TRUE);
 -- seed: shared.admin_user_role
 INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at)
 VALUES

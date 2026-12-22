@@ -366,3 +366,57 @@ func TestEditingAdministratorContactsPostgres(t *testing.T) {
 		return checkInbox(ctx, tx, id, 1)
 	})
 }
+
+// 管理员关闭「账户安全」提醒要先输自己的动态码：不输不改，输了才关、并留一条站内信；再存一次（已经关着）、改别的开关、
+// 重新打开都不用复核。普通账号收不到这类提醒，关闭时不复核也不通知。
+// 防的是盗用后台会话的人先悄悄关掉提醒，之后本人收不到密码被重置、管理权限被移除的邮件和短信。
+func TestTurningOffSecurityAlertsRequiresConfirmationPostgres(t *testing.T) {
+	withOperator(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		// 与真实请求一样先复核：复核在独立事务里锁操作人这一行，放在测试事务改过这一行之后会一直等。
+		verified, err := protection.Confirm(ctx, f.OperatorCode)
+		if err != nil {
+			return err
+		}
+		save := func(ctx context.Context, want model.NotificationPreferences) error {
+			if err := user.Default().UpdateNotificationPreferences(ctx, want); err != nil {
+				return err
+			}
+			if got, err := user.Default().GetNotificationPreferences(ctx); err != nil || got != want {
+				return fmt.Errorf("saved %+v %v, want %+v", got, err, want)
+			}
+			return nil
+		}
+		off := model.NotificationPreferences{SystemMessage: true, TodoTask: true}
+		if err := save(ctx, model.NotificationPreferences{AccountSecurity: true, TodoTask: true}); err != nil {
+			return fmt.Errorf("another switch must not need a code: %w", err)
+		}
+		if err := user.Default().UpdateNotificationPreferences(ctx, off); gerror.Code(err).Code() != consts.CodeStepUpRequired {
+			return fmt.Errorf("turning alerts off must challenge: %v", err)
+		}
+		if got, err := user.Default().GetNotificationPreferences(ctx); err != nil || !got.AccountSecurity {
+			return fmt.Errorf("a refused change was saved: %+v %v", got, err)
+		}
+		if err := checkInbox(ctx, tx, f.Actor, 0); err != nil {
+			return err
+		}
+		if err := save(verified, off); err != nil {
+			return err
+		}
+		if err = checkInbox(ctx, tx, f.Actor, 1); err != nil {
+			return err
+		}
+		if err = save(ctx, model.NotificationPreferences{TodoTask: true}); err != nil {
+			return fmt.Errorf("alerts already off must not need a code: %w", err)
+		}
+		if err = save(ctx, model.NotificationPreferences{AccountSecurity: true}); err != nil {
+			return fmt.Errorf("turning alerts on must not need a code: %w", err)
+		}
+		if err = checkInbox(ctx, tx, f.Actor, 1); err != nil {
+			return err
+		}
+		if err = save(bizctx.WithValues(ctx, bizctx.Values{UserID: f.User}), off); err != nil {
+			return fmt.Errorf("an ordinary account must not need a code: %w", err)
+		}
+		return checkInbox(ctx, tx, f.User, 0)
+	})
+}

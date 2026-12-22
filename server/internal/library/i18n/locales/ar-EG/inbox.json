@@ -9,6 +9,8 @@
   "inbox.account_security_notify": "راجع إعدادات الأمان واتصل بالمسؤول إذا لزم الأمر.",
   "inbox.account_security_renew-codes": "ستلغى رموز الاسترداد. على صاحب الحساب إنشاء رموز جديدة.",
   "inbox.account_security_title": "أمان الحساب",
+  "inbox.admin_alerts_off_body": "أوقف {actor} تنبيهات أمان الحساب في {time}. إذا أُعيد تعيين كلمة المرور أو سُحبت صلاحيات المسؤول فستصلك رسالة في صندوق الوارد فقط، دون بريد إلكتروني أو رسالة نصية. إذا لم تكن أنت من فعل ذلك، فغيّر كلمة المرور فورًا واتصل بالمسؤول.",
+  "inbox.admin_alerts_off_title": "تم إيقاف تنبيهات أمان الحساب",
   "inbox.admin_contact_body": "غيّر {actor} بيانات الاتصال الخاصة بك في {time}.{email}{phone} إذا لم تتوقع هذا التغيير، فاتصل بالمسؤول فورًا.",
   "inbox.admin_contact_title": "تم تغيير بيانات الاتصال",
   "inbox.admin_new_email": " (البريد الإلكتروني الجديد {value})",

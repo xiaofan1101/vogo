@@ -9,6 +9,8 @@
   "inbox.account_security_notify": "Periksa pengaturan keamanan. Hubungi admin jika perlu.",
   "inbox.account_security_renew-codes": "Kode pemulihan akan dicabut. Pemilik harus membuat kode baru.",
   "inbox.account_security_title": "Keamanan akun",
+  "inbox.admin_alerts_off_body": "{actor} menonaktifkan peringatan keamanan akun pada {time}. Jika kata sandi Anda diatur ulang atau hak administrator dicabut, Anda hanya menerima pesan kotak masuk, tanpa email atau SMS. Jika ini bukan Anda, segera ubah kata sandi dan hubungi administrator.",
+  "inbox.admin_alerts_off_title": "Peringatan keamanan akun dinonaktifkan",
   "inbox.admin_contact_body": "{actor} mengubah informasi kontak Anda pada {time}.{email}{phone} Jika perubahan ini tidak Anda harapkan, segera hubungi administrator.",
   "inbox.admin_contact_title": "Informasi kontak diubah",
   "inbox.admin_new_email": " (Email baru {value})",

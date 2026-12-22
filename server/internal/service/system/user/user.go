@@ -19,6 +19,7 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/notification/preference"
 	systemaccess "vogo/internal/service/system/access"
 	attachmentservice "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
@@ -138,11 +139,6 @@ func (s *UserService) UpdateCurrentProfile(ctx context.Context, input model.Upda
 }
 
 func (s *UserService) GetNotificationPreferences(ctx context.Context) (model.NotificationPreferences, error) {
-	preferences := model.NotificationPreferences{
-		AccountSecurity: true,
-		SystemMessage:   true,
-		TodoTask:        true,
-	}
 	var row struct {
 		Preferences *gjson.Json `json:"notification_preferences"`
 	}
@@ -151,27 +147,46 @@ func (s *UserService) GetNotificationPreferences(ctx context.Context) (model.Not
 		Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: bizctx.TenantIDOrDefault(ctx)}).
 		Scan(&row); err != nil {
 		if pgmodel.IsNoRows(err) {
-			return preferences, inputerror.New(consts.CodeUserNotFound, "user.not_found")
+			return model.NotificationPreferences{}, inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
-		return preferences, err
+		return model.NotificationPreferences{}, err
 	}
-	if row.Preferences != nil {
-		if err := row.Preferences.Scan(&preferences); err != nil {
-			return preferences, err
-		}
-	}
-	return preferences, nil
+	return preference.Of(row.Preferences), nil
 }
 
 func (s *UserService) UpdateNotificationPreferences(ctx context.Context, preferences model.NotificationPreferences) error {
-	_, err := dao.AdminUser.Ctx(ctx).
-		Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: bizctx.TenantIDOrDefault(ctx)}).
-		Data(do.AdminUser{
-			NotificationPreferences: gjson.New(preferences),
-			UpdatedBy:               bizctx.UserID(ctx),
-		}).
-		Update()
-	return err
+	tenant, id := bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx)
+	return protection.Write(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if !preferences.AccountSecurity {
+			if err := protectAlertsOffTx(ctx, tx, tenant, id); err != nil {
+				return err
+			}
+		}
+		_, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: id, TenantId: tenant}).
+			Data(do.AdminUser{NotificationPreferences: gjson.New(preferences), UpdatedBy: id}).Update()
+		return err
+	})
+}
+
+// protectAlertsOffTx 只在「账户安全」由开变关时复核。锁住本人这一行再读，避免和同时进来的「重新打开」交错，不经复核又关掉。
+func protectAlertsOffTx(ctx context.Context, tx gdb.TX, tenant string, id int64) error {
+	if err := systemguard.LockTenantGrantTx(ctx, tx, tenant); err != nil {
+		return err
+	}
+	var row struct {
+		Preferences *gjson.Json `json:"notification_preferences"`
+	}
+	if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("notification_preferences").
+		Where(do.AdminUser{Id: id, TenantId: tenant}).LockUpdate().Scan(&row); err != nil {
+		if pgmodel.IsNoRows(err) {
+			return inputerror.New(consts.CodeUserNotFound, "user.not_found")
+		}
+		return err
+	}
+	if !preference.Of(row.Preferences).AccountSecurity {
+		return nil
+	}
+	return protection.ProtectAlertsOffTx(ctx, tx, tenant, id)
 }
 
 // GetUserInfo 获取当前用户信息

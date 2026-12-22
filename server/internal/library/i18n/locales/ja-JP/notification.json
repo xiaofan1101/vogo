@@ -29,6 +29,7 @@
   "notification.delivery_notice_withdrawn": "メッセージは無効化または削除されています",
   "notification.delivery_payload_unreadable": "チャネル設定または配信内容を復号できないため配信を停止しました。暗号化マスターキーとチャネル設定を確認してから再試行してください",
   "notification.delivery_phone_invalid": "受信携帯電話番号の形式が無効です",
+  "notification.delivery_recipient_opted_out": "受信者が個人設定で「システムメッセージ」をオフにしているため、システム内メッセージのみ送信しました",
   "notification.delivery_retry_scheduled": "まもなく自動再試行（{attempt}/{max}）：{reason}",
   "notification.delivery_sending_interrupted": "送信プロセスが中断されたか、結果がタイムアウトしました。チャネル側と照合してから対処してください",
   "notification.delivery_status_invalid": "配信ステータスが無効です",

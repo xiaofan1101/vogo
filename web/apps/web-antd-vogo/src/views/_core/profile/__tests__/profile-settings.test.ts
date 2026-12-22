@@ -7,6 +7,8 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { StepUpInterrupted } from '#/utils/response-error-code';
+
 import ProfileBase from '../base-setting.vue';
 import ProfileNotificationSetting from '../notification-setting.vue';
 
@@ -68,13 +70,15 @@ async function flush() {
   }
 }
 
+const reported = vi.fn();
+
 async function mount(component: Component, props: Record<string, unknown> = {}) {
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp(component, props);
   app.use(Antd);
   // 通知开关保存失败时把错误交给请求层提示，这里收下，避免成为未处理的拒绝。
-  app.config.errorHandler = () => {};
+  app.config.errorHandler = reported;
   app.mount(host);
   cleanup.push(() => {
     app.unmount();
@@ -173,5 +177,22 @@ describe('profile settings', () => {
       expect.objectContaining({ todoTask: false }),
     );
     expect(switchOf(host, 'todoTask').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('keeps security alerts on when the authenticator code is not entered', async () => {
+    api.getPreferences.mockResolvedValue({
+      accountSecurity: true,
+      systemMessage: true,
+      todoTask: true,
+    });
+    api.updatePreferences.mockRejectedValue(new StepUpInterrupted(undefined));
+    const host = await mount(ProfileNotificationSetting);
+
+    switchOf(host, 'accountSecurity').click();
+    await flush();
+
+    expect(switchOf(host, 'accountSecurity').getAttribute('aria-checked')).toBe('true');
+    // 取消输入动态码是正常操作，不当成页面错误。
+    expect(reported).not.toHaveBeenCalled();
   });
 });

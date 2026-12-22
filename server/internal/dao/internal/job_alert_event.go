@@ -33,6 +33,7 @@ type JobAlertEventColumns struct {
 	Status       string //
 	Payload      string //
 	RetryCount   string //
+	Retryable    string // 失败后还会不会自动重试：再发也一样会失败的（如接收方要求跳转）为 false，人工重试时恢复为 true
 	ScheduledAt  string //
 	SentAt       string //
 	ErrorMessage string //
@@ -55,6 +56,7 @@ var jobAlertEventColumns = JobAlertEventColumns{
 	Status:       "status",
 	Payload:      "payload",
 	RetryCount:   "retry_count",
+	Retryable:    "retryable",
 	ScheduledAt:  "scheduled_at",
 	SentAt:       "sent_at",
 	ErrorMessage: "error_message",

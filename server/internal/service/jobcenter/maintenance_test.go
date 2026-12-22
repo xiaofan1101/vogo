@@ -19,7 +19,7 @@ func TestMaintenanceSQLIsBoundedAndPreservesLiveRecords(t *testing.T) {
 		}
 	}
 	alerts := strings.ToLower(buildDeleteExpiredAlertEventsSQL())
-	for _, expected := range []string{"status='sent'", "status='cancelled'", "retry_count >= $4"} {
+	for _, expected := range []string{"status='sent'", "status='cancelled'", "retry_count >= $4 or not retryable"} {
 		if !strings.Contains(alerts, expected) {
 			t.Fatalf("alert cleanup may delete a retryable delivery: missing %q", expected)
 		}

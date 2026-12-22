@@ -192,7 +192,7 @@ func claimMonitorAlertDeliveries(ctx context.Context, tenantId string) ([]entity
 		}
 		if err = tx.Ctx(ctx).GetScan(&deliveries, `WITH candidate AS (
 				SELECT id FROM monitor_alert_delivery WHERE tenant_id=$1 AND status IN ('queued','failed') AND scheduled_at <= NOW()
-				AND retry_count < $2 AND incident_id <> $3 ORDER BY scheduled_at,id FOR UPDATE SKIP LOCKED LIMIT $4)
+				AND retryable AND retry_count < $2 AND incident_id <> $3 ORDER BY scheduled_at,id FOR UPDATE SKIP LOCKED LIMIT $4)
 				UPDATE monitor_alert_delivery delivery SET status='sending',updated_at=NOW() FROM candidate
 				WHERE delivery.id=candidate.id RETURNING delivery.*`,
 			tenantId, monitorAlertMaxAttempts, monitorAlertTestIncidentID, monitorAlertDispatchBatchSize); err != nil {
@@ -366,16 +366,11 @@ func updateMonitorAlertDelivery(ctx context.Context, tenantId string, delivery e
 		} else if cancelled != nil {
 			data = do.MonitorAlertDelivery{Status: "cancelled", Error: cancelled.Reason.Key, TextParams: i18n.ParamsJSON(cancelled.Reason.Params)}
 		} else if deliveryErr != nil {
-			retryCount := delivery.RetryCount + 1
-			if notification.IsPermanentDelivery(deliveryErr) {
-				// 再发也一样会失败：直接记成次数用完，不再自动重试。
-				retryCount = max(retryCount, monitorAlertMaxAttempts)
-			}
-			reason := monitorDeliveryError(deliveryErr)
-			data.Status = "failed"
-			data.RetryCount = retryCount
-			data.ScheduledAt = gtime.NewFromTime(time.Now().Add(time.Duration(min(900, 10*(1<<min(retryCount-1, 6)))) * time.Second))
-			data.Error, data.TextParams = reason.Key, i18n.ParamsJSON(reason.Params)
+			retryCount, reason := delivery.RetryCount+1, monitorDeliveryError(deliveryErr)
+			// 再发也一样会失败的（如接收方要求跳转）不再自动重试；没有送达，不写发送时间。
+			data = do.MonitorAlertDelivery{Status: "failed", RetryCount: retryCount, Retryable: !notification.IsPermanentDelivery(deliveryErr),
+				ScheduledAt: gtime.NewFromTime(time.Now().Add(time.Duration(min(900, 10*(1<<min(retryCount-1, 6)))) * time.Second)),
+				Error:       reason.Key, TextParams: i18n.ParamsJSON(reason.Params)}
 		}
 		_, err := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{Id: delivery.Id, TenantId: tenantId, Status: "sending"}).Data(data).Update()
 		return err

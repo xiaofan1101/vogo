@@ -163,7 +163,7 @@ func TestAlertDeliveryStateTransitions(t *testing.T) {
 	}
 
 	retry := nextAlertDeliveryState(0, errors.New("temporary failure"), now, config)
-	if retry.Status != alertStatusFailed || retry.RetryCount != 1 || !retry.ScheduledAt.Equal(now.Add(10*time.Second)) {
+	if retry.Status != alertStatusFailed || retry.Permanent || retry.RetryCount != 1 || !retry.ScheduledAt.Equal(now.Add(10*time.Second)) {
 		t.Fatalf("unexpected retry state: %#v", retry)
 	}
 
@@ -172,9 +172,9 @@ func TestAlertDeliveryStateTransitions(t *testing.T) {
 		t.Fatalf("unexpected terminal state: %#v", terminal)
 	}
 
-	// 接收方要求跳转：改地址之前再发也没有用，第一次就停下。
+	// 接收方要求跳转：改地址之前再发也没有用，第一次就停下，次数照实记。
 	redirected := nextAlertDeliveryState(0, notification.WebhookRedirected(302), now, config)
-	if redirected.Status != alertStatusFailed || redirected.RetryCount != config.MaxAttempts || !redirected.Terminal || redirected.ErrorMessage.Key != "notification.webhook_redirected" {
+	if redirected.Status != alertStatusFailed || redirected.RetryCount != 1 || !redirected.Permanent || !redirected.Terminal || redirected.ErrorMessage.Key != "notification.webhook_redirected" {
 		t.Fatalf("a redirected alert must not be retried: %#v", redirected)
 	}
 }
@@ -200,7 +200,7 @@ func TestAlertClaimSQLIsAtomicAndHorizontalSafe(t *testing.T) {
 		"FOR UPDATE SKIP LOCKED",
 		"STATUS IN ('QUEUED','FAILED')",
 		"SCHEDULED_AT <= NOW()",
-		"RETRY_COUNT < $2",
+		"RETRYABLE AND RETRY_COUNT < $2",
 		"SET STATUS='SENDING'",
 		"RETURNING",
 	} {

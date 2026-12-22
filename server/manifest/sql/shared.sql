@@ -864,6 +864,7 @@ CREATE TABLE shared.monitor_alert_delivery (
     receiver_masked character varying(255) DEFAULT ''::character varying NOT NULL,
     status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
     retry_count integer DEFAULT 0 NOT NULL,
+    retryable boolean DEFAULT true NOT NULL,
     scheduled_at timestamp with time zone DEFAULT now() NOT NULL,
     sent_at timestamp with time zone,
     error text DEFAULT ''::text NOT NULL,
@@ -1629,6 +1630,7 @@ CREATE TABLE shared.job_alert_event (
     status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
     payload jsonb DEFAULT '{}'::jsonb NOT NULL,
     retry_count integer DEFAULT 0 NOT NULL,
+    retryable boolean DEFAULT true NOT NULL,
     scheduled_at timestamp with time zone DEFAULT now() NOT NULL,
     sent_at timestamp with time zone,
     error_message text DEFAULT ''::text NOT NULL,
@@ -1738,7 +1740,7 @@ CREATE INDEX idx_monitor_alert_incident_metric ON shared.monitor_alert_incident 
 -- shared.monitor_alert_delivery indexes
 CREATE INDEX idx_monitor_alert_delivery_dispatch ON shared.monitor_alert_delivery USING btree (tenant_id, status, scheduled_at);
 CREATE INDEX idx_monitor_alert_delivery_incident ON shared.monitor_alert_delivery USING btree (tenant_id, incident_id, created_at DESC);
-CREATE INDEX idx_monitor_alert_delivery_retention ON shared.monitor_alert_delivery USING btree (tenant_id, updated_at, id) WHERE (status IN ('sent', 'cancelled') OR (status = 'failed' AND retry_count >= 5));
+CREATE INDEX idx_monitor_alert_delivery_retention ON shared.monitor_alert_delivery USING btree (tenant_id, updated_at, id) WHERE (status IN ('sent', 'cancelled') OR (status = 'failed' AND (retry_count >= 5 OR NOT retryable)));
 -- shared.admin_dept indexes
 CREATE INDEX idx_admin_dept_pid ON shared.admin_dept USING btree (tenant_id, pid);
 -- shared.admin_menu indexes
@@ -2200,6 +2202,7 @@ COMMENT ON COLUMN shared.job_alert_rule.bot_ids IS '渠道为机器人时选的�
 COMMENT ON COLUMN shared.job_alert_rule.bot_user_ids IS '渠道为机器人时另外私信的后台账号编号，发送时账号已停用的不发';
 COMMENT ON COLUMN shared.job_alert_rule.job_id IS '关联任务 ID；0 表示全局规则，匹配本租户所有任务';
 COMMENT ON TABLE shared.job_alert_event IS '告警发送事件与幂等记录';
+COMMENT ON COLUMN shared.job_alert_event.retryable IS '失败后还会不会自动重试：再发也一样会失败的（如接收方要求跳转）为 false，人工重试时恢复为 true';
 COMMENT ON COLUMN shared.job_alert_event.text_params IS 'error_message 的参数：系统写的原因和失败原因存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON TABLE shared.admin_dept IS '部门表';
 COMMENT ON COLUMN shared.admin_dept.pid IS '父级ID';
@@ -2376,6 +2379,7 @@ COMMENT ON COLUMN shared.monitor_alert_incident.text_params IS 'summary 的参�
 COMMENT ON TABLE shared.monitor_alert_delivery IS '系统监控告警投递记录';
 COMMENT ON COLUMN shared.monitor_alert_rule.bot_ids IS '选了机器人渠道时的告警机器人（alert_bot）编号，都发';
 COMMENT ON COLUMN shared.monitor_alert_rule.bot_user_ids IS '选了机器人渠道时另外私信的后台账号编号，发送时账号已停用的不发';
+COMMENT ON COLUMN shared.monitor_alert_delivery.retryable IS '失败后还会不会自动重试：再发也一样会失败的（如接收方要求跳转）为 false，人工重试时恢复为 true';
 COMMENT ON COLUMN shared.monitor_alert_delivery.text_params IS 'error 的参数：系统写的原因和失败原因存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON TABLE shared.sys_export_task IS '租户异步导出任务及受保护附件引用';
 COMMENT ON COLUMN shared.sys_export_task.queued_at IS '开始排队的时间；人工重试时更新，用于计算积压时长';

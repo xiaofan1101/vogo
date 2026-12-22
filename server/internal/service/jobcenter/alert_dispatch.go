@@ -61,7 +61,7 @@ func buildClaimAlertEventsSQL() string {
 			 WHERE tenant_id=$1
 			   AND status IN ('queued','failed')
 			   AND scheduled_at <= NOW()
-			   AND retry_count < $2
+			   AND retryable AND retry_count < $2
 			 ORDER BY scheduled_at ASC,id ASC
 			 FOR UPDATE SKIP LOCKED
 			 LIMIT $3
@@ -74,13 +74,15 @@ func buildClaimAlertEventsSQL() string {
 	`
 }
 
-// alertDeliveryState 是一次投递后的状态。ErrorMessage 是失败原因的编码和参数，分别写进 error_message 和 text_params。
+// alertDeliveryState 是一次投递后的状态。Permanent 表示再发也一样会失败，不再自动重试（写进 retryable）；
+// ErrorMessage 是失败原因的编码和参数，分别写进 error_message 和 text_params。
 type alertDeliveryState struct {
 	Status       string
 	RetryCount   int
 	ScheduledAt  time.Time
 	SentAt       *time.Time
 	ErrorMessage i18n.Message
+	Permanent    bool
 	Terminal     bool
 }
 
@@ -113,14 +115,11 @@ func nextAlertDeliveryState(currentRetryCount int, deliveryErr error, now time.T
 		return alertDeliveryState{Status: alertStatusCancelled, RetryCount: currentRetryCount, ScheduledAt: now, ErrorMessage: cancelled.Reason, Terminal: true}
 	}
 	retryCount := currentRetryCount + 1
-	if notification.IsPermanentDelivery(deliveryErr) {
-		// 再发也一样会失败：直接记成次数用完，不再自动重试，人工重试照常可用。
-		retryCount = max(retryCount, config.MaxAttempts)
-	}
+	permanent := notification.IsPermanentDelivery(deliveryErr)
 	return alertDeliveryState{
 		Status: alertStatusFailed, RetryCount: retryCount,
 		ScheduledAt:  now.Add(alertRetryBackoff(retryCount, config)),
-		ErrorMessage: sanitizeAlertDeliveryError(deliveryErr), Terminal: retryCount >= config.MaxAttempts,
+		ErrorMessage: sanitizeAlertDeliveryError(deliveryErr), Permanent: permanent, Terminal: permanent || retryCount >= config.MaxAttempts,
 	}
 }
 
@@ -277,10 +276,10 @@ func sendBotAlert(ctx context.Context, event entity.JobAlertEvent) error {
 func (s *Service) updateAlertDeliveryState(ctx context.Context, tenantID string, event entity.JobAlertEvent, state alertDeliveryState) error {
 	return s.withTenant(ctx, tenantID, func(tenantCtx context.Context, tx gdb.TX) error {
 		result, err := tx.ExecContext(tenantCtx, `UPDATE job_alert_event
-			SET status=$4,retry_count=$5,scheduled_at=$6,sent_at=$7,error_message=$8,text_params=$9::jsonb,updated_at=NOW()
+			SET status=$4,retry_count=$5,scheduled_at=$6,sent_at=$7,error_message=$8,text_params=$9::jsonb,retryable=$10,updated_at=NOW()
 			WHERE tenant_id=$1 AND id=$2 AND status='sending' AND retry_count=$3`,
 			tenantID, event.Id, event.RetryCount, state.Status, state.RetryCount, gtime.New(state.ScheduledAt), state.SentAt,
-			state.ErrorMessage.Key, i18n.ParamsJSON(state.ErrorMessage.Params).MustToJsonString())
+			state.ErrorMessage.Key, i18n.ParamsJSON(state.ErrorMessage.Params).MustToJsonString(), !state.Permanent)
 		if err != nil {
 			return err
 		}

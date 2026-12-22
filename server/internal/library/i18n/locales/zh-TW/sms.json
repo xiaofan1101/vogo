@@ -15,6 +15,7 @@
   "sms.provider_name_http": "簡訊 HTTP 閘道",
   "sms.provider_name_tencent": "騰訊雲簡訊",
   "sms.provider_not_configured": "簡訊服務供應商未設定",
+  "sms.provider_redirected": "{provider}要求轉到其他網址（HTTP {status}），簡訊沒有發出；請把接入網址改成轉址後的最終網址",
   "sms.provider_request_failed": "{provider}請求失敗或逾時",
   "sms.provider_required": "請先在通知中心選擇簡訊服務供應商",
   "sms.provider_response_invalid": "{provider}回應無效",

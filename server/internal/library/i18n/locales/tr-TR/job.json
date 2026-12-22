@@ -92,7 +92,6 @@
   "job.alert_target_invalid": "Alarm kanalı veya alıcısı geçersiz.",
   "job.alert_webhook_connect_failed": "Webhook ile güvenli bağlantı kurulamadı.",
   "job.alert_webhook_marshal_failed": "Webhook alarmı serileştirilemedi.",
-  "job.alert_webhook_redirect_limit": "Webhook yönlendirme sayısı sınırı aşıldı.",
   "job.alert_webhook_response_too_large": "Webhook yanıt gövdesi boyut sınırını aşıyor.",
   "job.alert_webhook_timeout": "Webhook isteği zaman aşımına uğradı.",
   "job.all_data_scope_required": "Bu işlemi yalnızca tüm veri kapsamına sahip kullanıcılar yapabilir.",

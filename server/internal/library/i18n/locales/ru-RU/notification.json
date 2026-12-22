@@ -136,6 +136,7 @@
   "notification.webhook_disconnected": "Соединение с получателем Webhook прервалось после отправки запроса.",
   "notification.webhook_marshal_failed": "Не удалось сериализовать тело webhook.",
   "notification.webhook_receiver_invalid": "Webhook должен быть URL HTTPS без данных пользователя и фрагмента.",
+  "notification.webhook_redirected": "Получатель Webhook перенаправил запрос (HTTP {status}), поэтому содержимое не доставлено. Укажите конечный адрес после перенаправления.",
   "notification.webhook_rejected": "Получатель Webhook отклонил запрос: HTTP {status}.",
   "notification.webhook_request_failed": "Запрос webhook не выполнен.",
   "notification.webhook_request_invalid": "Не удалось создать запрос webhook.",

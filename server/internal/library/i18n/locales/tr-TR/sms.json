@@ -15,6 +15,7 @@
   "sms.provider_name_http": "SMS HTTP ağ geçidi",
   "sms.provider_name_tencent": "Tencent Cloud SMS",
   "sms.provider_not_configured": "SMS sağlayıcısı yapılandırılmamış.",
+  "sms.provider_redirected": "{provider} isteği başka bir adrese yönlendirdi (HTTP {status}), SMS gönderilmedi. Erişim adresini yönlendirme sonrasındaki son adresle değiştirin.",
   "sms.provider_request_failed": "{provider} isteği başarısız oldu veya zaman aşımına uğradı.",
   "sms.provider_required": "Önce “Bildirimler” bölümünde bir SMS sağlayıcısı seçin.",
   "sms.provider_response_invalid": "{provider} yanıtı geçersiz.",

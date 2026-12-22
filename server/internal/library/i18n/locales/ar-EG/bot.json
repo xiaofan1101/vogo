@@ -40,6 +40,7 @@
   "bot.reason_permission": "التطبيق لا يملك صلاحية إرسال الرسائل",
   "bot.reason_platform_unavailable": "لم تستجب المنصة. لم تُرسل الرسالة",
   "bot.reason_rate_limited": "الإرسال متكرر جدًا. ستتم إعادة المحاولة لاحقًا",
+  "bot.reason_redirected": "أعادت المنصة توجيه الطلب إلى عنوان آخر (HTTP {status})، فلم تُرسل الرسالة. تحقق من أن عنوان البوت هو العنوان النهائي الذي قدمته المنصة",
   "bot.reason_recipient_inactive": "حساب المستلم غير موجود أو معطّل",
   "bot.reason_rejected": "رفضت المنصة الرسالة (رمز الخطأ {code})",
   "bot.reason_target_removed": "هذا الهدف لم يعد موجودًا في إعداد البوت. تم الإلغاء",

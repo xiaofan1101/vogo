@@ -389,6 +389,22 @@ func TestFailuresStopAfterFiveAttemptsPostgres(t *testing.T) {
 	}
 }
 
+// 平台要求跳转时再发也一样会失败，第一次就停下，不占满 5 次。
+func TestRedirectedMessageIsNotRetriedPostgres(t *testing.T) {
+	s := newScenario(t, bothConfig())
+	s.enqueue(t, "event", s.destinations(t)[:1])
+	s.client.results = []botplatform.Result{{Status: StatusFailed, Reason: i18n.M("bot.reason_redirected", i18n.Params{"status": 302}), Permanent: true}}
+	for range 2 {
+		if err := s.service.drain(s.ctx(), s.tenant.ID); err != nil {
+			t.Fatal(err)
+		}
+		s.makeDue(t)
+	}
+	if row := s.messages(t)[0]; row.Status != StatusFailed || row.Attempts != 1 || len(s.client.sent) != 1 || row.Error != "bot.reason_redirected" {
+		t.Fatalf("%+v sent=%d", row, len(s.client.sent))
+	}
+}
+
 func TestConcurrentWorkersDoNotSendTwicePostgres(t *testing.T) {
 	s := newScenario(t, bothConfig())
 	for index := range 10 {

@@ -15,6 +15,7 @@
   "sms.provider_name_http": "HTTP-шлюз SMS",
   "sms.provider_name_tencent": "SMS Tencent Cloud",
   "sms.provider_not_configured": "Поставщик SMS не настроен.",
+  "sms.provider_redirected": "{provider}: запрос перенаправлен (HTTP {status}), SMS не отправлено. Укажите конечный адрес после перенаправления.",
   "sms.provider_request_failed": "Запрос к {provider} не выполнен или истекло время ожидания.",
   "sms.provider_required": "Сначала выберите поставщика SMS в разделе «Уведомления».",
   "sms.provider_response_invalid": "Недопустимый ответ {provider}.",

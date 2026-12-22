@@ -40,6 +40,7 @@
   "bot.reason_permission": "應用程式缺少傳送訊息所需的權限",
   "bot.reason_platform_unavailable": "平台暫時沒有回應，訊息未送出",
   "bot.reason_rate_limited": "傳送太頻繁，稍後會重試",
+  "bot.reason_redirected": "平台要求轉到其他網址（HTTP {status}），訊息沒有發出；請檢查機器人網址是否為平台提供的最終網址",
   "bot.reason_recipient_inactive": "收件帳號不存在或已停用",
   "bot.reason_rejected": "平台拒絕了訊息（錯誤代碼 {code}）",
   "bot.reason_target_removed": "機器人設定中已沒有此傳送目標，已取消",

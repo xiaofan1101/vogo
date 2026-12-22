@@ -15,6 +15,7 @@
   "sms.provider_name_http": "短信 HTTP 网关",
   "sms.provider_name_tencent": "腾讯云短信",
   "sms.provider_not_configured": "短信服务商未配置",
+  "sms.provider_redirected": "{provider}要求跳转到别的地址（HTTP {status}），短信没有发出；请把接入地址改成跳转后的最终地址",
   "sms.provider_request_failed": "{provider}请求失败或超时",
   "sms.provider_required": "请先在通知中心选择短信服务商",
   "sms.provider_response_invalid": "{provider}响应无效",

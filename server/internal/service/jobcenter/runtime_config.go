@@ -44,7 +44,6 @@ type alertRuntimeConfig struct {
 	MaxRetrySeconds  int
 	SendTimeout      time.Duration
 	ResponseMaxBytes int64
-	MaxRedirects     int
 }
 
 func currentAlertRuntimeConfig() alertRuntimeConfig {
@@ -56,7 +55,6 @@ func currentAlertRuntimeConfig() alertRuntimeConfig {
 		MaxRetrySeconds:  value(systemconfig.JobAlertMaxRetrySecondsKey),
 		SendTimeout:      time.Duration(value(systemconfig.JobAlertTimeoutSecondsKey)) * time.Second,
 		ResponseMaxBytes: int64(value(systemconfig.JobAlertResponseMaxBytesKey)),
-		MaxRedirects:     value(systemconfig.JobAlertMaxRedirectsKey),
 	}
 }
 

@@ -92,7 +92,6 @@
   "job.alert_target_invalid": "ช่องทางการแจ้งเตือนภัยหรือผู้รับไม่ถูกต้อง",
   "job.alert_webhook_connect_failed": "เชื่อมต่อ Webhook อย่างปลอดภัยไม่สำเร็จ",
   "job.alert_webhook_marshal_failed": "แปลงการแจ้งเตือนภัยของ Webhook เป็นข้อมูลอนุกรมไม่สำเร็จ",
-  "job.alert_webhook_redirect_limit": "Webhook เปลี่ยนเส้นทางเกินจำนวนครั้งที่กำหนด",
   "job.alert_webhook_response_too_large": "เนื้อหาการตอบกลับของ Webhook เกินขีดจำกัด",
   "job.alert_webhook_timeout": "คำขอ Webhook หมดเวลา",
   "job.all_data_scope_required": "การดำเนินการนี้อนุญาตเฉพาะผู้ใช้ที่มีขอบเขตข้อมูลทั้งหมดเท่านั้น",

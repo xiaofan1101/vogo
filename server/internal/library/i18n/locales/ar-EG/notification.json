@@ -136,6 +136,7 @@
   "notification.webhook_disconnected": "انقطع الاتصال بمستقبِل Webhook بعد إرسال الطلب",
   "notification.webhook_marshal_failed": "فشل تسلسل نص Webhook",
   "notification.webhook_receiver_invalid": "يجب أن يكون Webhook عنوان HTTPS URL بلا معلومات مستخدم أو جزء (fragment)",
+  "notification.webhook_redirected": "أعاد مستقبِل Webhook توجيه الطلب إلى عنوان آخر (HTTP {status})، فلم يصل المحتوى. غيّر العنوان إلى العنوان النهائي بعد إعادة التوجيه",
   "notification.webhook_rejected": "رفض مستقبِل Webhook الطلب: HTTP {status}",
   "notification.webhook_request_failed": "فشل طلب Webhook",
   "notification.webhook_request_invalid": "فشل إنشاء طلب Webhook",

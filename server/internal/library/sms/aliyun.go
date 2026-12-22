@@ -172,6 +172,10 @@ func sendAliyunSMSRequest(ctx context.Context, client *http.Client, baseURL, acc
 	if err != nil {
 		return "", smsRequestFailed(smsProviderNameAliyun, err)
 	}
+	if outboundhttp.IsRedirect(response.StatusCode) {
+		_ = response.Body.Close()
+		return "", smsRedirected(smsProviderNameAliyun, response.StatusCode)
+	}
 	body, err := readSMSResponse(response)
 	if err != nil {
 		return "", smsUnknownDelivery(smsProviderError("sms.provider_response_invalid", smsProviderNameAliyun))

@@ -15,6 +15,7 @@
   "sms.provider_name_http": "เกตเวย์ HTTP สำหรับ SMS",
   "sms.provider_name_tencent": "SMS ของ Tencent Cloud",
   "sms.provider_not_configured": "ยังไม่ได้ตั้งค่าผู้ให้บริการ SMS",
+  "sms.provider_redirected": "{provider} เปลี่ยนเส้นทางคำขอไปยังที่อยู่อื่น (HTTP {status}) จึงยังไม่ได้ส่ง SMS โปรดเปลี่ยนที่อยู่เชื่อมต่อเป็นที่อยู่ปลายทางสุดท้าย",
   "sms.provider_request_failed": "คำขอไปยัง {provider} ไม่สำเร็จหรือหมดเวลา",
   "sms.provider_required": "กรุณาเลือกผู้ให้บริการ SMS ใน “การแจ้งเตือน” ก่อน",
   "sms.provider_response_invalid": "การตอบกลับจาก {provider} ไม่ถูกต้อง",

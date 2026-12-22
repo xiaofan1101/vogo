@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/notification"
 	"vogo/internal/library/safelog"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -112,6 +113,10 @@ func nextAlertDeliveryState(currentRetryCount int, deliveryErr error, now time.T
 		return alertDeliveryState{Status: alertStatusCancelled, RetryCount: currentRetryCount, ScheduledAt: now, ErrorMessage: cancelled.Reason, Terminal: true}
 	}
 	retryCount := currentRetryCount + 1
+	if notification.IsPermanentDelivery(deliveryErr) {
+		// 再发也一样会失败：直接记成次数用完，不再自动重试，人工重试照常可用。
+		retryCount = max(retryCount, config.MaxAttempts)
+	}
 	return alertDeliveryState{
 		Status: alertStatusFailed, RetryCount: retryCount,
 		ScheduledAt:  now.Add(alertRetryBackoff(retryCount, config)),

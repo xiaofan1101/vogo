@@ -298,8 +298,6 @@
   "config.items.jobCenter.alert.timeoutSeconds.remark": "Webhook 한 번 호출 또는 경보 이메일 한 통 발송을 기다리는 최대 시간",
   "config.items.jobCenter.alert.responseMaxBytes.name": "Webhook 응답 읽기 상한(바이트)",
   "config.items.jobCenter.alert.responseMaxBytes.remark": "Webhook 응답 내용을 읽는 최대 바이트 수이며, 초과하는 부분은 읽지 않습니다.",
-  "config.items.jobCenter.alert.maxRedirects.name": "Webhook 최대 리디렉션 횟수",
-  "config.items.jobCenter.alert.maxRedirects.remark": "Webhook이 리디렉션을 반환할 때 따라가는 최대 횟수",
   "config.items.agentManager.readTimeoutSeconds.name": "연결 읽기 시간 제한(초)",
   "config.items.agentManager.readTimeoutSeconds.remark": "Agent 장기 연결이 이 시간 동안 아무 데이터도 받지 못하면 연결을 끊으며, 하트비트 간격보다 길어야 합니다. 새로 생성된 연결에 적용됩니다.",
   "config.items.agentManager.writeTimeoutSeconds.name": "연결 쓰기 시간 제한(초)",

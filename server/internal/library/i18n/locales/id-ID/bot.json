@@ -40,6 +40,7 @@
   "bot.reason_permission": "Aplikasi tidak memiliki izin untuk mengirim pesan",
   "bot.reason_platform_unavailable": "Platform tidak merespons. Pesan belum terkirim",
   "bot.reason_rate_limited": "Terlalu sering mengirim. Akan dicoba lagi nanti",
+  "bot.reason_redirected": "Platform mengalihkan permintaan (HTTP {status}) sehingga pesan tidak dikirim. Periksa apakah alamat bot adalah alamat akhir dari platform.",
   "bot.reason_recipient_inactive": "Akun penerima tidak ada atau dinonaktifkan",
   "bot.reason_rejected": "Platform menolak pesan (kode error {code})",
   "bot.reason_target_removed": "Tujuan ini sudah tidak ada dalam konfigurasi bot. Dibatalkan",

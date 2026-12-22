@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/outboundhttp"
 )
@@ -48,6 +49,25 @@ func IsTemporaryDelivery(err error) bool {
 	return errors.As(err, &target)
 }
 
+// permanentDeliveryError 标记再发也一样会失败的投递。
+type permanentDeliveryError struct{ error }
+
+func (e *permanentDeliveryError) Unwrap() error { return e.error }
+
+// PermanentDelivery 把一次失败标记成再发也一样会失败。告警队列对失败的投递默认都会重试，有这个标记的不再重试。
+func PermanentDelivery(err error) error { return &permanentDeliveryError{err} }
+
+// IsPermanentDelivery 报告失败的投递是否再发也一样会失败。
+func IsPermanentDelivery(err error) bool {
+	var target *permanentDeliveryError
+	return errors.As(err, &target)
+}
+
+// WebhookRedirected 是接收方要求跳转（3xx）的失败：它没有处理这个请求，把地址改成跳转后的地址之前重发没有用。
+func WebhookRedirected(status int) error {
+	return PermanentDelivery(inputerror.Internal("notification.webhook_redirected", i18n.Params{"status": status}))
+}
+
 // ValidateReceiver 校验接收人是否符合渠道格式；不合格时返回按编码创建的输入错误（notification.*），调用方可原样返回给前端。
 func ValidateReceiver(channel, receiver string) error {
 	receiver = strings.TrimSpace(receiver)
@@ -76,12 +96,17 @@ func ValidateReceiver(channel, receiver string) error {
 	return nil
 }
 
+// SendWebhook 把一条告警发到 Webhook 地址，2xx 以外都是失败。
 func SendWebhook(ctx context.Context, receiver, idempotencyKey string, payload map[string]any) error {
-	if err := ValidateReceiver("webhook", receiver); err != nil {
-		return err
-	}
 	policy, err := outboundhttp.NewPolicy(nil, nil)
 	if err != nil {
+		return err
+	}
+	return sendWebhook(ctx, outboundhttp.NewClient(policy, 10*time.Second), receiver, idempotencyKey, payload)
+}
+
+func sendWebhook(ctx context.Context, client *http.Client, receiver, idempotencyKey string, payload map[string]any) error {
+	if err := ValidateReceiver("webhook", receiver); err != nil {
 		return err
 	}
 	body, err := json.Marshal(payload)
@@ -95,11 +120,14 @@ func SendWebhook(ctx context.Context, receiver, idempotencyKey string, payload m
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("User-Agent", "Vogo-Monitor/1.0")
 	request.Header.Set("Idempotency-Key", idempotencyKey)
-	response, err := outboundhttp.Do(outboundhttp.NewClient(policy, 10*time.Second), request)
+	response, err := outboundhttp.Do(client, request)
 	if err != nil {
 		return webhookRequestError(err)
 	}
 	defer response.Body.Close()
+	if outboundhttp.IsRedirect(response.StatusCode) {
+		return WebhookRedirected(response.StatusCode)
+	}
 	read, err := io.Copy(io.Discard, io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil || read > maxResponseBytes {
 		return inputerror.Internal("notification.webhook_response_unreadable")

@@ -136,6 +136,7 @@
   "notification.webhook_disconnected": "การเชื่อมต่อกับผู้รับ Webhook ขาดหลังส่งคำขอแล้ว",
   "notification.webhook_marshal_failed": "แปลงเนื้อหา Webhook เป็นข้อมูลอนุกรมไม่สำเร็จ",
   "notification.webhook_receiver_invalid": "Webhook ต้องเป็น HTTPS URL ที่ไม่มีข้อมูลผู้ใช้และส่วนย่อย (fragment)",
+  "notification.webhook_redirected": "ผู้รับ Webhook เปลี่ยนเส้นทางคำขอไปยังที่อยู่อื่น (HTTP {status}) เนื้อหาจึงส่งไม่ถึง โปรดเปลี่ยนเป็นที่อยู่ปลายทางสุดท้ายหลังการเปลี่ยนเส้นทาง",
   "notification.webhook_rejected": "ผู้รับ Webhook ปฏิเสธคำขอ: HTTP {status}",
   "notification.webhook_request_failed": "คำขอ Webhook ไม่สำเร็จ",
   "notification.webhook_request_invalid": "สร้างคำขอ Webhook ไม่สำเร็จ",

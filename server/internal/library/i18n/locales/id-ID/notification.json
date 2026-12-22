@@ -136,6 +136,7 @@
   "notification.webhook_disconnected": "Koneksi ke penerima Webhook terputus setelah permintaan dikirim.",
   "notification.webhook_marshal_failed": "Tidak dapat menserialisasi isi webhook.",
   "notification.webhook_receiver_invalid": "Webhook harus berupa URL HTTPS tanpa info pengguna atau fragmen.",
+  "notification.webhook_redirected": "Penerima Webhook mengalihkan permintaan (HTTP {status}) sehingga isi tidak terkirim. Ubah alamat menjadi alamat akhir setelah pengalihan.",
   "notification.webhook_rejected": "Penerima Webhook menolak permintaan: HTTP {status}.",
   "notification.webhook_request_failed": "Permintaan webhook gagal.",
   "notification.webhook_request_invalid": "Tidak dapat membuat permintaan webhook.",

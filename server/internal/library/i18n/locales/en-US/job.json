@@ -92,7 +92,6 @@
   "job.alert_target_invalid": "The alert channel or receiver is invalid.",
   "job.alert_webhook_connect_failed": "Could not establish a secure connection to the webhook.",
   "job.alert_webhook_marshal_failed": "Could not serialize the webhook alert.",
-  "job.alert_webhook_redirect_limit": "The webhook redirected too many times.",
   "job.alert_webhook_response_too_large": "The webhook response body exceeds the size limit.",
   "job.alert_webhook_timeout": "The webhook request timed out.",
   "job.all_data_scope_required": "Only users with access to all data can perform this action.",

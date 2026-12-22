@@ -22,6 +22,8 @@ type Result struct {
 	RetryAfter time.Duration
 	// Temporary 表示消息确定没有发出，过一会儿再发可能成功。限速另用 StatusRetry。
 	Temporary bool
+	// Permanent 表示再发也一样会失败，各发送队列不再自动重试。
+	Permanent bool
 	// InvalidUser 表示平台说这个用户编号不存在或不可用，保存的账号对应应当作废重查。
 	InvalidUser bool
 	// tokenRejected 表示令牌失效，重取一次令牌后可以再发。
@@ -74,6 +76,13 @@ func tokenRejectedOnce() Result {
 
 // platformCodePattern 限定写进原因里的平台错误码：只有字母、数字和少数分隔符，不会夹带其他内容。
 var platformCodePattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+
+// redirected 是平台要求跳转（3xx）：它没有处理这个请求，消息没有发出。
+func redirected(status int) Result {
+	result := failed(i18n.M("bot.reason_redirected", i18n.Params{"status": status}))
+	result.Permanent = true
+	return result
+}
 
 func rejected(code string) Result {
 	if !platformCodePattern.MatchString(code) {

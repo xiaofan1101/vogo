@@ -15,6 +15,7 @@
   "sms.provider_name_http": "SMS HTTP gateway",
   "sms.provider_name_tencent": "Tencent Cloud SMS",
   "sms.provider_not_configured": "No SMS provider is configured.",
+  "sms.provider_redirected": "{provider} redirected the request (HTTP {status}), so the SMS was not sent. Change the endpoint to the final address after the redirect.",
   "sms.provider_request_failed": "The {provider} request failed or timed out.",
   "sms.provider_required": "Choose an SMS provider in the notification center first.",
   "sms.provider_response_invalid": "The {provider} response is invalid.",

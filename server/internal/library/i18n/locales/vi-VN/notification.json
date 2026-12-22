@@ -136,6 +136,7 @@
   "notification.webhook_disconnected": "Kết nối với bên nhận Webhook bị ngắt sau khi gửi yêu cầu.",
   "notification.webhook_marshal_failed": "Tuần tự hóa nội dung Webhook thất bại.",
   "notification.webhook_receiver_invalid": "Webhook phải là URL HTTPS không chứa thông tin người dùng và fragment.",
+  "notification.webhook_redirected": "Bên nhận Webhook đã chuyển hướng yêu cầu (HTTP {status}) nên nội dung chưa được gửi tới. Hãy đổi địa chỉ thành địa chỉ cuối cùng sau khi chuyển hướng.",
   "notification.webhook_rejected": "Bên nhận Webhook đã từ chối yêu cầu: HTTP {status}.",
   "notification.webhook_request_failed": "Yêu cầu Webhook thất bại.",
   "notification.webhook_request_invalid": "Tạo yêu cầu Webhook thất bại.",

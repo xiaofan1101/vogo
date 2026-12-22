@@ -126,6 +126,9 @@ func (r response) outcome(platform string, succeeded bool) Result {
 	if r.notSent {
 		return platformBusy()
 	}
+	if outboundhttp.IsRedirect(r.status) {
+		return redirected(r.status)
+	}
 	if r.lost || r.status >= http.StatusInternalServerError {
 		return unconfirmed()
 	}

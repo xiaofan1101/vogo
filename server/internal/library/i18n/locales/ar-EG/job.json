@@ -92,7 +92,6 @@
   "job.alert_target_invalid": "قناة التنبيه أو المستلم غير صالح",
   "job.alert_webhook_connect_failed": "فشل الاتصال الآمن بـ Webhook",
   "job.alert_webhook_marshal_failed": "فشل تسلسل تنبيه Webhook",
-  "job.alert_webhook_redirect_limit": "تجاوزت إعادات توجيه Webhook الحد المسموح",
   "job.alert_webhook_response_too_large": "يتجاوز نص استجابة Webhook الحد المسموح",
   "job.alert_webhook_timeout": "انتهت مهلة طلب Webhook",
   "job.all_data_scope_required": "لا يُسمح بتنفيذ هذه العملية إلا للمستخدمين ذوي نطاق جميع البيانات",

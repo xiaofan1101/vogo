@@ -15,6 +15,7 @@
   "sms.provider_name_http": "SMS HTTP ゲートウェイ",
   "sms.provider_name_tencent": "Tencent Cloud SMS",
   "sms.provider_not_configured": "SMS プロバイダーが設定されていません",
+  "sms.provider_redirected": "{provider}が別のアドレスへのリダイレクトを返したため（HTTP {status}）、SMS は送信されていません。接続先をリダイレクト先の最終アドレスに変更してください",
   "sms.provider_request_failed": "{provider}へのリクエストが失敗したか、タイムアウトしました",
   "sms.provider_required": "先に通知センターで SMS プロバイダーを選択してください",
   "sms.provider_response_invalid": "{provider}のレスポンスが無効です",

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"vogo/internal/library/envelope"
+	"vogo/internal/library/notification"
 	"vogo/internal/library/safelog"
 )
 
@@ -169,6 +170,12 @@ func TestAlertDeliveryStateTransitions(t *testing.T) {
 	terminal := nextAlertDeliveryState(2, errors.New("permanent failure"), now, config)
 	if terminal.Status != alertStatusFailed || terminal.RetryCount != 3 || !terminal.Terminal {
 		t.Fatalf("unexpected terminal state: %#v", terminal)
+	}
+
+	// 接收方要求跳转：改地址之前再发也没有用，第一次就停下。
+	redirected := nextAlertDeliveryState(0, notification.WebhookRedirected(302), now, config)
+	if redirected.Status != alertStatusFailed || redirected.RetryCount != config.MaxAttempts || !redirected.Terminal || redirected.ErrorMessage.Key != "notification.webhook_redirected" {
+		t.Fatalf("a redirected alert must not be retried: %#v", redirected)
 	}
 }
 

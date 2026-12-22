@@ -136,6 +136,7 @@
   "notification.webhook_disconnected": "요청을 보낸 뒤 Webhook 수신 측과의 연결이 끊어졌습니다.",
   "notification.webhook_marshal_failed": "Webhook 본문을 직렬화하지 못했습니다.",
   "notification.webhook_receiver_invalid": "Webhook은 사용자 정보와 프래그먼트가 없는 HTTPS URL이어야 합니다.",
+  "notification.webhook_redirected": "Webhook 수신 측이 다른 주소로 리디렉션하여(HTTP {status}) 내용이 전달되지 않았습니다. 주소를 리디렉션된 최종 주소로 변경하세요.",
   "notification.webhook_rejected": "Webhook 수신 측이 요청을 거부했습니다: HTTP {status}.",
   "notification.webhook_request_failed": "Webhook 요청에 실패했습니다.",
   "notification.webhook_request_invalid": "Webhook 요청을 생성하지 못했습니다.",

@@ -92,7 +92,6 @@
   "job.alert_target_invalid": "Der Alarmkanal oder der Empfänger ist ungültig.",
   "job.alert_webhook_connect_failed": "Es konnte keine sichere Verbindung zum Webhook hergestellt werden.",
   "job.alert_webhook_marshal_failed": "Der Webhook-Alarm konnte nicht serialisiert werden.",
-  "job.alert_webhook_redirect_limit": "Der Webhook hat zu oft umgeleitet.",
   "job.alert_webhook_response_too_large": "Der Antworttext des Webhooks überschreitet die Größenbeschränkung.",
   "job.alert_webhook_timeout": "Zeitüberschreitung bei der Webhook-Anfrage.",
   "job.all_data_scope_required": "Nur Benutzer mit Zugriff auf alle Daten dürfen diesen Vorgang ausführen.",

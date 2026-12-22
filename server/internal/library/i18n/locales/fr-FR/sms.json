@@ -15,6 +15,7 @@
   "sms.provider_name_http": "Passerelle HTTP SMS",
   "sms.provider_name_tencent": "SMS Tencent Cloud",
   "sms.provider_not_configured": "Aucun fournisseur SMS n'est configuré.",
+  "sms.provider_redirected": "{provider} a redirigé la requête (HTTP {status}) : le SMS n'a pas été envoyé. Remplacez l'adresse d'accès par l'adresse finale après redirection.",
   "sms.provider_request_failed": "La requête vers {provider} a échoué ou a expiré.",
   "sms.provider_required": "Choisissez d'abord un fournisseur SMS dans le centre de notifications.",
   "sms.provider_response_invalid": "La réponse de {provider} est invalide.",

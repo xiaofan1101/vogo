@@ -15,6 +15,7 @@
   "sms.provider_name_http": "Gateway HTTP SMS",
   "sms.provider_name_tencent": "SMS Tencent Cloud",
   "sms.provider_not_configured": "Belum ada penyedia SMS yang dikonfigurasi.",
+  "sms.provider_redirected": "{provider} mengalihkan permintaan (HTTP {status}) sehingga SMS tidak dikirim. Ubah alamat akses menjadi alamat akhir setelah pengalihan.",
   "sms.provider_request_failed": "Permintaan {provider} gagal atau kehabisan waktu.",
   "sms.provider_required": "Pilih penyedia SMS di “Notifikasi” terlebih dahulu.",
   "sms.provider_response_invalid": "Respons {provider} tidak valid.",

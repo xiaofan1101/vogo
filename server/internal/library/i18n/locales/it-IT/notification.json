@@ -136,6 +136,7 @@
   "notification.webhook_disconnected": "La connessione con il destinatario del Webhook si è interrotta dopo l'invio della richiesta.",
   "notification.webhook_marshal_failed": "Impossibile serializzare il corpo del Webhook.",
   "notification.webhook_receiver_invalid": "Il Webhook deve essere un URL HTTPS senza informazioni utente né frammento.",
+  "notification.webhook_redirected": "Il destinatario del Webhook ha reindirizzato la richiesta (HTTP {status}), quindi non è stato consegnato nulla. Sostituisci l'indirizzo con quello finale dopo il reindirizzamento.",
   "notification.webhook_rejected": "Il destinatario del Webhook ha rifiutato la richiesta: HTTP {status}.",
   "notification.webhook_request_failed": "Richiesta Webhook non riuscita.",
   "notification.webhook_request_invalid": "Impossibile creare la richiesta Webhook.",

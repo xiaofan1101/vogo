@@ -92,7 +92,6 @@
   "job.alert_target_invalid": "경보 채널 또는 수신자가 유효하지 않습니다.",
   "job.alert_webhook_connect_failed": "Webhook 보안 연결에 실패했습니다.",
   "job.alert_webhook_marshal_failed": "Webhook 경보를 직렬화하지 못했습니다.",
-  "job.alert_webhook_redirect_limit": "Webhook 리디렉션 횟수가 한도를 초과했습니다.",
   "job.alert_webhook_response_too_large": "Webhook 응답 본문이 제한을 초과합니다.",
   "job.alert_webhook_timeout": "Webhook 요청 시간이 초과되었습니다.",
   "job.all_data_scope_required": "이 작업은 전체 데이터 범위를 가진 사용자만 수행할 수 있습니다.",

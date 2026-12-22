@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -113,18 +114,6 @@ func TestDoKeepsSentRequestsUnconfirmed(t *testing.T) {
 	http2Transport := http2.Client().Transport.(*http.Transport).Clone()
 	http2Transport.DialContext = dialTo(http2.Listener.Addr().String())
 	http2Transport.TLSClientConfig.ServerName = "example.com"
-	// 第一次请求已经被处理，重定向的目标连不上：不能说请求没有发出。
-	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "http://second.example/", http.StatusTemporaryRedirect)
-	}))
-	defer redirect.Close()
-	refused := closedPort(t)
-	redirectTransport := &http.Transport{DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
-		if strings.HasPrefix(address, "second.example") {
-			return dialTo(refused)(ctx, network, address)
-		}
-		return dialTo(redirect.Listener.Addr().String())(ctx, network, address)
-	}}
 	cases := map[string]struct {
 		client  *http.Client
 		address string
@@ -132,7 +121,6 @@ func TestDoKeepsSentRequestsUnconfirmed(t *testing.T) {
 		"收到请求后断开":        {localClient(t, &http.Transport{DialContext: dialTo(server.Listener.Addr().String())}, time.Second), "http://receiver.example/"},
 		"HTTP/2 收到请求后断开": {localClient(t, http2Transport, time.Second), "https://receiver.example/"},
 		"等响应超时":          {localClient(t, &http.Transport{DialContext: dialTo(slow.Listener.Addr().String())}, 100*time.Millisecond), "http://receiver.example/"},
-		"重定向的目标连不上":      {localClient(t, redirectTransport, time.Second), "http://receiver.example/"},
 		"看不出有没有发出":       {&http.Client{Transport: failingTransport{}}, "http://receiver.example/"},
 	}
 	for name, test := range cases {
@@ -141,5 +129,40 @@ func TestDoKeepsSentRequestsUnconfirmed(t *testing.T) {
 				t.Fatalf("the receiver may have processed this request, got %v", err)
 			}
 		})
+	}
+}
+
+// 发消息的请求不跟随重定向，把 3xx 原样交给发送方：301、302、303 会把 POST 变成没有内容的 GET，307、308 会把内容发到配置以外的地址。
+func TestDoDoesNotFollowRedirects(t *testing.T) {
+	var followed atomic.Int64
+	final := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { followed.Add(1) }))
+	defer final.Close()
+	for _, status := range []int{301, 302, 303, 307, 308} {
+		first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "http://final.example/", status)
+		}))
+		client := localClient(t, &http.Transport{DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+			target := first
+			if strings.HasPrefix(address, "final.example") {
+				target = final
+			}
+			return dialTo(target.Listener.Addr().String())(ctx, network, address)
+		}}, time.Second)
+		request, err := http.NewRequest(http.MethodPost, "http://receiver.example/", strings.NewReader("payload"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := Do(client, request)
+		if err != nil {
+			t.Fatalf("%d: %v", status, err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != status || followed.Load() != 0 {
+			t.Fatalf("%d: got HTTP %d and %d requests at the redirect target", status, response.StatusCode, followed.Load())
+		}
+		if client.CheckRedirect != nil {
+			t.Fatal("Do changed the caller's client")
+		}
+		first.Close()
 	}
 }

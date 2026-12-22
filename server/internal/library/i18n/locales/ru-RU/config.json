@@ -298,8 +298,6 @@
   "config.items.jobCenter.alert.timeoutSeconds.remark": "Максимальное время ожидания одного вызова Webhook или одного письма с оповещением",
   "config.items.jobCenter.alert.responseMaxBytes.name": "Лимит чтения ответа Webhook (в байтах)",
   "config.items.jobCenter.alert.responseMaxBytes.remark": "Максимальное число байтов, читаемых из ответа Webhook; остальное игнорируется",
-  "config.items.jobCenter.alert.maxRedirects.name": "Лимит перенаправлений Webhook",
-  "config.items.jobCenter.alert.maxRedirects.remark": "Максимальное число перенаправлений, по которым выполняется переход, если Webhook отвечает перенаправлением",
   "config.items.agentManager.readTimeoutSeconds.name": "Тайм-аут чтения подключения (в секундах)",
   "config.items.agentManager.readTimeoutSeconds.remark": "Подключение Agent, по которому ничего не поступает в течение этого времени, закрывается; должно быть больше интервала сигнала активности. Применяется к новым подключениям",
   "config.items.agentManager.writeTimeoutSeconds.name": "Тайм-аут записи подключения (в секундах)",

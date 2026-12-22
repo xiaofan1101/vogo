@@ -136,6 +136,7 @@
   "notification.webhook_disconnected": "请求发出后，和 Webhook 接收方的连接中断",
   "notification.webhook_marshal_failed": "Webhook 正文序列化失败",
   "notification.webhook_receiver_invalid": "Webhook 必须是无用户信息和片段的 HTTPS URL",
+  "notification.webhook_redirected": "Webhook 接收方要求跳转到别的地址（HTTP {status}），内容没有送达；请把地址改成跳转后的最终地址",
   "notification.webhook_rejected": "Webhook 接收方拒绝请求：HTTP {status}",
   "notification.webhook_request_failed": "Webhook 请求失败",
   "notification.webhook_request_invalid": "Webhook 请求创建失败",

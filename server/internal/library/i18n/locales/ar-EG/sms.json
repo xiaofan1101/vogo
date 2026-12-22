@@ -15,6 +15,7 @@
   "sms.provider_name_http": "بوابة HTTP للرسائل النصية",
   "sms.provider_name_tencent": "الرسائل النصية من Tencent Cloud",
   "sms.provider_not_configured": "لم يُعدّ مزوّد خدمة الرسائل النصية",
+  "sms.provider_redirected": "أعاد {provider} توجيه الطلب إلى عنوان آخر (HTTP {status})، فلم تُرسل الرسالة النصية. غيّر عنوان الاتصال إلى العنوان النهائي بعد إعادة التوجيه",
   "sms.provider_request_failed": "فشل الطلب إلى {provider} أو انتهت مهلته",
   "sms.provider_required": "يرجى أولًا اختيار مزوّد خدمة الرسائل النصية في «الإشعارات»",
   "sms.provider_response_invalid": "استجابة {provider} غير صالحة",

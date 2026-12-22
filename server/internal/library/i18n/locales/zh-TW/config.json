@@ -298,8 +298,6 @@
   "config.items.jobCenter.alert.timeoutSeconds.remark": "呼叫一次 Webhook 或發送一封告警郵件最多等待多久",
   "config.items.jobCenter.alert.responseMaxBytes.name": "Webhook 回應讀取上限（位元組）",
   "config.items.jobCenter.alert.responseMaxBytes.remark": "最多讀取 Webhook 傳回內容的多少位元組，超出的部分不讀",
-  "config.items.jobCenter.alert.maxRedirects.name": "Webhook 最多重新導向次數",
-  "config.items.jobCenter.alert.maxRedirects.remark": "Webhook 傳回重新導向時最多跟隨幾次",
   "config.items.agentManager.readTimeoutSeconds.name": "連線讀取逾時（秒）",
   "config.items.agentManager.readTimeoutSeconds.remark": "Agent 長連線超過這段時間沒有收到任何資料就斷開，必須大於心跳間隔。對新建立的連線生效",
   "config.items.agentManager.writeTimeoutSeconds.name": "連線寫入逾時（秒）",

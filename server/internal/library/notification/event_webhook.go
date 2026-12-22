@@ -95,7 +95,7 @@ func eventRequest(ctx context.Context, webhook EventWebhook, id, title, content 
 // webhookRequestError 是没有收到 Webhook 响应的报错：请求确定没有发出的是明确失败，发出之后的超时和断开标记为结果未确认。
 func webhookRequestError(err error) error {
 	switch {
-	case outboundhttp.IsBlocked(err) && outboundhttp.IsNotSent(err):
+	case outboundhttp.IsBlocked(err):
 		return inputerror.Internal("notification.webhook_unsafe")
 	case outboundhttp.IsRetryable(err):
 		return TemporaryDelivery(inputerror.Internal("notification.webhook_unreachable"))
@@ -132,6 +132,9 @@ func sendEvent(ctx context.Context, client *http.Client, webhook EventWebhook, i
 		return "failed", err
 	}
 	defer response.Body.Close()
+	if outboundhttp.IsRedirect(response.StatusCode) {
+		return "failed", WebhookRedirected(response.StatusCode)
+	}
 	status := i18n.Params{"status": response.StatusCode}
 	if response.StatusCode == http.StatusTooManyRequests {
 		return "failed", TemporaryDelivery(inputerror.Internal("notification.webhook_rejected", status))

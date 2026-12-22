@@ -40,6 +40,7 @@
   "bot.reason_permission": "앱에 메시지를 보낼 권한이 없습니다",
   "bot.reason_platform_unavailable": "플랫폼이 응답하지 않아 메시지가 발송되지 않았습니다",
   "bot.reason_rate_limited": "너무 자주 발송하고 있습니다. 잠시 후 다시 보냅니다",
+  "bot.reason_redirected": "플랫폼이 다른 주소로 리디렉션하여(HTTP {status}) 메시지를 보내지 못했습니다. 봇 주소가 플랫폼이 제공한 최종 주소인지 확인하세요.",
   "bot.reason_recipient_inactive": "수신자 계정이 없거나 사용 중지되었습니다",
   "bot.reason_rejected": "플랫폼이 메시지를 거부했습니다（오류 코드 {code}）",
   "bot.reason_target_removed": "이 대상은 더 이상 봇 설정에 없어 취소되었습니다",

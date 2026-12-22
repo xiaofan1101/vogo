@@ -298,8 +298,6 @@
   "config.items.jobCenter.alert.timeoutSeconds.remark": "Waktu tunggu terlama untuk satu panggilan Webhook atau satu email peringatan",
   "config.items.jobCenter.alert.responseMaxBytes.name": "Batas pembacaan respons Webhook (byte)",
   "config.items.jobCenter.alert.responseMaxBytes.remark": "Jumlah byte maksimum yang dibaca dari respons Webhook; sisanya diabaikan",
-  "config.items.jobCenter.alert.maxRedirects.name": "Batas pengalihan Webhook",
-  "config.items.jobCenter.alert.maxRedirects.remark": "Jumlah maksimum pengalihan yang diikuti ketika Webhook merespons dengan pengalihan",
   "config.items.agentManager.readTimeoutSeconds.name": "Batas waktu baca koneksi (detik)",
   "config.items.agentManager.readTimeoutSeconds.remark": "Koneksi Agent yang tidak menerima apa pun selama ini akan ditutup; harus lebih lama daripada interval heartbeat. Berlaku untuk koneksi baru",
   "config.items.agentManager.writeTimeoutSeconds.name": "Batas waktu tulis koneksi (detik)",

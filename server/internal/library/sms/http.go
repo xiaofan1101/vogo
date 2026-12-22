@@ -39,6 +39,10 @@ func sendSMSHTTPRequest(ctx context.Context, client *http.Client, prepared Messa
 	if err != nil {
 		return "", smsRequestFailed(smsProviderNameHTTP, err)
 	}
+	if outboundhttp.IsRedirect(response.StatusCode) {
+		_ = response.Body.Close()
+		return "", smsRedirected(smsProviderNameHTTP, response.StatusCode)
+	}
 	body, err := readSMSResponse(response)
 	if err != nil {
 		return "", smsUnknownDelivery(smsProviderError("sms.provider_response_invalid", smsProviderNameHTTP))

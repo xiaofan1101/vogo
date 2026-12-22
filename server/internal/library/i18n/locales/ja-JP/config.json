@@ -298,8 +298,6 @@
   "config.items.jobCenter.alert.timeoutSeconds.remark": "Webhook の 1 回の呼び出し、またはアラートメール 1 通の送信で待機する最長時間",
   "config.items.jobCenter.alert.responseMaxBytes.name": "Webhook レスポンスの読み取り上限（バイト）",
   "config.items.jobCenter.alert.responseMaxBytes.remark": "Webhook から返された内容を読み取る最大バイト数です。超えた部分は読み取りません",
-  "config.items.jobCenter.alert.maxRedirects.name": "Webhook の最大リダイレクト回数",
-  "config.items.jobCenter.alert.maxRedirects.remark": "Webhook がリダイレクトを返した場合に従う最大回数",
   "config.items.agentManager.readTimeoutSeconds.name": "接続の読み取りタイムアウト（秒）",
   "config.items.agentManager.readTimeoutSeconds.remark": "Agent の常時接続でこの時間を超えてデータを受信しない場合に切断します。ハートビート間隔より大きくする必要があります。新しく確立された接続に適用されます",
   "config.items.agentManager.writeTimeoutSeconds.name": "接続の書き込みタイムアウト（秒）",

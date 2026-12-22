@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"vogo/internal/library/outboundhttp"
 )
 
 type telegramReply struct {
@@ -24,6 +26,9 @@ func (c *Client) telegram(ctx context.Context, config Config, method string, pay
 	var data telegramReply
 	if reply.notSent {
 		return data, platformBusy()
+	}
+	if outboundhttp.IsRedirect(reply.status) {
+		return data, redirected(reply.status)
 	}
 	if reply.lost || reply.status >= http.StatusInternalServerError || !reply.decode(&data) || data.OK == nil {
 		return data, unconfirmed()

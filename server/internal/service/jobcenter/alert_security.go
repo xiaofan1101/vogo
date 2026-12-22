@@ -20,6 +20,7 @@ import (
 	"vogo/internal/library/botplatform"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/notification"
+	"vogo/internal/library/outboundhttp"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/service/alertbot"
@@ -296,6 +297,11 @@ func (b *closeTransportBody) Close() error {
 }
 
 func sendWebhookAlert(ctx context.Context, event entity.JobAlertEvent, config alertRuntimeConfig) error {
+	transport := &safeWebhookRoundTripper{resolver: net.DefaultResolver, timeout: config.SendTimeout}
+	return postWebhookAlert(ctx, transport, event, config)
+}
+
+func postWebhookAlert(ctx context.Context, transport http.RoundTripper, event entity.JobAlertEvent, config alertRuntimeConfig) error {
 	body, err := json.Marshal(map[string]any{
 		"id":          strconv.FormatInt(event.Id, 10),
 		"dedupeKey":   event.DedupeKey,
@@ -315,17 +321,7 @@ func sendWebhookAlert(ctx context.Context, event entity.JobAlertEvent, config al
 	request.Header.Set("User-Agent", "Vogo-JobCenter/1.0")
 	request.Header.Set("Idempotency-Key", event.DedupeKey)
 	request.Header.Set("X-Vogo-Alert-Event-Id", strconv.FormatInt(event.Id, 10))
-	client := &http.Client{
-		Transport: &safeWebhookRoundTripper{resolver: net.DefaultResolver, timeout: config.SendTimeout},
-		Timeout:   config.SendTimeout,
-		CheckRedirect: func(_ *http.Request, via []*http.Request) error {
-			if len(via) >= config.MaxRedirects {
-				return internalError("job.alert_webhook_redirect_limit")
-			}
-			return nil
-		},
-	}
-	response, err := client.Do(request)
+	response, err := outboundhttp.Do(&http.Client{Transport: transport, Timeout: config.SendTimeout}, request)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
 			return internalError("job.alert_webhook_timeout")
@@ -333,6 +329,9 @@ func sendWebhookAlert(ctx context.Context, event entity.JobAlertEvent, config al
 		return internalError("notification.webhook_request_failed")
 	}
 	defer response.Body.Close()
+	if outboundhttp.IsRedirect(response.StatusCode) {
+		return notification.WebhookRedirected(response.StatusCode)
+	}
 	readBytes, err := io.Copy(io.Discard, io.LimitReader(response.Body, config.ResponseMaxBytes+1))
 	if err != nil {
 		return internalError("notification.webhook_response_unreadable")

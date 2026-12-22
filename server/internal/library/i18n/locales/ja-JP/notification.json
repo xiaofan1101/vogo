@@ -136,6 +136,7 @@
   "notification.webhook_disconnected": "リクエストの送信後に Webhook 受信側との接続が切断されました",
   "notification.webhook_marshal_failed": "Webhook 本文のシリアライズに失敗しました",
   "notification.webhook_receiver_invalid": "Webhook はユーザー情報とフラグメントを含まない HTTPS URL にしてください",
+  "notification.webhook_redirected": "Webhook 受信側が別のアドレスへのリダイレクトを返したため（HTTP {status}）、内容は届いていません。アドレスをリダイレクト先の最終アドレスに変更してください",
   "notification.webhook_rejected": "Webhook 受信側がリクエストを拒否しました：HTTP {status}",
   "notification.webhook_request_failed": "Webhook リクエストに失敗しました",
   "notification.webhook_request_invalid": "Webhook リクエストの作成に失敗しました",

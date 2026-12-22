@@ -244,7 +244,7 @@ func (s *Service) sendQueued(ctx context.Context, row entity.BotMessage) (Result
 // SendKey 是一条投递的发送标识：同一条投递重试时不变，飞书用它去重（最长 50 个字符）。
 func SendKey(kind string, id int64) string { return "vogo-" + kind + "-" + int64Text(id) }
 
-// finish 记录结果。被限速时放回队列且不计次数；失败和结果不确定按间隔重试，次数用完为失败。
+// finish 记录结果。被限速时放回队列且不计次数；失败和结果不确定按间隔重试，次数用完或再发也一样会失败时为失败。
 func (s *Service) finish(ctx context.Context, row entity.BotMessage, result Result) error {
 	data := do.BotMessage{Status: result.Status, Error: result.Reason.Key, TextParams: i18n.ParamsJSON(result.Reason.Params)}
 	switch result.Status {
@@ -254,7 +254,7 @@ func (s *Service) finish(ctx context.Context, row entity.BotMessage, result Resu
 		data.Status, data.Attempts, data.ScheduledAt = statusQueued, row.Attempts-1, gtime.New(time.Now().Add(result.RetryAfter))
 	case StatusFailed, StatusUnknown:
 		data.Status = StatusFailed
-		if row.Attempts < maxAttempts {
+		if row.Attempts < maxAttempts && !result.Permanent {
 			data.Status, data.ScheduledAt = statusQueued, gtime.New(time.Now().Add(baseRetryDelay<<(row.Attempts-1)))
 		}
 	}

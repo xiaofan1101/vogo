@@ -51,7 +51,6 @@ const (
 	JobAlertMaxRetrySecondsKey    = "jobCenter.alert.maxRetrySeconds"
 	JobAlertTimeoutSecondsKey     = "jobCenter.alert.timeoutSeconds"
 	JobAlertResponseMaxBytesKey   = "jobCenter.alert.responseMaxBytes"
-	JobAlertMaxRedirectsKey       = "jobCenter.alert.maxRedirects"
 
 	AgentReadTimeoutSecondsKey      = "agentManager.readTimeoutSeconds"
 	AgentWriteTimeoutSecondsKey     = "agentManager.writeTimeoutSeconds"
@@ -105,7 +104,6 @@ var platformRuntimeDefinitions = []Definition{
 	platformNumber(JobAlertMaxRetrySecondsKey, JobGroup, 900, 1, 86400),
 	platformNumber(JobAlertTimeoutSecondsKey, JobGroup, 10, 1, 60),
 	platformNumber(JobAlertResponseMaxBytesKey, JobGroup, 65536, 1024, 1048576),
-	platformNumber(JobAlertMaxRedirectsKey, JobGroup, 3, 1, 10),
 
 	platformNumber(AgentReadTimeoutSecondsKey, AgentGroup, 75, 10, 600),
 	platformNumber(AgentWriteTimeoutSecondsKey, AgentGroup, 10, 1, 120),

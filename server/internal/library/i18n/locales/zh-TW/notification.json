@@ -136,6 +136,7 @@
   "notification.webhook_disconnected": "請求發出後，與 Webhook 接收方的連線中斷",
   "notification.webhook_marshal_failed": "Webhook 正文序列化失敗",
   "notification.webhook_receiver_invalid": "Webhook 必須是無使用者資訊和片段的 HTTPS URL",
+  "notification.webhook_redirected": "Webhook 接收方要求轉到其他網址（HTTP {status}），內容沒有送達；請把網址改成轉址後的最終網址",
   "notification.webhook_rejected": "Webhook 接收方拒絕請求：HTTP {status}",
   "notification.webhook_request_failed": "Webhook 請求失敗",
   "notification.webhook_request_invalid": "Webhook 請求建立失敗",

@@ -92,7 +92,6 @@
   "job.alert_target_invalid": "Saluran atau penerima peringatan tidak valid.",
   "job.alert_webhook_connect_failed": "Tidak dapat membuat koneksi aman ke webhook.",
   "job.alert_webhook_marshal_failed": "Tidak dapat menserialisasi peringatan webhook.",
-  "job.alert_webhook_redirect_limit": "Webhook dialihkan terlalu banyak kali.",
   "job.alert_webhook_response_too_large": "Isi respons webhook melebihi batas ukuran.",
   "job.alert_webhook_timeout": "Permintaan webhook kehabisan waktu.",
   "job.all_data_scope_required": "Hanya pengguna dengan akses ke semua data yang dapat melakukan tindakan ini.",

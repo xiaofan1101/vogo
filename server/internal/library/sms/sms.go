@@ -164,6 +164,11 @@ func smsSendFailedHTTP(provider i18n.Message, status int) error {
 	return failure
 }
 
+// smsRedirected 是服务商要求跳转（3xx）的报错：短信没有发出，把接入地址改成跳转后的地址之前重发没有用。
+func smsRedirected(provider i18n.Message, status int) error {
+	return inputerror.Internal("sms.provider_redirected", i18n.Params{"provider": provider, "status": status})
+}
+
 // smsRequestFailed 是没有收到服务商响应的报错：请求确定没有发出的是明确失败，其余的标记为结果未确认。
 func smsRequestFailed(provider i18n.Message, err error) error {
 	if !outboundhttp.IsNotSent(err) {

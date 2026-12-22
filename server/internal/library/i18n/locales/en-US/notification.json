@@ -136,6 +136,7 @@
   "notification.webhook_disconnected": "The connection to the webhook receiver was lost after the request was sent.",
   "notification.webhook_marshal_failed": "Could not serialize the webhook body.",
   "notification.webhook_receiver_invalid": "The webhook must be an HTTPS URL without user info or a fragment.",
+  "notification.webhook_redirected": "The webhook receiver redirected the request (HTTP {status}), so nothing was delivered. Change the address to the final one after the redirect.",
   "notification.webhook_rejected": "The webhook receiver rejected the request: HTTP {status}.",
   "notification.webhook_request_failed": "The webhook request failed.",
   "notification.webhook_request_invalid": "Could not create the webhook request.",

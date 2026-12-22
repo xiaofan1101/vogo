@@ -40,6 +40,7 @@
   "bot.reason_permission": "アプリにメッセージ送信の権限がありません",
   "bot.reason_platform_unavailable": "プラットフォームが応答しなかったため、メッセージは送信されませんでした",
   "bot.reason_rate_limited": "送信頻度が高すぎます。後ほど再送します",
+  "bot.reason_redirected": "プラットフォームが別のアドレスへのリダイレクトを返したため（HTTP {status}）、メッセージは送信されていません。ボットのアドレスがプラットフォームの示す最終アドレスか確認してください",
   "bot.reason_recipient_inactive": "宛先のアカウントが存在しないか、無効になっています",
   "bot.reason_rejected": "プラットフォームがメッセージを拒否しました（エラーコード {code}）",
   "bot.reason_target_removed": "この送信先はボット設定にもうありません。キャンセルしました",

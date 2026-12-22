@@ -136,6 +136,7 @@
   "notification.webhook_disconnected": "Die Verbindung zum Webhook-Empfänger wurde nach dem Senden der Anfrage unterbrochen.",
   "notification.webhook_marshal_failed": "Der Webhook-Inhalt konnte nicht serialisiert werden.",
   "notification.webhook_receiver_invalid": "Der Webhook muss eine HTTPS-URL ohne Benutzerinformationen und ohne Fragment sein.",
+  "notification.webhook_redirected": "Der Webhook-Empfänger hat die Anfrage weitergeleitet (HTTP {status}), daher wurde nichts zugestellt. Tragen Sie die endgültige Adresse nach der Weiterleitung ein.",
   "notification.webhook_rejected": "Der Webhook-Empfänger hat die Anfrage abgelehnt: HTTP {status}.",
   "notification.webhook_request_failed": "Die Webhook-Anfrage ist fehlgeschlagen.",
   "notification.webhook_request_invalid": "Die Webhook-Anfrage konnte nicht erstellt werden.",

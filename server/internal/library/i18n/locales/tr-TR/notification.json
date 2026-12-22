@@ -136,6 +136,7 @@
   "notification.webhook_disconnected": "İstek gönderildikten sonra Webhook alıcısıyla bağlantı kesildi.",
   "notification.webhook_marshal_failed": "Webhook gövdesi serileştirilemedi.",
   "notification.webhook_receiver_invalid": "Webhook, kullanıcı bilgisi ve parça (fragment) içermeyen bir HTTPS URL'si olmalıdır.",
+  "notification.webhook_redirected": "Webhook alıcısı isteği başka bir adrese yönlendirdi (HTTP {status}), içerik teslim edilmedi. Adresi yönlendirme sonrasındaki son adresle değiştirin.",
   "notification.webhook_rejected": "Webhook alıcısı isteği reddetti: HTTP {status}.",
   "notification.webhook_request_failed": "Webhook isteği başarısız oldu.",
   "notification.webhook_request_invalid": "Webhook isteği oluşturulamadı.",

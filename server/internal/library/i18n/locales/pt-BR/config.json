@@ -298,8 +298,6 @@
   "config.items.jobCenter.alert.timeoutSeconds.remark": "Tempo máximo de espera por uma chamada de Webhook ou pelo envio de um e-mail de alerta",
   "config.items.jobCenter.alert.responseMaxBytes.name": "Limite de leitura da resposta do Webhook (bytes)",
   "config.items.jobCenter.alert.responseMaxBytes.remark": "Número máximo de bytes lidos da resposta do Webhook; o restante é ignorado",
-  "config.items.jobCenter.alert.maxRedirects.name": "Máximo de redirecionamentos do Webhook",
-  "config.items.jobCenter.alert.maxRedirects.remark": "Número máximo de redirecionamentos seguidos quando o Webhook responde com um redirecionamento",
   "config.items.agentManager.readTimeoutSeconds.name": "Tempo limite de leitura da conexão (segundos)",
   "config.items.agentManager.readTimeoutSeconds.remark": "A conexão persistente do Agent é encerrada se não receber nenhum dado nesse período; deve ser maior que o intervalo de heartbeat. Vale para novas conexões",
   "config.items.agentManager.writeTimeoutSeconds.name": "Tempo limite de escrita da conexão (segundos)",

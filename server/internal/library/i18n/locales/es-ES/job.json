@@ -92,7 +92,6 @@
   "job.alert_target_invalid": "El canal o el destinatario de la alerta no es válido.",
   "job.alert_webhook_connect_failed": "No se pudo establecer una conexión segura con el Webhook.",
   "job.alert_webhook_marshal_failed": "No se pudo serializar la alerta de Webhook.",
-  "job.alert_webhook_redirect_limit": "El Webhook ha superado el número máximo de redirecciones.",
   "job.alert_webhook_response_too_large": "El cuerpo de la respuesta del Webhook supera el límite de tamaño.",
   "job.alert_webhook_timeout": "Se agotó el tiempo de espera de la solicitud al Webhook.",
   "job.all_data_scope_required": "Solo los usuarios con ámbito de datos completo pueden realizar esta operación.",

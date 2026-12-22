@@ -40,6 +40,7 @@
   "bot.reason_permission": "L'application n'a pas l'autorisation d'envoyer des messages",
   "bot.reason_platform_unavailable": "La plateforme n'a pas répondu. Le message n'a pas été envoyé",
   "bot.reason_rate_limited": "Envois trop fréquents. Nouvelle tentative prévue plus tard",
+  "bot.reason_redirected": "La plateforme a redirigé la requête (HTTP {status}) : le message n'a pas été envoyé. Vérifiez que l'adresse du bot est bien l'adresse finale fournie par la plateforme.",
   "bot.reason_recipient_inactive": "Le compte du destinataire n'existe pas ou est désactivé",
   "bot.reason_rejected": "La plateforme a rejeté le message (code d'erreur {code})",
   "bot.reason_target_removed": "Cette destination ne figure plus dans la configuration du bot. Annulé",

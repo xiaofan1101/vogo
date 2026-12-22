@@ -367,6 +367,10 @@ func updateMonitorAlertDelivery(ctx context.Context, tenantId string, delivery e
 			data = do.MonitorAlertDelivery{Status: "cancelled", Error: cancelled.Reason.Key, TextParams: i18n.ParamsJSON(cancelled.Reason.Params)}
 		} else if deliveryErr != nil {
 			retryCount := delivery.RetryCount + 1
+			if notification.IsPermanentDelivery(deliveryErr) {
+				// 再发也一样会失败：直接记成次数用完，不再自动重试。
+				retryCount = max(retryCount, monitorAlertMaxAttempts)
+			}
 			reason := monitorDeliveryError(deliveryErr)
 			data.Status = "failed"
 			data.RetryCount = retryCount

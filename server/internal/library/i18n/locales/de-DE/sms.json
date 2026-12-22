@@ -15,6 +15,7 @@
   "sms.provider_name_http": "SMS-HTTP-Gateway",
   "sms.provider_name_tencent": "Tencent Cloud SMS",
   "sms.provider_not_configured": "Es ist kein SMS-Anbieter konfiguriert.",
+  "sms.provider_redirected": "{provider} hat die Anfrage weitergeleitet (HTTP {status}), daher wurde die SMS nicht gesendet. Tragen Sie die endgültige Adresse nach der Weiterleitung ein.",
   "sms.provider_request_failed": "Die Anfrage an {provider} ist fehlgeschlagen oder hat das Zeitlimit überschritten.",
   "sms.provider_required": "Bitte wählen Sie zuerst unter Benachrichtigungen einen SMS-Anbieter aus.",
   "sms.provider_response_invalid": "Die Antwort von {provider} ist ungültig.",

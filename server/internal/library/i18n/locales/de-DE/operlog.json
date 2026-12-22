@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "Letzte Mandantenaktivitäten",
   "operlog.actions.test": "Testen",
   "operlog.actions.test-channel": "Benachrichtigungskanal testen",
+  "operlog.actions.test-email": "Test-E-Mail senden",
   "operlog.actions.tokens": "Token-Liste",
   "operlog.actions.trend": "Trend",
   "operlog.actions.trigger": "Manuell auslösen",

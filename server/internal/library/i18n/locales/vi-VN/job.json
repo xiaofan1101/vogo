@@ -92,7 +92,6 @@
   "job.alert_target_invalid": "Kênh cảnh báo hoặc người nhận không hợp lệ.",
   "job.alert_webhook_connect_failed": "Kết nối bảo mật tới Webhook thất bại.",
   "job.alert_webhook_marshal_failed": "Tuần tự hóa cảnh báo Webhook thất bại.",
-  "job.alert_webhook_redirect_limit": "Webhook chuyển hướng quá số lần cho phép.",
   "job.alert_webhook_response_too_large": "Nội dung phản hồi của Webhook vượt quá giới hạn.",
   "job.alert_webhook_timeout": "Yêu cầu Webhook quá thời gian chờ.",
   "job.all_data_scope_required": "Chỉ người dùng có phạm vi dữ liệu toàn bộ mới được thực hiện thao tác này.",

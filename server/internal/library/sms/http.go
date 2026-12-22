@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/outboundhttp"
 )
 
 // sendHTTP 通过通用 HTTP 网关发送短信，协议见 docs/vogo/features/system/notification-center.md。
@@ -17,11 +18,7 @@ func sendHTTP(ctx context.Context, config Config, prepared Message, phone string
 	if endpoint == "" || token == "" {
 		return "", smsProviderError("sms.provider_config_incomplete", smsProviderNameHTTP)
 	}
-	client, err := smsOutboundClient(ctx, endpoint, timeout)
-	if err != nil {
-		return "", err
-	}
-	return sendSMSHTTPRequest(ctx, client, prepared, phone, endpoint, token)
+	return sendSMSHTTPRequest(ctx, smsOutboundClient(timeout), prepared, phone, endpoint, token)
 }
 
 func sendSMSHTTPRequest(ctx context.Context, client *http.Client, prepared Message, phone, endpoint, token string) (string, error) {
@@ -38,9 +35,13 @@ func sendSMSHTTPRequest(ctx context.Context, client *http.Client, prepared Messa
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("Idempotency-Key", "sms-"+prepared.RequestID)
-	response, err := client.Do(request)
+	response, err := outboundhttp.Do(client, request)
 	if err != nil {
-		return "", smsUnknownDelivery(smsProviderError("sms.provider_request_failed", smsProviderNameHTTP))
+		return "", smsRequestFailed(smsProviderNameHTTP, err)
+	}
+	if outboundhttp.IsRedirect(response.StatusCode) {
+		_ = response.Body.Close()
+		return "", smsRedirected(smsProviderNameHTTP, response.StatusCode)
 	}
 	body, err := readSMSResponse(response)
 	if err != nil {

@@ -191,7 +191,7 @@ func buildCancelStaleAlertEventsSQL() string {
 		WITH victims AS (
 			SELECT id FROM job_alert_event
 			 WHERE tenant_id=$1 AND created_at<$2
-			   AND (status='queued' OR (status='failed' AND retry_count < $4))
+			   AND (status='queued' OR (status='failed' AND retryable AND retry_count < $4))
 			 ORDER BY created_at,id
 			 FOR UPDATE SKIP LOCKED
 			 LIMIT $3
@@ -208,7 +208,7 @@ func buildDeleteExpiredAlertEventsSQL() string {
 		WITH victims AS (
 			SELECT id FROM job_alert_event
 			 WHERE tenant_id=$1 AND scheduled_at<$2
-			   AND (status='sent' OR status='cancelled' OR (status='failed' AND retry_count >= $4))
+			   AND (status='sent' OR status='cancelled' OR (status='failed' AND (retry_count >= $4 OR NOT retryable)))
 			 ORDER BY scheduled_at,id
 			 FOR UPDATE SKIP LOCKED
 			 LIMIT $3

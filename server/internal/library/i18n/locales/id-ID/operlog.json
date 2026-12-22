@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "Aktivitas tenant",
   "operlog.actions.test": "Uji",
   "operlog.actions.test-channel": "Uji saluran",
+  "operlog.actions.test-email": "Kirim email uji coba",
   "operlog.actions.tokens": "Token",
   "operlog.actions.trend": "Tren",
   "operlog.actions.trigger": "Picu",

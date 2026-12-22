@@ -25,6 +25,7 @@ type JobAlertEvent struct {
 	Status       any         //
 	Payload      *gjson.Json //
 	RetryCount   any         //
+	Retryable    any         // 失败后还会不会自动重试：再发也一样会失败的（如接收方要求跳转）为 false，人工重试时恢复为 true
 	ScheduledAt  *gtime.Time //
 	SentAt       *gtime.Time //
 	ErrorMessage any         //

@@ -1,6 +1,7 @@
 package notification
 
 import (
+	"encoding/base64"
 	"fmt"
 	"io"
 	"net"
@@ -47,7 +48,7 @@ func TestSMTPDeliveryOutcomes(t *testing.T) {
 						if err = conn.PrintfLine("354 send body"); err == nil {
 							var body []byte
 							body, err = io.ReadAll(conn.DotReader())
-							if err == nil && !strings.Contains(string(body), "邮件正文") {
+							if err == nil && !strings.Contains(string(body), base64.StdEncoding.EncodeToString([]byte("邮件正文"))) {
 								err = fmt.Errorf("message body missing")
 							}
 							if err == nil && outcome == "lost-ack" {

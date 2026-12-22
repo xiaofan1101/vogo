@@ -13,6 +13,7 @@ import (
 
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/outboundhttp"
 )
 
 // 腾讯云短信 SendSms（Version 2021-01-11），使用签名方法 v3 TC3-HMAC-SHA256。
@@ -25,8 +26,10 @@ const (
 	tencentSMSVersion     = "2021-01-11"
 	tencentSMSContentType = "application/json; charset=utf-8"
 	tencentSMSSuccessCode = "Ok"
-	tc3SignatureAlgorithm = "TC3-HMAC-SHA256"
-	tc3SignedHeaders      = "content-type;host;x-tc-action"
+	// tencentSMSThrottledPrefix 开头的错误码表示调用接口太频繁，请求没有处理。
+	tencentSMSThrottledPrefix = "RequestLimitExceeded"
+	tc3SignatureAlgorithm     = "TC3-HMAC-SHA256"
+	tc3SignedHeaders          = "content-type;host;x-tc-action"
 )
 
 // tencentSMSUncertainCodes 是腾讯云表示超时或未知错误的返回码，无法确定短信是否已发出。
@@ -71,11 +74,7 @@ func sendTencentSMSWithConfig(ctx context.Context, prepared Message, phone strin
 		return "", smsProviderError("sms.provider_config_incomplete", smsProviderNameTencent)
 	}
 	baseURL := "https://" + tencentSMSHost + "/"
-	client, err := smsOutboundClient(ctx, baseURL, timeout)
-	if err != nil {
-		return "", err
-	}
-	return sendTencentSMSRequest(ctx, client, baseURL, channel, prepared, phone)
+	return sendTencentSMSRequest(ctx, smsOutboundClient(timeout), baseURL, channel, prepared, phone)
 }
 
 // tencentSendSmsPayload 组装 SendSms 请求体：号码用 E.164 格式，模板参数按模板内容里变量首次出现的顺序排列。
@@ -131,9 +130,13 @@ func sendTencentSMSRequest(ctx context.Context, client *http.Client, baseURL str
 	request.Header.Set("X-TC-Timestamp", strconv.FormatInt(signed.Timestamp, 10))
 	request.Header.Set("X-TC-Region", channel.Region)
 	request.Header.Set("Authorization", tc3Authorization(channel.AccessKeyID, channel.AccessKeySecret, signed))
-	response, err := client.Do(request)
+	response, err := outboundhttp.Do(client, request)
 	if err != nil {
-		return "", smsUnknownDelivery(smsProviderError("sms.provider_request_failed", smsProviderNameTencent))
+		return "", smsRequestFailed(smsProviderNameTencent, err)
+	}
+	if outboundhttp.IsRedirect(response.StatusCode) {
+		_ = response.Body.Close()
+		return "", smsRedirected(smsProviderNameTencent, response.StatusCode)
 	}
 	body, err := readSMSResponse(response)
 	if err != nil {
@@ -161,8 +164,8 @@ func parseTencentSendSmsResponse(status int, body []byte) (string, error) {
 	}
 	parseErr := json.Unmarshal(body, &result)
 	if status < http.StatusOK || status >= http.StatusMultipleChoices {
-		if parseErr == nil && result.Response.Error != nil && strings.TrimSpace(result.Response.Error.Code) != "" {
-			return "", smsSendFailed(smsProviderNameTencent, smsProviderCode(result.Response.Error.Code))
+		if parseErr == nil && result.Response.Error != nil && strings.TrimSpace(result.Response.Error.Code) != "" && status != http.StatusTooManyRequests {
+			return "", smsSendFailed(smsProviderNameTencent, strings.TrimSpace(result.Response.Error.Code), tencentSMSThrottledPrefix)
 		}
 		return "", smsSendFailedHTTP(smsProviderNameTencent, status)
 	}
@@ -187,5 +190,5 @@ func parseTencentSendSmsResponse(status int, body []byte) (string, error) {
 	if tencentSMSUncertainCodes[code] {
 		return "", smsUnknownDelivery(smsResultUnconfirmed(smsProviderNameTencent, code))
 	}
-	return "", smsSendFailed(smsProviderNameTencent, smsProviderCode(code))
+	return "", smsSendFailed(smsProviderNameTencent, code, tencentSMSThrottledPrefix)
 }

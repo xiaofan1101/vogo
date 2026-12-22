@@ -18,6 +18,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/library/notification"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
@@ -45,6 +46,16 @@ const (
 	notificationDeliveryTimeout = 50 * time.Second
 	// notificationSendingLease 要比单条投递的上限长，过期说明进程中途退出。
 	notificationSendingLease = 2 * time.Minute
+	// notificationRoundAttempts、notificationRetryDelay 与系统监控告警、机器人发送队列一致：一轮最多发 5 次，
+	// 间隔 10、20、40、80 秒。发送次数一直累加、从不清零（请求标识里有它，清零会和以前的重复），
+	// 所以每满 5 次算一轮；一轮用完后人工重试，从下一次起是新的一轮。
+	notificationRoundAttempts = 5
+	notificationRetryDelay    = 10 * time.Second
+
+	// deliveryReasonRetryScheduled 是还会自动重试的投递写进记录的原因，参数里带着这次失败的原因。
+	deliveryReasonRetryScheduled = "notification.delivery_retry_scheduled"
+	// deliveryReasonLimit 是原因里底层文字的长度上限。
+	deliveryReasonLimit = 200
 )
 
 // notificationTenantBudget 是一个租户一次投递的时间预算：超过后不再开始新的投递，剩余的留到下一轮，
@@ -220,7 +231,10 @@ func (s *NotificationCenterService) processOne(ctx context.Context, tenant strin
 	status, sendErr := sender(ctx, row, config, payload)
 	data := deliveryOutcome(row, status, sendErr)
 	if sendErr != nil {
-		g.Log().Warningf(ctx, "通知渠道投递失败 id=%d channel=%s status=%s", row.Id, row.Channel, status)
+		// 只写原因的编码和文案：报错原文可能带有接收地址或对方返回的内容。
+		reason, _ := deliveryFailureReason(status, sendErr)
+		g.Log().Warningf(ctx, "通知渠道投递失败 tenant=%s id=%d channel=%s attempt=%d status=%s next_status=%v reason=%s %s",
+			tenant, row.Id, row.Channel, row.Attempts, status, data.Status, reason.Key, i18n.Text(i18n.Default, reason.Key, reason.Params))
 	}
 	finishCtx, cancel := context.WithTimeout(bizctx.WithValues(context.WithoutCancel(ctx), bizctx.Values{TenantID: tenant}), 10*time.Second)
 	defer cancel()
@@ -234,26 +248,44 @@ func (s *NotificationCenterService) processOne(ctx context.Context, tenant strin
 	return true, err
 }
 
-// deliveryOutcome 把发送结果转成要写回投递记录的内容。机器人被限速时放回排队，不计入发送次数。
+// deliveryOutcome 把发送结果转成要写回投递记录的内容。机器人被限速时放回排队，不计入发送次数；确定没有发出的暂时性失败
+// 放回排队，按间隔自动重试到这一轮用完；其他失败和「结果待确认」不再自动发送。
 func deliveryOutcome(row entity.NotificationDelivery, status string, sendErr error) do.NotificationDelivery {
-	data := do.NotificationDelivery{Status: status, Error: "", TextParams: i18n.ParamsJSON(nil)}
+	if status == "sent" {
+		return do.NotificationDelivery{Status: status, SentAt: gtime.Now(), Error: "", TextParams: i18n.ParamsJSON(nil)}
+	}
+	reason, temporary := deliveryFailureReason(status, sendErr)
+	data := do.NotificationDelivery{Status: status}
+	var botErr *botDeliveryError
+	attempt := (row.Attempts-1)%notificationRoundAttempts + 1
+	switch {
+	case status == bot.StatusRetry && errors.As(sendErr, &botErr):
+		data.Status, data.Attempts, data.ScheduledAt = "queued", row.Attempts-1, gtime.New(time.Now().Add(botErr.result.RetryAfter))
+	case status == bot.StatusFailed && temporary && attempt < notificationRoundAttempts:
+		data.Status, data.ScheduledAt = "queued", gtime.New(time.Now().Add(notificationRetryDelay<<(attempt-1)))
+		reason = i18n.M(deliveryReasonRetryScheduled, i18n.Params{"attempt": attempt, "max": notificationRoundAttempts, "reason": reason})
+	case status == bot.StatusFailed, status == bot.StatusCancelled:
+	default:
+		data.Status = "unknown"
+	}
+	data.Error, data.TextParams = reason.Key, i18n.ParamsJSON(reason.Params)
+	return data
+}
+
+// deliveryFailureReason 返回没有送达的原因，以及是不是确定没有发出、过一会儿再发可能成功。没有编码的报错是程序内部或第三方的原文，
+// 只记通用原因。
+func deliveryFailureReason(status string, sendErr error) (i18n.Message, bool) {
 	var botErr *botDeliveryError
 	if errors.As(sendErr, &botErr) {
-		data.Error, data.TextParams = botErr.result.Reason.Key, i18n.ParamsJSON(botErr.result.Reason.Params)
-		if status == bot.StatusRetry {
-			data.Status, data.Attempts, data.ScheduledAt = "queued", row.Attempts-1, gtime.New(time.Now().Add(botErr.result.RetryAfter))
-		}
-		return data
+		return botErr.result.Reason, botErr.result.Temporary
 	}
-	switch status {
-	case "sent":
-		data.SentAt = gtime.Now()
-	case "failed":
-		data.Error = deliveryReasonChannelFailed
-	default:
-		data.Status, data.Error = "unknown", deliveryReasonUnconfirmed
+	if _, coded := inputerror.Message(sendErr); coded {
+		return safelog.PublicMessage(sendErr, deliveryReasonLimit), notification.IsTemporaryDelivery(sendErr)
 	}
-	return data
+	if status == bot.StatusFailed {
+		return i18n.M(deliveryReasonChannelFailed), false
+	}
+	return i18n.M(deliveryReasonUnconfirmed), false
 }
 
 func sendNotificationDelivery(ctx context.Context, row entity.NotificationDelivery, config model.NotificationChannelInput, payload map[string]any) (string, error) {
@@ -269,18 +301,20 @@ func sendNotificationDelivery(ctx context.Context, row entity.NotificationDelive
 	}
 	receiver := gconv.String(payload["receiver"])
 	if row.Channel == "email" {
-		err := notification.SendEmailWithConfig(ctx, notification.SMTPConfig{Host: config.Host, Port: config.Port, Username: config.Username, Password: config.Password, From: config.From, TLSMode: config.TLSMode}, receiver, row.Title, gconv.String(payload["content"]))
-		if err == nil {
-			return "sent", nil
+		if err := notification.SendEmailWithConfig(ctx, smtpConfig(config), receiver, row.Title, gconv.String(payload["content"])); err != nil {
+			return emailFailureStatus(err), err
 		}
-		if notification.IsUncertainDelivery(err) {
-			return "unknown", err
-		}
-		return "failed", err
+		return "sent", nil
 	}
 	input := model.SmsSendInput{TemplateId: gconv.Int64(payload["smsTemplateId"]), RequestId: smsservice.SystemSmsRequestID("notification", row.Id, int64(row.Attempts)), Phone: receiver, Variables: gconv.MapStrStr(payload["smsVariables"])}
 	result, err := smsSvc.SendForNotification(ctx, &input, &config)
 	if result != nil {
+		if err != nil && result.Reason.Key != "" {
+			err = inputerror.Internal(result.Reason.Key, result.Reason.Params)
+		}
+		if result.Temporary {
+			err = notification.TemporaryDelivery(err)
+		}
 		switch result.Status {
 		case "sent", "failed", "unknown":
 			return result.Status, err

@@ -40,6 +40,7 @@
   "bot.reason_permission": "应用缺少发送消息所需的权限",
   "bot.reason_platform_unavailable": "平台暂时没有响应，消息没有发出",
   "bot.reason_rate_limited": "发送太频繁，稍后再发",
+  "bot.reason_redirected": "平台要求跳转到别的地址（HTTP {status}），消息没有发出；请检查机器人地址是不是平台给的最终地址",
   "bot.reason_recipient_inactive": "收信账号不存在或已停用",
   "bot.reason_rejected": "平台拒绝了消息（错误码 {code}）",
   "bot.reason_target_removed": "机器人配置里已经没有这个目的地，已取消",

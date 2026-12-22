@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "테넌트 최근 작업",
   "operlog.actions.test": "테스트",
   "operlog.actions.test-channel": "알림 채널 테스트",
+  "operlog.actions.test-email": "테스트 메일 발송",
   "operlog.actions.tokens": "토큰 목록",
   "operlog.actions.trend": "추세",
   "operlog.actions.trigger": "수동 트리거",

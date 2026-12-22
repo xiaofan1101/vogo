@@ -64,14 +64,15 @@ func newClient(client *http.Client, now func() time.Time) *Client {
 	return &Client{http: client, now: now, tokens: map[[sha256.Size]byte]cachedToken{}, dialStream: dialDingTalkStream}
 }
 
-// response 是一次平台请求的返回。lost 表示没有收到完整响应，请求可能已经被处理。
+// response 是一次平台请求的返回。lost 表示没有收到完整响应，请求可能已经被处理；同时 notSent 为真时请求确定没有发出。
 type response struct {
-	status int
-	body   []byte
-	lost   bool
+	status  int
+	body    []byte
+	lost    bool
+	notSent bool
 }
 
-// call 发送一次请求。请求地址里有令牌或密钥，网络错误的原文不能外传，只标记 lost。
+// call 发送一次请求。请求地址里有令牌或密钥，网络错误的原文不能外传，只标记 lost 和 notSent。
 func (c *Client) call(ctx context.Context, method, target string, header map[string]string, payload any) response {
 	var body io.Reader
 	if payload != nil {
@@ -90,9 +91,9 @@ func (c *Client) call(ctx context.Context, method, target string, header map[str
 	for name, value := range header {
 		request.Header.Set(name, value)
 	}
-	reply, err := c.http.Do(request)
+	reply, err := outboundhttp.Do(c.http, request)
 	if err != nil {
-		return response{lost: true}
+		return response{lost: true, notSent: outboundhttp.IsNotSent(err)}
 	}
 	defer reply.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(reply.Body, maxResponseBytes+1))
@@ -122,6 +123,12 @@ func (r response) decode(target any) bool { return json.Unmarshal(r.body, target
 
 // outcome 按状态码和错误码判断结果。succeeded 说明响应里有平台的成功标志。
 func (r response) outcome(platform string, succeeded bool) Result {
+	if r.notSent {
+		return platformBusy()
+	}
+	if outboundhttp.IsRedirect(r.status) {
+		return redirected(r.status)
+	}
 	if r.lost || r.status >= http.StatusInternalServerError {
 		return unconfirmed()
 	}
@@ -336,7 +343,26 @@ func (c *Client) FindUser(ctx context.Context, config Config, phone, email strin
 		}
 		return id, misses, nil
 	}
-	return "", misses, inputerror.Internal(result.Reason.Key, result.Reason.Params)
+	if result.Status == StatusUnknown {
+		// 查人没有等到响应时，消息还没有开始发。
+		result = platformBusy()
+	}
+	err = inputerror.Internal(result.Reason.Key, result.Reason.Params)
+	if result.Temporary || result.Status == StatusRetry {
+		err = &temporaryError{err}
+	}
+	return "", misses, err
+}
+
+// temporaryError 标记过一会儿再查可能成功的查人失败。
+type temporaryError struct{ error }
+
+func (e *temporaryError) Unwrap() error { return e.error }
+
+// IsTemporary 判断查人失败是不是暂时的：平台没有响应，或请求太频繁。
+func IsTemporary(err error) bool {
+	var target *temporaryError
+	return errors.As(err, &target)
 }
 
 // IsUserNotFound 判断是不是平台明确回答查无此人。

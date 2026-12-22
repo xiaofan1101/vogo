@@ -92,7 +92,6 @@
   "job.alert_target_invalid": "告警管道或接收人無效",
   "job.alert_webhook_connect_failed": "Webhook 安全連線失敗",
   "job.alert_webhook_marshal_failed": "Webhook 告警序列化失敗",
-  "job.alert_webhook_redirect_limit": "Webhook 重新導向次數超限",
   "job.alert_webhook_response_too_large": "Webhook 回應本文超過限制",
   "job.alert_webhook_timeout": "Webhook 請求逾時",
   "job.all_data_scope_required": "該操作僅允許全資料範圍使用者執行",

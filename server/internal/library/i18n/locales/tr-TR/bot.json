@@ -40,6 +40,7 @@
   "bot.reason_permission": "Uygulamanın mesaj gönderme izni yok",
   "bot.reason_platform_unavailable": "Platform yanıt vermedi. Mesaj gönderilmedi",
   "bot.reason_rate_limited": "Çok sık gönderim yapılıyor. Daha sonra yeniden denenecek",
+  "bot.reason_redirected": "Platform isteği başka bir adrese yönlendirdi (HTTP {status}), ileti gönderilmedi. Bot adresinin platformun verdiği son adres olduğunu kontrol edin.",
   "bot.reason_recipient_inactive": "Alıcı hesabı yok veya devre dışı",
   "bot.reason_rejected": "Platform mesajı reddetti (hata kodu {code})",
   "bot.reason_target_removed": "Bu hedef artık bot yapılandırmasında yok. İptal edildi",

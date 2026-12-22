@@ -40,6 +40,7 @@
   "bot.reason_permission": "Der App fehlt die Berechtigung zum Senden von Nachrichten",
   "bot.reason_platform_unavailable": "Die Plattform hat nicht geantwortet. Die Nachricht wurde nicht gesendet",
   "bot.reason_rate_limited": "Zu häufiges Senden. Es wird später erneut versucht",
+  "bot.reason_redirected": "Die Plattform hat die Anfrage weitergeleitet (HTTP {status}), daher wurde die Nachricht nicht gesendet. Prüfen Sie, ob die Bot-Adresse die endgültige Adresse der Plattform ist.",
   "bot.reason_recipient_inactive": "Das Empfängerkonto existiert nicht oder ist deaktiviert",
   "bot.reason_rejected": "Die Plattform hat die Nachricht abgelehnt (Fehlercode {code})",
   "bot.reason_target_removed": "Dieses Ziel ist nicht mehr in der Bot-Konfiguration enthalten. Abgebrochen",

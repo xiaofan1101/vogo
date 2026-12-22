@@ -16,6 +16,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/notification"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/service/bot"
@@ -203,7 +204,11 @@ func deliver(ctx context.Context, send sender, tenant, receiver string, message 
 		}
 		return &Postponed{At: at}
 	}
-	return inputerror.Internal(result.Reason.Key, result.Reason.Params)
+	failure := inputerror.Internal(result.Reason.Key, result.Reason.Params)
+	if result.Permanent {
+		return notification.PermanentDelivery(failure)
+	}
+	return failure
 }
 
 // Outcome 从发送错误里取出限速延后或取消；两者都不是时返回空，由告警按失败处理。

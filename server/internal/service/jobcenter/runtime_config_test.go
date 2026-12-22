@@ -34,7 +34,6 @@ func TestRuntimeConfigFollowsBackendSettingsWithoutRestart(t *testing.T) {
 		systemconfig.JobAlertMaxRetrySecondsKey:    "45",
 		systemconfig.JobAlertTimeoutSecondsKey:     "5",
 		systemconfig.JobAlertResponseMaxBytesKey:   "4096",
-		systemconfig.JobAlertMaxRedirectsKey:       "1",
 	}))
 	wantRuntime := runtimeConfig{
 		MisfireGrace: 5 * time.Second, SchedulerBatchSize: 7, LeaseSeconds: 120, HeartbeatTimeoutSecond: 90,
@@ -45,7 +44,7 @@ func TestRuntimeConfigFollowsBackendSettingsWithoutRestart(t *testing.T) {
 	}
 	wantAlert := alertRuntimeConfig{
 		BatchSize: 4, MaxAttempts: 2, BaseRetrySeconds: 30, MaxRetrySeconds: 45,
-		SendTimeout: 5 * time.Second, ResponseMaxBytes: 4096, MaxRedirects: 1,
+		SendTimeout: 5 * time.Second, ResponseMaxBytes: 4096,
 	}
 	if got := currentAlertRuntimeConfig(); got != wantAlert {
 		t.Fatalf("alert config = %#v, want %#v", got, wantAlert)

@@ -303,8 +303,6 @@
   "config.items.jobCenter.alert.timeoutSeconds.remark": "Durée d'attente maximale pour un appel Webhook ou un e-mail d'alerte",
   "config.items.jobCenter.alert.responseMaxBytes.name": "Limite de lecture de la réponse Webhook (octets)",
   "config.items.jobCenter.alert.responseMaxBytes.remark": "Nombre maximal d'octets lus dans la réponse d'un Webhook ; le reste est ignoré",
-  "config.items.jobCenter.alert.maxRedirects.name": "Nombre maximal de redirections Webhook",
-  "config.items.jobCenter.alert.maxRedirects.remark": "Nombre maximal de redirections suivies lorsqu'un Webhook répond par une redirection",
   "config.items.agentManager.readTimeoutSeconds.name": "Délai d'expiration de lecture de la connexion (secondes)",
   "config.items.agentManager.readTimeoutSeconds.remark": "Une connexion d'Agent qui ne reçoit rien pendant cette durée est fermée ; doit être supérieur à l'intervalle de pulsation. S'applique aux nouvelles connexions",
   "config.items.agentManager.writeTimeoutSeconds.name": "Délai d'expiration d'écriture de la connexion (secondes)",

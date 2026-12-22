@@ -303,8 +303,6 @@
   "config.items.jobCenter.alert.timeoutSeconds.remark": "أقصى مدة انتظار لاستدعاء Webhook واحد أو إرسال رسالة بريد تنبيه واحدة",
   "config.items.jobCenter.alert.responseMaxBytes.name": "الحد الأقصى لقراءة استجابة Webhook (بالبايت)",
   "config.items.jobCenter.alert.responseMaxBytes.remark": "الحد الأقصى لعدد البايتات المقروءة من استجابة Webhook، ويُتجاهل الباقي",
-  "config.items.jobCenter.alert.maxRedirects.name": "الحد الأقصى لإعادات توجيه Webhook",
-  "config.items.jobCenter.alert.maxRedirects.remark": "الحد الأقصى لعدد إعادات التوجيه التي تُتبع عندما يردّ Webhook بإعادة توجيه",
   "config.items.agentManager.readTimeoutSeconds.name": "مهلة القراءة للاتصال (بالثواني)",
   "config.items.agentManager.readTimeoutSeconds.remark": "يُغلق اتصال Agent طويل الأمد إذا لم يستلم أي بيانات خلال هذه المدة، ويجب أن تكون أطول من الفاصل الزمني للنبضات. تسري على الاتصالات الجديدة",
   "config.items.agentManager.writeTimeoutSeconds.name": "مهلة الكتابة للاتصال (بالثواني)",

@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gerror"
 
+	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/outboundhttp"
 )
@@ -90,6 +92,23 @@ func eventRequest(ctx context.Context, webhook EventWebhook, id, title, content 
 	return req, nil
 }
 
+// webhookRequestError 是没有收到 Webhook 响应的报错：请求确定没有发出的是明确失败，发出之后的超时和断开标记为结果未确认。
+func webhookRequestError(err error) error {
+	switch {
+	case outboundhttp.IsBlocked(err):
+		return inputerror.Internal("notification.webhook_unsafe")
+	case outboundhttp.IsRetryable(err):
+		return TemporaryDelivery(inputerror.Internal("notification.webhook_unreachable"))
+	case outboundhttp.IsNotSent(err):
+		return inputerror.Internal("notification.webhook_certificate_invalid")
+	}
+	var network net.Error
+	if errors.As(err, &network) && network.Timeout() {
+		return &uncertainDeliveryError{inputerror.Internal("notification.webhook_timeout")}
+	}
+	return &uncertainDeliveryError{inputerror.Internal("notification.webhook_disconnected")}
+}
+
 // SendEvent 发送一条公告事件，返回 sent、failed 或 unknown。
 func SendEvent(ctx context.Context, webhook EventWebhook, id, title, content string) (string, error) {
 	policy, err := outboundhttp.NewPolicy(nil, nil)
@@ -104,20 +123,31 @@ func sendEvent(ctx context.Context, client *http.Client, webhook EventWebhook, i
 	if err != nil {
 		return "failed", err
 	}
-	response, err := client.Do(req)
+	response, err := outboundhttp.Do(client, req)
 	if err != nil {
-		return "unknown", gerror.New("渠道响应未确认")
+		err = webhookRequestError(err)
+		if IsUncertainDelivery(err) {
+			return "unknown", err
+		}
+		return "failed", err
 	}
 	defer response.Body.Close()
+	if outboundhttp.IsRedirect(response.StatusCode) {
+		return "failed", WebhookRedirected(response.StatusCode)
+	}
+	status := i18n.Params{"status": response.StatusCode}
+	if response.StatusCode == http.StatusTooManyRequests {
+		return "failed", TemporaryDelivery(inputerror.Internal("notification.webhook_rejected", status))
+	}
 	if response.StatusCode >= 400 && response.StatusCode < 500 {
-		return "failed", gerror.New("渠道拒绝请求")
+		return "failed", inputerror.Internal("notification.webhook_rejected", status)
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return "unknown", gerror.New("渠道响应未确认")
+		return "unknown", inputerror.Internal("notification.webhook_status_unconfirmed", status)
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil || len(body) > maxResponseBytes {
-		return "unknown", gerror.New("渠道响应未确认")
+		return "unknown", inputerror.Internal("notification.webhook_response_unreadable")
 	}
 	return "sent", nil
 }

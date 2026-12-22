@@ -87,9 +87,9 @@ func TestProviderErrorsFollowViewerLanguage(t *testing.T) {
 		err    error
 		zh, en string
 	}{
-		{"provider-code", smsSendFailed(smsProviderNameTencent, smsProviderCode("LimitExceeded.PhoneNumberDailyLimit")),
+		{"provider-code", smsSendFailed(smsProviderNameTencent, "LimitExceeded.PhoneNumberDailyLimit", tencentSMSThrottledPrefix),
 			"腾讯云短信发送失败：LimitExceeded.PhoneNumberDailyLimit", "Sending through Tencent Cloud SMS failed: LimitExceeded.PhoneNumberDailyLimit."},
-		{"unrecognized-code", smsSendFailed(smsProviderNameAliyun, smsProviderCode("bad code")),
+		{"unrecognized-code", smsSendFailed(smsProviderNameAliyun, "bad code", aliyunSMSThrottledPrefix),
 			"阿里云短信发送失败：无法识别的错误码", "Sending through Alibaba Cloud SMS failed: unrecognized error code."},
 		{"unknown-http-status", smsUnknownDelivery(smsProviderHTTPStatus(smsProviderNameHTTP, 503)),
 			"短信 HTTP 网关服务返回 HTTP 503", "The SMS HTTP gateway service returned HTTP 503."},

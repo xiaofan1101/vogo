@@ -29,6 +29,7 @@ type MonitorAlertDeliveryColumns struct {
 	ReceiverMasked     string //
 	Status             string //
 	RetryCount         string //
+	Retryable          string // 失败后还会不会自动重试：再发也一样会失败的（如接收方要求跳转）为 false，人工重试时恢复为 true
 	ScheduledAt        string //
 	SentAt             string //
 	Error              string //
@@ -47,6 +48,7 @@ var monitorAlertDeliveryColumns = MonitorAlertDeliveryColumns{
 	ReceiverMasked:     "receiver_masked",
 	Status:             "status",
 	RetryCount:         "retry_count",
+	Retryable:          "retryable",
 	ScheduledAt:        "scheduled_at",
 	SentAt:             "sent_at",
 	Error:              "error",

@@ -303,8 +303,6 @@
   "config.items.jobCenter.alert.timeoutSeconds.remark": "ระยะเวลารอสูงสุดสำหรับการเรียก Webhook หนึ่งครั้งหรือการส่งอีเมลแจ้งเตือนภัยหนึ่งฉบับ",
   "config.items.jobCenter.alert.responseMaxBytes.name": "ขีดจำกัดการอ่านการตอบกลับของ Webhook (ไบต์)",
   "config.items.jobCenter.alert.responseMaxBytes.remark": "จำนวนไบต์สูงสุดที่อ่านจากเนื้อหาที่ Webhook ตอบกลับ ส่วนที่เกินจะไม่อ่าน",
-  "config.items.jobCenter.alert.maxRedirects.name": "จำนวนการเปลี่ยนเส้นทางสูงสุดของ Webhook",
-  "config.items.jobCenter.alert.maxRedirects.remark": "จำนวนครั้งสูงสุดที่จะติดตามการเปลี่ยนเส้นทางเมื่อ Webhook ตอบกลับด้วยการเปลี่ยนเส้นทาง",
   "config.items.agentManager.readTimeoutSeconds.name": "ระยะหมดเวลาการอ่านของการเชื่อมต่อ (วินาที)",
   "config.items.agentManager.readTimeoutSeconds.remark": "การเชื่อมต่อแบบถาวรของ Agent ที่ไม่ได้รับข้อมูลใด ๆ นานเกินช่วงเวลานี้จะถูกตัด ต้องมากกว่าช่วงเวลาฮาร์ตบีต มีผลกับการเชื่อมต่อที่สร้างใหม่",
   "config.items.agentManager.writeTimeoutSeconds.name": "ระยะหมดเวลาการเขียนของการเชื่อมต่อ (วินาที)",

@@ -5,19 +5,19 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
-	"mime"
 	"net"
 	"net/http"
 	"net/mail"
 	"net/smtp"
+	"net/textproto"
 	"net/url"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/outboundhttp"
 )
@@ -33,6 +33,39 @@ func (e *uncertainDeliveryError) Unwrap() error { return e.error }
 func IsUncertainDelivery(err error) bool {
 	var target *uncertainDeliveryError
 	return errors.As(err, &target)
+}
+
+// temporaryDeliveryError 标记确定没有送出、过一会儿再发可能成功的投递。
+type temporaryDeliveryError struct{ error }
+
+func (e *temporaryDeliveryError) Unwrap() error { return e.error }
+
+// TemporaryDelivery 把一次失败标记成确定没有送出、过一会儿再发可能成功。
+func TemporaryDelivery(err error) error { return &temporaryDeliveryError{err} }
+
+// IsTemporaryDelivery 报告失败的投递是否确定没有送出、过一会儿再发可能成功。
+func IsTemporaryDelivery(err error) bool {
+	var target *temporaryDeliveryError
+	return errors.As(err, &target)
+}
+
+// permanentDeliveryError 标记再发也一样会失败的投递。
+type permanentDeliveryError struct{ error }
+
+func (e *permanentDeliveryError) Unwrap() error { return e.error }
+
+// PermanentDelivery 把一次失败标记成再发也一样会失败。告警队列对失败的投递默认都会重试，有这个标记的不再重试。
+func PermanentDelivery(err error) error { return &permanentDeliveryError{err} }
+
+// IsPermanentDelivery 报告失败的投递是否再发也一样会失败。
+func IsPermanentDelivery(err error) bool {
+	var target *permanentDeliveryError
+	return errors.As(err, &target)
+}
+
+// WebhookRedirected 是接收方要求跳转（3xx）的失败：它没有处理这个请求，把地址改成跳转后的地址之前重发没有用。
+func WebhookRedirected(status int) error {
+	return PermanentDelivery(inputerror.Internal("notification.webhook_redirected", i18n.Params{"status": status}))
 }
 
 // ValidateReceiver 校验接收人是否符合渠道格式；不合格时返回按编码创建的输入错误（notification.*），调用方可原样返回给前端。
@@ -63,16 +96,18 @@ func ValidateReceiver(channel, receiver string) error {
 	return nil
 }
 
+// SendWebhook 把一条告警发到 Webhook 地址，2xx 以外都是失败。
 func SendWebhook(ctx context.Context, receiver, idempotencyKey string, payload map[string]any) error {
-	if err := ValidateReceiver("webhook", receiver); err != nil {
-		return err
-	}
 	policy, err := outboundhttp.NewPolicy(nil, nil)
 	if err != nil {
 		return err
 	}
-	if err = policy.ValidateURL(ctx, receiver); err != nil {
-		return inputerror.Internal("notification.webhook_unsafe")
+	return sendWebhook(ctx, outboundhttp.NewClient(policy, 10*time.Second), receiver, idempotencyKey, payload)
+}
+
+func sendWebhook(ctx context.Context, client *http.Client, receiver, idempotencyKey string, payload map[string]any) error {
+	if err := ValidateReceiver("webhook", receiver); err != nil {
+		return err
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -85,11 +120,14 @@ func SendWebhook(ctx context.Context, receiver, idempotencyKey string, payload m
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("User-Agent", "Vogo-Monitor/1.0")
 	request.Header.Set("Idempotency-Key", idempotencyKey)
-	response, err := outboundhttp.NewClient(policy, 10*time.Second).Do(request)
+	response, err := outboundhttp.Do(client, request)
 	if err != nil {
-		return inputerror.Internal("notification.webhook_request_failed")
+		return webhookRequestError(err)
 	}
 	defer response.Body.Close()
+	if outboundhttp.IsRedirect(response.StatusCode) {
+		return WebhookRedirected(response.StatusCode)
+	}
 	read, err := io.Copy(io.Discard, io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil || read > maxResponseBytes {
 		return inputerror.Internal("notification.webhook_response_unreadable")
@@ -181,61 +219,87 @@ func sendEmail(ctx context.Context, config SMTPConfig, receiver, subject, conten
 		dial = (&net.Dialer{Timeout: 10 * time.Second}).DialContext
 	}
 	connection, err := dial(ctx, "tcp", address)
+	if outboundhttp.IsBlocked(err) {
+		return inputerror.Internal("notification.smtp_address_blocked")
+	}
 	if err != nil {
-		return inputerror.Internal("notification.smtp_address_unavailable")
+		return TemporaryDelivery(inputerror.Internal("notification.smtp_connect_failed"))
 	}
 	_ = connection.SetDeadline(deadline)
 	if config.TLSMode == "tls" {
 		secure := tls.Client(connection, tlsConfig)
 		if err := secure.HandshakeContext(ctx); err != nil {
 			_ = connection.Close()
-			return inputerror.Internal("notification.smtp_tls_handshake_failed")
+			return smtpError(err, "notification.smtp_tls_handshake_failed")
 		}
 		connection = secure
 	}
 	client, err := smtp.NewClient(connection, config.Host)
 	if err != nil {
 		_ = connection.Close()
-		return inputerror.Internal("notification.smtp_session_failed")
+		return smtpError(err, "notification.smtp_session_failed")
+	}
+	defer client.Close()
+	// 先问候：Extension 会吞掉问候时的报错，把断线说成不支持 STARTTLS。
+	if err := client.Hello("localhost"); err != nil {
+		return smtpError(err, "notification.smtp_session_failed")
 	}
 	if config.TLSMode == "starttls" {
 		if supported, _ := client.Extension("STARTTLS"); !supported {
-			_ = client.Close()
 			return inputerror.Internal("notification.smtp_starttls_unsupported")
 		}
 		if err := client.StartTLS(tlsConfig); err != nil {
-			_ = client.Close()
-			return inputerror.Internal("notification.smtp_starttls_failed")
+			return smtpError(err, "notification.smtp_starttls_failed")
 		}
 	}
-
-	defer client.Close()
 	return deliverSMTP(client, config, receiver, subject, content)
+}
+
+// smtpError 是提交邮件之前或被服务器明确拒绝的失败，邮件确定没有送出。服务器回 4xx（稍后再试）、连接中断或超时的，
+// 过一会儿再发可能成功；回 5xx、证书不对、不支持的认证方式要先改配置或收件人。
+func smtpError(err error, key string) error {
+	failure := inputerror.Internal(key)
+	var reply *textproto.Error
+	if errors.As(err, &reply) {
+		if reply.Code >= 400 && reply.Code < 500 {
+			return TemporaryDelivery(failure)
+		}
+		return failure
+	}
+	var network net.Error
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.As(err, &network) {
+		return TemporaryDelivery(failure)
+	}
+	return failure
 }
 
 func deliverSMTP(client *smtp.Client, config SMTPConfig, receiver, subject, content string) error {
 	if config.Username != "" {
 		if err := client.Auth(smtp.PlainAuth("", config.Username, config.Password, config.Host)); err != nil {
-			return inputerror.Internal("notification.smtp_auth_failed")
+			return smtpError(err, "notification.smtp_auth_failed")
 		}
 	}
 	if err := client.Mail(config.From); err != nil {
-		return inputerror.Internal("notification.smtp_sender_rejected")
+		return smtpError(err, "notification.smtp_sender_rejected")
 	}
 	if err := client.Rcpt(receiver); err != nil {
-		return inputerror.Internal("notification.smtp_recipient_rejected")
+		return smtpError(err, "notification.smtp_recipient_rejected")
 	}
 	writer, err := client.Data()
 	if err != nil {
-		return inputerror.Internal("notification.smtp_data_failed")
+		return smtpError(err, "notification.smtp_data_failed")
 	}
-	message := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s\r\n",
-		config.From, receiver, mime.QEncoding.Encode("UTF-8", subject), content)
-	if _, err = io.WriteString(writer, message); err != nil {
+	message := EmailMessage{From: config.From, To: receiver, Subject: subject, Content: content}.Encode(time.Now())
+	if _, err = writer.Write(message); err != nil {
 		_ = writer.Close()
 		return &uncertainDeliveryError{inputerror.Internal("notification.smtp_data_unconfirmed")}
 	}
 	if err = writer.Close(); err != nil {
+		// 服务器收完正文后明确回了 4xx、5xx：它没有收下这封邮件，不会送达。没等到回复才是结果未确认。
+		var reply *textproto.Error
+		if errors.As(err, &reply) {
+			return smtpError(err, "notification.smtp_message_rejected")
+		}
 		return &uncertainDeliveryError{inputerror.Internal("notification.smtp_submit_unconfirmed")}
 	}
 	_ = client.Quit()

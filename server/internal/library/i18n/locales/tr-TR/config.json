@@ -303,8 +303,6 @@
   "config.items.jobCenter.alert.timeoutSeconds.remark": "Tek bir Webhook çağrısı veya tek bir alarm e-postası gönderimi için en uzun bekleme süresi",
   "config.items.jobCenter.alert.responseMaxBytes.name": "Webhook yanıtı okuma sınırı (bayt)",
   "config.items.jobCenter.alert.responseMaxBytes.remark": "Webhook yanıtından okunacak en fazla bayt sayısı; fazlası okunmaz",
-  "config.items.jobCenter.alert.maxRedirects.name": "Webhook en fazla yönlendirme sayısı",
-  "config.items.jobCenter.alert.maxRedirects.remark": "Webhook yönlendirme yanıtı döndürdüğünde izlenecek en fazla yönlendirme sayısı",
   "config.items.agentManager.readTimeoutSeconds.name": "Bağlantı okuma zaman aşımı (saniye)",
   "config.items.agentManager.readTimeoutSeconds.remark": "Bu süre boyunca hiç veri almayan Agent kalıcı bağlantısı kapatılır; heartbeat aralığından uzun olmalıdır. Yeni kurulan bağlantılara uygulanır",
   "config.items.agentManager.writeTimeoutSeconds.name": "Bağlantı yazma zaman aşımı (saniye)",

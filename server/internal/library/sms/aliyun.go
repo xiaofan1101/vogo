@@ -13,17 +13,20 @@ import (
 	"time"
 
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/outboundhttp"
 )
 
 // 阿里云短信 SendSms（API 版本 2017-05-25），使用 V3 签名 ACS3-HMAC-SHA256。
 // 签名：https://help.aliyun.com/zh/sdk/product-overview/v3-request-structure-and-signature
 // 接口：https://help.aliyun.com/zh/sms/developer-reference/api-dysmsapi-2017-05-25-sendsms
 const (
-	aliyunSMSAction        = "SendSms"
-	aliyunSMSVersion       = "2017-05-25"
-	aliyunSMSSuccessCode   = "OK"
-	acs3SignatureAlgorithm = "ACS3-HMAC-SHA256"
-	acs3DateLayout         = "2006-01-02T15:04:05Z"
+	aliyunSMSAction      = "SendSms"
+	aliyunSMSVersion     = "2017-05-25"
+	aliyunSMSSuccessCode = "OK"
+	// aliyunSMSThrottledPrefix 开头的错误码表示调用接口太频繁，请求没有处理。
+	aliyunSMSThrottledPrefix = "Throttling"
+	acs3SignatureAlgorithm   = "ACS3-HMAC-SHA256"
+	acs3DateLayout           = "2006-01-02T15:04:05Z"
 )
 
 // aliyunSMSUncertainCodes 是阿里云表示服务端内部错误的返回码，无法确定短信是否已发出。
@@ -112,11 +115,7 @@ func sendAliyunSMSWithConfig(ctx context.Context, prepared Message, phone string
 		return "", smsProviderError("sms.provider_config_incomplete", smsProviderNameAliyun)
 	}
 	baseURL := "https://" + channel.APIHost + "/"
-	client, err := smsOutboundClient(ctx, baseURL, timeout)
-	if err != nil {
-		return "", err
-	}
-	return sendAliyunSMSRequest(ctx, client, baseURL, channel.AccessKeyID, channel.AccessKeySecret, prepared, phone)
+	return sendAliyunSMSRequest(ctx, smsOutboundClient(timeout), baseURL, channel.AccessKeyID, channel.AccessKeySecret, prepared, phone)
 }
 
 // aliyunSendSmsQuery 组装 SendSms 参数：按官方示例放在查询串中，请求体为空。
@@ -169,9 +168,13 @@ func sendAliyunSMSRequest(ctx context.Context, client *http.Client, baseURL, acc
 		request.Header.Set(key, value)
 	}
 	request.Header.Set("Authorization", authorization)
-	response, err := client.Do(request)
+	response, err := outboundhttp.Do(client, request)
 	if err != nil {
-		return "", smsUnknownDelivery(smsProviderError("sms.provider_request_failed", smsProviderNameAliyun))
+		return "", smsRequestFailed(smsProviderNameAliyun, err)
+	}
+	if outboundhttp.IsRedirect(response.StatusCode) {
+		_ = response.Body.Close()
+		return "", smsRedirected(smsProviderNameAliyun, response.StatusCode)
 	}
 	body, err := readSMSResponse(response)
 	if err != nil {
@@ -193,8 +196,8 @@ func parseAliyunSendSmsResponse(status int, body []byte) (string, error) {
 	parseErr := json.Unmarshal(body, &result)
 	code := strings.TrimSpace(result.Code)
 	if status < http.StatusOK || status >= http.StatusMultipleChoices {
-		if parseErr == nil && code != "" {
-			return "", smsSendFailed(smsProviderNameAliyun, smsProviderCode(code))
+		if parseErr == nil && code != "" && status != http.StatusTooManyRequests {
+			return "", smsSendFailed(smsProviderNameAliyun, code, aliyunSMSThrottledPrefix)
 		}
 		return "", smsSendFailedHTTP(smsProviderNameAliyun, status)
 	}
@@ -207,7 +210,7 @@ func parseAliyunSendSmsResponse(status int, body []byte) (string, error) {
 	if aliyunSMSUncertainCodes[code] {
 		return "", smsUnknownDelivery(smsResultUnconfirmed(smsProviderNameAliyun, code))
 	}
-	return "", smsSendFailed(smsProviderNameAliyun, smsProviderCode(code))
+	return "", smsSendFailed(smsProviderNameAliyun, code, aliyunSMSThrottledPrefix)
 }
 
 // smsSignatureNonce 生成签名用的一次性随机数（32 位十六进制）。

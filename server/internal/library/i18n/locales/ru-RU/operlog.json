@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "Последние действия арендатора",
   "operlog.actions.test": "Тестирование",
   "operlog.actions.test-channel": "Тестирование канала уведомлений",
+  "operlog.actions.test-email": "Отправить тестовое письмо",
   "operlog.actions.tokens": "Список токенов",
   "operlog.actions.trend": "Динамика",
   "operlog.actions.trigger": "Ручной запуск",

@@ -58,7 +58,7 @@ func TestTenantRetentionDeleteSQLKeepsActionableQueueRows(t *testing.T) {
 		{
 			table:      "monitor_alert_delivery",
 			timeColumn: "updated_at",
-			predicate:  "status in ('sent','cancelled') or (status='failed' and retry_count >= 5)",
+			predicate:  "status in ('sent','cancelled') or (status='failed' and (retry_count >= 5 or not retryable))",
 			forbidden:  []string{"'queued'", "'sending'"},
 		},
 		{
@@ -274,7 +274,7 @@ func TestRetentionPredicateIsParenthesized(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(sql, "updated_at<$2 AND (status IN ('sent','cancelled') OR (status='failed' AND retry_count >= 5))") {
+	if !strings.Contains(sql, "updated_at<$2 AND (status IN ('sent','cancelled') OR (status='failed' AND (retry_count >= 5 OR NOT retryable)))") {
 		t.Fatalf("the retention predicate must be parenthesized: %s", sql)
 	}
 }

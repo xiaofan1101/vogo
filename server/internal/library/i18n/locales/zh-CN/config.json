@@ -303,8 +303,6 @@
   "config.items.jobCenter.alert.timeoutSeconds.remark": "调用一次 Webhook 或发送一封告警邮件最多等待多久",
   "config.items.jobCenter.alert.responseMaxBytes.name": "Webhook 响应读取上限（字节）",
   "config.items.jobCenter.alert.responseMaxBytes.remark": "最多读取 Webhook 返回内容的多少字节，超出的部分不读",
-  "config.items.jobCenter.alert.maxRedirects.name": "Webhook 最多跳转次数",
-  "config.items.jobCenter.alert.maxRedirects.remark": "Webhook 返回跳转时最多跟随几次",
   "config.items.agentManager.readTimeoutSeconds.name": "连接读超时（秒）",
   "config.items.agentManager.readTimeoutSeconds.remark": "Agent 长连接超过这段时间没有收到任何数据就断开，必须大于心跳间隔。对新建立的连接生效",
   "config.items.agentManager.writeTimeoutSeconds.name": "连接写超时（秒）",

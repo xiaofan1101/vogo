@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "آخر عمليات المستأجرين",
   "operlog.actions.test": "اختبار",
   "operlog.actions.test-channel": "اختبار قناة الإشعارات",
+  "operlog.actions.test-email": "إرسال بريد اختباري",
   "operlog.actions.tokens": "قائمة الرموز المميزة",
   "operlog.actions.trend": "الاتجاه",
   "operlog.actions.trigger": "تشغيل يدوي",

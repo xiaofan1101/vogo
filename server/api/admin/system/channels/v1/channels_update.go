@@ -7,6 +7,7 @@ import (
 type UpdateReq struct {
 	Secret      string `json:"secret" v:"max-length:4000#notification.secret_too_long" dc:"加签密钥，留空保留"`
 	ClearSecret bool   `json:"clearSecret" dc:"明确清除可选加签密钥"`
+	ClearToken  bool   `json:"clearToken" dc:"明确清除 Webhook 可选的 Bearer Token"`
 	TargetName  string `json:"targetName" v:"max-length:100#notification.target_name_too_long" dc:"共享目标的可读名称"`
 	g.Meta      `path:"/channels/update" method:"post" tags:"通知中心" summary:"加密修改通知渠道配置"`
 	Channel     string `json:"channel" v:"required|in:email,sms,webhook#notification.channel_required|notification.channel_unsupported"`

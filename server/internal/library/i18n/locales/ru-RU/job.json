@@ -92,7 +92,6 @@
   "job.alert_target_invalid": "Недопустимый канал или получатель оповещения.",
   "job.alert_webhook_connect_failed": "Не удалось установить защищённое соединение с webhook.",
   "job.alert_webhook_marshal_failed": "Не удалось сериализовать оповещение webhook.",
-  "job.alert_webhook_redirect_limit": "Webhook выполнил слишком много перенаправлений.",
   "job.alert_webhook_response_too_large": "Тело ответа webhook превышает допустимый размер.",
   "job.alert_webhook_timeout": "Время ожидания запроса webhook истекло.",
   "job.all_data_scope_required": "Это действие могут выполнять только пользователи с доступом ко всем данным.",

@@ -308,7 +308,7 @@ func (s *Service) retryOne(ctx context.Context, queue string, id, sessionVersion
 			QueuedAt    *gtime.Time `orm:"queued_at"`
 		}{Status: "pending", TextParams: i18n.ParamsJSON(nil), QueuedAt: gtime.Now()})
 	case QueueMonitorDelivery:
-		return s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.MonitorAlertDelivery{Status: "queued", RetryCount: 0, Error: "",
+		return s.updateCoreStatus(ctx, queue, id, []string{"failed"}, do.MonitorAlertDelivery{Status: "queued", RetryCount: 0, Retryable: true, Error: "",
 			TextParams: i18n.ParamsJSON(nil), ScheduledAt: gtime.Now()})
 	default:
 		return inputError("queue_ops.queue_unsupported")

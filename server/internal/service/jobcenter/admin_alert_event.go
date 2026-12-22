@@ -176,7 +176,7 @@ func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {
 	}
 	result, err := dao.JobAlertEvent.Ctx(ctx).
 		Where(do.JobAlertEvent{Id: id, TenantId: tenantId, Status: alertStatusFailed}).
-		Data(do.JobAlertEvent{Status: alertStatusQueued, RetryCount: 0, ScheduledAt: gtime.Now(), ErrorMessage: "", TextParams: i18n.ParamsJSON(nil)}).Update()
+		Data(do.JobAlertEvent{Status: alertStatusQueued, RetryCount: 0, Retryable: true, ScheduledAt: gtime.Now(), ErrorMessage: "", TextParams: i18n.ParamsJSON(nil)}).Update()
 	if err != nil {
 		return err
 	}

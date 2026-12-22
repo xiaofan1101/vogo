@@ -303,8 +303,6 @@
   "config.items.jobCenter.alert.timeoutSeconds.remark": "Thời gian chờ tối đa cho một lần gọi Webhook hoặc gửi một email cảnh báo",
   "config.items.jobCenter.alert.responseMaxBytes.name": "Giới hạn đọc phản hồi Webhook (byte)",
   "config.items.jobCenter.alert.responseMaxBytes.remark": "Số byte tối đa được đọc từ nội dung Webhook trả về; phần vượt quá sẽ không được đọc",
-  "config.items.jobCenter.alert.maxRedirects.name": "Số lần chuyển hướng Webhook tối đa",
-  "config.items.jobCenter.alert.maxRedirects.remark": "Số lần tối đa đi theo chuyển hướng khi Webhook trả về chuyển hướng",
   "config.items.agentManager.readTimeoutSeconds.name": "Thời gian chờ đọc kết nối (giây)",
   "config.items.agentManager.readTimeoutSeconds.remark": "Kết nối dài của Agent không nhận được dữ liệu nào quá khoảng thời gian này sẽ bị ngắt; phải lớn hơn chu kỳ heartbeat. Áp dụng cho các kết nối mới",
   "config.items.agentManager.writeTimeoutSeconds.name": "Thời gian chờ ghi kết nối (giây)",

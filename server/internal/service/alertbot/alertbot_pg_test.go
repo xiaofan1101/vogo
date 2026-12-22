@@ -15,6 +15,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/botplatform"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/notification"
 	"vogo/internal/model/do"
 	"vogo/internal/service/bot"
 	"vogo/internal/test/bizfixture"
@@ -201,6 +202,12 @@ func TestDeliverOutcomes(t *testing.T) {
 	failure := run(bot.Result{Status: bot.StatusFailed, Reason: i18n.M("bot.reason_not_in_group")}, 0)
 	if postponed, cancelled := Outcome(failure); failure == nil || postponed != nil || cancelled != nil {
 		t.Fatalf("%v", failure)
+	}
+	if notification.IsPermanentDelivery(failure) {
+		t.Fatal("an ordinary failure must still be retried")
+	}
+	if redirected := run(bot.Result{Status: bot.StatusFailed, Reason: i18n.M("bot.reason_redirected", i18n.Params{"status": 302}), Permanent: true}, 0); !notification.IsPermanentDelivery(redirected) {
+		t.Fatalf("a redirected message must not be retried: %v", redirected)
 	}
 	if deliver(context.Background(), respond(limited), "t", "https://example.com", bot.Message{}, "k", time.Now()) == nil {
 		t.Fatal("accepted a receiver of another channel")

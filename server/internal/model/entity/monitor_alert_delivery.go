@@ -19,6 +19,7 @@ type MonitorAlertDelivery struct {
 	ReceiverMasked     string      `json:"receiver_masked"     orm:"receiver_masked"     description:""`
 	Status             string      `json:"status"              orm:"status"              description:""`
 	RetryCount         int         `json:"retry_count"         orm:"retry_count"         description:""`
+	Retryable          bool        `json:"retryable"           orm:"retryable"           description:"失败后还会不会自动重试：再发也一样会失败的（如接收方要求跳转）为 false，人工重试时恢复为 true"`
 	ScheduledAt        *gtime.Time `json:"scheduled_at"        orm:"scheduled_at"        description:""`
 	SentAt             *gtime.Time `json:"sent_at"             orm:"sent_at"             description:""`
 	Error              string      `json:"error"               orm:"error"               description:""`

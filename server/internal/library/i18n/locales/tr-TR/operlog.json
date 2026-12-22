@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "Kiracının son işlemleri",
   "operlog.actions.test": "Test et",
   "operlog.actions.test-channel": "Bildirim kanalını test et",
+  "operlog.actions.test-email": "Test e-postası gönder",
   "operlog.actions.tokens": "Belirteçler",
   "operlog.actions.trend": "Eğilim",
   "operlog.actions.trigger": "Elle tetikle",

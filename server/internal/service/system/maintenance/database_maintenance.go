@@ -56,8 +56,8 @@ var tenantRetentionTargets = map[string]tenantRetentionTarget{
 	"open_api_usage_daily":    {TimeColumn: "stat_date"},
 	// 附件还在（含回收站）时，已完成的记录就是文件的存储定位快照，必须保留。
 	"sys_attachment_delete_queue": {TimeColumn: "processed_at", Predicate: "status IN ('done','cancelled') AND NOT EXISTS (SELECT 1 FROM sys_attachment a WHERE a.tenant_id=sys_attachment_delete_queue.tenant_id AND a.id=sys_attachment_delete_queue.attachment_id)"},
-	// 用尽重试次数（5 次）的失败投递不会再发送，和已发送、已取消的一样按保留期清理；排队中和发送中的保留。
-	"monitor_alert_delivery": {TimeColumn: "updated_at", Predicate: "status IN ('sent','cancelled') OR (status='failed' AND retry_count >= 5)"},
+	// 用尽重试次数（5 次）和不再自动重试的失败投递不会再发送，和已发送、已取消的一样按保留期清理；排队中和发送中的保留。
+	"monitor_alert_delivery": {TimeColumn: "updated_at", Predicate: "status IN ('sent','cancelled') OR (status='failed' AND (retry_count >= 5 OR NOT retryable))"},
 	"sys_export_task":        {TimeColumn: "updated_at", Predicate: "status IN ('failed','cancelled','expired') AND attachment_id=0"},
 }
 

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"net"
 	"net/http"
 	"net/mail"
@@ -20,6 +19,8 @@ import (
 
 	"vogo/internal/library/botplatform"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/notification"
+	"vogo/internal/library/outboundhttp"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/service/alertbot"
@@ -296,6 +297,11 @@ func (b *closeTransportBody) Close() error {
 }
 
 func sendWebhookAlert(ctx context.Context, event entity.JobAlertEvent, config alertRuntimeConfig) error {
+	transport := &safeWebhookRoundTripper{resolver: net.DefaultResolver, timeout: config.SendTimeout}
+	return postWebhookAlert(ctx, transport, event, config)
+}
+
+func postWebhookAlert(ctx context.Context, transport http.RoundTripper, event entity.JobAlertEvent, config alertRuntimeConfig) error {
 	body, err := json.Marshal(map[string]any{
 		"id":          strconv.FormatInt(event.Id, 10),
 		"dedupeKey":   event.DedupeKey,
@@ -315,17 +321,7 @@ func sendWebhookAlert(ctx context.Context, event entity.JobAlertEvent, config al
 	request.Header.Set("User-Agent", "Vogo-JobCenter/1.0")
 	request.Header.Set("Idempotency-Key", event.DedupeKey)
 	request.Header.Set("X-Vogo-Alert-Event-Id", strconv.FormatInt(event.Id, 10))
-	client := &http.Client{
-		Transport: &safeWebhookRoundTripper{resolver: net.DefaultResolver, timeout: config.SendTimeout},
-		Timeout:   config.SendTimeout,
-		CheckRedirect: func(_ *http.Request, via []*http.Request) error {
-			if len(via) >= config.MaxRedirects {
-				return internalError("job.alert_webhook_redirect_limit")
-			}
-			return nil
-		},
-	}
-	response, err := client.Do(request)
+	response, err := outboundhttp.Do(&http.Client{Transport: transport, Timeout: config.SendTimeout}, request)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
 			return internalError("job.alert_webhook_timeout")
@@ -333,6 +329,9 @@ func sendWebhookAlert(ctx context.Context, event entity.JobAlertEvent, config al
 		return internalError("notification.webhook_request_failed")
 	}
 	defer response.Body.Close()
+	if outboundhttp.IsRedirect(response.StatusCode) {
+		return notification.WebhookRedirected(response.StatusCode)
+	}
 	readBytes, err := io.Copy(io.Discard, io.LimitReader(response.Body, config.ResponseMaxBytes+1))
 	if err != nil {
 		return internalError("notification.webhook_response_unreadable")
@@ -448,7 +447,7 @@ func sendSMTPAlert(ctx context.Context, event entity.JobAlertEvent, runtimeConfi
 		return internalError("notification.smtp_data_failed")
 	}
 	message := buildAlertEmail(config.From, event)
-	if _, err = io.WriteString(writer, message); err != nil {
+	if _, err = writer.Write(message); err != nil {
 		_ = writer.Close()
 		return internalError("notification.smtp_data_failed")
 	}
@@ -527,14 +526,15 @@ func (m alertMessage) inboxText() notificationinbox.SystemText {
 	return notificationinbox.SystemText{TitleKey: alertInboxTitleKey, ContentKey: alertInboxContentKey, Params: m.params()}
 }
 
-// buildAlertEmail 生成告警邮件。收件人的语言无从得知，邮件用默认语言；正文与站内信相同，换行用 CRLF。
-func buildAlertEmail(from string, event entity.JobAlertEvent) string {
-	message := alertMessageFromEvent(event)
-	params := message.params()
-	subject := mime.QEncoding.Encode("UTF-8", i18n.Text(i18n.Default, "job.alert_email_subject", params))
-	body := strings.ReplaceAll(i18n.Text(i18n.Default, alertInboxContentKey, params), "\n", "\r\n") + "\r\n"
-	return fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMessage-ID: <vogo-alert-%d@vogo.local>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s",
-		from, event.Receiver, subject, event.Id, body)
+// buildAlertEmail 生成告警邮件。收件人的语言无从得知，邮件用默认语言；正文与站内信相同。
+// 同一条告警重发时 Message-ID 不变。
+func buildAlertEmail(from string, event entity.JobAlertEvent) []byte {
+	params := alertMessageFromEvent(event).params()
+	return notification.EmailMessage{
+		From: from, To: event.Receiver, ID: fmt.Sprintf("vogo-alert-%d@vogo.local", event.Id),
+		Subject: i18n.Text(i18n.Default, "job.alert_email_subject", params),
+		Content: i18n.Text(i18n.Default, alertInboxContentKey, params),
+	}.Encode(time.Now())
 }
 
 var configSvc = systemconfig.New()

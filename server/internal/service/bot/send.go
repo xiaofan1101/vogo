@@ -44,11 +44,14 @@ type Link = botplatform.Link
 // Message 是要发的消息，内容一律按普通文字发。
 type Message = botplatform.Message
 
-// Result 是一次发送的结果。Reason 是给人看的原因编码和参数；RetryAfter 只在 StatusRetry 时有值。
+// Result 是一次发送的结果。Reason 是给人看的原因编码和参数；RetryAfter 只在 StatusRetry 时有值；
+// Temporary 表示失败的消息确定没有发出、过一会儿再发可能成功；Permanent 表示再发也一样会失败，不再自动重试。
 type Result struct {
 	Status     string
 	Reason     i18n.Message
 	RetryAfter time.Duration
+	Temporary  bool
+	Permanent  bool
 }
 
 // platformClient 是平台接口，测试换成假的。
@@ -123,7 +126,7 @@ func (s *Service) deliver(ctx context.Context, tenant string, config botplatform
 			if !coded {
 				return Result{}, err
 			}
-			return Result{Status: StatusFailed, Reason: reason}, nil
+			return Result{Status: StatusFailed, Reason: reason, Temporary: botplatform.IsTemporary(err)}, nil
 		}
 		target.ID = id
 	}
@@ -136,5 +139,5 @@ func (s *Service) deliver(ctx context.Context, tenant string, config botplatform
 			g.Log().Warningf(ctx, "作废机器人账号对应失败 tenant=%s user=%d error=%s", tenant, destination.UserID, safelog.DiagnosticError(err))
 		}
 	}
-	return Result{Status: sent.Status, Reason: sent.Reason, RetryAfter: sent.RetryAfter}, nil
+	return Result{Status: sent.Status, Reason: sent.Reason, RetryAfter: sent.RetryAfter, Temporary: sent.Temporary, Permanent: sent.Permanent}, nil
 }

@@ -40,6 +40,7 @@
   "bot.reason_permission": "Ứng dụng không có quyền gửi tin nhắn",
   "bot.reason_platform_unavailable": "Nền tảng không phản hồi. Tin nhắn chưa được gửi",
   "bot.reason_rate_limited": "Gửi quá thường xuyên. Sẽ thử lại sau",
+  "bot.reason_redirected": "Nền tảng đã chuyển hướng yêu cầu (HTTP {status}) nên tin nhắn chưa được gửi. Hãy kiểm tra địa chỉ bot có phải là địa chỉ cuối cùng do nền tảng cung cấp không.",
   "bot.reason_recipient_inactive": "Tài khoản người nhận không tồn tại hoặc đã bị vô hiệu hóa",
   "bot.reason_rejected": "Nền tảng đã từ chối tin nhắn (mã lỗi {code})",
   "bot.reason_target_removed": "Đích này không còn trong cấu hình bot. Đã hủy",

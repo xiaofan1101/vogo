@@ -92,7 +92,6 @@
   "job.alert_target_invalid": "Il canale o il destinatario dell'avviso non è valido.",
   "job.alert_webhook_connect_failed": "Impossibile stabilire una connessione sicura con il Webhook.",
   "job.alert_webhook_marshal_failed": "Impossibile serializzare l'avviso Webhook.",
-  "job.alert_webhook_redirect_limit": "Il Webhook ha superato il numero massimo di reindirizzamenti.",
   "job.alert_webhook_response_too_large": "Il corpo della risposta del Webhook supera il limite di dimensione.",
   "job.alert_webhook_timeout": "Timeout della richiesta al Webhook.",
   "job.all_data_scope_required": "Questa operazione è consentita solo agli utenti con ambito di tutti i dati.",

@@ -84,6 +84,19 @@ func init() {
 		"POST /admin/notification-center/channels/update": func(_ *caseCtx, req *request) {
 			req.body = bizEmailChannelBody()
 		},
+		// 收件人固定是当前账号，先给它登记邮箱，调完还原：有邮箱的账号改资料要先通过二次验证，会影响个人资料的用例。
+		// 邮件服务器填本机地址，会被出站策略拦下：接口照常返回失败的原因。
+		"POST /admin/notification-center/channels/test-email": func(c *caseCtx, req *request) {
+			setEmail := func(email string) {
+				if _, err := c.env().db.Exec("UPDATE shared.admin_user SET email = $1 WHERE tenant_id = $2 AND username = 'admin'", email, testTenant); err != nil {
+					c.s.t.Fatal(err)
+				}
+			}
+			setEmail("apisweep-admin@example.com")
+			req.after = func() { setEmail("") }
+			const submissionPort = 587
+			req.body = map[string]any{"host": "127.0.0.1", "port": submissionPort, "tlsMode": "starttls", "from": "apisweep@example.com"}
+		},
 		"POST /admin/notification-center/templates/create": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"code": sysUnique("sweep"), "name": "巡检模板", "title": "巡检", "content": "创建通知模板", "channels": []any{"inbox"}, "status": bizStatusEnabled}
 		},

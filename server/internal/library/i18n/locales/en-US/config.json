@@ -303,8 +303,6 @@
   "config.items.jobCenter.alert.timeoutSeconds.remark": "The longest wait for one Webhook call or one alert email",
   "config.items.jobCenter.alert.responseMaxBytes.name": "Webhook response read limit (bytes)",
   "config.items.jobCenter.alert.responseMaxBytes.remark": "The most bytes read from a Webhook response; the rest is ignored",
-  "config.items.jobCenter.alert.maxRedirects.name": "Webhook redirect limit",
-  "config.items.jobCenter.alert.maxRedirects.remark": "The most redirects followed when a Webhook answers with a redirect",
   "config.items.agentManager.readTimeoutSeconds.name": "Connection read timeout (seconds)",
   "config.items.agentManager.readTimeoutSeconds.remark": "An Agent connection that receives nothing for this long is closed; must be longer than the heartbeat interval. Applies to new connections",
   "config.items.agentManager.writeTimeoutSeconds.name": "Connection write timeout (seconds)",

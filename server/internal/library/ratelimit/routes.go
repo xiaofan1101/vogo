@@ -107,6 +107,7 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/platform/commerce/contract/batch-review": ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/commerce/order/batch-close":     ClassAdminCostlyWrite,
 	"POST /api/v1/admin/monitor/alert-rules/test-channel":        ClassAdminCostlyWrite,
+	"POST /api/v1/admin/notification-center/channels/test-email": ClassAdminCostlyWrite,
 	// 测试日志外发目标会连外部的 Kafka、ES、Splunk 或 HTTP 地址。
 	"POST /api/v1/admin/log-forward/test":                ClassAdminCostlyWrite,
 	"POST /api/v1/admin/bot/config/check":                ClassAdminCostlyWrite,

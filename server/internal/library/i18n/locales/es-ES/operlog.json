@@ -173,6 +173,7 @@
   "operlog.actions.tenant-activities": "Actividad reciente de inquilinos",
   "operlog.actions.test": "Probar",
   "operlog.actions.test-channel": "Probar canal de notificación",
+  "operlog.actions.test-email": "Enviar correo de prueba",
   "operlog.actions.tokens": "Tokens",
   "operlog.actions.trend": "Tendencia",
   "operlog.actions.trigger": "Lanzar manualmente",

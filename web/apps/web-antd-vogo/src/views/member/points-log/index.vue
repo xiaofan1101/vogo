@@ -20,15 +20,23 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
+import { pointsChangeOptions } from '../change-types';
+
 defineOptions({ name: 'TenantMemberPointsLog' });
 const { listExport, setListExport } = useListExport();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('memberPointsLog', extraFilterFields.value),
 );
+const changeTypeOptions = computed(pointsChangeOptions);
 const extraFilterFields = computed<ListFilterField[]>(() => [
   { key: 'username', label: $t('system.texts.username') },
-  { key: 'changeType', label: $t('operations.member.changeType') },
+  {
+    key: 'changeType',
+    kind: 'select',
+    label: $t('operations.member.changeType'),
+    options: changeTypeOptions.value,
+  },
   { key: 'reason', label: $t('operations.common.reason') },
   {
     key: 'createdFrom',
@@ -52,7 +60,13 @@ const columns = computed(() => [
     title: $t('member.pointsLog.memberAccount'),
     width: LIST_WIDTH.username,
   },
-  { dataIndex: 'changeType', title: $t('member.pointsLog.type'), width: 120 },
+  {
+    customRender: ({ text }: { text: string }) =>
+      changeTypeOptions.value.find((option) => option.value === text)?.label ?? text,
+    dataIndex: 'changeType',
+    title: $t('member.pointsLog.type'),
+    width: 160,
+  },
   {
     dataIndex: 'points',
     align: 'right' as const,

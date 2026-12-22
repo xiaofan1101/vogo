@@ -12,18 +12,6 @@ export const STORAGE_DRIVERS: StorageConfigApi.Driver[] = [
   'us3',
 ];
 
-/** 云厂商的对象存储显示时带上厂商名，其余显示驱动编码的大写。 */
-const VENDOR_LABEL_KEYS: Partial<Record<string, string>> = {
-  cos: 'system.texts.storageDriverCos',
-  oss: 'system.texts.storageDriverOss',
-  us3: 'system.texts.storageDriverUs3',
-};
-
-export function storageDriverLabel(driver: string): string {
-  const key = VENDOR_LABEL_KEYS[driver];
-  return key ? $t(key) : driver.toUpperCase();
-}
-
 /** 对象存储表单的填写示例（Endpoint、Region 的占位）和提示；没有的驱动用通用占位。 */
 export interface StorageDriverGuide {
   bucketHint?: string;

@@ -384,6 +384,15 @@
     "bizNo": "Бизнес-номер",
     "bulkSetGroup": "Назначить группу массово",
     "changeType": "Тип изменения",
+    "balanceChangeTypes": {
+      "credit": "Зачисление",
+      "debit": "Списание"
+    },
+    "pointsChangeTypes": {
+      "adjust": "Ручная корректировка",
+      "checkin": "Отметка",
+      "data_cleared": "Обнуление после удаления данных"
+    },
     "changedAt": "Время изменения",
     "checkinAt": "Время отметки",
     "checkinDate": "Дата отметки",

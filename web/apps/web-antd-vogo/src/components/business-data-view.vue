@@ -35,7 +35,11 @@ import { createActionColumn } from '#/utils/action-column';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import DeletedDataPanel from './deleted-data-panel.vue';
-import { deletedFieldWidth, deletedResourceFields } from './deleted-data-resources';
+import {
+  deletedFieldText,
+  deletedFieldWidth,
+  deletedResourceFields,
+} from './deleted-data-resources';
 import ListPageToolbar from './list-page-toolbar.vue';
 import ListSearchActions from './list-search-actions.vue';
 import { provideTableExport } from './resizable-table/table-export';
@@ -140,6 +144,7 @@ let requestVersion = 0;
 
 const columns = computed(() => [
   ...resourceFields.value.map((field) => ({
+    customRender: ({ text }: { text: string }) => deletedFieldText(resource.value, field.key, text),
     dataIndex: ['values', field.key],
     key: field.key,
     title: field.title,

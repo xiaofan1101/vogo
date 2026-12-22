@@ -24,6 +24,7 @@ import TableRowActions from '#/components/table-row-actions.vue';
 import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
+import { storageDriverLabel } from '#/utils/code-labels';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
@@ -78,7 +79,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'tenantId', title: $t('tenant.common.tenantId'), width: LIST_WIDTH.id },
   { dataIndex: 'type', title: $t('tenant.backup.type'), width: 100 },
-  { dataIndex: 'driver', title: $t('tenant.backup.driver'), width: 90 },
+  { dataIndex: 'driver', title: $t('tenant.backup.driver'), width: 140 },
   { dataIndex: 'size', align: 'right' as const, title: $t('tenant.backup.size'), width: 110 },
   { key: 'fileName', title: $t('tenant.backup.fileName'), width: 260 },
   {
@@ -317,7 +318,7 @@ onMounted(async () => {
           }}</span>
         </template>
         <template v-else-if="column.dataIndex === 'driver'">
-          <a-tag>{{ record.driver || 'local' }}</a-tag>
+          <a-tag>{{ storageDriverLabel(record.driver || 'local') }}</a-tag>
         </template>
         <template v-else-if="column.dataIndex === 'size'">
           {{ formatSize(record.size) }}

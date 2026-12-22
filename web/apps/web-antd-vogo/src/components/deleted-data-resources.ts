@@ -1,4 +1,10 @@
 import { $t } from '#/locales';
+import {
+  agentTypeLabel,
+  alertChannelLabel,
+  alertMetricLabel,
+  storageDriverLabel,
+} from '#/utils/code-labels';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
 const fields: Record<string, string[]> = {
@@ -49,6 +55,22 @@ const fieldWidths = new Map<string, number>([
   ['title', 260],
   ['username', LIST_WIDTH.username],
 ]);
+
+// 存代码的列显示名称，和各自列表里的写法一致；其余列原样显示。
+const valueLabels: Record<string, (value: string) => string> = {
+  'agent-manager:configuration.agent_type': agentTypeLabel,
+  'agent-manager:configuration.route_strategy': (value) => $t(`task-center.options.route.${value}`),
+  'agent-manager:node.agent_type': agentTypeLabel,
+  'job-center:alert.channel': alertChannelLabel,
+  'job-center:dependency.condition': (value) => $t(`task-center.options.dependency.${value}`),
+  'monitor:alert-rule.metric': alertMetricLabel,
+  'system:attachment.driver': storageDriverLabel,
+};
+
+export function deletedFieldText(resource: string, key: string, value: string) {
+  const label = valueLabels[`${resource}.${key}`];
+  return label && value ? label(value) : value;
+}
 
 export function deletedFieldWidth(key: string) {
   if (key === 'id' || key.endsWith('_id')) return LIST_WIDTH.id;

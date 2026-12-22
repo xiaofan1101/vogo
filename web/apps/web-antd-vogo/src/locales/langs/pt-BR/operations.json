@@ -384,6 +384,15 @@
     "bizNo": "Referência de negócio",
     "bulkSetGroup": "Definir grupo em lote",
     "changeType": "Tipo de alteração",
+    "balanceChangeTypes": {
+      "credit": "Crédito",
+      "debit": "Débito"
+    },
+    "pointsChangeTypes": {
+      "adjust": "Ajuste manual",
+      "checkin": "Check-in",
+      "data_cleared": "Zerado após remoção dos dados"
+    },
     "changedAt": "Alterado em",
     "checkinAt": "Check-in em",
     "checkinDate": "Data do check-in",

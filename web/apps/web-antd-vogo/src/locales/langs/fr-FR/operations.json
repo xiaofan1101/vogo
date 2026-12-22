@@ -384,6 +384,15 @@
     "bizNo": "Référence métier",
     "bulkSetGroup": "Définir le groupe en masse",
     "changeType": "Type de variation",
+    "balanceChangeTypes": {
+      "credit": "Crédit",
+      "debit": "Débit"
+    },
+    "pointsChangeTypes": {
+      "adjust": "Ajustement manuel",
+      "checkin": "Pointage",
+      "data_cleared": "Remise à zéro après effacement des données"
+    },
     "changedAt": "Date de variation",
     "checkinAt": "Heure du pointage",
     "checkinDate": "Date du pointage",

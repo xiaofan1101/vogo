@@ -32,6 +32,7 @@ import ListSearchActions from '#/components/list-search-actions.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
+import { smsProviderLabel } from '#/utils/code-labels';
 import { joinList } from '#/utils/list-text';
 
 defineOptions({ name: 'NotificationChannels' });
@@ -66,13 +67,8 @@ const form = ref<
 >();
 // 打开配置框时已保存的渠道配置：切换回已保存的短信服务商时恢复其非密钥字段，切到其他服务商需重新填写全部凭据。
 const saved = ref<ChannelConfiguration>();
-const smsProviderLabels: Record<SmsProvider, string> = {
-  http: 'smsProviderHttp',
-  aliyun: 'smsProviderAliyun',
-  tencent: 'smsProviderTencent',
-};
 const smsProviderOptions = computed(() =>
-  smsProviders.map((value) => ({ value, label: t(smsProviderLabels[value]) })),
+  smsProviders.map((value) => ({ value, label: smsProviderLabel(value) })),
 );
 const smsHintKeys: Record<SmsProvider, string> = {
   http: 'smsHttpConfigHint',
@@ -97,7 +93,7 @@ function channelSummary(item: ChannelConfiguration) {
     return ways.length > 0 ? joinList(ways) : t('notConfigured');
   }
   if (item.channel === 'inbox') return t('inboxReady');
-  if (item.channel === 'sms' && item.provider) return t(smsProviderLabels[item.provider]);
+  if (item.channel === 'sms' && item.provider) return smsProviderLabel(item.provider);
   return item.targetName || item.from || (item.hasEndpoint ? t('configured') : t('notConfigured'));
 }
 const icons: Record<NotificationChannel, string> = {

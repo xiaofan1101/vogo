@@ -384,6 +384,15 @@
     "bizNo": "業務編號",
     "bulkSetGroup": "批次設定分組",
     "changeType": "異動類型",
+    "balanceChangeTypes": {
+      "credit": "增加",
+      "debit": "扣減"
+    },
+    "pointsChangeTypes": {
+      "adjust": "人工調整",
+      "checkin": "簽到",
+      "data_cleared": "清除資料後歸零"
+    },
     "changedAt": "異動時間",
     "checkinAt": "簽到時間",
     "checkinDate": "簽到日期",

@@ -384,6 +384,15 @@
     "bizNo": "業務番号",
     "bulkSetGroup": "グループを一括設定",
     "changeType": "変動種別",
+    "balanceChangeTypes": {
+      "credit": "加算",
+      "debit": "減算"
+    },
+    "pointsChangeTypes": {
+      "adjust": "手動調整",
+      "checkin": "チェックイン",
+      "data_cleared": "データ消去によるリセット"
+    },
     "changedAt": "変動日時",
     "checkinAt": "チェックイン日時",
     "checkinDate": "チェックイン日",

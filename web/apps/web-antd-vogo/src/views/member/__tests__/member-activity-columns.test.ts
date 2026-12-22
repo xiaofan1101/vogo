@@ -7,6 +7,7 @@ import { currentPageRows } from '#/components/resizable-table/export-page';
 
 import BalanceLog from '../balance-log/index.vue';
 import Checkin from '../checkin/index.vue';
+import PointsLog from '../points-log/index.vue';
 
 const api = vi.hoisted(() => ({
   fields: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock('#/api/request', () => ({ requestClient: { get: vi.fn(), post: vi.fn() }
 vi.mock('#/api/member/member', () => ({
   getMemberBalanceLogApi: api.list,
   getMemberCheckinListApi: api.list,
+  getMemberPointsLogApi: api.list,
 }));
 vi.mock('#/components/history-range-picker.vue', () => ({ default: { render: () => null } }));
 vi.mock('#/components/list-more-filters.vue', () => ({ default: { render: () => null } }));
@@ -64,4 +66,33 @@ describe('member activity columns', () => {
       }
     },
   );
+
+  it.each([
+    { page: BalanceLog, code: 'credit', name: 'operations.member.balanceChangeTypes.credit' },
+    {
+      page: PointsLog,
+      code: 'data_cleared',
+      name: 'operations.member.pointsChangeTypes.data_cleared',
+    },
+    { page: PointsLog, code: 'legacy_type', name: 'legacy_type' },
+  ])('shows change type $code as $name', async ({ page, code, name }) => {
+    api.list.mockResolvedValue({ items: [{ id: '1', changeType: code, points: 1 }], total: 1 });
+    api.fields.mockResolvedValue({ modes: {}, routes: {} });
+
+    const host = document.createElement('div');
+    document.body.append(host);
+    const app = createApp({ render: () => h(page) });
+    registerAntdComponents(app);
+    app.directive('access', {});
+    app.mount(host);
+    try {
+      await vi.waitFor(() => {
+        const cells = [...host.querySelectorAll('tbody td')].map((cell) => cell.textContent.trim());
+        expect(cells).toContain(name);
+      });
+    } finally {
+      app.unmount();
+      host.remove();
+    }
+  });
 });

@@ -384,6 +384,15 @@
     "bizNo": "Business reference",
     "bulkSetGroup": "Set group in bulk",
     "changeType": "Change type",
+    "balanceChangeTypes": {
+      "credit": "Credit",
+      "debit": "Debit"
+    },
+    "pointsChangeTypes": {
+      "adjust": "Manual adjustment",
+      "checkin": "Check-in",
+      "data_cleared": "Reset after data removal"
+    },
     "changedAt": "Changed at",
     "checkinAt": "Checked in at",
     "checkinDate": "Check-in date",

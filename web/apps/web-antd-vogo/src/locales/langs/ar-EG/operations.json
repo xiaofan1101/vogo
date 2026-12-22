@@ -384,6 +384,15 @@
     "bizNo": "رقم الأعمال",
     "bulkSetGroup": "تعيين المجموعة بشكل جماعي",
     "changeType": "نوع التغيير",
+    "balanceChangeTypes": {
+      "credit": "إضافة",
+      "debit": "خصم"
+    },
+    "pointsChangeTypes": {
+      "adjust": "تعديل يدوي",
+      "checkin": "تسجيل الحضور",
+      "data_cleared": "تصفير بعد مسح البيانات"
+    },
     "changedAt": "وقت التغيير",
     "checkinAt": "وقت تسجيل الحضور",
     "checkinDate": "تاريخ تسجيل الحضور",

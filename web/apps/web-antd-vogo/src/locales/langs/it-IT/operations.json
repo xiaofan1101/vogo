@@ -384,6 +384,15 @@
     "bizNo": "Riferimento di business",
     "bulkSetGroup": "Imposta gruppo in blocco",
     "changeType": "Tipo di variazione",
+    "balanceChangeTypes": {
+      "credit": "Accredito",
+      "debit": "Addebito"
+    },
+    "pointsChangeTypes": {
+      "adjust": "Rettifica manuale",
+      "checkin": "Check-in",
+      "data_cleared": "Azzerati dopo la cancellazione dei dati"
+    },
     "changedAt": "Data della variazione",
     "checkinAt": "Ora del check-in",
     "checkinDate": "Data del check-in",

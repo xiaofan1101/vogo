@@ -384,6 +384,15 @@
     "bizNo": "Geschäftsreferenz",
     "bulkSetGroup": "Gruppe für Auswahl festlegen",
     "changeType": "Änderungsart",
+    "balanceChangeTypes": {
+      "credit": "Gutschrift",
+      "debit": "Abbuchung"
+    },
+    "pointsChangeTypes": {
+      "adjust": "Manuelle Anpassung",
+      "checkin": "Check-in",
+      "data_cleared": "Zurückgesetzt nach Datenlöschung"
+    },
     "changedAt": "Geändert am",
     "checkinAt": "Check-in am",
     "checkinDate": "Check-in-Datum",

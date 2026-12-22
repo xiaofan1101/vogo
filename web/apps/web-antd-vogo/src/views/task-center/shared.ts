@@ -1,5 +1,4 @@
 import type {
-  AlertChannel,
   AlertDeliveryStatus,
   ExecutionStatus,
   HandlerType,
@@ -74,18 +73,4 @@ export function statusColor(status: TaskCenterStatus) {
 
 export function statusText(status: TaskCenterStatus) {
   return $t(`task-center.status.${status}`);
-}
-
-/** 告警渠道的选项和名称：任务告警和系统监控告警的规则表单、规则列表、投递记录共用这一份。 */
-export function alertChannelOptions(): { label: string; value: AlertChannel }[] {
-  return [
-    { label: $t('notification-center.inbox'), value: 'inbox' },
-    { label: $t('notification-center.email'), value: 'email' },
-    { label: 'Webhook', value: 'webhook' },
-    { label: $t('bot.channel'), value: 'bot' },
-  ];
-}
-
-export function alertChannelLabel(channel: AlertChannel) {
-  return alertChannelOptions().find((option) => option.value === channel)?.label ?? channel;
 }

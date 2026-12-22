@@ -384,6 +384,15 @@
     "bizNo": "Referencia de negocio",
     "bulkSetGroup": "Asignar grupo en bloque",
     "changeType": "Tipo de cambio",
+    "balanceChangeTypes": {
+      "credit": "Abono",
+      "debit": "Cargo"
+    },
+    "pointsChangeTypes": {
+      "adjust": "Ajuste manual",
+      "checkin": "Check-in",
+      "data_cleared": "Puesta a cero tras borrar los datos"
+    },
     "changedAt": "Fecha del cambio",
     "checkinAt": "Fecha del check-in",
     "checkinDate": "Fecha de check-in",

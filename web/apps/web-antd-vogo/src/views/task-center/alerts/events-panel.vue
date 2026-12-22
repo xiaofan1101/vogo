@@ -26,11 +26,12 @@ import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
+import { alertChannelLabel, alertChannelOptions } from '#/utils/code-labels';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
 import { useTaskListReturn } from '../list-return';
-import { alertChannelLabel, alertChannelOptions, statusColor, statusText } from '../shared';
+import { statusColor, statusText } from '../shared';
 
 defineOptions({ name: 'TaskAlertEventsPanel' });
 const props = defineProps<{ jobs: JobCenterApi.JobOption[] }>();

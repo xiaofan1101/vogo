@@ -27,16 +27,11 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { alertChannelLabel, alertChannelOptions } from '#/utils/code-labels';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
-import {
-  alertChannelLabel,
-  alertChannelOptions,
-  GLOBAL_ALERT_JOB_ID,
-  MAX_ALERT_RECEIVERS,
-  MIN_ALERT_COOLDOWN_SECONDS,
-} from '../shared';
+import { GLOBAL_ALERT_JOB_ID, MAX_ALERT_RECEIVERS, MIN_ALERT_COOLDOWN_SECONDS } from '../shared';
 import { isValidAlertReceiver } from './receiver-validation';
 
 defineOptions({ name: 'TaskAlertRulesPanel' });

@@ -5,6 +5,7 @@ import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import BusinessDataView from '../business-data-view.vue';
+import { deletedFieldText } from '../deleted-data-resources';
 
 const api = vi.hoisted(() => ({
   list: vi.fn(),
@@ -26,7 +27,7 @@ vi.mock('#/api/system/deleted-data', () => ({
   restoreDeletedDataApi: api.restore,
   purgeDeletedDataApi: api.purge,
 }));
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/locales', () => ({ $t: (key: string) => key, $te: () => true }));
 vi.mock('ant-design-vue', () => ({
   message: { success: vi.fn() },
   Modal: { confirm: api.confirm },
@@ -216,6 +217,21 @@ describe('business list layout', () => {
 });
 
 describe('business deleted-data view', () => {
+  it.each([
+    [
+      'monitor:alert-rule',
+      'metric',
+      'host.cpu_percent',
+      'operations.alert.metrics.host_cpu_percent',
+    ],
+    ['job-center:alert', 'channel', 'email', 'notification-center.email'],
+    ['agent-manager:configuration', 'route_strategy', 'lru', 'task-center.options.route.lru'],
+    ['system:attachment', 'driver', 'oss', 'system.texts.storageDriverOss'],
+    ['system:attachment', 'name', 'oss', 'oss'],
+  ])('shows %s.%s %s in the recycle bin as %s', (resource, key, code, name) => {
+    expect(deletedFieldText(resource, key, code)).toBe(name);
+  });
+
   it('reserves space for an order number and gives unknown recycle fields a draggable width', async () => {
     granted.value = ['system:user:deleted:list'];
     const wrapper = createView({

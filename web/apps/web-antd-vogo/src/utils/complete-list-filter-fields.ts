@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { $t } from '#/locales';
 
 import catalog from '../../../../../server/internal/library/listfilter/catalog.json';
+import { smsProviderLabel, storageDriverLabel } from './code-labels';
 
 export type ListFilterResource = keyof typeof catalog;
 interface FieldDefinition {
@@ -12,6 +13,19 @@ interface FieldDefinition {
   kind: string;
   choices?: string[];
   permissions?: string[];
+}
+
+/** 取值的名称和列表里显示的一致：别处已有名称的用已有的，其余在 listFilter.options.<字段>.<取值>。 */
+const enumOptionLabels: Partial<Record<string, (value: string) => string>> = {
+  blockStrategy: (value) => $t(`task-center.options.block.${value}`),
+  driver: storageDriverLabel,
+  handlerType: (value) => $t(`task-center.options.handler.${value}`),
+  provider: smsProviderLabel,
+  routeStrategy: (value) => $t(`task-center.options.route.${value}`),
+};
+
+function enumOptionLabel(field: string, value: string) {
+  return enumOptionLabels[field]?.(value) ?? $t(`listFilter.options.${field}.${value}`);
 }
 
 export function completeListFilterFields(
@@ -87,11 +101,7 @@ export function completeListFilterFields(
             kind: 'select',
             options: (field.choices ?? []).map((value) => ({
               value,
-              label: $t(
-                ['blockStrategy', 'handlerType', 'routeStrategy'].includes(field.key)
-                  ? `task-center.options.${({ handlerType: 'handler', routeStrategy: 'route', blockStrategy: 'block' } as Record<string, string>)[field.key]}.${value}`
-                  : `listFilter.options.${field.key}.${value}`,
-              ),
+              label: enumOptionLabel(field.key, value),
             })),
           };
         return result;

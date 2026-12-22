@@ -25,11 +25,12 @@ import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
+import { alertChannelLabel, alertMetricLabel } from '#/utils/code-labels';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
-import { alertChannelLabel, statusColor, statusText } from '../../task-center/shared';
-import { ALERT_METRICS, alertMetricLabel } from '../alert-rule/metrics';
+import { statusColor, statusText } from '../../task-center/shared';
+import { ALERT_METRICS } from '../alert-rule/metrics';
 import {
   alertIncidentStatusColor,
   alertIncidentStatusLabel,

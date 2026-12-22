@@ -384,6 +384,15 @@
     "bizNo": "Nomor bisnis",
     "bulkSetGroup": "Atur grup secara massal",
     "changeType": "Jenis perubahan",
+    "balanceChangeTypes": {
+      "credit": "Penambahan",
+      "debit": "Pengurangan"
+    },
+    "pointsChangeTypes": {
+      "adjust": "Penyesuaian manual",
+      "checkin": "Check-in",
+      "data_cleared": "Dinolkan setelah data dihapus"
+    },
     "changedAt": "Waktu perubahan",
     "checkinAt": "Waktu check-in",
     "checkinDate": "Tanggal check-in",

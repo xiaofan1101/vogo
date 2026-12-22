@@ -51,7 +51,6 @@ const completeFilterFields = computed(() =>
   completeListFilterFields('cmsArticle', extraFilterFields.value),
 );
 const extraFilterFields = computed<ListFilterField[]>(() => [
-  { key: 'type', label: $t('listFilter.type') },
   {
     key: 'createdFrom',
     toKey: 'createdTo',
@@ -81,7 +80,13 @@ const columns = computed(() => [
     title: $t('cms.common.title'),
     width: 260,
   },
-  { dataIndex: 'type', title: $t('cms.common.type'), width: 120 },
+  {
+    // 文章和文档同表，这里只列文章。
+    customRender: () => $t('cms.article.article'),
+    dataIndex: 'type',
+    title: $t('cms.common.type'),
+    width: 120,
+  },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'publishedAt',

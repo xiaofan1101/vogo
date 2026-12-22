@@ -6,7 +6,7 @@
   "operlog.actions.add": "Tambah personel",
   "operlog.actions.adjust": "Sesuaikan saldo atau poin",
   "operlog.actions.admins": "Administrator tenant",
-  "operlog.actions.agent-configurations": "Konfigurasi Agent",
+  "operlog.actions.agent-configurations": "Kebijakan penjadwalan",
   "operlog.actions.alert-events": "Pengiriman peringatan",
   "operlog.actions.alert-rules": "Aturan peringatan",
   "operlog.actions.all": "Pohon menu",

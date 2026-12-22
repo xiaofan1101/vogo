@@ -6,7 +6,7 @@
   "operlog.actions.add": "إضافة أعضاء",
   "operlog.actions.adjust": "تعديل الرصيد أو النقاط",
   "operlog.actions.admins": "مسؤولو المستأجر",
-  "operlog.actions.agent-configurations": "إعدادات Agent",
+  "operlog.actions.agent-configurations": "سياسات الجدولة",
   "operlog.actions.alert-events": "سجلات تسليم التنبيه",
   "operlog.actions.alert-rules": "قواعد التنبيه",
   "operlog.actions.all": "شجرة القوائم",

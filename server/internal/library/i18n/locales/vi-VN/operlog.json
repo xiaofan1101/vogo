@@ -6,7 +6,7 @@
   "operlog.actions.add": "Thêm thành viên",
   "operlog.actions.adjust": "Điều chỉnh số dư hoặc điểm",
   "operlog.actions.admins": "Quản trị viên tenant",
-  "operlog.actions.agent-configurations": "Cấu hình Agent",
+  "operlog.actions.agent-configurations": "Chính sách lập lịch",
   "operlog.actions.alert-events": "Lịch sử gửi cảnh báo",
   "operlog.actions.alert-rules": "Quy tắc cảnh báo",
   "operlog.actions.all": "Cây menu",

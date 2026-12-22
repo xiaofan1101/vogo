@@ -6,7 +6,7 @@
   "operlog.actions.add": "添加成员",
   "operlog.actions.adjust": "调整资金或积分",
   "operlog.actions.admins": "租户管理员",
-  "operlog.actions.agent-configurations": "Agent 配置",
+  "operlog.actions.agent-configurations": "调度策略",
   "operlog.actions.alert-events": "告警投递记录",
   "operlog.actions.alert-rules": "告警规则",
   "operlog.actions.all": "菜单树",

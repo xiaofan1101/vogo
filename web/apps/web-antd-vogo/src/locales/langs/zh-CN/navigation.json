@@ -22,7 +22,7 @@
   "JobCenter": "任务中心",
   "JobCenterOverview": "任务概览",
   "JobCenterJobs": "任务管理",
-  "JobCenterConfiguration": "Task Agent 配置",
+  "JobCenterConfiguration": "调度策略",
   "JobCenterExecutions": "执行记录",
   "JobCenterAlerts": "告警规则",
   "Monitor": "系统监控",

@@ -1129,19 +1129,19 @@
     },
     {
       "id": "1403",
-      "name": "Task Agent 配置",
+      "name": "调度策略",
       "module": "任务中心",
       "path": "/task-center/configuration",
       "actions": [
         {
           "code": "job-center:configuration:list",
-          "name": "查看 Task Agent 配置",
+          "name": "查看调度策略",
           "read": true,
           "sensitive": false
         },
         {
           "code": "job-center:configuration:manage",
-          "name": "管理 Task Agent 配置",
+          "name": "管理调度策略",
           "read": false,
           "sensitive": false
         }

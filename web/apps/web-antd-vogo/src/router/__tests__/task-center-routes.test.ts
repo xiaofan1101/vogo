@@ -34,7 +34,7 @@ async function mountRouter() {
 }
 
 describe('task center routes', () => {
-  it('offers only the overview, jobs, Task Agent configuration, executions, and alerts pages', () => {
+  it('offers only the overview, jobs, scheduling policies, executions, and alerts pages', () => {
     expect(
       taskCenterRoutes.flatMap((route) => route.children ?? []).map((child) => child.path),
     ).toEqual([

@@ -6,7 +6,7 @@
   "operlog.actions.add": "구성원 추가",
   "operlog.actions.adjust": "잔액 또는 포인트 조정",
   "operlog.actions.admins": "테넌트 관리자",
-  "operlog.actions.agent-configurations": "Agent 설정",
+  "operlog.actions.agent-configurations": "스케줄 전략",
   "operlog.actions.alert-events": "경보 전송 기록",
   "operlog.actions.alert-rules": "경보 규칙",
   "operlog.actions.all": "메뉴 트리",

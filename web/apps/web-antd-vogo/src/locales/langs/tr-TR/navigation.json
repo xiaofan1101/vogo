@@ -22,7 +22,7 @@
   "JobCenter": "Görev merkezi",
   "JobCenterOverview": "Görev özeti",
   "JobCenterJobs": "Görev yönetimi",
-  "JobCenterConfiguration": "Task Agent yapılandırması",
+  "JobCenterConfiguration": "Zamanlama stratejisi",
   "JobCenterExecutions": "Yürütme kayıtları",
   "JobCenterAlerts": "Alarm kuralları",
   "Monitor": "Sistem izleme",

@@ -22,7 +22,7 @@
   "JobCenter": "Centro attività",
   "JobCenterOverview": "Panoramica attività",
   "JobCenterJobs": "Attività",
-  "JobCenterConfiguration": "Configurazione Task Agent",
+  "JobCenterConfiguration": "Criteri di pianificazione",
   "JobCenterExecutions": "Esecuzioni",
   "JobCenterAlerts": "Regole di avviso",
   "Monitor": "Monitoraggio di sistema",

@@ -22,7 +22,7 @@
   "JobCenter": "Центр задач",
   "JobCenterOverview": "Обзор задач",
   "JobCenterJobs": "Задачи",
-  "JobCenterConfiguration": "Конфигурация Task Agent",
+  "JobCenterConfiguration": "Политики планирования",
   "JobCenterExecutions": "История выполнений",
   "JobCenterAlerts": "Правила оповещений",
   "Monitor": "Мониторинг системы",

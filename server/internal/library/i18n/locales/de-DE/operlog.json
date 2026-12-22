@@ -6,7 +6,7 @@
   "operlog.actions.add": "Mitglieder hinzufügen",
   "operlog.actions.adjust": "Guthaben oder Punkte anpassen",
   "operlog.actions.admins": "Mandantenadministratoren",
-  "operlog.actions.agent-configurations": "Agent-Konfigurationen",
+  "operlog.actions.agent-configurations": "Planungsstrategien",
   "operlog.actions.alert-events": "Alarmzustellungen",
   "operlog.actions.alert-rules": "Alarmregeln",
   "operlog.actions.all": "Menübaum",

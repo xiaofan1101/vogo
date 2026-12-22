@@ -22,7 +22,7 @@
   "JobCenter": "ศูนย์งาน",
   "JobCenterOverview": "ภาพรวมงาน",
   "JobCenterJobs": "การจัดการงาน",
-  "JobCenterConfiguration": "การตั้งค่า Task Agent",
+  "JobCenterConfiguration": "นโยบายการจัดตารางเวลา",
   "JobCenterExecutions": "ประวัติการรัน",
   "JobCenterAlerts": "กฎการแจ้งเตือนภัย",
   "Monitor": "การมอนิเตอร์ระบบ",

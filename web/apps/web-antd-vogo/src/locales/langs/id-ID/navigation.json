@@ -22,7 +22,7 @@
   "JobCenter": "Pusat tugas",
   "JobCenterOverview": "Ringkasan tugas",
   "JobCenterJobs": "Manajemen tugas",
-  "JobCenterConfiguration": "Konfigurasi Task Agent",
+  "JobCenterConfiguration": "Kebijakan penjadwalan",
   "JobCenterExecutions": "Riwayat eksekusi",
   "JobCenterAlerts": "Aturan peringatan",
   "Monitor": "Pemantauan sistem",

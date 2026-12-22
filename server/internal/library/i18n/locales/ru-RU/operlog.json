@@ -6,7 +6,7 @@
   "operlog.actions.add": "Добавление членов",
   "operlog.actions.adjust": "Корректировка баланса или баллов",
   "operlog.actions.admins": "Администраторы арендатора",
-  "operlog.actions.agent-configurations": "Конфигурации Agent",
+  "operlog.actions.agent-configurations": "Политики планирования",
   "operlog.actions.alert-events": "История доставки оповещений",
   "operlog.actions.alert-rules": "Правила оповещений",
   "operlog.actions.all": "Дерево меню",

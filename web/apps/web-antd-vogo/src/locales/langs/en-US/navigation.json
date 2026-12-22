@@ -22,7 +22,7 @@
   "JobCenter": "Task Center",
   "JobCenterOverview": "Task Overview",
   "JobCenterJobs": "Tasks",
-  "JobCenterConfiguration": "Task Agent Configuration",
+  "JobCenterConfiguration": "Scheduling Policies",
   "JobCenterExecutions": "Executions",
   "JobCenterAlerts": "Alert Rules",
   "Monitor": "System Monitoring",

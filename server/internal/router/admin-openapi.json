@@ -49785,7 +49785,7 @@
             "adminSession": []
           }
         ],
-        "summary": "Task Agent 配置列表",
+        "summary": "调度策略列表",
         "tags": [
           "任务中心"
         ],
@@ -49887,7 +49887,7 @@
             "adminSession": []
           }
         ],
-        "summary": "启停 Task Agent 配置",
+        "summary": "启停调度策略",
         "tags": [
           "任务中心"
         ],
@@ -49989,7 +49989,7 @@
             "adminSession": []
           }
         ],
-        "summary": "修改 Task Agent 配置",
+        "summary": "修改调度策略",
         "tags": [
           "任务中心"
         ],

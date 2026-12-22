@@ -22,7 +22,7 @@
   "JobCenter": "Centre des tâches",
   "JobCenterOverview": "Vue d'ensemble des tâches",
   "JobCenterJobs": "Tâches",
-  "JobCenterConfiguration": "Configuration Task Agent",
+  "JobCenterConfiguration": "Règles de planification",
   "JobCenterExecutions": "Exécutions",
   "JobCenterAlerts": "Règles d'alerte",
   "Monitor": "Supervision du système",

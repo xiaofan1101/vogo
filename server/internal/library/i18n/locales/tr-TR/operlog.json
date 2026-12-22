@@ -6,7 +6,7 @@
   "operlog.actions.add": "Üye ekle",
   "operlog.actions.adjust": "Bakiye veya puan ayarla",
   "operlog.actions.admins": "Kiracı yöneticileri",
-  "operlog.actions.agent-configurations": "Agent yapılandırmaları",
+  "operlog.actions.agent-configurations": "Zamanlama stratejisi",
   "operlog.actions.alert-events": "Alarm teslim kayıtları",
   "operlog.actions.alert-rules": "Alarm kuralları",
   "operlog.actions.all": "Menü ağacı",

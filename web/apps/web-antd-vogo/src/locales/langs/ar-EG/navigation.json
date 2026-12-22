@@ -22,7 +22,7 @@
   "JobCenter": "مركز المهام",
   "JobCenterOverview": "نظرة عامة على المهام",
   "JobCenterJobs": "إدارة المهام",
-  "JobCenterConfiguration": "إعدادات Task Agent",
+  "JobCenterConfiguration": "سياسات الجدولة",
   "JobCenterExecutions": "سجلات التنفيذ",
   "JobCenterAlerts": "قواعد التنبيه",
   "Monitor": "مراقبة النظام",

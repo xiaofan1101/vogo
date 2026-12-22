@@ -67,6 +67,7 @@
   "read": "既読",
   "unread": "未読",
   "detail": "詳細を表示",
+  "viewFlow": "フローを表示",
   "deliveryChannels": "配信チャネル",
   "deliverySettingsHint": "社内メッセージは常に保存されます。メールと SMS は選択したユーザーに配信されます。チャットツールと Webhook はチャネル設定に従って送信されます。送信されるのは初回公開時のみです。",
   "smsTemplate": "SMS テンプレート",

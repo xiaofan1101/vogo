@@ -3,6 +3,8 @@ import type { FlowDelegation } from '#/api/flow-center';
 
 import { computed, ref, watch } from 'vue';
 
+import { useUserStore } from '@vben/stores';
+
 import { message } from 'ant-design-vue';
 
 import { getFlowDelegationApi, updateFlowDelegationApi } from '#/api/flow-center';
@@ -13,6 +15,7 @@ import { t } from '../helpers';
 import ActorSelect from './actor-select.vue';
 defineOptions({ name: 'FlowDelegation' });
 const open = defineModel<boolean>('open', { required: true });
+const user = useUserStore();
 const saving = ref(false);
 const form = ref<FlowDelegation>({
   delegateId: '',
@@ -66,7 +69,11 @@ async function save() {
     <a-alert class="mb-5" show-icon :message="t('delegationHint')" />
     <a-form layout="vertical">
       <a-form-item :label="t('delegateTo')" required>
-        <ActorSelect v-model:value="form.delegateId" /> </a-form-item
+        <ActorSelect
+          v-model:value="form.delegateId"
+          purpose="handle"
+          :exclude="[String(user.userInfo?.userId)]"
+        /> </a-form-item
       ><a-form-item :label="t('effectiveTime')" required>
         <a-range-picker
           v-model:value="range"

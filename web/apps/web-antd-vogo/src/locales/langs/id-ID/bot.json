@@ -36,6 +36,8 @@
   "enterSecret": "Masukkan secret",
   "flowEnabled": "Kirim juga pengingat alur kerja secara pribadi",
   "flowHint": "Jika diaktifkan, pemberitahuan tugas, salinan, pengalihan, pengingat, pengembalian, dan hasil juga dikirim secara pribadi kepada orang yang sama. Pesan di kotak masuk tidak berubah.",
+  "flowLinkHint": "Pesan diakhiri tautan \"Lihat alur kerja\" yang membuka {origin}.",
+  "flowLinkMissing": "Alamat konsol belum diatur, sehingga pesan tidak memuat tautan \"Lihat alur kerja\". Isi di pengaturan dasar konfigurasi sistem.",
   "flowTitle": "Bot Alur Kerja",
   "groupId": "ID grup",
   "groupIdRequired": "Masukkan ID grup",

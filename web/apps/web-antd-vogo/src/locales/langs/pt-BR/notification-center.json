@@ -67,6 +67,7 @@
   "read": "Lida",
   "unread": "Não lida",
   "detail": "Ver detalhes",
+  "viewFlow": "Ver fluxo",
   "deliveryChannels": "Canais de envio",
   "deliverySettingsHint": "A mensagem interna é sempre mantida. E-mail e SMS são enviados aos usuários selecionados. Plataformas de chat e o Webhook seguem a configuração do canal. Somente a primeira publicação dispara o envio.",
   "smsTemplate": "Modelo de SMS",

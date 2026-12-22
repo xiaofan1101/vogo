@@ -53,6 +53,8 @@ export namespace NoticeApi {
     sourceKind: 'announcement' | 'system' | 'task';
     id: string;
     noticeId: string;
+    /** 流程消息的流程实例编号，其他消息为空。 */
+    flowInstanceId: string;
     title: string;
     content: string;
     type: number;

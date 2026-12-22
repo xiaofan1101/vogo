@@ -8,17 +8,21 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import labels from '../../../locales/langs/zh-CN/flow-center.json';
 import Designer from '../components/designer.vue';
 import Detail from '../components/instance-detail.vue';
+import Definitions from '../definitions.vue';
 import Health from '../health.vue';
+import { timeText } from '../helpers';
 import Launch from '../start.vue';
 
 const api = vi.hoisted(() => ({
   act: vi.fn(),
+  create: vi.fn(),
   definition: vi.fn(),
   definitions: vi.fn(),
   detail: vi.fn(),
   health: vi.fn(),
   options: vi.fn(),
   selected: vi.fn(),
+  update: vi.fn(),
   codes: [] as string[],
 }));
 vi.mock('#/components/business-data-view.vue', () => ({
@@ -36,19 +40,27 @@ vi.mock('@vben/access', () => ({
 }));
 vi.mock('@vben/stores', () => ({ useUserStore: () => ({ userInfo: { userId: '7' } }) }));
 vi.mock('#/locales', () => ({
-  $t: (key: string, params?: Record<string, string>) =>
-    key === 'core.text.withNote'
-      ? `${params?.text}（${params?.note}）`
-      : labels[key.replace('flow-center.', '') as keyof typeof labels] || key,
+  $t: (key: string, params: Record<string, unknown> = {}) => {
+    if (key === 'core.text.withNote') return `${String(params.text)}（${String(params.note)}）`;
+    if (key === 'core.list.separator') return '、';
+    let text: unknown = { 'flow-center': labels };
+    for (const part of key.split('.')) text = (text as Record<string, unknown> | undefined)?.[part];
+    return typeof text === 'string'
+      ? text.replaceAll(/\{(\w+)\}/g, (_, name: string) => String(params[name]))
+      : key;
+  },
 }));
 vi.mock('#/api/flow-center', () => ({
   actFlowApi: api.act,
+  createFlowDefinitionApi: api.create,
   getFlowDefinitionApi: api.definition,
   getFlowDefinitionsApi: api.definitions,
   getFlowDetailApi: api.detail,
   getFlowHealthApi: api.health,
   getFlowOptionsApi: api.options,
   getSelectedFlowOptionsApi: api.selected,
+  notifyFlowChanged: () => window.dispatchEvent(new Event('vogo:flow-changed')),
+  updateFlowDefinitionApi: api.update,
 }));
 
 const clean: (() => void)[] = [];
@@ -97,12 +109,14 @@ function instance(id: string, title: string, extra: Record<string, unknown> = {}
       revision: 2,
       stepIndex: 0,
       round: 1,
+      resubmitBy: '',
       ...extra,
     },
     config: { fields: [], steps: [] },
     formData: {},
+    progress: [] as unknown[],
     tasks: [],
-    events: [],
+    events: [] as unknown[],
     pendingTasks: [],
     canManage: false,
     blockedReason: '',
@@ -123,8 +137,8 @@ async function openDetail(first: string) {
   await flush();
   return { id, open };
 }
-async function openDesigner(definition: Record<string, unknown>) {
-  api.definition.mockResolvedValue({
+function definition(extra: Record<string, unknown> = {}) {
+  return {
     definition: {
       id: '9',
       name: '请假',
@@ -134,18 +148,42 @@ async function openDesigner(definition: Record<string, unknown>) {
       enabled: true,
       revision: 1,
       publishedVersionId: '0',
+      unpublishedChanges: false,
       updatedAt: '',
       roleIds: [],
       config: { fields: [], steps: [] },
-      ...definition,
+      ...extra,
     },
     versions: [],
-  });
-  const open = ref(false);
-  await mount({ render: () => h(Designer, { id: '9', open: open.value }) });
-  open.value = true;
-  await flush();
+  };
 }
+async function mountDesigner() {
+  const open = ref(false);
+  const id = ref('');
+  await mount({
+    render: () =>
+      h(Designer, {
+        id: id.value,
+        open: open.value,
+        'onUpdate:open': (value: boolean) => (open.value = value),
+      }),
+  });
+  return async (next: string) => {
+    open.value = false;
+    await flush();
+    id.value = next;
+    open.value = true;
+    await flush();
+  };
+}
+async function openDesigner(extra: Record<string, unknown>) {
+  api.definition.mockResolvedValue(definition(extra));
+  const show = await mountDesigner();
+  await show('9');
+}
+const designerTitle = () => document.querySelector('.ant-drawer-title')?.textContent;
+const designerName = () =>
+  document.querySelector<HTMLInputElement>('.ant-drawer-body input[type="text"]');
 async function openSelect(select: Element) {
   select
     .querySelector('.ant-select-selector')!
@@ -157,6 +195,12 @@ async function openSelect(select: Element) {
   return [...dropdown.querySelectorAll<HTMLElement>('.ant-select-item-option')];
 }
 const texts = (nodes: Iterable<Element>) => [...nodes].map((node) => node.textContent?.trim());
+async function openTab(label: string) {
+  [...document.querySelectorAll<HTMLElement>('.ant-tabs-tab-btn')]
+    .find((tab) => tab.textContent === label)!
+    .click();
+  await flush();
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -479,4 +523,321 @@ it('shows a stored condition value the field cannot have as not selected', async
   ].at(-1)!;
   expect(value.querySelector('.ant-select-selection-item')).toBeNull();
   expect(value.querySelector('.ant-select-selection-placeholder')?.textContent).toBe('比较值');
+});
+
+it('shows nothing to edit when a flow fails to load, not the flow opened before', async () => {
+  api.codes.push('flow:definition:manage', 'flow:definition:publish');
+  const show = await mountDesigner();
+  api.definition.mockResolvedValueOnce(definition({ id: '1', name: '流程甲' }));
+  await show('1');
+  expect(designerName()?.value).toBe('流程甲');
+
+  const ignore = () => {};
+  process.on('unhandledRejection', ignore);
+  clean.push(() => process.off('unhandledRejection', ignore));
+  api.definition.mockRejectedValueOnce(new Error('network'));
+  await show('2');
+
+  expect(designerTitle()).not.toContain('流程甲');
+  expect(designerName()).toBeNull();
+  expect(button('保存草稿')!.disabled).toBe(true);
+  expect(button('发布')!.disabled).toBe(true);
+});
+
+it('keeps the flow opened last when an earlier one loads later', async () => {
+  const slow = pending<unknown>();
+  const show = await mountDesigner();
+  api.definition.mockReturnValueOnce(slow.response);
+  await show('1');
+  api.definition.mockResolvedValueOnce(definition({ id: '2', name: '流程乙' }));
+  await show('2');
+  slow.finish(definition({ id: '1', name: '流程甲' }));
+  await flush();
+  expect(designerTitle()).toBe('流程乙');
+});
+
+it('keeps the flow opened last when saving an earlier one finishes later', async () => {
+  api.codes.push('flow:definition:manage');
+  const slow = pending<unknown>();
+  api.update.mockReturnValueOnce(slow.response);
+  api.definition.mockImplementation((id: string) =>
+    Promise.resolve(definition({ id, name: id === '1' ? '流程甲' : '流程乙' })),
+  );
+  const show = await mountDesigner();
+  await show('1');
+  const name = designerName()!;
+  name.value = '流程甲改名';
+  name.dispatchEvent(new Event('input', { bubbles: true }));
+  await flush();
+  button('保存草稿')!.click();
+  await flush();
+  expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }));
+
+  await show('2');
+  slow.finish({ id: '1' });
+  await flush();
+  expect(designerTitle()).toBe('流程乙');
+  expect(designerName()?.value).toBe('流程乙');
+});
+
+it('does not offer date and time fields as conditions', async () => {
+  api.codes.push('flow:definition:manage');
+  await openDesigner({
+    config: {
+      fields: [
+        { key: 'amount', label: '金额', type: 'integer', required: false },
+        { key: 'leaveAt', label: '请假时间', type: 'datetime', required: false },
+      ],
+      steps: [
+        {
+          key: 'review',
+          name: '审核',
+          kind: 'approval',
+          mode: 'any',
+          assigneeType: 'users',
+          userIds: [],
+          roleIds: [],
+          dueHours: 0,
+          condition: { field: 'leaveAt', operator: 'eq', value: '2026-12-22' },
+        },
+      ],
+    },
+  });
+  [...document.querySelectorAll<HTMLElement>('.ant-tabs-tab-btn')]
+    .find((tab) => tab.textContent === '流程设计')!
+    .click();
+  await flush();
+  const field = document.querySelector(
+    '.ant-tabs-tabpane-active .ant-select:not(.ant-select-multiple)',
+  )!;
+  // 已经存了日期时间条件的显示为没选，要重新选。
+  expect(field.querySelector('.ant-select-selection-item')).toBeNull();
+  expect(texts(await openSelect(field))).toEqual(['金额']);
+});
+
+const step = (extra: Record<string, unknown>) => ({
+  name: '节点',
+  kind: 'approval',
+  mode: 'all',
+  status: 'waiting',
+  people: [],
+  peopleTotal: 0,
+  ...extra,
+});
+async function openProgress(progress: unknown[]) {
+  api.detail.mockResolvedValue({ ...instance('A', '实例甲', { stepIndex: 2 }), progress });
+  await openDetail('A');
+  await openTab('流程进度');
+  return [...document.querySelectorAll('.ant-steps-item')].map((node) => ({
+    state: /ant-steps-item-(finish|process|error|wait)/.exec(node.className)?.[1],
+    text: node.querySelector('.ant-steps-item-description')?.textContent ?? '',
+  }));
+}
+
+it('shows what happened at every step and who handled it', async () => {
+  const [passed, skipped, current, waiting] = await openProgress([
+    step({
+      mode: 'any',
+      status: 'done',
+      people: [
+        { id: '1', name: '张三', status: 'approved' },
+        { id: '2', name: '李四', status: 'cancelled' },
+      ],
+      peopleTotal: 2,
+    }),
+    step({ status: 'skipped' }),
+    step({
+      status: 'current',
+      people: [
+        { id: '3', name: '王五', status: 'approved' },
+        { id: '4', name: '赵六', status: 'pending' },
+      ],
+      peopleTotal: 12,
+    }),
+    step({ kind: 'cc' }),
+  ]);
+  expect(passed!.state).toBe('finish');
+  expect(passed!.text).toContain('已完成');
+  expect(passed!.text).toContain('张三（已通过）、李四（已取消）');
+  expect(skipped!.state).toBe('wait');
+  expect(skipped!.text).toContain('已跳过');
+  expect(current!.state).toBe('process');
+  expect(current!.text).toContain('进行中');
+  expect(current!.text).toContain('王五（已通过）、赵六（待处理）等 12 人');
+  expect(waiting!.state).toBe('wait');
+  expect(waiting!.text).toContain('等待中');
+});
+
+it('marks the step a flow failed on and the step it was stopped at', async () => {
+  const steps = await openProgress(
+    ['blocked', 'rejected', 'returned', 'stopped'].map((status) => step({ status })),
+  );
+  expect(steps.map((item) => item.state)).toEqual(['error', 'error', 'error', 'wait']);
+  expect(steps[0]!.text).toContain('待处理异常');
+  expect(steps[3]!.text).toContain('已停在这里');
+});
+
+it.each([
+  { initiatorId: '7', reader: 'the initiator' },
+  { initiatorId: '8', reader: 'everyone else' },
+])('tells $reader when a returned request ends by itself', async ({ initiatorId }) => {
+  const resubmitBy = '2026-12-30T10:00:00Z';
+  api.detail.mockResolvedValue(
+    instance('A', '实例甲', { initiatorId, resubmitBy, status: 'returned' }),
+  );
+  await openDetail('A');
+  expect(texts(document.querySelectorAll('.ant-alert-message'))).toEqual([
+    `请在 ${timeText(resubmitBy)} 前重新提交，逾期自动终止`,
+  ]);
+});
+
+it('says nothing about a deadline when returned requests have none', async () => {
+  api.detail.mockResolvedValue(instance('A', '实例甲', { status: 'returned' }));
+  await openDetail('A');
+  expect(document.querySelector('.ant-alert')).toBeNull();
+});
+
+it('describes the actions the system took in the history', async () => {
+  const event = (id: string, action: string) => ({
+    id,
+    action,
+    actorName: '',
+    comment: '',
+    createdAt: '',
+  });
+  api.detail.mockResolvedValue({
+    ...instance('A', '实例甲', { status: 'cancelled' }),
+    events: [event('1', 'return_expired'), event('2', 'resubmit_reminded')],
+  });
+  await openDetail('A');
+  await openTab('操作记录');
+  expect(texts(document.querySelectorAll('.ant-timeline strong'))).toEqual([
+    '系统 · 退回逾期自动终止',
+    '系统 · 提醒重新提交',
+  ]);
+});
+
+it('loads a request whose detail is mounted already open', async () => {
+  api.detail.mockResolvedValue(instance('A', '实例甲'));
+  await mount({ render: () => h(Detail, { id: 'A', open: true }) });
+  expect(document.querySelector('.ant-drawer h2')?.textContent).toBe('实例甲');
+});
+
+it.each([
+  { action: '转交', status: 'running' },
+  { action: '改派', status: 'blocked' },
+])('offers only people who can take over: $action', async ({ action, status }) => {
+  api.codes.push('flow:task:handle');
+  api.options.mockResolvedValue({
+    items: [
+      { id: '7', name: '本人' },
+      { id: '8', name: '发起人' },
+      { id: '9', name: '已在节点' },
+      { id: '20', name: '张三' },
+    ],
+  });
+  api.detail.mockResolvedValue({
+    ...instance('A', '实例甲', { initiatorId: '8', status }),
+    canManage: true,
+    config: { fields: [], steps: [{ key: 'both', name: '会签', kind: 'approval', mode: 'all' }] },
+    pendingTasks: [task('41', { assigneeId: '7' })],
+    progress: [
+      step({
+        status: status === 'running' ? 'current' : 'blocked',
+        people: [{ id: '9', name: '已在节点', status: 'approved' }],
+        peopleTotal: 1,
+      }),
+    ],
+  });
+  await openDetail('A');
+  button(action)!.click();
+  await flush();
+  expect(api.options).toHaveBeenCalledWith('users', '', 'handle');
+  expect(texts(await openSelect(document.querySelector('.ant-modal .ant-select')!))).toEqual([
+    '张三 (20)',
+  ]);
+});
+
+const designStep = (extra: Record<string, unknown>) => ({
+  key: 'review',
+  name: '审核',
+  kind: 'approval',
+  mode: 'any',
+  assigneeType: 'users',
+  userIds: [],
+  roleIds: [],
+  dueHours: 0,
+  ...extra,
+});
+
+it('lists people who can act for approvals and people who can read for CC steps', async () => {
+  api.codes.push('flow:definition:manage');
+  await openDesigner({
+    config: {
+      fields: [],
+      steps: [designStep({}), designStep({ key: 'copy', name: '抄送人事', kind: 'cc' })],
+    },
+  });
+  await openTab('流程设计');
+  expect(api.options).toHaveBeenLastCalledWith('users', '', 'handle');
+  [...document.querySelectorAll<HTMLElement>('.ant-tabs-tabpane-active button')]
+    .find((node) => node.textContent?.includes('抄送人事'))!
+    .click();
+  await flush();
+  expect(api.options).toHaveBeenLastCalledWith('users', '', 'view');
+});
+
+it.each(['approval', 'cc'])(
+  "lets the initiator's department head handle a step: %s",
+  async (kind) => {
+    api.codes.push('flow:definition:manage');
+    await openDesigner({ config: { fields: [], steps: [designStep({ kind })] } });
+    await openTab('流程设计');
+    const pane = document.querySelector('.ant-tabs-tabpane-active')!;
+    [...pane.querySelectorAll<HTMLElement>('.ant-radio-wrapper')]
+      .find((node) => node.textContent === '发起人的部门负责人')!
+      .querySelector('input')!
+      .click();
+    await flush();
+    expect(pane.textContent).toContain('继续往上级部门找');
+    expect(pane.querySelector('.ant-select-multiple')).toBeNull();
+
+    button('保存草稿')!.click();
+    await flush();
+    const [saved] = api.update.mock.calls[0]!;
+    expect(saved.config.steps[0].assigneeType).toBe('deptLeader');
+  },
+);
+
+it('reminds the designer of changes that are saved but not published', async () => {
+  api.codes.push('flow:definition:manage');
+  await openDesigner({ publishedVersionId: '5', unpublishedChanges: true });
+  const footer = () => document.querySelector('.ant-drawer-footer')!.textContent;
+  expect(footer()).toContain('有未发布的修改');
+  const name = designerName()!;
+  name.value = '改名';
+  name.dispatchEvent(new Event('input', { bubbles: true }));
+  await flush();
+  expect(footer()).toContain('有未保存的更改');
+  expect(footer()).not.toContain('有未发布的修改');
+});
+
+it('marks published flows whose draft has changed since in the definition list', async () => {
+  const row = (id: string, extra: Record<string, unknown>) =>
+    definition({ id, name: `流程${id}`, ...extra }).definition;
+  api.definitions.mockResolvedValue({
+    items: [
+      row('1', { publishedVersionId: '0' }),
+      row('2', { publishedVersionId: '5' }),
+      row('3', { publishedVersionId: '6', unpublishedChanges: true }),
+    ],
+    total: 3,
+  });
+  const host = await mount(Definitions);
+  const marked = [...host.querySelectorAll('.ant-table-tbody .ant-table-row')].filter((node) =>
+    node.textContent?.includes('有未发布的修改'),
+  );
+  expect(marked).toHaveLength(1);
+  expect(marked[0]!.textContent).toContain('流程3');
+  expect(marked[0]!.textContent).toContain('流程已发布');
 });

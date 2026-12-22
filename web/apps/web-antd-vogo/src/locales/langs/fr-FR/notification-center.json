@@ -67,6 +67,7 @@
   "read": "Lue",
   "unread": "Non lue",
   "detail": "Voir les détails",
+  "viewFlow": "Voir le workflow",
   "deliveryChannels": "Canaux d'envoi",
   "deliverySettingsHint": "Le message interne est toujours conservé. L'e-mail et le SMS sont envoyés aux utilisateurs sélectionnés. Les plateformes de messagerie et le Webhook suivent la configuration des canaux. Seule la première publication déclenche l'envoi.",
   "smsTemplate": "Modèle de SMS",

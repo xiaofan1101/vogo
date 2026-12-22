@@ -19,10 +19,18 @@ import (
 )
 
 // viewCodes 是能看流程实例的权限：有其中一个就能查列表、打开详情，看得到哪些实例再按参与人和数据范围限定。
-var viewCodes = []string{"flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"}
+var viewCodes = []string{"flow:task:list", handleTaskCode, "flow:instance:list", manageCode, "flow:start"}
 
 func related(q *gdb.Model, ctx context.Context) *gdb.Model {
 	return q.Where(`(i.initiator_id=? OR EXISTS(SELECT 1 FROM flow_task ft WHERE ft.tenant_id=i.tenant_id AND ft.instance_id=i.id AND (ft.assignee_id=? OR ft.original_user_id=?)) OR EXISTS(SELECT 1 FROM flow_event fe WHERE fe.tenant_id=i.tenant_id AND fe.instance_id=i.id AND fe.actor_id=?))`, bizctx.UserID(ctx), bizctx.UserID(ctx), bizctx.UserID(ctx), bizctx.UserID(ctx))
+}
+
+// handledBy 只留下当前用户办过的实例：审批过的、标为已阅的抄送、转交出去的。转交后待办换成了接收人，只有操作记录里还有他
+// （flow_event_transfer_idx）。用 IN 子查询先按人找出实例，不逐个实例去查待办和操作记录。
+func handledBy(q *gdb.Model, ctx context.Context) *gdb.Model {
+	tenant, user := bizctx.TenantID(ctx), bizctx.UserID(ctx)
+	return q.Where(`i.id IN (SELECT ft.instance_id FROM flow_task ft WHERE ft.tenant_id=? AND ft.assignee_id=? AND (ft.kind='approval' AND ft.status IN ('approved','rejected','returned') OR ft.kind='cc' AND ft.status='read')
+ UNION ALL SELECT fe.instance_id FROM flow_event fe WHERE fe.tenant_id=? AND fe.actor_id=? AND fe.action='transfer')`, tenant, user, tenant, user)
 }
 func managementScope(ctx context.Context, m *gdb.Model) (*gdb.Model, error) {
 	scope, e := systemaccess.CurrentDataScope(ctx)
@@ -89,15 +97,14 @@ func (s *Service) Instances(ctx context.Context, q fm.Query) (items []fm.Instanc
 			}
 		case "mine":
 			m = m.Where("i.initiator_id", bizctx.UserID(ctx))
-		case "todo", "done", "cc":
-			kind, status := "approval", "ft.status='pending'"
-			if q.View == "done" {
-				status = "ft.status IN ('approved','rejected','returned')"
-			}
+		case "todo", "cc":
+			kind := "approval"
 			if q.View == "cc" {
 				kind = "cc"
 			}
-			m = m.Where("EXISTS(SELECT 1 FROM flow_task ft WHERE ft.tenant_id=i.tenant_id AND ft.instance_id=i.id AND ft.assignee_id=? AND ft.kind=? AND "+status+")", bizctx.UserID(ctx), kind)
+			m = m.Where("EXISTS(SELECT 1 FROM flow_task ft WHERE ft.tenant_id=i.tenant_id AND ft.instance_id=i.id AND ft.assignee_id=? AND ft.kind=? AND ft.status='pending')", bizctx.UserID(ctx), kind)
+		case "done":
+			m = handledBy(m, ctx)
 		default:
 			m = related(m, ctx)
 		}
@@ -144,21 +151,21 @@ func (s *Service) Instances(ctx context.Context, q fm.Query) (items []fm.Instanc
 		if e != nil || pageModel == nil {
 			return e
 		}
-		var rows []struct {
-			entity.FlowInstance
-			Overdue bool `json:"overdue"`
+		if q.View == "todo" {
+			pageModel = pageModel.Order(myDueOrder(ctx))
+		} else {
+			pageModel = pageModel.OrderDesc("i.created_at").OrderDesc("i.id")
 		}
+		var rows []instanceRow
 		// 两列分开写倒序：OrderDesc("i.created_at,i.id") 只给最后一列加 DESC，创建时间会变成正序，也用不上
 		// flow_instance_list_idx (tenant_id, created_at DESC, id DESC)，只能把命中的实例全部取出来排序。
-		if e = pageModel.Fields(instanceFields+","+overdue+" AS overdue").OrderDesc("i.created_at").OrderDesc("i.id").Page(p, n).Scan(&rows); e != nil {
+		if e = pageModel.Fields(instanceFields+","+overdue+" AS overdue").Page(p, n).Scan(&rows); e != nil {
 			return e
 		}
 		for _, r := range rows {
-			x := instanceOutput(r.FlowInstance)
-			x.Overdue = r.Overdue
-			items = append(items, x)
+			items = append(items, instanceOutput(r))
 		}
-		return nil
+		return fillHandlersTx(ctx, tx, items, q.View == "todo")
 	})
 	return
 }
@@ -208,13 +215,21 @@ func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages)
 			return forbidden()
 		}
 		out.CanManage = manage
-		var i entity.FlowInstance
-		if e = dao.FlowInstance.Ctx(ctx).TX(tx).As("i").Where("i.tenant_id", bizctx.TenantID(ctx)).Where("i.id", id).Fields(instanceFields + ",i.config_snapshot,i.form_data").Scan(&i); e != nil {
+		var row instanceRow
+		if e = dao.FlowInstance.Ctx(ctx).TX(tx).As("i").Where("i.tenant_id", bizctx.TenantID(ctx)).Where("i.id", id).Fields(instanceFields + ",i.config_snapshot,i.form_data").Scan(&row); e != nil {
 			return e
 		}
-		out.Instance = instanceOutput(i)
+		i := row.FlowInstance
+		instances := []fm.Instance{instanceOutput(row)}
+		if e = fillHandlersTx(ctx, tx, instances, false); e != nil {
+			return e
+		}
+		out.Instance = instances[0]
 		out.Config, e = parseConfig(i.ConfigSnapshot)
 		if e != nil {
+			return e
+		}
+		if out.Progress, e = progressTx(ctx, tx, i, out.Config); e != nil {
 			return e
 		}
 		if i.Status == "blocked" {
@@ -325,7 +340,7 @@ func (s *Service) UpdateDelegation(ctx context.Context, in fm.Delegation) error 
 		return invalid("flow.delegate_self")
 	}
 	return transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if _, e := userTx(ctx, tx, in.DelegateID, true); e != nil {
+		if _, e := receiverUserTx(ctx, tx, in.DelegateID); e != nil {
 			return e
 		}
 		if in.Enabled {

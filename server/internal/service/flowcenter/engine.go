@@ -9,6 +9,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
@@ -110,7 +111,7 @@ func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64
 			}
 			return e
 		}
-		if e = eventTx(ctx, tx, i, 0, "start", "", nil, in.RequestKey, hash); e != nil {
+		if e = eventTx(ctx, tx, i, 0, "start", "", in.RequestKey, hash); e != nil {
 			return e
 		}
 		return advanceTx(ctx, tx, &i, c, 0, runtime)
@@ -124,7 +125,7 @@ func advanceTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, c fm.Conf
 		if !matches(step.Condition, i.FormData.Map()) {
 			continue
 		}
-		people, reason, e := recipientsTx(ctx, tx, step, i.InitiatorId, nil)
+		people, reason, e := recipientsTx(ctx, tx, step, *i, nil)
 		if e != nil {
 			return e
 		}
@@ -153,7 +154,7 @@ func advanceTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, c fm.Conf
 	if !matchesAnyApproval(c, i.FormData.Map()) {
 		return blockTx(ctx, tx, i, len(c.Steps), i18n.M("flow.blocked_no_matching_step"))
 	}
-	return finishTx(ctx, tx, i, "approved")
+	return finishTx(ctx, tx, i, "approved", nil)
 }
 
 // dueAt 是现在派出的审批待办的截止时间：节点没有单独设时限时用运行配置的默认时限。
@@ -195,7 +196,7 @@ func matchesAnyApproval(c fm.Config, data map[string]any) bool {
 	return false
 }
 
-// blockTx 把实例转为阻塞并通知发起人。事件请求键用系统命名空间，用户提交的请求键无法预先占用。
+// blockTx 把实例转为阻塞，通知发起人和能处理它的管理员。事件请求键用系统命名空间，用户提交的请求键无法预先占用。
 // 阻塞原因存编码和参数，操作记录和站内信读出时按查看人的语言渲染。
 func blockTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, index int, reason i18n.Message) error {
 	i.Status = "blocked"
@@ -205,23 +206,37 @@ func blockTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, index int, 
 	if e := systemEventTx(ctx, tx, *i, "blocked", index, reason); e != nil {
 		return e
 	}
-	return notifyTx(ctx, tx, *i, i.InitiatorId, blockedEventKey(*i), blockedNotice(*i, reason))
+	if e := notifyTx(ctx, tx, *i, i.InitiatorId, blockedEventKey(*i), blockedNotice(*i, reason)); e != nil {
+		return e
+	}
+	return notifyManagersTx(ctx, tx, *i, blockedEventKey(*i), reason)
 }
 
-// systemEventTx 写一条系统记录（见 systemCommentActions）：同一轮同一个节点的同一种记录只有一条。
+// systemEventTx 写一条系统记录（见 systemCommentActions）：同一轮同一个节点的同一种记录只有一条。操作人留空，读出时显示为「系统」，
+// 不能记成触发它的审批人。
 func systemEventTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, action string, index int, reason i18n.Message) error {
 	key := fm.SystemEventKey(action, strconv.Itoa(i.Round), strconv.Itoa(index))
-	return eventTx(ctx, tx, i, 0, action, reason.Key, reason.Params, key, "")
+	_, e := dao.FlowEvent.Ctx(ctx).TX(tx).Data(do.FlowEvent{Id: snowflake.GenID(), TenantId: i.TenantId, InstanceId: i.Id, Action: action,
+		Comment: reason.Key, TextParams: i18n.ParamsJSON(reason.Params), RequestKey: key}).Insert()
+	return e
 }
 
 // blockedEventKey 是实例当前这次阻塞的记录的请求键：阻塞时实例停在这一轮的这个节点上。
 func blockedEventKey(i entity.FlowInstance) string {
 	return fm.SystemEventKey("blocked", strconv.Itoa(i.Round), strconv.Itoa(i.StepIndex))
 }
+
+// persistInstanceTx 写回实例的状态、位置和表单。结束时间、重新提交期限按 i 里的写，空值写成 NULL：重新提交期限只在退回时有，
+// 离开退回状态就清掉。
 func persistInstanceTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance) error {
-	return one(dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: i.TenantId, Id: i.Id, Revision: i.Revision}).Data(do.FlowInstance{Status: i.Status, StepIndex: i.StepIndex, Round: i.Round, FormData: i.FormData, EndedAt: i.EndedAt}).Update())
+	columns := dao.FlowInstance.Columns()
+	data := g.Map{columns.Status: i.Status, columns.StepIndex: i.StepIndex, columns.Round: i.Round, columns.FormData: i.FormData, columns.EndedAt: i.EndedAt, columns.ResubmitBy: i.ResubmitBy}
+	return one(dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: i.TenantId, Id: i.Id, Revision: i.Revision}).Data(data).Update())
 }
-func finishTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, status string) error {
+
+// finishTx 结束流程并把结果通知发起人。reason 是拒绝、终止的原因：人填的意见（字符串）或系统的说明（i18n.Message），没有时传 nil。
+// 发起人自己撤回、终止的不用再通知他。
+func finishTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, status string, reason any) error {
 	i.Status = status
 	i.EndedAt = gtime.Now()
 	if _, e := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: i.TenantId, InstanceId: i.Id, Status: "pending", Kind: "approval"}).Data(do.FlowTask{Status: "cancelled", CompletedAt: gtime.Now()}).Update(); e != nil {
@@ -230,5 +245,8 @@ func finishTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, status str
 	if e := persistInstanceTx(ctx, tx, *i); e != nil {
 		return e
 	}
-	return notifyTx(ctx, tx, *i, i.InitiatorId, fmt.Sprintf("result_%d_%s", i.Round, status), resultNotice(*i, status))
+	if bizctx.UserID(ctx) == i.InitiatorId {
+		return nil
+	}
+	return notifyTx(ctx, tx, *i, i.InitiatorId, fmt.Sprintf("result_%d_%s", i.Round, status), resultNotice(*i, status, reason))
 }

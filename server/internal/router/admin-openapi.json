@@ -6970,6 +6970,10 @@
       },
       "vogo.api.admin.flowcenter.bot.v1.GetOneRes": {
         "properties": {
+          "adminOrigin": {
+            "description": "私信里「查看流程」链接用的后台地址，没有时私信不带链接",
+            "type": "string"
+          },
           "config": {
             "allOf": [
               {
@@ -7097,6 +7101,10 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "unpublishedChanges": {
+            "description": "发布过，但草稿、名称或分类和正在使用的发布版不同",
+            "type": "boolean"
           },
           "updatedAt": {
             "type": "string"
@@ -7662,6 +7670,13 @@
             },
             "type": "array"
           },
+          "progress": {
+            "description": "每个节点的进度，按节点顺序",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.flowcenter.instances.v1.Progress"
+            },
+            "type": "array"
+          },
           "taskTotal": {
             "format": "int32",
             "type": "integer"
@@ -7690,10 +7705,30 @@
           "createdAt": {
             "type": "string"
           },
+          "currentHandlerTotal": {
+            "description": "当前处理人总数",
+            "format": "int32",
+            "type": "integer"
+          },
+          "currentHandlers": {
+            "description": "当前处理人姓名，最多 3 个；已退回时是发起人",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "currentStep": {
+            "description": "停在的节点名，已结束为空",
+            "type": "string"
+          },
           "definitionId": {
             "type": "string"
           },
           "deptId": {
+            "type": "string"
+          },
+          "dueAt": {
+            "description": "未办审批待办最早的截止时间，待办视图里是本人那条的",
             "type": "string"
           },
           "endedAt": {
@@ -7720,6 +7755,10 @@
           "priority": {
             "type": "string"
           },
+          "resubmitBy": {
+            "description": "退回后最晚重新提交的时间，没有期限时为空",
+            "type": "string"
+          },
           "revision": {
             "format": "int32",
             "type": "integer"
@@ -7741,6 +7780,49 @@
           "version": {
             "format": "int32",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.flowcenter.instances.v1.Progress": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "people": {
+            "description": "处理人，最多 10 个",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.flowcenter.instances.v1.ProgressPerson"
+            },
+            "type": "array"
+          },
+          "peopleTotal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "description": "done 已完成、skipped 已跳过、current 办理中、blocked 停在异常、rejected 已拒绝、returned 已退回、stopped 在这里被撤回或终止、waiting 还没走到",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.flowcenter.instances.v1.ProgressPerson": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7841,7 +7923,7 @@
       "vogo.api.admin.flowcenter.options.v1.OptionsReq": {
         "properties": {
           "ids": {
-            "description": "按编号回显已选的用户或角色，最多 100 个；传了就不看 keyword，已失效的也返回",
+            "description": "按编号回显已选的，最多 100 个；传了就不看 keyword，已失效的也返回",
             "items": {
               "maxLength": 19,
               "minLength": 1,
@@ -7857,11 +7939,24 @@
           "kind": {
             "enum": [
               "users",
-              "roles"
+              "roles",
+              "definitions",
+              "depts"
+            ],
+            "type": "string"
+          },
+          "purpose": {
+            "description": "只在选用户时有效：handle 只列能办理流程任务的，view 只列能查看流程的；不传列全部有效用户",
+            "enum": [
+              "handle",
+              "view"
             ],
             "type": "string"
           }
         },
+        "required": [
+          "kind"
+        ],
         "type": "object"
       },
       "vogo.api.admin.flowcenter.options.v1.OptionsRes": {
@@ -22335,6 +22430,10 @@
             "type": "string"
           },
           "createdAt": {
+            "type": "string"
+          },
+          "flowInstanceId": {
+            "description": "流程消息对应的流程实例编号，可直接打开流程详情；其他消息为空",
             "type": "string"
           },
           "id": {
@@ -49846,7 +49945,7 @@
         "tags": [
           "流程中心"
         ],
-        "x-permission": "flow:task:list,flow:instance:list,flow:instance:manage,flow:start",
+        "x-permission": "flow:task:list,flow:task:handle,flow:instance:list,flow:instance:manage,flow:start",
         "x-request-type": "GetListReq",
         "x-response-type": "GetListRes"
       }
@@ -50084,7 +50183,7 @@
         "tags": [
           "流程中心"
         ],
-        "x-permission": "flow:task:list,flow:instance:list,flow:instance:manage,flow:start",
+        "x-permission": "flow:task:list,flow:task:handle,flow:instance:list,flow:instance:manage,flow:start",
         "x-request-type": "GetOneReq",
         "x-response-type": "GetOneRes"
       }
@@ -50197,11 +50296,26 @@
           {
             "in": "query",
             "name": "kind",
-            "required": false,
+            "required": true,
             "schema": {
               "enum": [
                 "users",
-                "roles"
+                "roles",
+                "definitions",
+                "depts"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "purpose",
+            "required": false,
+            "schema": {
+              "description": "只在选用户时有效：handle 只列能办理流程任务的，view 只列能查看流程的；不传列全部有效用户",
+              "enum": [
+                "handle",
+                "view"
               ],
               "type": "string"
             }
@@ -50220,7 +50334,7 @@
             "name": "ids",
             "required": false,
             "schema": {
-              "description": "按编号回显已选的用户或角色，最多 100 个；传了就不看 keyword，已失效的也返回",
+              "description": "按编号回显已选的，最多 100 个；传了就不看 keyword，已失效的也返回",
               "items": {
                 "maxLength": 19,
                 "minLength": 1,
@@ -50300,11 +50414,11 @@
             "adminSession": []
           }
         ],
-        "summary": "分页上限100的流程用户或角色选择器",
+        "summary": "流程中心的用户、角色、流程定义和部门选择器，一次最多100个",
         "tags": [
           "流程中心"
         ],
-        "x-permission": "flow:definition:list,flow:definition:manage,flow:task:handle,flow:instance:manage",
+        "x-permission": "flow:definition:list,flow:definition:manage,flow:task:list,flow:task:handle,flow:instance:list,flow:instance:manage,flow:start",
         "x-request-type": "OptionsReq",
         "x-response-type": "OptionsRes"
       }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TablePaginationConfig } from 'ant-design-vue';
 
-import type { FlowDetail, FlowTask } from '#/api/flow-center';
+import type { FlowDetail, FlowProgress, FlowTask } from '#/api/flow-center';
 
 import { computed, ref, toRaw, watch } from 'vue';
 
@@ -10,16 +10,16 @@ import { useUserStore } from '@vben/stores';
 
 import { message } from 'ant-design-vue';
 
-import { actFlowApi, getFlowDetailApi } from '#/api/flow-center';
+import { actFlowApi, getFlowDetailApi, notifyFlowChanged } from '#/api/flow-center';
 import ListPagination from '#/components/list-pagination.vue';
 import { LIST_WIDTH } from '#/utils/list-column-width';
+import { withNote } from '#/utils/list-text';
 
-import { requestKey, statusColor, t, timeText } from '../helpers';
+import { peopleText, requestKey, statusColor, t, taskStatusText, timeText } from '../helpers';
 import ActorSelect from './actor-select.vue';
 import FlowForm from './flow-form.vue';
 defineOptions({ name: 'FlowInstanceDetail' });
 const props = defineProps<{ id: string }>();
-const emit = defineEmits<{ changed: [] }>();
 const open = defineModel<boolean>('open', { required: true });
 const user = useUserStore();
 const { hasAccessByCodes } = useAccess();
@@ -58,6 +58,33 @@ const canReassignBlocked = computed(
     detail.value?.instance.status === 'blocked' &&
     detail.value.instance.stepIndex < detail.value.config.steps.length,
 );
+// 转交、改派不能选自己、发起人和已经在当前节点里的人，后端也不收。
+const excludedReceivers = computed(() => {
+  if (!detail.value) return [];
+  const { instance, progress } = detail.value;
+  const people = progress[instance.stepIndex]?.people ?? [];
+  return [
+    String(user.userInfo?.userId),
+    instance.initiatorId,
+    ...people.map((person) => person.id),
+  ];
+});
+const stepState = (status: FlowProgress['status']) =>
+  ({
+    blocked: 'error',
+    current: 'process',
+    done: 'finish',
+    rejected: 'error',
+    returned: 'error',
+    skipped: 'wait',
+    stopped: 'wait',
+    waiting: 'wait',
+  })[status];
+const stepPeople = (step: FlowProgress) =>
+  peopleText(
+    step.people.map((person) => withNote(person.name, taskStatusText(person.status))),
+    step.peopleTotal,
+  );
 // 每次请求加 1，只认最后发出的请求：上一张单子的结果晚到时不能盖掉当前这张。
 let requests = 0;
 async function load() {
@@ -96,6 +123,7 @@ async function loadHistory(
     if (current === requests) loading.value = false;
   }
 }
+// 顶部铃铛和我的通知里用到时才加载这个组件，挂上来时已经是打开的，也要取数据。
 watch(
   () => open.value,
   (v) => {
@@ -105,6 +133,7 @@ watch(
     actionOpen.value = false;
     void load();
   },
+  { immediate: true },
 );
 function begin(value: string, selected?: FlowTask) {
   action.value = value;
@@ -130,8 +159,8 @@ async function submit() {
     });
     actionOpen.value = false;
     message.success(t('actionDone'));
+    notifyFlowChanged();
     await load();
-    emit('changed');
   } finally {
     saving.value = false;
   }
@@ -208,6 +237,13 @@ const columns = computed(() => [
           </article>
         </div>
         <a-alert
+          v-if="detail.instance.status === 'returned' && detail.instance.resubmitBy"
+          class="my-5"
+          type="warning"
+          show-icon
+          :message="t('resubmitBy', { time: timeText(detail.instance.resubmitBy) })"
+        />
+        <a-alert
           v-if="detail.instance.status === 'blocked'"
           class="my-5"
           type="warning"
@@ -247,19 +283,21 @@ const columns = computed(() => [
             />
           </a-tab-pane>
           <a-tab-pane key="progress" :tab="t('progress')">
-            <a-steps
-              direction="vertical"
-              :current="detail.instance.stepIndex"
-              :status="
-                ['blocked', 'rejected'].includes(detail.instance.status) ? 'error' : 'process'
-              "
-            >
+            <a-steps direction="vertical">
               <a-step
-                v-for="node in detail.config.steps"
-                :key="node.key"
+                v-for="(node, index) in detail.progress"
+                :key="index"
                 :title="node.name"
-                :description="`${t(node.kind)} · ${t(node.kind === 'cc' ? 'nonBlocking' : node.mode)}`"
-              /> </a-steps
+                :status="stepState(node.status)"
+              >
+                <template #description>
+                  <div>
+                    {{ t(`stepStatus.${node.status}`) }} · {{ t(node.kind) }} ·
+                    {{ t(node.kind === 'cc' ? 'nonBlocking' : node.mode) }}
+                  </div>
+                  <div v-if="node.people.length > 0" class="mt-1">{{ stepPeople(node) }}</div>
+                </template>
+              </a-step></a-steps
             ><a-divider>{{ t('tasks') }}</a-divider
             ><a-table
               :columns="columns"
@@ -279,7 +317,7 @@ const columns = computed(() => [
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'status'">
                   <a-tag :color="statusColor(record.status)">
-                    {{ t(record.status) }}
+                    {{ taskStatusText(record.status) }}
                   </a-tag>
                 </template>
                 <template v-else-if="column.key === 'dueAt' || column.key === 'completedAt'">
@@ -355,7 +393,11 @@ const columns = computed(() => [
           :label="t(action === 'reassign' ? 'reassignTo' : 'targetUser')"
           required
         >
-          <ActorSelect v-model:value="target" /> </a-form-item
+          <ActorSelect
+            v-model:value="target"
+            purpose="handle"
+            :exclude="excludedReceivers"
+          /> </a-form-item
         ><a-form-item
           :label="t('comment')"
           :required="['reassign', 'reject', 'return', 'terminate', 'transfer'].includes(action)"

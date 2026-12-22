@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -111,19 +110,23 @@ func requireHandlerTx(ctx context.Context, tx gdb.TX, userID int64) error {
 	return nil
 }
 
-func userTx(ctx context.Context, tx gdb.TX, id int64, lock bool) (entity.AdminUser, error) {
+// findUserTx 查有效的账号，没有时返回的 Id 为 0。
+func findUserTx(ctx context.Context, tx gdb.TX, id int64, lock bool) (entity.AdminUser, error) {
 	var u entity.AdminUser
 	q := userQuery(ctx, tx).Where("id", id).Fields("id,username,real_name,dept_id")
 	if lock {
 		q = q.Lock(gdb.LockForShare)
 	}
-	if err := optional(q.Scan(&u)); err != nil {
-		return u, err
+	return u, optional(q.Scan(&u))
+}
+
+// userTx 查当前操作人的账号，已失效时按无权操作处理。
+func userTx(ctx context.Context, tx gdb.TX, id int64, lock bool) (entity.AdminUser, error) {
+	u, err := findUserTx(ctx, tx, id, lock)
+	if err == nil && u.Id == 0 {
+		err = forbidden()
 	}
-	if u.Id == 0 {
-		return u, forbidden()
-	}
-	return u, nil
+	return u, err
 }
 func userName(u entity.AdminUser) string {
 	if u.RealName != "" {
@@ -153,10 +156,19 @@ func parseConfig(raw *gjson.Json) (fm.Config, error) {
 	return c, err
 }
 
-// 列表不显示草稿，一份草稿最大 128 KB，只在查单个定义时读。
+// unpublishedChangesColumn 是「有未发布的修改」：发布过，但草稿、名称或分类和正在使用的发布版不一样。
+const unpublishedChangesColumn = "EXISTS(SELECT 1 FROM flow_version pv WHERE pv.tenant_id=d.tenant_id AND pv.id=d.published_version_id AND (pv.config<>d.draft OR pv.name<>d.name OR pv.category<>d.category)) AS unpublished_changes"
+
+// definitionRow 是查流程定义时的一行：表里的列加上是否有未发布的修改。
+type definitionRow struct {
+	entity.FlowDefinition
+	UnpublishedChanges bool `json:"unpublished_changes"`
+}
+
+// 列表不返回草稿，一份草稿最大 128 KB，只在查单个定义时读。
 const definitionListFields = "id,code,name,category,description,enabled,revision,published_version_id,updated_at"
 const definitionFields = definitionListFields + ",draft"
-const instanceFields = "i.id,i.definition_id,i.version,i.flow_name,i.number,i.title,i.initiator_id,i.initiator_name,i.dept_id,i.business_key,i.priority,i.status,i.step_index,i.round,i.revision,i.created_at,i.ended_at"
+const instanceFields = "i.id,i.definition_id,i.version,i.flow_name,i.number,i.title,i.initiator_id,i.initiator_name,i.dept_id,i.business_key,i.priority,i.status,i.step_index,i.round,i.revision,i.created_at,i.ended_at,i.resubmit_by," + currentStepColumn
 
 // Launch grants remain effective only while the same-tenant role and membership are active.
 func launchFilter(q *gdb.Model, ctx context.Context) *gdb.Model {
@@ -175,14 +187,20 @@ func (s *Service) Definitions(ctx context.Context, q fm.Query) (items []fm.Defin
 	}
 	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		m := dao.FlowDefinition.Ctx(ctx).TX(tx).As("d").Where("d.tenant_id", bizctx.TenantID(ctx))
+		fields, name, category := "d."+strings.ReplaceAll(definitionListFields, ",", ",d."), "d.name", "d.category"
 		if q.View == "start" {
-			m = launchFilter(m.Where("d.enabled", true).WhereGT("d.published_version_id", 0), ctx)
+			// 发起目录按正在使用的发布版显示和搜索名称、分类：草稿改了名还没发布时，发起人不该看到。
+			m = launchFilter(m.InnerJoin(dao.FlowVersion.Table()+" v", "v.tenant_id=d.tenant_id AND v.id=d.published_version_id").Where("d.enabled", true), ctx)
+			fields = strings.NewReplacer(name, "v.name", category, "v.category").Replace(fields)
+			name, category = "v.name", "v.category"
+		} else {
+			fields += "," + unpublishedChangesColumn
 		}
 		if q.Keyword != "" {
-			m = m.Where("(d.name ILIKE ? OR d.code ILIKE ?)", pgmodel.LikeContains(q.Keyword), pgmodel.LikeContains(q.Keyword))
+			m = m.Where("("+name+" ILIKE ? OR d.code ILIKE ?)", pgmodel.LikeContains(q.Keyword), pgmodel.LikeContains(q.Keyword))
 		}
 		if q.Category != "" {
-			m = m.Where("d.category", q.Category)
+			m = m.Where(category, q.Category)
 		}
 		if q.Status == "enabled" {
 			m = m.Where("d.enabled", true)
@@ -195,12 +213,12 @@ func (s *Service) Definitions(ctx context.Context, q fm.Query) (items []fm.Defin
 			return e
 		}
 		p, n := bounds(q)
-		var rows []entity.FlowDefinition
-		if e = m.Fields("d."+strings.ReplaceAll(definitionListFields, ",", ",d.")).Order(listfilter.Order(ctx, "flowDefinition", "d.", "d.updated_at DESC, d.id DESC")).Page(p, n).Scan(&rows); e != nil {
+		var rows []definitionRow
+		if e = m.Fields(fields).Order(listfilter.Order(ctx, "flowDefinition", "d.", "d.updated_at DESC, d.id DESC")).Page(p, n).Scan(&rows); e != nil {
 			return e
 		}
 		for _, r := range rows {
-			items = append(items, fm.Definition{ID: r.Id, Code: r.Code, Name: r.Name, Category: r.Category, Description: r.Description, Enabled: r.Enabled, Revision: r.Revision, PublishedVersionID: r.PublishedVersionId, UpdatedAt: viewtime.Format(r.UpdatedAt)})
+			items = append(items, fm.Definition{ID: r.Id, Code: r.Code, Name: r.Name, Category: r.Category, Description: r.Description, Enabled: r.Enabled, Revision: r.Revision, PublishedVersionID: r.PublishedVersionId, UnpublishedChanges: r.UnpublishedChanges, UpdatedAt: viewtime.Format(r.UpdatedAt)})
 		}
 		return nil
 	})
@@ -220,14 +238,14 @@ func (s *Service) Definition(ctx context.Context, id int64, launch bool) (out fm
 		if launch {
 			m = launchFilter(m.Where("d.enabled", true).WhereGT("d.published_version_id", 0), ctx)
 		}
-		var row entity.FlowDefinition
-		if e := optional(m.Fields("d." + strings.ReplaceAll(definitionFields, ",", ",d.")).Scan(&row)); e != nil {
+		var row definitionRow
+		if e := optional(m.Fields("d." + strings.ReplaceAll(definitionFields, ",", ",d.") + "," + unpublishedChangesColumn).Scan(&row)); e != nil {
 			return e
 		}
 		if row.Id == 0 {
 			return forbidden()
 		}
-		out = fm.Definition{ID: row.Id, Code: row.Code, Name: row.Name, Category: row.Category, Description: row.Description, Enabled: row.Enabled, Revision: row.Revision, PublishedVersionID: row.PublishedVersionId, UpdatedAt: viewtime.Format(row.UpdatedAt)}
+		out = fm.Definition{ID: row.Id, Code: row.Code, Name: row.Name, Category: row.Category, Description: row.Description, Enabled: row.Enabled, Revision: row.Revision, PublishedVersionID: row.PublishedVersionId, UnpublishedChanges: row.UnpublishedChanges && !launch, UpdatedAt: viewtime.Format(row.UpdatedAt)}
 		var e error
 		out.Config, e = parseConfig(row.Draft)
 		if e != nil {
@@ -332,23 +350,43 @@ func validateReferences(ctx context.Context, tx gdb.TX, c fm.Config, grants []in
 	return nil
 }
 
-// requireApproversTx 发布时核对审批节点指定的用户都有「办理流程任务」权限：没有权限的人收到待办也办不了，流程会停在他那里。
-// 按角色指定的不在这里核对，成员和权限随时会变，由派待办时和流程体检处理。
-func requireApproversTx(ctx context.Context, tx gdb.TX, c fm.Config) error {
-	approvers := []string{}
+// requireStepUsersTx 发布时核对指定的用户收到后能用：审批人要有「办理流程任务」权限，否则流程会停在他那里；抄送人要能查看流程，
+// 否则收到通知也打不开。按角色指定的不在这里核对，成员和权限随时会变，由派待办时和流程体检处理。
+func requireStepUsersTx(ctx context.Context, tx gdb.TX, c fm.Config) error {
+	everyone := []string{}
 	for _, step := range c.Steps {
-		if step.Kind == "approval" {
-			users, _ := stepTargets(step)
-			approvers = append(approvers, users...)
-		}
+		users, _ := stepTargets(step)
+		everyone = append(everyone, users...)
 	}
-	handlers, e := handlersTx(ctx, tx, approvers)
+	handlers, e := handlersTx(ctx, tx, everyone)
+	if e != nil {
+		return e
+	}
+	viewers, e := viewersTx(ctx, tx, everyone)
 	if e != nil {
 		return e
 	}
 	for _, step := range c.Steps {
-		if users, _ := stepTargets(step); step.Kind == "approval" && !containsAll(handlers, users) {
+		users, _ := stepTargets(step)
+		if step.Kind == "approval" && !containsAll(handlers, users) {
 			return invalid("flow.approver_cannot_handle", i18n.Params{"step": step.Name})
+		}
+		if step.Kind == "cc" && !containsAll(viewers, users) {
+			return invalid("flow.cc_cannot_view", i18n.Params{"step": step.Name})
+		}
+	}
+	return nil
+}
+
+// requireStepSizesTx 发布时核对按角色指定的节点没有超过人数上限：超过时审批会停住，抄送一个人也发不出去。
+func requireStepSizesTx(ctx context.Context, tx gdb.TX, c fm.Config) error {
+	for _, step := range c.Steps {
+		crowded, e := crowdedTx(ctx, tx, step)
+		if e != nil {
+			return e
+		}
+		if crowded {
+			return invalid("flow.step_too_many_people", i18n.Params{"step": step.Name})
 		}
 	}
 	return nil
@@ -360,6 +398,14 @@ func handlersTx(ctx context.Context, tx gdb.TX, users []string) (map[string]bool
 		return map[string]bool{}, nil
 	}
 	return idSet(withHandlePermission(ctx, tx, userQuery(ctx, tx)).WhereIn("id", users).Fields("id"))
+}
+
+// viewersTx 返回给定用户里能查看流程的：账号有效，并有任一查看流程的权限。
+func viewersTx(ctx context.Context, tx gdb.TX, users []string) (map[string]bool, error) {
+	if len(users) == 0 {
+		return map[string]bool{}, nil
+	}
+	return idSet(withPermission(ctx, tx, userQuery(ctx, tx), viewCodes...).WhereIn("id", users).Fields("id"))
 }
 
 // idSet 把只选一列编号的查询结果放进集合，键是十进制编号。
@@ -510,7 +556,10 @@ func (s *Service) Publish(ctx context.Context, id int64, revision int) error {
 		if e = validateReferences(ctx, tx, c, nil); e != nil {
 			return e
 		}
-		if e = requireApproversTx(ctx, tx, c); e != nil {
+		if e = requireStepUsersTx(ctx, tx, c); e != nil {
+			return e
+		}
+		if e = requireStepSizesTx(ctx, tx, c); e != nil {
 			return e
 		}
 		v, e := dao.FlowVersion.Ctx(ctx).TX(tx).Where(do.FlowVersion{TenantId: tenant, DefinitionId: id}).Fields("version").OrderDesc("version").Value()
@@ -550,53 +599,6 @@ func (s *Service) Publish(ctx context.Context, id int64, revision int) error {
 	})
 }
 
-// Options 供页面选择用户或角色，按关键字返回前 100 个有效的。传 ids 时改为按编号回显已选的（最多 100 个），
-// 不看关键字，已失效的也返回并标出来，好让人知道该换掉谁。
-func (s *Service) Options(ctx context.Context, kind, keyword string, ids []string) (items []fm.Option, err error) {
-	items = []fm.Option{}
-	if err = require(ctx, "flow:definition:list", "flow:definition:manage", "flow:task:handle", "flow:instance:manage"); err != nil {
-		return
-	}
-	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if kind == "roles" {
-			if e := require(ctx, "flow:definition:list", "flow:definition:manage"); e != nil {
-				return e
-			}
-		}
-		if len(ids) > 0 {
-			return selectedOptionsTx(ctx, tx, kind, ids, &items)
-		}
-		m := userQuery(ctx, tx).Fields("id," + userNameColumn)
-		if kind == "roles" {
-			m = roleQuery(ctx, tx).Fields("id,name")
-		}
-		if keyword != "" {
-			if kind == "roles" {
-				m = m.Where("name ILIKE ?", pgmodel.LikeContains(keyword))
-			} else {
-				m = m.Where("(username ILIKE ? OR real_name ILIKE ?)", pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword))
-			}
-		}
-		return m.Order("id").Limit(100).Scan(&items)
-	})
-	return
-}
-
-const userNameColumn = "COALESCE(NULLIF(real_name,''),username) AS name"
-
-func selectedOptionsTx(ctx context.Context, tx gdb.TX, kind string, ids []string, items *[]fm.Option) error {
-	selected, e := positiveIDs(ids)
-	if e != nil {
-		return e
-	}
-	const inactiveColumn = "NOT (status=1 AND " + inValidPeriod + ") AS inactive"
-	m := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: bizctx.TenantID(ctx)}).Fields("id," + userNameColumn + "," + inactiveColumn)
-	if kind == "roles" {
-		m = dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: bizctx.TenantID(ctx)}).Fields("id,name," + inactiveColumn)
-	}
-	return m.WhereIn("id", selected).Order("id").Scan(items)
-}
-
 // configTx 在流程事务里读本租户的流程运行参数（系统配置「流程中心」分组）；没有设置的用配置定义里的默认值。
 func configTx(ctx context.Context, tx gdb.TX) (fm.Runtime, error) {
 	tenant, config := bizctx.TenantID(ctx), configSvc
@@ -616,25 +618,17 @@ func configTx(ctx context.Context, tx gdb.TX) (fm.Runtime, error) {
 		// 流程事件按日志对待：存着的保留天数低于下限时按下限算，见 systemconfig.RetentionDays。
 		HistoryDays:    systemconfig.RetentionDays(systemconfig.FlowHistoryDaysKey, number(systemconfig.FlowHistoryDaysKey), 180),
 		TimeoutEnabled: flag(systemconfig.FlowTimeoutEnabledKey),
+		ReturnedDays:   number(systemconfig.FlowReturnedDaysKey),
 	}, nil
 }
 
-// eventTx 写一条操作记录。params 非空时 comment 是系统写的编码（见 systemCommentActions），参数存 text_params；
-// 审批人填写的意见 params 传 nil。
-func eventTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, task int64, action, comment string, params i18n.Params, key, hash string) error {
-	name := bizctx.Username(ctx)
-	if bizctx.UserID(ctx) > 0 {
-		u, e := userTx(ctx, tx, bizctx.UserID(ctx), false)
-		if e != nil {
-			return e
-		}
-		name = userName(u)
+// eventTx 写一条当前用户的操作记录，comment 是他填写的意见；系统记录用 systemEventTx。
+func eventTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, task int64, action, comment, key, hash string) error {
+	u, e := userTx(ctx, tx, bizctx.UserID(ctx), false)
+	if e != nil {
+		return e
 	}
-	data := do.FlowEvent{Id: snowflake.GenID(), TenantId: i.TenantId, InstanceId: i.Id, TaskId: task, ActorId: bizctx.UserID(ctx), ActorName: name, Action: action, Comment: comment, RequestKey: key, RequestHash: hash}
-	if len(params) > 0 {
-		data.TextParams = i18n.ParamsJSON(params)
-	}
-	_, e := dao.FlowEvent.Ctx(ctx).TX(tx).Data(data).Insert()
+	_, e = dao.FlowEvent.Ctx(ctx).TX(tx).Data(do.FlowEvent{Id: snowflake.GenID(), TenantId: i.TenantId, InstanceId: i.Id, TaskId: task, ActorId: u.Id, ActorName: userName(u), Action: action, Comment: comment, RequestKey: key, RequestHash: hash}).Insert()
 	return e
 }
 
@@ -645,15 +639,23 @@ func notifyTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, user int64,
 	if e != nil || count == 0 {
 		return e
 	}
-	sourceKey := "flow:" + strconv.FormatInt(i.Id, 10) + ":" + fingerprint(key) + ":" + strconv.FormatInt(user, 10)
+	sourceKey := notificationinbox.FlowSourceKey(i.Id, fingerprint(key), user)
 	if e = noticeSvc.RecordSystemInbox(ctx, i.TenantId, "system", sourceKey, user, text); e != nil {
 		return e
 	}
 	remindByBotTx(ctx, tx, i, user, sourceKey, text)
 	return nil
 }
-func instanceOutput(r entity.FlowInstance) fm.Instance {
-	return fm.Instance{ID: r.Id, DefinitionID: r.DefinitionId, Version: r.Version, FlowName: r.FlowName, Number: r.Number, Title: r.Title, InitiatorID: r.InitiatorId, InitiatorName: r.InitiatorName, DeptID: r.DeptId, BusinessKey: r.BusinessKey, Priority: r.Priority, Status: r.Status, StepIndex: r.StepIndex, Round: r.Round, Revision: r.Revision, CreatedAt: viewtime.Format(r.CreatedAt), EndedAt: viewtime.Format(r.EndedAt)}
+
+// instanceRow 是查流程实例时的一行：表里的列加上停在的节点名、有没有超时的审批待办（只有列表查）。
+type instanceRow struct {
+	entity.FlowInstance
+	CurrentStep string `json:"current_step"`
+	Overdue     bool   `json:"overdue"`
+}
+
+func instanceOutput(r instanceRow) fm.Instance {
+	return fm.Instance{ID: r.Id, DefinitionID: r.DefinitionId, Version: r.Version, FlowName: r.FlowName, Number: r.Number, Title: r.Title, InitiatorID: r.InitiatorId, InitiatorName: r.InitiatorName, DeptID: r.DeptId, BusinessKey: r.BusinessKey, Priority: r.Priority, Status: r.Status, StepIndex: r.StepIndex, CurrentStep: r.CurrentStep, Round: r.Round, Revision: r.Revision, CreatedAt: viewtime.Format(r.CreatedAt), EndedAt: viewtime.Format(r.EndedAt), ResubmitBy: viewtime.Format(r.ResubmitBy), Overdue: r.Overdue}
 }
 
 var configSvc = systemconfig.New()

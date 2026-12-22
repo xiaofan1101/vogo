@@ -18,7 +18,7 @@ import (
 	fm "vogo/internal/model/flowcenter"
 )
 
-// Health 是流程体检：definitions 视图检查全部流程定义，其余视图检查数据范围内运行中、已阻塞的实例。只报告问题，不改数据。
+// Health 是流程体检：definitions 视图检查全部流程定义，其余视图检查数据范围内没有结束的实例。只报告问题，不改数据。
 // 只返回有问题的，total 是问题数：一个流程定义可能有几条，一个实例的问题合并成一条。
 func (s *Service) Health(ctx context.Context, q fm.Query) (issues []fm.Issue, total int, err error) {
 	issues = []fm.Issue{}
@@ -95,6 +95,10 @@ func checkDefinitionsTx(ctx context.Context, tx gdb.TX, defs []entity.FlowDefini
 	if e != nil {
 		return nil, e
 	}
+	launchable, e := launchableTx(ctx, tx, defs)
+	if e != nil {
+		return nil, e
+	}
 	issues := []fm.Issue{}
 	for _, d := range defs {
 		report := func(kind, message string) {
@@ -105,6 +109,9 @@ func checkDefinitionsTx(ctx context.Context, tx gdb.TX, defs []entity.FlowDefini
 		}
 		if d.Enabled && d.PublishedVersionId == 0 {
 			report("unpublished", i18n.T(ctx, "flow.issue_unpublished", nil))
+		}
+		if isLaunchOpen(d) && !launchable[strconv.FormatInt(d.Id, 10)] {
+			report("launchRoles", i18n.T(ctx, "flow.issue_no_launch_role", nil))
 		}
 		// 正在使用的是发布版；草稿和发布版问题相同时只报发布版的。
 		live, draft := targets.problems(ctx, published[d.Id]), targets.problems(ctx, drafts[d.Id])
@@ -118,11 +125,31 @@ func checkDefinitionsTx(ctx context.Context, tx gdb.TX, defs []entity.FlowDefini
 	return issues, nil
 }
 
+// isLaunchOpen 判断流程是不是启用并已发布：这样的流程才会出现在发起目录里，正在使用的是发布版。
+func isLaunchOpen(d entity.FlowDefinition) bool {
+	return d.Enabled && d.PublishedVersionId > 0
+}
+
+// launchableTx 返回这批流程定义里至少选了一个有效发起角色的，键是十进制编号。
+func launchableTx(ctx context.Context, tx gdb.TX, defs []entity.FlowDefinition) (map[string]bool, error) {
+	ids := []int64{}
+	for _, d := range defs {
+		if isLaunchOpen(d) {
+			ids = append(ids, d.Id)
+		}
+	}
+	if len(ids) == 0 {
+		return map[string]bool{}, nil
+	}
+	return idSet(dao.FlowDefinitionRole.Ctx(ctx).TX(tx).Where(do.FlowDefinitionRole{TenantId: bizctx.TenantID(ctx)}).WhereIn("definition_id", ids).
+		Where("role_id IN (?)", roleQuery(ctx, tx).Fields("id")).Fields("DISTINCT definition_id"))
+}
+
 // publishedConfigsTx 读启用的流程正在使用的发布版配置，键是流程定义编号。
 func publishedConfigsTx(ctx context.Context, tx gdb.TX, defs []entity.FlowDefinition) (map[int64]fm.Config, error) {
 	ids := []int64{}
 	for _, d := range defs {
-		if d.Enabled && d.PublishedVersionId > 0 {
+		if isLaunchOpen(d) {
 			ids = append(ids, d.PublishedVersionId)
 		}
 	}
@@ -148,7 +175,15 @@ func publishedConfigsTx(ctx context.Context, tx gdb.TX, defs []entity.FlowDefini
 type flowTargets struct {
 	users, roles map[string]bool // 仍有效的用户、角色
 	handlers     map[string]bool // 能办理流程任务的用户
-	staffed      map[string]bool // 至少有一个成员能办理流程任务的角色
+	viewers      map[string]bool // 能查看流程的用户
+	approvers    map[string]int  // 角色里能办理流程任务的成员数
+	readers      map[string]int  // 角色里能查看流程的成员数
+	crowded      map[string]bool // 人数超过上限的节点，键见 stepRolesKey
+}
+
+// stepRolesKey 标识按角色指定的节点由哪些人处理：节点类型和角色都相同的节点，人数也相同。
+func stepRolesKey(step fm.Step) string {
+	return step.Kind + ":" + strings.Join(step.RoleIDs, ",")
 }
 
 // loadTargetsTx 一次查出这批配置引用的全部用户和角色的状态，不逐个流程、逐个节点查库。
@@ -167,15 +202,69 @@ func loadTargetsTx(ctx context.Context, tx gdb.TX, configs []fm.Config) (t flowT
 		if t.handlers, err = handlersTx(ctx, tx, users); err != nil {
 			return
 		}
+		if t.viewers, err = viewersTx(ctx, tx, users); err != nil {
+			return
+		}
 	}
 	if len(roles) > 0 {
 		if t.roles, err = idSet(roleQuery(ctx, tx).WhereIn("id", roles).Fields("id")); err != nil {
 			return
 		}
-		members := withHandlePermission(ctx, tx, userQuery(ctx, tx)).Fields("id")
-		t.staffed, err = idSet(roleMemberQuery(ctx, tx, roles).Where("ur.user_id IN (?)", members).Fields("DISTINCT ur.role_id"))
+		if t.approvers, err = roleSizesTx(ctx, tx, roles, stepAudience(ctx, tx, "approval")); err != nil {
+			return
+		}
+		if t.readers, err = roleSizesTx(ctx, tx, roles, stepAudience(ctx, tx, "cc")); err != nil {
+			return
+		}
+		t.crowded, err = t.crowdedStepsTx(ctx, tx, configs)
 	}
 	return
+}
+
+// roleSizesTx 数每个角色有多少成员在 users 里，键是角色的十进制编号，没有成员的角色不在里面。
+func roleSizesTx(ctx context.Context, tx gdb.TX, roles []string, users *gdb.Model) (map[string]int, error) {
+	rows, e := roleMemberQuery(ctx, tx, roles).Where("ur.user_id IN (?)", users.Fields("id")).
+		Fields("ur.role_id, COUNT(DISTINCT ur.user_id) AS size").Group("ur.role_id").All()
+	if e != nil {
+		return nil, e
+	}
+	sizes := make(map[string]int, len(rows))
+	for _, row := range rows {
+		sizes[row["role_id"].String()] = row["size"].Int()
+	}
+	return sizes, nil
+}
+
+// crowdedStepsTx 找出人数超过上限的节点。先按角色人数相加筛掉绝大多数，相加超过的再逐个去重数准：同一个人可能在几个角色里。
+func (t flowTargets) crowdedStepsTx(ctx context.Context, tx gdb.TX, configs []fm.Config) (map[string]bool, error) {
+	crowded := map[string]bool{}
+	for _, c := range configs {
+		for _, step := range c.Steps {
+			_, stepRoles := stepTargets(step)
+			total := 0
+			for _, role := range stepRoles {
+				total += t.roleSizes(step.Kind)[role]
+			}
+			key := stepRolesKey(step)
+			if _, checked := crowded[key]; checked || total <= maxStepRecipients {
+				continue
+			}
+			over, e := crowdedTx(ctx, tx, step)
+			if e != nil {
+				return nil, e
+			}
+			crowded[key] = over
+		}
+	}
+	return crowded, nil
+}
+
+// roleSizes 返回这类节点能派给的人在每个角色里有多少。
+func (t flowTargets) roleSizes(kind string) map[string]int {
+	if kind == "approval" {
+		return t.approvers
+	}
+	return t.readers
 }
 
 // problems 说明配置里处理人的问题，没有问题时返回空串。
@@ -188,13 +277,20 @@ func (t flowTargets) problems(ctx context.Context, c fm.Config) string {
 			inactive = true
 			continue
 		}
-		// 指定的用户要全部能办理；角色只要有一个成员能办理，和派待办时一致。
-		staffed := containsAll(t.handlers, users)
-		if step.AssigneeType == "roles" {
-			staffed = slices.ContainsFunc(roles, func(id string) bool { return t.staffed[id] })
+		// 指定的用户要全部能办理（抄送是能查看）；角色只要有一个成员能办理，和派待办时一致。
+		able, problem := t.handlers, "flow.issue_step_no_handler"
+		if step.Kind == "cc" {
+			able, problem = t.viewers, "flow.issue_cc_no_viewer"
 		}
-		if step.Kind == "approval" && !staffed {
-			messages = append(messages, i18n.T(ctx, "flow.issue_step_no_handler", i18n.Params{"step": step.Name}))
+		staffed := containsAll(able, users)
+		if step.AssigneeType == "roles" {
+			staffed = slices.ContainsFunc(roles, func(id string) bool { return t.roleSizes(step.Kind)[id] > 0 })
+			if t.crowded[stepRolesKey(step)] {
+				messages = append(messages, i18n.T(ctx, "flow.step_too_many_people", i18n.Params{"step": step.Name}))
+			}
+		}
+		if !staffed {
+			messages = append(messages, i18n.T(ctx, problem, i18n.Params{"step": step.Name}))
 		}
 	}
 	if inactive {
@@ -207,18 +303,19 @@ func joinIssues(ctx context.Context, messages []string) string {
 	return strings.Join(messages, i18n.T(ctx, "flow.issue_separator", nil))
 }
 
-// problemInstances 查有问题的实例（别名 i）：已阻塞，或进行中但没有未办的审批待办、有待办超时、有处理人办不了。
-// 先把未办的审批待办按实例汇总再和实例连接，两边各只读一条部分索引（flow_task_due_idx、flow_instance_active_idx），
-// 不逐个实例去查待办。
+// problemInstances 查有问题的实例（别名 i）：已阻塞；进行中但没有未办的审批待办、有待办超时、有处理人办不了；已退回但发起人
+// 账号已失效，不会再重新提交。先把未办的审批待办按实例汇总再和实例连接，两边各只读一条部分索引
+// （flow_task_due_idx、flow_instance_active_idx），不逐个实例去查待办和发起人。按状态分的条件写成 CASE：写成 OR 时规划器会从中
+// 再推出一条重复的状态条件，把行数估少，改走别的索引逐行回表。
 func problemInstances(ctx context.Context, tx gdb.TX) *gdb.Model {
 	tenant := bizctx.TenantID(ctx)
 	handlers := withHandlePermission(ctx, tx, userQuery(ctx, tx)).Fields("id")
 	tasks := tx.Model("flow_task t LEFT JOIN (?) u ON u.id=t.assignee_id", handlers).Ctx(ctx).Unscoped().
 		Where("t.tenant_id", tenant).Where("t.status", "pending").Where("t.kind", "approval").
 		Fields("t.instance_id, BOOL_OR(t.due_at<NOW()) AS overdue, BOOL_OR(u.id IS NULL) AS unable").Group("t.instance_id")
-	return tx.Model("flow_instance i LEFT JOIN (?) s ON s.instance_id=i.id", tasks).Ctx(ctx).Unscoped().
-		Where("i.tenant_id", tenant).WhereIn("i.status", []string{"running", "blocked"}).
-		Where("(i.status='blocked' OR s.instance_id IS NULL OR s.overdue OR s.unable)")
+	return tx.Model("flow_instance i LEFT JOIN (?) s ON s.instance_id=i.id LEFT JOIN (?) v ON v.id=i.initiator_id", tasks, userQuery(ctx, tx).Fields("id")).Ctx(ctx).Unscoped().
+		Where("i.tenant_id", tenant).WhereIn("i.status", []string{"running", "returned", "blocked"}).
+		Where("CASE i.status WHEN 'running' THEN s.instance_id IS NULL OR s.overdue OR s.unable WHEN 'returned' THEN v.id IS NULL ELSE true END")
 }
 
 // problemPageTx 取一页有问题的实例编号和总数。总数用窗口函数在同一次查询里数：找问题要核对全部未结束的实例和谁有办理权限，
@@ -275,9 +372,12 @@ func runtimeIssuesTx(ctx context.Context, tx gdb.TX, q fm.Query) ([]fm.Issue, in
 	for _, i := range rows {
 		tasks := pending[i.Id]
 		messages := []string{}
-		if i.Status == "blocked" {
+		switch {
+		case i.Status == "blocked":
 			messages = append(messages, i18n.T(ctx, "flow.issue_blocked", i18n.Params{"reason": blocked[i.Id]}))
-		} else if tasks.total == 0 {
+		case i.Status == "returned":
+			messages = append(messages, i18n.T(ctx, "flow.issue_returned_no_initiator", nil))
+		case tasks.total == 0:
 			messages = append(messages, i18n.T(ctx, "flow.issue_no_pending", nil))
 		}
 		if tasks.overdue > 0 {

@@ -67,6 +67,7 @@
   "read": "Gelesen",
   "unread": "Ungelesen",
   "detail": "Details anzeigen",
+  "viewFlow": "Workflow anzeigen",
   "deliveryChannels": "Zustellkanäle",
   "deliverySettingsHint": "Die interne Nachricht wird immer aufbewahrt. E-Mail und SMS gehen an ausgewählte Benutzer. Chat-Plattformen und Webhook richten sich nach den Kanaleinstellungen. Nur die erste Veröffentlichung löst den Versand aus.",
   "smsTemplate": "SMS-Vorlage",

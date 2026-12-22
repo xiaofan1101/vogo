@@ -5,6 +5,8 @@ import (
 	"strconv"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
@@ -13,13 +15,25 @@ import (
 	fm "vogo/internal/model/flowcenter"
 )
 
+// receiverUserTx 查转交、改派、委托选的接收人并锁住他的账号：没选人、账号已失效时说清楚是接收人的问题。
+func receiverUserTx(ctx context.Context, tx gdb.TX, id int64) (entity.AdminUser, error) {
+	if id <= 0 {
+		return entity.AdminUser{}, invalid("flow.target_required")
+	}
+	target, e := findUserTx(ctx, tx, id, true)
+	if e == nil && target.Id == 0 {
+		e = invalid("flow.targets_inactive")
+	}
+	return target, e
+}
+
 // receiverTx 核对转交、改派的接收人并锁住他的账号：账号有效、有办理权限、不是发起人（发起人不能审批自己的申请）、
 // 还没有参与当前节点。
 func receiverTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, id int64) (entity.AdminUser, error) {
 	if id == i.InitiatorId {
 		return entity.AdminUser{}, invalid("flow.transfer_initiator")
 	}
-	target, e := userTx(ctx, tx, id, true)
+	target, e := receiverUserTx(ctx, tx, id)
 	if e != nil {
 		return target, e
 	}
@@ -43,6 +57,16 @@ func receiverComment(prefix string, target entity.AdminUser) (string, error) {
 		return "", invalid("flow.comment_too_long")
 	}
 	return comment, nil
+}
+
+// handOverTx 把一条未办的待办换给接手人。以前的提醒发给了原来的人，催办间隔要重新算；due 为空时截止时间不变。
+func handOverTx(ctx context.Context, tx gdb.TX, task int64, target entity.AdminUser, due *gtime.Time) error {
+	columns := dao.FlowTask.Columns()
+	data := g.Map{columns.AssigneeId: target.Id, columns.AssigneeName: userName(target), columns.RemindedAt: nil}
+	if due != nil {
+		data[columns.DueAt] = due
+	}
+	return one(dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: bizctx.TenantID(ctx), Id: task, Status: "pending"}).Data(data).Update())
 }
 
 // reassignTx 由管理员把当前审批节点里办不了的人换成接手人，流程接着走：
@@ -71,7 +95,7 @@ func reassignTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, c fm.Con
 	if i.Status == "running" {
 		return replaceAssigneeTx(ctx, tx, *i, step, in, target, runtime, record)
 	}
-	people, reason, e := recipientsTx(ctx, tx, step, i.InitiatorId, &target)
+	people, reason, e := recipientsTx(ctx, tx, step, *i, &target)
 	if e != nil {
 		return e
 	}
@@ -115,7 +139,7 @@ func replaceAssigneeTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, st
 	if e = record(comment); e != nil {
 		return e
 	}
-	if e = one(dao.FlowTask.Ctx(ctx).TX(tx).Where(pending).Data(do.FlowTask{AssigneeId: target.Id, AssigneeName: userName(target), DueAt: dueAt(step, runtime)}).Update()); e != nil {
+	if e = handOverTx(ctx, tx, task.Id, target, dueAt(step, runtime)); e != nil {
 		return e
 	}
 	return notifyTx(ctx, tx, i, target.Id, "reassign_"+in.RequestKey, taskNotice("flow.inbox_transfer_title", i, task.StepName))

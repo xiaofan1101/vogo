@@ -14,4 +14,6 @@ type GetOneRes struct {
 	Id     int64           `json:"id,string" dc:"还没配置时为 0"`
 	Status int             `json:"status"`
 	Config *bot.ConfigView `json:"config" dc:"还没配置时为空"`
+
+	AdminOrigin string `json:"adminOrigin" dc:"私信里「查看流程」链接用的后台地址，没有时私信不带链接"`
 }

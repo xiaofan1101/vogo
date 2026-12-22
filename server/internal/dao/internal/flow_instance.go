@@ -36,7 +36,7 @@ type FlowInstanceColumns struct {
 	RequestKey     string //
 	RequestHash    string //
 	Priority       string //
-	Status         string //
+	Status         string // running 进行中、returned 已退回、blocked 停在异常、approved 已通过、rejected 已拒绝、withdrawn 发起人撤回、cancelled 被终止（管理员终止、退回逾期、恢复备份）
 	StepIndex      string //
 	Round          string //
 	Revision       string //
@@ -45,6 +45,7 @@ type FlowInstanceColumns struct {
 	CreatedAt      string //
 	UpdatedAt      string //
 	EndedAt        string // 终态默认保留180天，按租户每批最多100条联动清理任务和事件
+	ResubmitBy     string // 退回后最晚重新提交时间，逾期由巡检终止；只在已退回时有值，NULL 表示没有期限
 }
 
 // flowInstanceColumns holds the columns for the table flow_instance.
@@ -73,6 +74,7 @@ var flowInstanceColumns = FlowInstanceColumns{
 	CreatedAt:      "created_at",
 	UpdatedAt:      "updated_at",
 	EndedAt:        "ended_at",
+	ResubmitBy:     "resubmit_by",
 }
 
 // NewFlowInstanceDao creates and returns a new DAO object for table data access.

@@ -13,13 +13,14 @@ import (
 	notificationinbox "vogo/internal/service/notification/inbox"
 )
 
-// localizeInboxItem 按查看人的语言渲染系统站内信的标题和正文；公告是用户填写的内容，原样返回。
+// localizeInboxItem 按查看人的语言渲染系统站内信的标题和正文，取出流程站内信对应的流程；公告是用户填写的内容，原样返回。
 func localizeInboxItem(ctx context.Context, item *model.NoticeInboxItem) {
 	if notificationinbox.IsSystemSource(item.SourceKind) {
 		item.Title = i18n.Stored(ctx, item.Title, item.TextParams)
 		item.Content = i18n.Stored(ctx, item.Content, item.TextParams)
 	}
-	item.TextParams = ""
+	item.FlowInstanceId = notificationinbox.FlowInstanceID(item.SourceKey)
+	item.TextParams, item.SourceKey = "", ""
 }
 
 // applyInboxKeywordFilter 按页面上看到的文字搜索收件箱：公告按标题和正文原文匹配；系统站内信存的是编码，

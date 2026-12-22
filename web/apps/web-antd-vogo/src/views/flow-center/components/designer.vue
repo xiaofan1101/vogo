@@ -38,6 +38,7 @@ const empty = (): FlowDefinition => ({
   enabled: false,
   revision: 0,
   publishedVersionId: '0',
+  unpublishedChanges: false,
   updatedAt: '',
   roleIds: [],
   config: { fields: [], steps: [] },
@@ -51,27 +52,42 @@ const saving = ref(false);
 const baseline = ref('');
 const preview = ref<Record<string, any>>({});
 const dirty = computed(() => JSON.stringify(draft.value) !== baseline.value);
+const draftState = computed(() => {
+  if (dirty.value) return t('unsaved');
+  return t(draft.value.unpublishedChanges ? 'unpublishedChanges' : 'savedState');
+});
 const step = computed(() => draft.value.config.steps[selected.value]);
 const types: FlowField['type'][] = ['text', 'textarea', 'integer', 'datetime', 'select', 'boolean'];
+const ready = ref(false);
+// 每次打开加 1，只认当前这次打开的结果：上一个流程的加载、保存结果晚到时不能盖掉新打开的。
+let opened = 0;
+function show(definition: FlowDefinition, history: FlowVersion[]) {
+  draft.value = definition;
+  draft.value.roleIds ??= [];
+  draft.value.config.fields ??= [];
+  draft.value.config.steps ??= [];
+  versions.value = history;
+  baseline.value = JSON.stringify(draft.value);
+}
+async function reread(id: string, current: number) {
+  const data = await getFlowDefinitionApi(id);
+  if (current !== opened) return false;
+  show(data.definition, data.versions);
+  return true;
+}
 async function load() {
-  loading.value = true;
+  const current = ++opened;
+  // 先清掉上一个流程：加载中或加载失败时还显示它，改的、存的就是上一个流程。
+  show(empty(), []);
+  selected.value = 0;
+  tab.value = 'base';
+  ready.value = props.id === '0';
+  loading.value = !ready.value;
+  if (ready.value) return;
   try {
-    if (props.id === '0') {
-      draft.value = empty();
-      versions.value = [];
-    } else {
-      const data = await getFlowDefinitionApi(props.id);
-      draft.value = data.definition;
-      versions.value = data.versions;
-    }
-    draft.value.roleIds ??= [];
-    draft.value.config.fields ??= [];
-    draft.value.config.steps ??= [];
-    baseline.value = JSON.stringify(draft.value);
-    selected.value = 0;
-    tab.value = 'base';
+    if (await reread(props.id, current)) ready.value = true;
   } finally {
-    loading.value = false;
+    if (current === opened) loading.value = false;
   }
 }
 watch(
@@ -92,6 +108,7 @@ function close() {
   } else open.value = false;
 }
 async function save() {
+  const current = opened;
   saving.value = true;
   try {
     const { id: recordId, ...writeFields } = draft.value;
@@ -99,11 +116,10 @@ async function save() {
       recordId && recordId !== '0'
         ? await updateFlowDefinitionApi({ ...writeFields, id: recordId })
         : await createFlowDefinitionApi(writeFields);
-    draft.value.id = id;
-    const data = await getFlowDefinitionApi(id);
-    draft.value = data.definition;
-    versions.value = data.versions;
-    baseline.value = JSON.stringify(draft.value);
+    if (current === opened) {
+      draft.value.id = id;
+      await reread(id, current);
+    }
     message.success(t('saved'));
     emit('saved');
   } finally {
@@ -115,13 +131,12 @@ function publish() {
     title: t('publishTitle'),
     content: t('publishHint'),
     async onOk() {
+      const current = opened;
+      const { id, revision } = draft.value;
       saving.value = true;
       try {
-        await publishFlowDefinitionApi(draft.value.id, draft.value.revision);
-        const d = await getFlowDefinitionApi(draft.value.id);
-        draft.value = d.definition;
-        versions.value = d.versions;
-        baseline.value = JSON.stringify(draft.value);
+        await publishFlowDefinitionApi(id, revision);
+        if (current === opened) await reread(id, current);
         message.success(t('published'));
         emit('saved');
       } finally {
@@ -167,8 +182,12 @@ function condition(enabled: boolean) {
   if (!step.value) return;
   step.value.condition = enabled ? { field: '', operator: 'eq', value: '' } : undefined;
 }
+// 日期时间不能做条件：只能比较是否等于某一刻，几乎不会成立，后端不让发布。
+const conditionFields = computed(() =>
+  draft.value.config.fields.filter((field) => field.type !== 'datetime'),
+);
 const conditionField = computed(() =>
-  draft.value.config.fields.find((field) => field.key === step.value?.condition?.field),
+  conditionFields.value.find((field) => field.key === step.value?.condition?.field),
 );
 // 大小比较只支持整数，其他字段只给「等于」「不等于」。
 const operators = computed(() =>
@@ -217,14 +236,14 @@ function useVersion(config: FlowConfig) {
 <template>
   <a-drawer
     :open="open"
-    :title="draft.name || t('newDefinition')"
+    :title="draft.name || t(id === '0' ? 'newDefinition' : 'design')"
     width="min(1240px, 100vw)"
     :mask-closable="false"
     :destroy-on-close="true"
     @close="close"
   >
     <a-spin :spinning="loading">
-      <a-tabs v-model:active-key="tab">
+      <a-tabs v-if="ready" v-model:active-key="tab">
         <a-tab-pane key="base" :tab="t('base')">
           <a-form layout="vertical" class="grid gap-x-6 md:grid-cols-2" :disabled="!editable">
             <a-form-item :label="t('name')" required>
@@ -368,8 +387,8 @@ function useVersion(config: FlowConfig) {
                     v-model:value="step.assigneeType"
                     :options="
                       (step.kind === 'approval'
-                        ? ['users', 'roles']
-                        : ['users', 'roles', 'initiator']
+                        ? ['users', 'roles', 'deptLeader']
+                        : ['users', 'roles', 'initiator', 'deptLeader']
                       ).map((value) => ({ value, label: t(value) }))
                     "
                   />
@@ -378,6 +397,7 @@ function useVersion(config: FlowConfig) {
                   <ActorSelect
                     v-model:value="step.userIds"
                     multiple
+                    :purpose="step.kind === 'approval' ? 'handle' : 'view'"
                     :disabled="!editable"
                   /> </a-form-item
                 ><a-form-item v-if="step.assigneeType === 'roles'">
@@ -388,6 +408,9 @@ function useVersion(config: FlowConfig) {
                     :disabled="!editable"
                   />
                 </a-form-item>
+                <p v-if="step.assigneeType === 'deptLeader'" class="mb-6 text-muted-foreground">
+                  {{ t('deptLeaderHint') }}
+                </p>
                 <a-form-item v-if="step.kind === 'approval'" :label="t('voteMode')">
                   <a-radio-group
                     v-model:value="step.mode"
@@ -407,9 +430,9 @@ function useVersion(config: FlowConfig) {
                 ><template v-if="step.condition">
                   <div class="grid grid-cols-2 gap-3">
                     <a-select
-                      :value="step.condition.field || undefined"
+                      :value="conditionField?.key"
                       :placeholder="t('fieldLabel')"
-                      :options="draft.config.fields.map((f) => ({ value: f.key, label: f.label }))"
+                      :options="conditionFields.map((f) => ({ value: f.key, label: f.label }))"
                       @change="(key: unknown) => selectConditionField(String(key))"
                     /><a-select
                       v-model:value="step.condition.operator"
@@ -460,7 +483,7 @@ function useVersion(config: FlowConfig) {
       </a-tabs> </a-spin
     ><template #footer>
       <div class="flex items-center justify-between">
-        <span class="text-muted-foreground">{{ dirty ? t('unsaved') : t('savedState') }}</span
+        <span class="text-muted-foreground">{{ draftState }}</span
         ><a-space>
           <a-button @click="close">{{ t('close') }}</a-button
           ><a-button

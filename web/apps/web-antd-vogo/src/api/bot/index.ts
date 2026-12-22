@@ -187,9 +187,13 @@ export function deleteAlertBotApi(ids: string[]) {
 }
 
 export function getFlowBotApi() {
-  return requestClient.get<{ config: BotConfigView | null; id: string; status: number }>(
-    '/admin/flow-center/bot',
-  );
+  return requestClient.get<{
+    /** 私信里「查看流程」链接用的后台地址，没有时私信不带链接。 */
+    adminOrigin: string;
+    config: BotConfigView | null;
+    id: string;
+    status: number;
+  }>('/admin/flow-center/bot');
 }
 export function updateFlowBotApi(data: { config: BotConfigForm; status: number }) {
   return requestClient.post('/admin/flow-center/bot/update', data);

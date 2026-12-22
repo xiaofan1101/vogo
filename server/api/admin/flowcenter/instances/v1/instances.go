@@ -43,6 +43,27 @@ type Instance struct {
 	CreatedAt     string `json:"createdAt"`
 	EndedAt       string `json:"endedAt"`
 	Overdue       bool   `json:"overdue"`
+
+	CurrentStep         string   `json:"currentStep" dc:"停在的节点名，已结束为空"`
+	CurrentHandlers     []string `json:"currentHandlers" dc:"当前处理人姓名，最多 3 个；已退回时是发起人"`
+	CurrentHandlerTotal int      `json:"currentHandlerTotal" dc:"当前处理人总数"`
+	DueAt               string   `json:"dueAt" dc:"未办审批待办最早的截止时间，待办视图里是本人那条的"`
+	ResubmitBy          string   `json:"resubmitBy" dc:"退回后最晚重新提交的时间，没有期限时为空"`
+}
+
+type Progress struct {
+	Name        string           `json:"name"`
+	Kind        string           `json:"kind"`
+	Mode        string           `json:"mode"`
+	Status      string           `json:"status" dc:"done 已完成、skipped 已跳过、current 办理中、blocked 停在异常、rejected 已拒绝、returned 已退回、stopped 在这里被撤回或终止、waiting 还没走到"`
+	People      []ProgressPerson `json:"people" dc:"处理人，最多 10 个"`
+	PeopleTotal int              `json:"peopleTotal"`
+}
+
+type ProgressPerson struct {
+	ID     int64  `json:"id,string"`
+	Name   string `json:"name"`
+	Status string `json:"status"`
 }
 
 type Task struct {
@@ -88,4 +109,6 @@ type Detail struct {
 	BlockedReason string `json:"blockedReason" dc:"流程停在异常状态的原因，按界面语言翻译；其他状态为空"`
 
 	UnavailableTasks []Task `json:"unavailableTasks" dc:"处理人已经办不了的审批待办（账号失效或没有办理权限），只给能管理这个实例的人返回，用来改派"`
+
+	Progress []Progress `json:"progress" dc:"每个节点的进度，按节点顺序"`
 }

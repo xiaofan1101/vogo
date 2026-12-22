@@ -3993,7 +3993,7 @@ CREATE TABLE shared.flow_instance (
     request_key varchar(80) NOT NULL,
     request_hash varchar(64) NOT NULL,
     priority varchar(16) DEFAULT 'normal' NOT NULL CHECK(priority IN ('normal','urgent','critical')),
-    status varchar(16) DEFAULT 'running' NOT NULL CHECK(status IN ('running','returned','blocked','approved','rejected','cancelled')),
+    status varchar(16) DEFAULT 'running' NOT NULL CHECK(status IN ('running','returned','blocked','approved','rejected','withdrawn','cancelled')),
     step_index integer DEFAULT 0 NOT NULL CHECK(step_index>=0),
     round integer DEFAULT 1 NOT NULL CHECK(round>0),
     revision integer DEFAULT 1 NOT NULL CHECK(revision>0),
@@ -4002,9 +4002,10 @@ CREATE TABLE shared.flow_instance (
     created_at timestamptz DEFAULT now() NOT NULL,
     updated_at timestamptz DEFAULT now() NOT NULL,
     ended_at timestamptz,
+    resubmit_by timestamptz,
     UNIQUE(tenant_id,number),
     UNIQUE(tenant_id,request_key),
-    CHECK ((status IN ('approved','rejected','cancelled')) = (ended_at IS NOT NULL)),
+    CHECK ((status IN ('approved','rejected','withdrawn','cancelled')) = (ended_at IS NOT NULL)),
     PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
 COMMENT ON TABLE shared.flow_instance IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
@@ -4088,12 +4089,14 @@ ALTER TABLE shared.flow_delegation FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_delegation ON shared.flow_delegation USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 CREATE INDEX IF NOT EXISTS flow_definition_list_idx ON shared.flow_definition(tenant_id,updated_at DESC,id DESC);
 CREATE INDEX IF NOT EXISTS flow_instance_list_idx ON shared.flow_instance(tenant_id,created_at DESC,id DESC);
--- 流程体检在运行中、已阻塞的实例里数有问题的。带上状态、标题和数据范围用的两列，只读索引就能数完：逐行回表时 100 万行的
+-- 流程体检在没有结束的实例里数有问题的。带上状态、标题和数据范围用的两列，只读索引就能数完：逐行回表时 100 万行的
 -- 租户要读约 5.9 万个数据块。
-CREATE INDEX IF NOT EXISTS flow_instance_active_idx ON shared.flow_instance(tenant_id,id) INCLUDE (title,dept_id,initiator_id,status) WHERE status IN ('running','blocked');
+CREATE INDEX IF NOT EXISTS flow_instance_active_idx ON shared.flow_instance(tenant_id,id) INCLUDE (title,dept_id,initiator_id,status) WHERE status IN ('running','returned','blocked');
 CREATE INDEX IF NOT EXISTS flow_instance_creator_idx ON shared.flow_instance(tenant_id,initiator_id,status);
 CREATE UNIQUE INDEX IF NOT EXISTS flow_instance_business_active_idx ON shared.flow_instance(tenant_id,definition_id,business_key) WHERE business_key<>'' AND status IN ('running','returned','blocked');
 CREATE INDEX IF NOT EXISTS flow_instance_retention_idx ON shared.flow_instance(tenant_id,ended_at,id) WHERE ended_at IS NOT NULL;
+-- 巡检按期限提醒、终止退回后没有重新提交的流程。
+CREATE INDEX idx_flow_instance_resubmit_by ON shared.flow_instance USING btree (tenant_id, resubmit_by, id) WHERE status='returned';
 -- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
 CREATE INDEX idx_flow_instance_title_trgm ON shared.flow_instance USING gin (title gin_trgm_ops);
 CREATE INDEX idx_flow_instance_number_trgm ON shared.flow_instance USING gin (number gin_trgm_ops);
@@ -4104,7 +4107,11 @@ CREATE INDEX IF NOT EXISTS flow_task_inbox_idx ON shared.flow_task(tenant_id,ass
 -- 超时提醒按截止时间取未办的审批待办；流程体检按实例汇总它们，带上实例和处理人两列，只读索引。
 CREATE INDEX IF NOT EXISTS flow_task_due_idx ON shared.flow_task(tenant_id,due_at,id) INCLUDE (instance_id,assignee_id) WHERE status='pending' AND kind='approval';
 CREATE INDEX IF NOT EXISTS flow_event_history_idx ON shared.flow_event(tenant_id,instance_id,created_at,id);
+-- 「已办」要列出本人转交出去的流程：转交后待办换成了接收人，只有操作记录里还有他。转交很少，只收这一种。
+CREATE INDEX IF NOT EXISTS flow_event_transfer_idx ON shared.flow_event(tenant_id,actor_id,instance_id) WHERE action='transfer';
 COMMENT ON COLUMN shared.flow_instance.config_snapshot IS '不可变流程版本快照，历史查询不依赖配置对象';
+COMMENT ON COLUMN shared.flow_instance.status IS 'running 进行中、returned 已退回、blocked 停在异常、approved 已通过、rejected 已拒绝、withdrawn 发起人撤回、cancelled 被终止（管理员终止、退回逾期、恢复备份）';
+COMMENT ON COLUMN shared.flow_instance.resubmit_by IS '退回后最晚重新提交时间，逾期由巡检终止；只在已退回时有值，NULL 表示没有期限';
 COMMENT ON COLUMN shared.flow_instance.ended_at IS '终态默认保留180天，按租户每批最多100条联动清理任务和事件';
 COMMENT ON COLUMN shared.flow_definition.draft IS '结构可变的表单字段及审批节点配置，发布时严格校验';
 

@@ -12,5 +12,5 @@ func (c *ControllerV1) GetOne(ctx context.Context, req *v1.GetOneReq) (*v1.GetOn
 	if err != nil {
 		return nil, err
 	}
-	return &v1.GetOneRes{Item: v1.Item{Id: item.Id, NoticeId: item.NoticeId, Title: item.Title, Content: item.Content, Type: item.Type, IsRead: item.IsRead, CreatedAt: viewtime.Format(item.CreatedAt), SourceKind: item.SourceKind}}, nil
+	return &v1.GetOneRes{Item: v1.Item{Id: item.Id, NoticeId: item.NoticeId, Title: item.Title, Content: item.Content, Type: item.Type, IsRead: item.IsRead, CreatedAt: viewtime.Format(item.CreatedAt), SourceKind: item.SourceKind, FlowInstanceId: item.FlowInstanceId}}, nil
 }

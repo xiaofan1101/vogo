@@ -5,6 +5,7 @@ import type { NoticeApi } from '#/api/notification-center/notice';
 
 import {
   computed,
+  defineAsyncComponent,
   onActivated,
   onBeforeUnmount,
   onDeactivated,
@@ -46,6 +47,16 @@ const t = (key: string) => $t(`notification-center.${key}`);
 const route = useRoute();
 const detail = ref<NoticeApi.InboxItem>();
 const detailOpen = ref(false);
+// 看流程时才加载。
+const FlowDetail = defineAsyncComponent(
+  () => import('#/views/flow-center/components/instance-detail.vue'),
+);
+const flowInstanceId = ref('');
+const flowOpen = ref(false);
+function viewFlow(id: string) {
+  flowInstanceId.value = id;
+  flowOpen.value = true;
+}
 const items = ref<NoticeApi.InboxItem[]>([]);
 const loading = ref(false);
 const {
@@ -330,7 +341,16 @@ onBeforeUnmount(() => {
         <p class="whitespace-pre-wrap break-words text-sm leading-7">
           {{ detail.content }}
         </p>
+        <a-button
+          v-if="detail.flowInstanceId"
+          class="mt-5"
+          type="primary"
+          @click="viewFlow(detail.flowInstanceId)"
+        >
+          {{ t('viewFlow') }}
+        </a-button>
       </template>
     </a-drawer>
+    <FlowDetail v-if="flowInstanceId" v-model:open="flowOpen" :id="flowInstanceId" />
   </BusinessDataView>
 </template>

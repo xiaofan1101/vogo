@@ -26,7 +26,7 @@ type FlowInstance struct {
 	RequestKey     string      `json:"request_key"     orm:"request_key"     description:""`
 	RequestHash    string      `json:"request_hash"    orm:"request_hash"    description:""`
 	Priority       string      `json:"priority"        orm:"priority"        description:""`
-	Status         string      `json:"status"          orm:"status"          description:""`
+	Status         string      `json:"status"          orm:"status"          description:"running 进行中、returned 已退回、blocked 停在异常、approved 已通过、rejected 已拒绝、withdrawn 发起人撤回、cancelled 被终止（管理员终止、退回逾期、恢复备份）"`
 	StepIndex      int         `json:"step_index"      orm:"step_index"      description:""`
 	Round          int         `json:"round"           orm:"round"           description:""`
 	Revision       int         `json:"revision"        orm:"revision"        description:""`
@@ -35,4 +35,5 @@ type FlowInstance struct {
 	CreatedAt      *gtime.Time `json:"created_at"      orm:"created_at"      description:""`
 	UpdatedAt      *gtime.Time `json:"updated_at"      orm:"updated_at"      description:""`
 	EndedAt        *gtime.Time `json:"ended_at"        orm:"ended_at"        description:"终态默认保留180天，按租户每批最多100条联动清理任务和事件"`
+	ResubmitBy     *gtime.Time `json:"resubmit_by"     orm:"resubmit_by"     description:"退回后最晚重新提交时间，逾期由巡检终止；只在已退回时有值，NULL 表示没有期限"`
 }

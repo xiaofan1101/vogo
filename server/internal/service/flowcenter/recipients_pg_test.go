@@ -103,6 +103,9 @@ func assigneesTx(ctx context.Context, tx gdb.TX, instance int64, kind string) ([
 // 以前有一个人停用整单就转为阻塞，重试也没用，已经批完的申请只能被终止。
 func TestFlowInactiveCCRecipientsNeverBlockTheRequestPostgres(t *testing.T) {
 	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
+		if e := allowViewTx(ctx, tx, f.outsider); e != nil {
+			return e
+		}
 		definition, e := publishSteps(ctx, f, nil, []fm.Step{named("审批", approvalBy("approve", f.reviewer)), ccTo(f.second, f.outsider)})
 		if e != nil {
 			return e
@@ -235,12 +238,16 @@ func TestFlowRoleLimitCountsOnlyMembersWhoCanHandlePostgres(t *testing.T) {
 		if e := addRoleTx(ctx, tx, f.role, members...); e != nil {
 			return e
 		}
-		role, e := newRoleTx(ctx, tx, members...)
+		role, e := newRoleTx(ctx, tx, members[1:]...)
 		if e != nil {
 			return e
 		}
 		definition, e := publishSteps(ctx, f, nil, []fm.Step{named("初审", approvalBy("first", f.reviewer)), named("复审", approvalByRole("second", role))})
 		if e != nil {
+			return e
+		}
+		// 超过 100 人的角色发布时就会拦下；发布之后角色里又加了人。
+		if e = addRoleTx(ctx, tx, role, members[0]); e != nil {
 			return e
 		}
 		approveFirst := func() (int64, fm.Detail, error) {
@@ -553,16 +560,7 @@ func TestFlowAdminReassignsABlockedStepPostgres(t *testing.T) {
 // 抄送给没有办理权限的人，他能打开详情就能标为已阅；别人的抄送、审批待办仍然动不了。以前「标为已阅」也要办理权限。
 func TestFlowCCRecipientMarksItReadWithoutHandlePermissionPostgres(t *testing.T) {
 	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
-		dept := snowflake.GenID()
-		role, e := grantHealthRoleTx(ctx, tx, f.outsider, dept)
-		if e != nil {
-			return e
-		}
-		view, e := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: "default", Type: 3, AuthCode: "flow:task:list"}).Fields("id").Value()
-		if e != nil {
-			return e
-		}
-		if _, e = dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: "default", RoleId: role, MenuId: view.Int64()}).Insert(); e != nil {
+		if e := allowViewTx(ctx, tx, f.outsider); e != nil {
 			return e
 		}
 		definition, e := publishSteps(ctx, f, nil, []fm.Step{ccTo(f.outsider), approvalBy("approve", f.reviewer)})

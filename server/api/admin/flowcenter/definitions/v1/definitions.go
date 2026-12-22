@@ -13,6 +13,7 @@ type Definition struct {
 	Enabled            bool                 `json:"enabled"`
 	Revision           int                  `json:"revision"`
 	PublishedVersionID int64                `json:"publishedVersionId,string"`
+	UnpublishedChanges bool                 `json:"unpublishedChanges" dc:"发布过，但草稿、名称或分类和正在使用的发布版不同"`
 	UpdatedAt          string               `json:"updatedAt"`
 	Config             flowcenterapi.Config `json:"config"`
 	RoleIDs            []string             `json:"roleIds"`

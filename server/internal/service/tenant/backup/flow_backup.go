@@ -54,6 +54,7 @@ func (f restoreFlowRewrite) cancelInstance(row map[string]interface{}) map[strin
 	}
 	row["status"] = "cancelled"
 	row["ended_at"] = f.now
+	row["resubmit_by"] = nil
 	// 系统写的记录：操作人留空（actor_id=0 读出时按查看人的语言显示为「系统」），意见存编码，读出时渲染。流程事件按日志对待，
 	// 恢复只追加不删：同一份备份恢复几次，每次各记一条，请求键带上事件编号才不会和上一次的撞。
 	eventID := snowflake.GenID()

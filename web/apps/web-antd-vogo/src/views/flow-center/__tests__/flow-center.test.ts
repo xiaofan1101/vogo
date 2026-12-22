@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   start: vi.fn(),
   detail: vi.fn(),
   delegation: vi.fn(),
+  options: vi.fn(),
   saveDelegation: vi.fn(),
   manage: false,
 }));
@@ -51,7 +52,7 @@ vi.mock('#/api/flow-center', () => ({
   getFlowDefinitionApi: api.definition,
   startFlowApi: api.start,
   getFlowDetailApi: api.detail,
-  getFlowOptionsApi: vi.fn(async () => ({ items: [] })),
+  getFlowOptionsApi: api.options,
   getSelectedFlowOptionsApi: vi.fn(async () => ({ items: [] })),
   getFlowDelegationApi: api.delegation,
   updateFlowDelegationApi: api.saveDelegation,
@@ -98,12 +99,48 @@ beforeEach(() => {
   vi.clearAllMocks();
   api.manage = false;
   api.list.mockResolvedValue({ items: [], total: 0 });
+  api.options.mockResolvedValue({ items: [] });
 });
 afterEach(() => {
   clean.splice(0).forEach((fn) => fn());
   document.body.innerHTML = '';
 });
+async function choices(select: Element) {
+  select
+    .querySelector('.ant-select-selector')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await flush();
+  return [...document.querySelectorAll('.ant-select-item-option')].map((item) =>
+    item.textContent?.trim(),
+  );
+}
 describe('flow center', () => {
+  it.each(['definitions', 'depts'])('lists %s by name without their ids', async (kind) => {
+    api.options.mockResolvedValue({ items: [{ id: '90071992547409932', name: '请假' }] });
+    const host = await mount(ActorSelect, { kind });
+    expect(await choices(host.querySelector('.ant-select')!)).toEqual(['请假']);
+  });
+  it('does not offer yourself as your own delegate', async () => {
+    api.options.mockResolvedValue({
+      items: [
+        { id: '90071992547409931', name: '本人' },
+        { id: '20', name: '张三' },
+      ],
+    });
+    api.delegation.mockResolvedValue({
+      delegateId: '',
+      startsAt: '',
+      endsAt: '',
+      enabled: false,
+      revision: 0,
+    });
+    const open = ref(false);
+    await mount({ render: () => h(Delegation, { open: open.value }) });
+    open.value = true;
+    await flush();
+    expect(api.options).toHaveBeenCalledWith('users', '', 'handle');
+    expect(await choices(document.querySelector('.ant-modal .ant-select')!)).toEqual(['张三 (20)']);
+  });
   it.each(['0', ''])('shows a placeholder for the empty delegate value %j', async (value) => {
     const host = await mount(ActorSelect, { value });
     expect(host.querySelector('.ant-select-selection-item')).toBeNull();
@@ -154,6 +191,7 @@ describe('flow center', () => {
       },
       config: def.config,
       formData: {},
+      progress: [],
       tasks: [],
       events: [],
       canManage: false,

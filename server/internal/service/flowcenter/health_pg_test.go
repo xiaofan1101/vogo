@@ -152,6 +152,9 @@ func TestRuntimeHealthExplainsEachInstancePostgres(t *testing.T) {
 		if e != nil {
 			return e
 		}
+		if e = allowViewTx(ctx, tx, f.outsider); e != nil {
+			return e
+		}
 		both, e := publishSteps(ctx, f, nil, []fm.Step{ccTo(f.outsider), named("审批", approvalBy("approve", f.reviewer, f.second))})
 		if e != nil {
 			return e
@@ -208,6 +211,95 @@ func TestRuntimeHealthExplainsEachInstancePostgres(t *testing.T) {
 	})
 }
 
+// 启用、已发布但没有有效的可发起角色时，谁也发起不了，要报出来；停用的流程本来就不让发起，不报。
+func TestDefinitionHealthReportsMissingLaunchRolesPostgres(t *testing.T) {
+	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
+		prefix := fmt.Sprintf("可发起角色%d", snowflake.GenID())
+		role, e := newRoleTx(ctx, tx)
+		if e != nil {
+			return e
+		}
+		want := map[string]string{}
+		for _, c := range []struct {
+			name    string
+			roles   []string
+			enabled bool
+			problem bool
+		}{
+			{"有两个角色一个失效", []string{fmt.Sprint(f.role), fmt.Sprint(role)}, true, false},
+			{"没选角色", nil, true, true},
+			{"角色失效", []string{fmt.Sprint(role)}, true, true},
+			{"已停用", nil, false, false},
+		} {
+			id, e := publishSteps(ctx, f, nil, []fm.Step{approvalBy("approve", f.reviewer)})
+			if e != nil {
+				return e
+			}
+			if e = editDefinition(ctx, id, func(in *fm.DefinitionUpdateInput) {
+				in.Name, in.RoleIDs, in.Enabled = prefix+c.name, c.roles, c.enabled
+			}); e != nil {
+				return e
+			}
+			if c.problem {
+				want[prefix+c.name] = "launchRoles 没有有效的可发起角色，谁也发起不了，请在基本信息里选择角色"
+			}
+		}
+		if e = one(dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: "default", Id: role}).Data(do.AdminRole{Status: 2}).Update()); e != nil {
+			return e
+		}
+		issues, total, e := New().Health(ctx, fm.Query{View: "definitions", Keyword: prefix})
+		if e != nil {
+			return e
+		}
+		got := map[string]string{}
+		for _, issue := range issues {
+			got[issue.Name] = issue.Kind + " " + issue.Message
+		}
+		if total != len(want) || !maps.Equal(got, want) {
+			return fmt.Errorf("total=%d issues = %v, want %v", total, got, want)
+		}
+		return nil
+	})
+}
+
+// 退回后发起人离职，没有人能重新提交、撤回，流程会一直挂着：体检要报；发起人还在的退回是正常等待，不报。
+func TestRuntimeHealthReportsReturnedFlowsWithoutAnInitiatorPostgres(t *testing.T) {
+	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
+		definition, e := publishSteps(ctx, f, nil, []fm.Step{approvalBy("approve", f.reviewer)})
+		if e != nil {
+			return e
+		}
+		instance, e := startWith(ctx, definition, map[string]any{})
+		if e != nil {
+			return e
+		}
+		if _, e = actAs(ctx, instance, f.reviewer, "return"); e != nil {
+			return e
+		}
+		expect := func(step string, reported bool) error {
+			issues, total, e := New().Health(asUser(ctx, f.second), fm.Query{View: "runtime", Keyword: "安全回归"})
+			if e != nil {
+				return e
+			}
+			if !reported && total == 0 && len(issues) == 0 {
+				return nil
+			}
+			if reported && total == 1 && len(issues) == 1 && issues[0].ID == strconv.FormatInt(instance, 10) &&
+				issues[0].Message == "已退回，但发起人账号已失效，不会再重新提交，请终止，或恢复他的账号" {
+				return nil
+			}
+			return fmt.Errorf("%s: total=%d issues=%+v, want reported=%v", step, total, issues, reported)
+		}
+		if e = expect("initiator still active", false); e != nil {
+			return e
+		}
+		if e = setUserStatusTx(ctx, tx, f.actor, userDisabled); e != nil {
+			return e
+		}
+		return expect("initiator disabled", true)
+	})
+}
+
 // 体检只列有问题的：有问题的流程定义排在 120 个正常的后面，也直接出现在第一页，总数是问题数。以前按受检对象分页，要一页页翻
 // 才找得到。定义分批读（healthBatch），问题在第二批里也不能漏。
 func TestDefinitionHealthListsOnlyProblemsPostgres(t *testing.T) {
@@ -223,6 +315,10 @@ func TestDefinitionHealthListsOnlyProblemsPostgres(t *testing.T) {
 			SELECT first.id - g, d.tenant_id, d.code || '_' || g, $1 || g, true, d.draft, d.published_version_id, d.created_by, d.updated_by
 			FROM flow_definition d, (SELECT min(id) AS id FROM flow_definition WHERE tenant_id = 'default') first, generate_series(1, $2::int) g
 			WHERE d.tenant_id = 'default' AND d.id = $3`, prefix, healthyBefore, id); e != nil {
+			return e
+		}
+		if _, e = tx.ExecContext(ctx, `INSERT INTO flow_definition_role (id, tenant_id, definition_id, role_id)
+			SELECT id, tenant_id, id, $1 FROM flow_definition WHERE tenant_id = 'default' AND name LIKE $2 || '%'`, f.role, prefix); e != nil {
 			return e
 		}
 		if e = editDefinition(ctx, id, func(in *fm.DefinitionUpdateInput) {

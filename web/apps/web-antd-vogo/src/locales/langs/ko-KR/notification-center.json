@@ -67,6 +67,7 @@
   "read": "읽음",
   "unread": "읽지 않음",
   "detail": "상세 보기",
+  "viewFlow": "워크플로 보기",
   "deliveryChannels": "전송 채널",
   "deliverySettingsHint": "사내 메시지는 항상 보관됩니다. 이메일과 SMS는 선택한 사용자에게 전달되며, 채팅 도구와 Webhook은 채널 설정에 따라 발송됩니다. 최초 게시 시에만 발송됩니다.",
   "smsTemplate": "SMS 템플릿",

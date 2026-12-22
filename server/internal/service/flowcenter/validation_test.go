@@ -3,6 +3,7 @@ package flowcenter
 import (
 	"testing"
 
+	"vogo/internal/library/inputerror"
 	fm "vogo/internal/model/flowcenter"
 )
 
@@ -98,5 +99,32 @@ func TestConditionValueMustBePossibleForTheField(t *testing.T) {
 		if err := validateConfig(config); (err == nil) != c.ok {
 			t.Errorf("%s compared with %q: err=%v, want accepted=%v", c.field, c.value, err, c.ok)
 		}
+	}
+}
+
+// 必填的文本只填空格等于没填；选填的只填空格也按没填处理，不参与条件比较。
+func TestBlankTextCountsAsNotFilled(t *testing.T) {
+	config := fm.Config{Fields: []fm.Field{{Key: "reason", Label: "事由", Type: "text", Required: true}, {Key: "note", Label: "备注", Type: "textarea"}}}
+	for _, blank := range []any{nil, "", "   ", "\n\t "} {
+		if err := validateForm(config, map[string]any{"reason": blank}); err == nil {
+			t.Fatalf("a required text field filled with %q was accepted", blank)
+		}
+		if err := validateForm(config, map[string]any{"reason": "出差", "note": blank}); err != nil {
+			t.Fatalf("an optional text field filled with %q was refused: %v", blank, err)
+		}
+		if matches(&fm.Condition{Field: "note", Operator: "neq", Value: "加急"}, map[string]any{"note": blank}) {
+			t.Fatalf("%q must not satisfy any condition", blank)
+		}
+	}
+}
+
+// 日期时间按文字比较永远对不上（时区、秒数写法都会不同），节点会一直被跳过，所以不能用来做条件。
+func TestDatetimeFieldCannotBeACondition(t *testing.T) {
+	config := validConfig()
+	config.Fields = append(config.Fields, fm.Field{Key: "when", Label: "出发时间", Type: "datetime"})
+	config.Steps[0].Condition = &fm.Condition{Field: "when", Operator: "neq", Value: "2026-12-22T08:00:00+08:00"}
+	message, ok := inputerror.Message(validateConfig(config))
+	if !ok || message.Key != "flow.condition_datetime_unsupported" {
+		t.Fatalf("a condition on a date and time field: %+v, want flow.condition_datetime_unsupported", message)
 	}
 }

@@ -67,6 +67,7 @@
   "read": "已讀",
   "unread": "未讀",
   "detail": "檢視詳情",
+  "viewFlow": "檢視流程",
   "deliveryChannels": "投遞管道",
   "deliverySettingsHint": "站內訊息一律保留。電子郵件、簡訊依所選使用者投遞；企業聊天軟體與 Webhook 依管道設定發送。僅首次發布時觸發發送。",
   "smsTemplate": "簡訊範本",

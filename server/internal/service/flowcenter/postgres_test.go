@@ -509,24 +509,22 @@ func TestFlowConcurrentStartAndVotesPostgres(t *testing.T) {
 			votes <- New().Act(bizctx.WithValues(root, bizctx.Values{TenantID: "default", UserID: task.AssigneeID}), fm.ActionInput{ID: a.id, TaskID: task.ID, Revision: detail.Instance.Revision, Action: "approve", RequestKey: fmt.Sprintf("vote_%d", task.ID)})
 		}(task)
 	}
-	first, second := <-votes, <-votes
-	if (first == nil) == (second == nil) {
-		t.Fatalf("expected one vote and one revision conflict: %v %v", first, second)
+	// 会签的两个人同时同意：先后排队记录，两票都算数，后到的一票让流程通过。
+	if first, second := <-votes, <-votes; first != nil || second != nil {
+		t.Fatalf("both concurrent votes must count: %v %v", first, second)
 	}
 	detail, e = New().Detail(ctx, a.id)
 	if e != nil {
 		t.Fatal(e)
 	}
-	for _, task := range detail.Tasks {
-		if task.Status == "pending" {
-			if _, e = actAs(ctx, a.id, task.AssigneeID, "approve"); e != nil {
-				t.Fatal(e)
-			}
+	approvals := 0
+	for _, event := range detail.Events {
+		if event.Action == "approve" {
+			approvals++
 		}
 	}
-	detail, e = New().Detail(ctx, a.id)
-	if e != nil || detail.Instance.Status != "approved" {
-		t.Fatal("retry did not finish exactly once")
+	if detail.Instance.Status != "approved" || approvals != 2 {
+		t.Fatalf("status = %s with %d approvals, want approved with 2", detail.Instance.Status, approvals)
 	}
 }
 
@@ -703,7 +701,7 @@ func TestFlowTransferRejectWithdrawAndRevisionPostgres(t *testing.T) {
 		if e != nil {
 			return e
 		}
-		if detail.Instance.Status != "cancelled" {
+		if detail.Instance.Status != "withdrawn" {
 			return errors.New("withdrawal not terminal")
 		}
 		for _, task := range detail.Tasks {

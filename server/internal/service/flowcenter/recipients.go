@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 	"sort"
+	"strconv"
+	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -29,10 +31,23 @@ type recipient struct {
 	original int64
 }
 
+// withPermission 只留下有给定权限之一的账号。
+func withPermission(ctx context.Context, tx gdb.TX, users *gdb.Model, codes ...string) *gdb.Model {
+	return users.Where("id IN (?)", systemaccess.UsersWithRolesOrButtonsModel(ctx, tx, bizctx.TenantID(ctx),
+		[]string{consts.RoleCodePlatformSuperAdmin}, codes))
+}
+
 // withHandlePermission 只留下有「办理流程任务」权限的账号。
 func withHandlePermission(ctx context.Context, tx gdb.TX, users *gdb.Model) *gdb.Model {
-	return users.Where("id IN (?)", systemaccess.UsersWithRolesOrButtonsModel(ctx, tx, bizctx.TenantID(ctx),
-		[]string{consts.RoleCodePlatformSuperAdmin}, []string{handleTaskCode}))
+	return withPermission(ctx, tx, users, handleTaskCode)
+}
+
+// stepAudience 查按角色指定的节点此刻能派给的账号：审批要能办理，抄送要能查看流程（收到通知打得开）。
+func stepAudience(ctx context.Context, tx gdb.TX, kind string) *gdb.Model {
+	if kind == "approval" {
+		return withHandlePermission(ctx, tx, userQuery(ctx, tx))
+	}
+	return withPermission(ctx, tx, userQuery(ctx, tx), viewCodes...)
 }
 
 // approverQuery 查能审批这个发起人的申请的账号：有效、有办理权限、不是发起人本人（发起人不能审批自己的申请）。
@@ -47,15 +62,27 @@ func roleMemberQuery(ctx context.Context, tx gdb.TX, roles []string) *gdb.Model 
 		Where("ur.tenant_id", bizctx.TenantID(ctx)).WhereIn("ur.role_id", roles)
 }
 
+// crowdedTx 判断按角色指定的节点是不是超过了人数上限：审批只数能办理的成员，抄送只数能查看流程的成员。发布和流程体检用，
+// 派待办时由 recipientsTx 去掉发起人再核对。
+func crowdedTx(ctx context.Context, tx gdb.TX, step fm.Step) (bool, error) {
+	if step.AssigneeType != "roles" {
+		return false, nil
+	}
+	ids, e := stepAudience(ctx, tx, step.Kind).Where("id IN (?)", roleMemberQuery(ctx, tx, step.RoleIDs).Fields("ur.user_id")).Fields("id").Limit(maxStepRecipients + 1).Array()
+	return len(ids) > maxStepRecipients, e
+}
+
 // recipientsTx 返回这个节点派给哪些人；没有人可派时 people 为空，reason 是原因。
 //   - 审批节点只派给 approverQuery 里的人。按指定用户时，除发起人外缺一个就算没有有效处理人；按角色时取能办理的成员。
-//   - 抄送节点派给仍有效的人，不要求办理权限，指定的人里有失效的只跳过他。
+//   - 抄送节点派给仍有效、能查看流程的人，不要求办理权限，指定的人里有失效或看不了的只跳过他。
+//   - 处理人是发起人的部门负责人时，见 deptLeaderTx。
 //
 // substitute 是管理员改派时指定的接手人：由他顶替这个审批节点里办不了的人，其余办得了的照常派。平时传 nil。
-func recipientsTx(ctx context.Context, tx gdb.TX, step fm.Step, initiator int64, substitute *entity.AdminUser) (people []recipient, reason i18n.Message, err error) {
+func recipientsTx(ctx context.Context, tx gdb.TX, step fm.Step, i entity.FlowInstance, substitute *entity.AdminUser) (people []recipient, reason i18n.Message, err error) {
+	initiator := i.InitiatorId
 	reason = i18n.M("flow.blocked_no_assignee", i18n.Params{"step": step.Name})
 	approval := step.Kind == "approval"
-	query := userQuery(ctx, tx)
+	query := stepAudience(ctx, tx, step.Kind)
 	if approval {
 		query = approverQuery(ctx, tx, initiator)
 	}
@@ -73,6 +100,16 @@ func recipientsTx(ctx context.Context, tx gdb.TX, step fm.Step, initiator int64,
 		}
 		assigned = len(ids)
 		query = query.WhereIn("id", ids)
+	case "deptLeader":
+		leader, e := deptLeaderTx(ctx, tx, i)
+		if e != nil {
+			return nil, reason, e
+		}
+		if leader == 0 {
+			reason = i18n.M("flow.blocked_no_dept_leader", i18n.Params{"step": step.Name})
+		}
+		assigned = 1
+		query = query.Where("id", leader)
 	case "roles":
 		query = query.Where("id IN (?)", roleMemberQuery(ctx, tx, step.RoleIDs).Fields("ur.user_id"))
 	default:
@@ -106,6 +143,37 @@ func recipientsTx(ctx context.Context, tx gdb.TX, step fm.Step, initiator int64,
 		return nil, reason, invalid("flow.user_already_in_step")
 	}
 	return append(people, recipient{*substitute, substitute.Id}), reason, nil
+}
+
+// deptLeaderTx 返回发起人的部门负责人：从发起时所在的部门往上找，取第一个设了负责人、且负责人不是发起人本人的部门，都没有时返回 0。
+// 找到的负责人办不了时不再往上找，和指定用户一样转为异常，由管理员改派，不悄悄换成上级。
+func deptLeaderTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance) (int64, error) {
+	if i.DeptId <= 0 {
+		return 0, nil
+	}
+	depts := func() *gdb.Model {
+		return dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: bizctx.TenantID(ctx)}).Fields("id,tree_path,leader_user_id")
+	}
+	var own entity.AdminDept
+	if e := optional(depts().Where("id", i.DeptId).Scan(&own)); e != nil {
+		return 0, e
+	}
+	// tree_path 形如 0/12/34/，从上到下是全部上级，不含部门自己。
+	path := append(strings.FieldsFunc(own.TreePath, func(r rune) bool { return r == '/' }), strconv.FormatInt(own.Id, 10))
+	var chain []entity.AdminDept
+	if e := depts().WhereIn("id", path).Scan(&chain); e != nil {
+		return 0, e
+	}
+	leaders := make(map[string]int64, len(chain))
+	for _, dept := range chain {
+		leaders[strconv.FormatInt(dept.Id, 10)] = dept.LeaderUserId
+	}
+	for _, dept := range slices.Backward(path) {
+		if leader := leaders[dept]; leader > 0 && leader != i.InitiatorId {
+			return leader, nil
+		}
+	}
+	return 0, nil
 }
 
 // delegateTx 套用审批委托：委托在生效期内、受托人能审批这个申请时，待办派给受托人，并记下原处理人。

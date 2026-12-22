@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FlowOption } from '#/api/flow-center';
+import type { FlowOption, FlowOptionKind, FlowUserPurpose } from '#/api/flow-center';
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -9,9 +9,25 @@ import { withNote } from '#/utils/list-text';
 import { t } from '../helpers';
 defineOptions({ name: 'FlowActorSelect' });
 const props = withDefaults(
-  defineProps<{ disabled?: boolean; kind?: 'roles' | 'users'; multiple?: boolean }>(),
-  { kind: 'users', multiple: false, disabled: false },
+  defineProps<{
+    disabled?: boolean;
+    /** 不能选的编号，不出现在选项里。 */
+    exclude?: string[];
+    kind?: FlowOptionKind;
+    multiple?: boolean;
+    /** 选用户时只列能办理的人或能查看的人，不传时不限。 */
+    purpose?: FlowUserPurpose;
+  }>(),
+  { disabled: false, exclude: () => [], kind: 'users', multiple: false, purpose: undefined },
 );
+const PLACEHOLDERS: Record<FlowOptionKind, string> = {
+  definitions: 'selectDefinitions',
+  depts: 'selectDepts',
+  roles: 'selectRoles',
+  users: 'selectUsers',
+};
+// 人和角色会重名，名称后带编号；流程和部门只显示名称。
+const showsId = computed(() => props.kind === 'users' || props.kind === 'roles');
 const value = defineModel<string | string[]>('value');
 const SEARCH_DELAY_MS = 300;
 const selection = computed({
@@ -34,13 +50,14 @@ const selectedIds = computed(() => {
   return current ? [current] : [];
 });
 const options = computed(() => {
-  const listed = new Set(searched.value.map((item) => item.id));
+  const offered = searched.value.filter((item) => !props.exclude.includes(item.id));
+  const listed = new Set(offered.map((item) => item.id));
   const selected = selectedIds.value.flatMap((id) => {
     const item = known.value.get(id);
     return item && !listed.has(id) ? [item] : [];
   });
-  return [...selected, ...searched.value].map((item) => {
-    const label = `${item.name} (${item.id})`;
+  return [...selected, ...offered].map((item) => {
+    const label = showsId.value ? `${item.name} (${item.id})` : item.name;
     return { value: item.id, label: item.inactive ? withNote(label, t('inactive')) : label };
   });
 });
@@ -49,7 +66,7 @@ async function load(keyword = '') {
   const seq = ++serial;
   loading.value = true;
   try {
-    const result = await getFlowOptionsApi(props.kind, keyword);
+    const result = await getFlowOptionsApi(props.kind, keyword, props.purpose);
     if (seq !== serial) return;
     searched.value = result.items;
     // 从搜索结果里选中的，换了关键字后仍要显示名称。
@@ -71,14 +88,11 @@ async function loadSelected() {
   for (const item of result.items) known.value.set(item.id, item);
 }
 onMounted(() => load());
-watch(
-  () => props.kind,
-  () => {
-    known.value.clear();
-    searched.value = [];
-    void load();
-  },
-);
+watch([() => props.kind, () => props.purpose], ([kind], [previous]) => {
+  if (kind !== previous) known.value.clear();
+  searched.value = [];
+  void load();
+});
 watch([selectedIds, () => props.kind], () => void loadSelected(), { immediate: true });
 onBeforeUnmount(() => {
   clearTimeout(timer);
@@ -94,7 +108,7 @@ onBeforeUnmount(() => {
     allow-clear
     :filter-option="false"
     :loading="loading"
-    :placeholder="t(kind === 'roles' ? 'selectRoles' : 'selectUsers')"
+    :placeholder="t(PLACEHOLDERS[kind])"
     :options="options"
     class="w-full"
     @search="search"

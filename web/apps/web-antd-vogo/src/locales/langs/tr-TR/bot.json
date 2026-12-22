@@ -36,6 +36,8 @@
   "enterSecret": "Gizli anahtarı girin",
   "flowEnabled": "İş akışı hatırlatmalarını ayrıca özel olarak da gönder",
   "flowHint": "Etkinleştirildiğinde yapılacak, kopya, devir, hatırlatma, geri gönderme ve sonuç bildirimleri aynı kişiye özel olarak da gönderilir. Gelen kutusu mesajları değişmez.",
+  "flowLinkHint": "Mesajların sonunda {origin} adresini açan \"İş akışını görüntüle\" bağlantısı bulunur.",
+  "flowLinkMissing": "Konsol adresi ayarlanmadığından mesajlarda \"İş akışını görüntüle\" bağlantısı yok. Sistem yapılandırmasının temel ayarlarında girin.",
   "flowTitle": "İş Akışı Botu",
   "groupId": "Grup kimliği",
   "groupIdRequired": "Grup kimliğini girin",

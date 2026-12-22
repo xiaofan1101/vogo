@@ -81,7 +81,7 @@ func init() {
 	})
 }
 
-// maintainTenant 在一个租户事务里做一次流程巡检：超时提醒，按保留期清理已结束的流程实例。
+// maintainTenant 在一个租户事务里做一次流程巡检：超时提醒，提醒和终止退回后没有重新提交的流程，按保留期清理已结束的流程实例。
 func maintainTenant(ctx context.Context, tenant string) error {
 	child, cancel := context.WithTimeout(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}), 30*time.Second)
 	defer cancel()
@@ -106,7 +106,7 @@ func maintenanceTx(ctx context.Context, tx gdb.TX) error {
 			}
 			seen[id.Int64()] = true
 			var i entity.FlowInstance
-			if e := optional(dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: tenant, Id: id.Int64(), Status: "running"}).Fields("id,tenant_id,title,status").LockUpdateSkipLocked().Scan(&i)); e != nil {
+			if e := optional(dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: tenant, Id: id.Int64(), Status: "running"}).Fields("id,tenant_id,title,status,round,initiator_id,dept_id").LockUpdateSkipLocked().Scan(&i)); e != nil {
 				return e
 			}
 			if i.Id == 0 {
@@ -116,6 +116,9 @@ func maintenanceTx(ctx context.Context, tx gdb.TX) error {
 				return e
 			}
 		}
+	}
+	if e = maintainReturnedTx(ctx, tx, runtime); e != nil {
+		return e
 	}
 	cutoff := gtime.New(time.Now().AddDate(0, 0, -runtime.HistoryDays))
 	ids, e := dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: tenant}).WhereLT("ended_at", cutoff).Fields("id").Order("ended_at,id").Limit(100).LockUpdateSkipLocked().Array()

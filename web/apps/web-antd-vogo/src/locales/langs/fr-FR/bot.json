@@ -36,6 +36,8 @@
   "enterSecret": "Saisissez le secret",
   "flowEnabled": "Envoyer aussi les rappels de workflow en privé",
   "flowHint": "Si activé, les notifications de tâche, copie, transfert, relance, renvoi et résultat sont aussi envoyées en privé à la même personne. Les messages internes ne changent pas.",
+  "flowLinkHint": "Les messages se terminent par un lien « Voir le workflow » qui ouvre {origin}.",
+  "flowLinkMissing": "Aucune adresse de console n'est définie : les messages n'ont pas de lien « Voir le workflow ». Saisissez-la dans les paramètres de base de la configuration système.",
   "flowTitle": "Bot de workflow",
   "groupId": "ID du groupe",
   "groupIdRequired": "Saisissez l'ID du groupe",

@@ -55,8 +55,11 @@ func TestFlowNoticesRenderPerViewerLanguage(t *testing.T) {
 	}{
 		{"待办", taskNotice("flow.inbox_todo_title", instance, "部门审批"), "新的流程待办", "请假申请 · 部门审批", "New flow task", "请假申请 · 部门审批"},
 		{"阻塞", blockedNotice(instance, i18n.M("flow.blocked_no_matching_step")), "流程待管理员处理", "请假申请：表单没有命中任何审批节点", "Flow needs administrator action", "请假申请: The form did not match any approval step."},
-		{"结果", resultNotice(instance, "rejected"), "流程处理结果", "请假申请：已拒绝", "Flow result", "请假申请: Rejected"},
-		{"退回", returnedNotice(instance, "材料不全"), "流程已退回", "请假申请：材料不全", "Flow returned", "请假申请: 材料不全"},
+		{"结果", resultNotice(instance, "approved", nil), "流程处理结果", "请假申请：已通过", "Flow result", "请假申请: Approved"},
+		{"拒绝带原因", resultNotice(instance, "rejected", "材料不全"), "流程处理结果", "请假申请：已拒绝。原因：材料不全", "Flow result", "请假申请: Rejected. Reason: 材料不全"},
+		{"逾期终止", resultNotice(instance, "cancelled", i18n.M("flow.return_expired")), "流程处理结果", "请假申请：已终止。原因：退回后逾期没有重新提交", "Flow result", "请假申请: Terminated. Reason: Not resubmitted in time after being returned"},
+		{"退回有期限", returnedNotice(instance, "材料不全", 30), "流程已退回", "请假申请：材料不全。请在30天内修改后重新提交，逾期自动终止", "Flow returned", "请假申请: 材料不全. Edit and resubmit within 30 days, or it will be terminated automatically."},
+		{"退回", returnedNotice(instance, "材料不全", 0), "流程已退回", "请假申请：材料不全", "Flow returned", "请假申请: 材料不全"},
 	}
 	zh, en := withLanguage(i18n.ZhCN), withLanguage(i18n.EnUS)
 	for _, c := range cases {

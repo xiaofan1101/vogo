@@ -36,6 +36,8 @@
   "enterSecret": "Inserire il segreto",
   "flowEnabled": "Invia in privato anche i promemoria di flusso",
   "flowHint": "Se attivo, gli avvisi di attività, copie, trasferimenti, solleciti, restituzioni e risultati vengono inviati anche in privato alla stessa persona. I messaggi interni non cambiano.",
+  "flowLinkHint": "I messaggi terminano con un link \"Visualizza flusso\" che apre {origin}.",
+  "flowLinkMissing": "Non è impostato alcun indirizzo della console, quindi i messaggi non hanno il link \"Visualizza flusso\". Inserirlo nelle impostazioni di base della configurazione di sistema.",
   "flowTitle": "Bot di flusso",
   "groupId": "ID del gruppo",
   "groupIdRequired": "Inserire l'ID del gruppo",

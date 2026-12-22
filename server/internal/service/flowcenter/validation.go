@@ -125,6 +125,7 @@ func validateConfig(c fm.Config) error {
 			if s.Kind == "approval" {
 				return invalid("flow.initiator_cannot_approve")
 			}
+		case "deptLeader":
 		default:
 			return invalid("flow.assignee_type_unsupported")
 		}
@@ -132,6 +133,10 @@ func validateConfig(c fm.Config) error {
 			f, ok := fields[p.Field]
 			if !ok {
 				return invalid("flow.condition_field_missing")
+			}
+			// 日期时间按文字比较对不上：同一时刻换个时区写出来就不一样，节点会一直被跳过。
+			if f.Type == "datetime" {
+				return invalid("flow.condition_datetime_unsupported", i18n.Params{"step": s.Name, "field": f.Label})
 			}
 			switch p.Operator {
 			case "eq", "neq":
@@ -169,7 +174,16 @@ func canHoldValue(f fm.Field, value string) bool {
 	case "select":
 		return slices.Contains(f.Options, value)
 	}
-	return value != ""
+	return !blank(value)
+}
+
+// blank 判断字段算不算没填：没有值，或文本只有空白字符。表单校验和条件判断都按它算。
+func blank(v any) bool {
+	if v == nil {
+		return true
+	}
+	s, ok := v.(string)
+	return ok && strings.TrimSpace(s) == ""
 }
 func integer(v any) (int64, bool) {
 	switch n := v.(type) {
@@ -195,8 +209,8 @@ func validateForm(c fm.Config, data map[string]any) error {
 	known := map[string]bool{}
 	for _, f := range c.Fields {
 		known[f.Key] = true
-		v, ok := data[f.Key]
-		if !ok || v == nil || v == "" {
+		v := data[f.Key]
+		if blank(v) {
 			if f.Required {
 				return invalid("flow.form_field_required", i18n.Params{"field": f.Label})
 			}
@@ -243,9 +257,9 @@ func matches(p *fm.Condition, data map[string]any) bool {
 	if p == nil {
 		return true
 	}
-	v, ok := data[p.Field]
-	// 文本框填过又清空时交上来的是空串，和没填一样（validateForm 也这样算），不能让「不等于」成立。
-	if !ok || v == nil || v == "" {
+	v := data[p.Field]
+	// 文本框填过又清空时交上来的是空串，和没填一样，不能让「不等于」成立。
+	if blank(v) {
 		return false
 	}
 	a, num := integer(v)

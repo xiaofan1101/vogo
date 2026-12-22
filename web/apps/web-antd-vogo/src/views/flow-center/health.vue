@@ -13,6 +13,7 @@ import { useListQuery } from '#/composables/use-list-query';
 
 import Detail from './components/instance-detail.vue';
 import { t } from './helpers';
+import { useFlowChanged } from './use-flow-changed';
 defineOptions({ name: 'FlowHealth' });
 const view = ref('definitions');
 const keyword = ref('');
@@ -64,6 +65,7 @@ function reset() {
   search();
 }
 onMounted(load);
+useFlowChanged(load);
 </script>
 <template>
   <BusinessDataView :title="t('health')">
@@ -106,6 +108,6 @@ onMounted(load);
       :total="page.total"
       @change="load"
     />
-    <Detail v-model:open="detailOpen" :id="selected" @changed="load" />
+    <Detail v-model:open="detailOpen" :id="selected" />
   </BusinessDataView>
 </template>

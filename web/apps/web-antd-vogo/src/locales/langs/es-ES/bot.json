@@ -36,6 +36,8 @@
   "enterSecret": "Introduzca el secreto",
   "flowEnabled": "Enviar también en privado los avisos de flujo",
   "flowHint": "Si se activa, los avisos de tareas pendientes, copias, transferencias, recordatorios, devoluciones y resultados también se envían en privado a la misma persona. Los mensajes internos no cambian.",
+  "flowLinkHint": "Los mensajes terminan con un enlace «Ver flujo» que abre {origin}.",
+  "flowLinkMissing": "No hay dirección de la consola, por lo que los mensajes no llevan el enlace «Ver flujo». Indíquela en los ajustes básicos de la configuración del sistema.",
   "flowTitle": "Bot de flujo",
   "groupId": "ID del grupo",
   "groupIdRequired": "Introduzca el ID del grupo",

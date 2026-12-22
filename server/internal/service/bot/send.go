@@ -38,6 +38,9 @@ const (
 	StatusCancelled = "cancelled"
 )
 
+// Link 是消息末尾可以点开的地址，只能是系统拼出来的。
+type Link = botplatform.Link
+
 // Message 是要发的消息，内容一律按普通文字发。
 type Message = botplatform.Message
 

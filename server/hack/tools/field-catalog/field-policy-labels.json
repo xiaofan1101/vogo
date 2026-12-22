@@ -537,5 +537,6 @@
   "platform_maintenance_started_at": "平台整体维护开始时间",
   "platform_maintenance_started_by_name": "设平台整体维护的人",
   "bot_ids": "告警机器人",
-  "bot_user_ids": "机器人私信人员"
+  "bot_user_ids": "机器人私信人员",
+  "flow_instance_id": "流程实例"
 }

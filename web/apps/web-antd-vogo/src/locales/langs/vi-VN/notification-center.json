@@ -67,6 +67,7 @@
   "read": "Đã đọc",
   "unread": "Chưa đọc",
   "detail": "Xem chi tiết",
+  "viewFlow": "Xem quy trình",
   "deliveryChannels": "Kênh gửi",
   "deliverySettingsHint": "Tin nhắn nội bộ luôn được lưu giữ. Email và SMS gửi tới những người dùng đã chọn. Nền tảng trò chuyện và Webhook theo cấu hình kênh. Chỉ lần xuất bản đầu tiên mới kích hoạt gửi.",
   "smsTemplate": "Mẫu SMS",

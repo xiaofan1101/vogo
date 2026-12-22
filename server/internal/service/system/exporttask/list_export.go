@@ -3,6 +3,7 @@ package exporttask
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,7 +23,9 @@ import (
 type listSource struct {
 	generated        bool
 	filters, columns string
-	read             func(context.Context, map[string]any, int, int) (listPage, error)
+	// values 是取值为代码的列和它的取值类别，写文件时按导出人的语言换成名称（见 csvio.ValueName）。
+	values map[string]string
+	read   func(context.Context, map[string]any, int, int) (listPage, error)
 }
 
 type listPage struct {
@@ -41,6 +44,28 @@ func exportRows[T any](items []T, total int, cells func(T) []any) listPage {
 		out.rows = append(out.rows, row)
 	}
 	return out
+}
+
+// writeHeader 写表头。生成的列表没有登记列的名称，写列名。
+func (source listSource) writeHeader(w *systemcsvio.CsvDownloadWriter, kind string, columns []string) error {
+	if source.generated {
+		return w.Write(columns)
+	}
+	return w.WriteHeader(kind, columns)
+}
+
+// named 把一行里的代码换成名称，不改传入的行。
+func (source listSource) named(w *systemcsvio.CsvDownloadWriter, columns, row []string) []string {
+	if len(source.values) == 0 {
+		return row
+	}
+	named := slices.Clone(row)
+	for index, column := range columns {
+		if set, ok := source.values[column]; ok {
+			named[index] = w.ValueName(set, row[index])
+		}
+	}
+	return named
 }
 
 func statusOrAll(q map[string]any) int {
@@ -134,7 +159,7 @@ func (source listSource) build(ctx context.Context, kind string, e exportTaskEnv
 	written, total := 0, 0
 	download, bytes, err := systemaccess.PrepareFieldCSVDownload(ctx, fieldpolicy.ExportResources[kind], func(w *systemcsvio.CsvDownloadWriter) error {
 		columns := strings.Fields(source.columns)
-		if err := w.Write(columns); err != nil {
+		if err := source.writeHeader(w, kind, columns); err != nil {
 			return err
 		}
 		for page := 1; ; page++ {
@@ -155,7 +180,7 @@ func (source listSource) build(ctx context.Context, kind string, e exportTaskEnv
 				if len(row) != len(columns) {
 					return exportTaskInputError("export.file_invalid")
 				}
-				if err := w.Write(row); err != nil {
+				if err := w.Write(source.named(w, columns, row)); err != nil {
 					return err
 				}
 				written++

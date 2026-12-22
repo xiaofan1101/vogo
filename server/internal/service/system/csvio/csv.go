@@ -124,6 +124,10 @@ func newCSVDownloadWriter(output io.Writer, lang i18n.Lang) (*CsvDownloadWriter,
 }
 
 func (w *CsvDownloadWriter) Write(row []string) error {
+	return w.writeRow(row, func(value string) string { return value })
+}
+
+func (w *CsvDownloadWriter) writeRow(row []string, text func(string) string) error {
 	if w.SelectRow != nil {
 		var err error
 		row, err = w.SelectRow(row)
@@ -133,7 +137,7 @@ func (w *CsvDownloadWriter) Write(row []string) error {
 	}
 	safeRow := make([]string, len(row))
 	for index, value := range row {
-		safeRow[index] = neutralizeCSVFormula(i18n.SeedText(w.lang, value))
+		safeRow[index] = neutralizeCSVFormula(i18n.SeedText(w.lang, text(value)))
 	}
 	return w.writer.Write(safeRow)
 }
@@ -368,7 +372,7 @@ type CSVImportRow struct {
 	Values map[string]string
 }
 
-func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([]CSVImportRow, error) {
+func DecodeCSVImport(reader io.Reader, columns ImportColumns, requiredHeaders []string, maxRows int) ([]CSVImportRow, error) {
 	content, err := io.ReadAll(io.LimitReader(reader, MaxCSVImportBytes+1))
 	if err != nil {
 		return nil, err
@@ -397,6 +401,7 @@ func DecodeCSVImport(reader io.Reader, requiredHeaders []string, maxRows int) ([
 		if name == "" {
 			return nil, gerror.Newf("CSV 第 %d 列表头为空", index+1)
 		}
+		name = columns.column(name)
 		if _, exists := headerIndex[name]; exists {
 			return nil, gerror.Newf("CSV 表头重复: %s", name)
 		}

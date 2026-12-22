@@ -15,6 +15,7 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	systemcsvio "vogo/internal/service/system/csvio"
 	"vogo/utility/tenantslots"
 )
@@ -77,7 +78,7 @@ func (s *MemberService) ImportCSV(ctx context.Context, reader io.Reader) (model.
 		return model.CSVImportResult{}, err
 	}
 	defer release()
-	records, err := systemcsvio.DecodeCSVImport(reader, []string{"username", "password"}, 2000)
+	records, err := systemcsvio.DecodeCSVImport(reader, systemcsvio.NewImportColumns("member", systemaccess.ExportFieldColumns["member"]), []string{"username", "password"}, 2000)
 	if err != nil {
 		return model.CSVImportResult{}, systemcsvio.CsvImportClientError(err)
 	}
@@ -105,12 +106,12 @@ func (s *MemberService) ImportCSV(ctx context.Context, reader io.Reader) (model.
 			systemcsvio.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("member.import_username_exists"))
 			continue
 		}
-		gender, genderErr := systemcsvio.ParseCSVInt(record["gender"], 0)
+		gender, genderErr := systemcsvio.ParseCSVInt(systemcsvio.ImportValueCode("gender", record["gender"]), 0)
 		if genderErr == nil && (gender < 0 || gender > 2) {
 			genderErr = inputerror.Invalid("member.import_gender_invalid")
 		}
 		levelId, levelErr := systemcsvio.ParseCSVInt64(record["level_id"], 0)
-		status, statusErr := systemcsvio.ParseCSVStatus(record["status"], consts.StatusEnabled)
+		status, statusErr := systemcsvio.ParseCSVStatus(systemcsvio.ImportValueCode("enabled", record["status"]), consts.StatusEnabled)
 		if genderErr != nil || levelErr != nil || statusErr != nil {
 			systemcsvio.AppendCSVImportFailure(ctx, &result, line, systemcsvio.FirstCSVImportError(genderErr, levelErr, statusErr))
 			continue

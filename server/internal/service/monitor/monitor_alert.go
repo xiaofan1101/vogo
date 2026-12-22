@@ -39,10 +39,18 @@ import (
 	"vogo/utility/viewtime"
 )
 
-var monitorAlertMetrics = map[string]struct{}{
-	"request.error_rate": {}, "request.p95_ms": {}, "host.cpu_percent": {}, "host.memory_percent": {},
-	"host.disk_percent": {}, "database.available": {}, "redis.available": {}, "telemetry.dropped": {},
-	"cron.failed_count": {}, "queue.backlog_seconds": {},
+// monitorAlertMetrics 是支持的告警指标和指标名称的编码；名称与前端 operations.alert.metrics 一致。
+var monitorAlertMetrics = map[string]string{
+	"request.error_rate":    "monitor.metric_name_request_error_rate",
+	"request.p95_ms":        "monitor.metric_name_request_p95_ms",
+	"host.cpu_percent":      "monitor.metric_name_host_cpu_percent",
+	"host.memory_percent":   "monitor.metric_name_host_memory_percent",
+	"host.disk_percent":     "monitor.metric_name_host_disk_percent",
+	"database.available":    "monitor.metric_name_database_available",
+	"redis.available":       "monitor.metric_name_redis_available",
+	"telemetry.dropped":     "monitor.metric_name_telemetry_dropped",
+	"cron.failed_count":     "monitor.metric_name_cron_failed_count",
+	"queue.backlog_seconds": "monitor.metric_name_queue_backlog_seconds",
 }
 
 const (

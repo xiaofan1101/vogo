@@ -302,7 +302,7 @@ func (s *UserService) ImportCSV(ctx context.Context, reader io.Reader) (model.CS
 		return model.CSVImportResult{}, err
 	}
 	defer release()
-	records, err := systemcsvio.DecodeCSVImport(reader, []string{"username", "password"}, 2000)
+	records, err := systemcsvio.DecodeCSVImport(reader, systemcsvio.NewImportColumns("user", systemaccess.ExportFieldColumns["user"]), []string{"username", "password"}, 2000)
 	if err != nil {
 		return model.CSVImportResult{}, systemcsvio.CsvImportClientError(err)
 	}
@@ -335,7 +335,7 @@ func (s *UserService) ImportCSV(ctx context.Context, reader io.Reader) (model.CS
 			continue
 		}
 
-		gender, parseErr := systemcsvio.ParseCSVInt(record["gender"], 0)
+		gender, parseErr := systemcsvio.ParseCSVInt(systemcsvio.ImportValueCode("gender", record["gender"]), 0)
 		if parseErr == nil && (gender < 0 || gender > 2) {
 			parseErr = inputerror.Invalid("user.import_gender_invalid")
 		}
@@ -344,7 +344,7 @@ func (s *UserService) ImportCSV(ctx context.Context, reader io.Reader) (model.CS
 		postIds, postErr := lookup.posts(record["post_codes"])
 		validFrom, validFromErr := systemcsvio.ParseCSVOptionalTime(record["valid_from"])
 		validUntil, validUntilErr := systemcsvio.ParseCSVOptionalTime(record["valid_until"])
-		status, statusErr := systemcsvio.ParseCSVStatus(record["status"], consts.StatusEnabled)
+		status, statusErr := systemcsvio.ParseCSVStatus(systemcsvio.ImportValueCode("enabled", record["status"]), consts.StatusEnabled)
 		validityErr := systemaccess.ValidateAccountValidityWindow(validFrom, validUntil)
 		contactErr := validateUserImportProfile(ctx, username, record["real_name"], record["email"], record["phone"])
 		if failure := systemcsvio.FirstCSVImportError(parseErr, contactErr, deptErr, roleErr, postErr, validFromErr, validUntilErr, validityErr, statusErr); failure != nil {

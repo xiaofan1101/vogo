@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -14,7 +14,7 @@ function backendMetrics(): string[] {
   );
   const block = source.slice(source.indexOf('var monitorAlertMetrics'));
   const body = block.slice(0, block.indexOf('\n}'));
-  return [...body.matchAll(/"([a-z_.0-9]+)": \{\}/g)].map((match) => match[1] ?? '');
+  return [...body.matchAll(/"([a-z_.0-9]+)": +"monitor\./g)].map((match) => match[1] ?? '');
 }
 
 describe('alert rule metrics', () => {
@@ -24,19 +24,25 @@ describe('alert rule metrics', () => {
     expect(ALERT_METRICS).toContain('queue.backlog_seconds');
   });
 
-  it('names every metric in both locales', () => {
-    for (const locale of ['zh-CN', 'en-US']) {
-      const messages = JSON.parse(
-        readFileSync(
-          join(root, `apps/web-antd-vogo/src/locales/langs/${locale}/operations.json`),
-          'utf8',
-        ),
+  // 告警摘要和导出文件里的指标名、状态名由后端翻译，要和页面上的一字不差。
+  it('names every metric and status in every locale, with the same words the server uses', () => {
+    const langs = join(root, 'apps/web-antd-vogo/src/locales/langs');
+    const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+    for (const locale of readdirSync(langs)) {
+      const { metrics, ...alert } = read(join(langs, locale, 'operations.json')).alert;
+      const server = read(
+        join(root, `../server/internal/library/i18n/locales/${locale}/monitor.json`),
       );
+      const names = read(
+        join(root, `../server/internal/library/i18n/locales/${locale}/export_value.json`),
+      );
+      for (const status of ['firing', 'acknowledged', 'resolved']) {
+        expect(names[`export_value.alert_status.${status}`], locale).toBe(alert[status]);
+      }
       for (const metric of ALERT_METRICS) {
-        expect(
-          messages.alert.metrics?.[metric.replaceAll('.', '_')],
-          `${locale} ${metric}`,
-        ).toBeTruthy();
+        const name = metric.replaceAll('.', '_');
+        expect(metrics[name], `${locale} ${metric}`).toBeTruthy();
+        expect(server[`monitor.metric_name_${name}`], `${locale} ${metric}`).toBe(metrics[name]);
       }
     }
   });

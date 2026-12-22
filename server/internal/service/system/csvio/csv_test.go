@@ -256,7 +256,7 @@ func TestCSVImportClientErrorHidesParserDetailsAndKeepsCode(t *testing.T) {
 
 func TestDecodeCSVImport(t *testing.T) {
 	rows, err := DecodeCSVImport(
-		strings.NewReader("\ufeffusername,password,remark\r\nalice,Secret123!,hello\r\n"),
+		strings.NewReader("\ufeffusername,password,remark\r\nalice,Secret123!,hello\r\n"), nil,
 		[]string{"username", "password"},
 		10,
 	)
@@ -271,7 +271,7 @@ func TestDecodeCSVImport(t *testing.T) {
 // 空行和全空的行会被跳过，错误报告仍要指向文件里的原始行号。
 func TestDecodeCSVImportKeepsTheFileLineNumbers(t *testing.T) {
 	rows, err := DecodeCSVImport(
-		strings.NewReader("username,password,remark\nalice,a,\n\n,,\nbob,b,\"two\nlines\"\ncarol,c,\n"),
+		strings.NewReader("username,password,remark\nalice,a,\n\n,,\nbob,b,\"two\nlines\"\ncarol,c,\n"), nil,
 		[]string{"username", "password"},
 		10,
 	)
@@ -289,7 +289,7 @@ func TestDecodeCSVImportKeepsTheFileLineNumbers(t *testing.T) {
 
 func TestDecodeCSVImportRejectsInvalidInput(t *testing.T) {
 	t.Run("missing required header", func(t *testing.T) {
-		_, err := DecodeCSVImport(strings.NewReader("username\nalice\n"), []string{"username", "password"}, 10)
+		_, err := DecodeCSVImport(strings.NewReader("username\nalice\n"), nil, []string{"username", "password"}, 10)
 		if err == nil || !strings.Contains(err.Error(), "password") {
 			t.Fatalf("expected missing password header error, got %v", err)
 		}
@@ -300,14 +300,14 @@ func TestDecodeCSVImportRejectsInvalidInput(t *testing.T) {
 		for i := len(header); i <= maxCSVImportColumns; i++ {
 			header = append(header, fmt.Sprintf("c%d", i))
 		}
-		_, err := DecodeCSVImport(strings.NewReader(strings.Join(header, ",")+"\nalice,secret\n"), []string{"username", "password"}, 10)
+		_, err := DecodeCSVImport(strings.NewReader(strings.Join(header, ",")+"\nalice,secret\n"), nil, []string{"username", "password"}, 10)
 		if err == nil || !strings.Contains(err.Error(), "列") {
 			t.Fatalf("a header wider than the column limit must be rejected before reading rows, got %v", err)
 		}
 	})
 
 	t.Run("too many rows", func(t *testing.T) {
-		_, err := DecodeCSVImport(strings.NewReader("username\nalice\nbob\n"), []string{"username"}, 1)
+		_, err := DecodeCSVImport(strings.NewReader("username\nalice\nbob\n"), nil, []string{"username"}, 1)
 		if err == nil || !strings.Contains(err.Error(), "1") {
 			t.Fatalf("expected row limit error, got %v", err)
 		}

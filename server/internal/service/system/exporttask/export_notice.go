@@ -2,6 +2,7 @@ package exporttask
 
 import (
 	"context"
+	"maps"
 	"strconv"
 
 	"github.com/gogf/gf/v2/frame/g"
@@ -13,7 +14,7 @@ import (
 	notificationinbox "vogo/internal/service/notification/inbox"
 )
 
-// exportTypeNameKeys 是站内信里显示的导出数据名称的编码，读出时按查看人的语言翻译。
+// exportTypeNameKeys 是站内信和业务队列里显示的导出数据名称的编码，读出时按查看人的语言翻译。
 var exportTypeNameKeys = map[string]string{
 	"tenant":           "menu.seed.TenantList",
 	"tenant_package":   "menu.seed.TenantPackage",
@@ -50,6 +51,9 @@ var exportTypeNameKeys = map[string]string{
 	"oper_log":         "export.type_name_oper_log",
 	"login_log":        "export.type_name_login_log",
 }
+
+// TypeNameKeys 返回导出类型到名称编码的对照；没登记的类型（如生成的列表）没有名称，显示类型本身。
+func TypeNameKeys() map[string]string { return maps.Clone(exportTypeNameKeys) }
 
 type exportOutcome struct {
 	Succeeded     bool

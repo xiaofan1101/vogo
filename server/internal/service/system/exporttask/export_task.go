@@ -57,6 +57,8 @@ type exportTaskEnvelope struct {
 	ActorUserId         int64                           `json:"actorUserId"`
 	ActorSessionVersion int64                           `json:"actorSessionVersion"`
 	Filters             map[string]any                  `json:"filters"`
+	// Language 是创建人的界面语言：文件由后台任务生成，执行时没有请求语言。
+	Language string `json:"language"`
 }
 
 type Service struct {
@@ -190,7 +192,8 @@ func (s *Service) prepare(ctx context.Context, input *model.ExportTaskCreateInpu
 	if err != nil {
 		return exportTaskEnvelope{}, err
 	}
-	return exportTaskEnvelope{ActorUserId: input.ActorUserId, ActorSessionVersion: input.ActorSessionVersion, Filters: filters, SortBy: by, SortDirection: direction}, nil
+	return exportTaskEnvelope{ActorUserId: input.ActorUserId, ActorSessionVersion: input.ActorSessionVersion, Filters: filters, SortBy: by, SortDirection: direction,
+		Language: string(i18n.FromContext(ctx))}, nil
 }
 
 func (s *Service) Create(ctx context.Context, input *model.ExportTaskCreateInput) (int64, error) {
@@ -432,7 +435,7 @@ func (s *Service) Retry(ctx context.Context, id, sessionVersion int64) error {
 				return err
 			}
 		}
-		envelope.ActorSessionVersion = sessionVersion
+		envelope.ActorSessionVersion, envelope.Language = sessionVersion, string(i18n.FromContext(ctx))
 		// 重新排队同样占用导出名额。
 		if err := ensureExportTaskCapacityTx(ctx, tx, tenantID, userID); err != nil {
 			return err

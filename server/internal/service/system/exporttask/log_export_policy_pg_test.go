@@ -146,7 +146,7 @@ func TestLoginLogExportRequiresIndependentAlertPermissionPostgres(t *testing.T) 
 				return err
 			}
 			text := string(raw)
-			if !strings.Contains(text, username) || strings.Contains(text, username+"_outside") || strings.Contains(text, "alert_reason") != want || strings.Contains(text, "device") != want {
+			if !strings.Contains(text, username) || strings.Contains(text, username+"_outside") || strings.Contains(text, "异常类型") != want || strings.Contains(text, "新设备") != want {
 				t.Errorf("incorrect alert column or value, expected visible=%t", want)
 			}
 			e.FieldRefs = artifact.Download.FieldRefs

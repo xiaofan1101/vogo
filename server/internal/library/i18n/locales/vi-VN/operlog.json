@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "Tùy chọn cá nhân",
   "operlog.actions.preview": "Kiểm tra trước khi khôi phục/xóa vĩnh viễn",
   "operlog.actions.preview-cron": "Xem trước lịch Cron",
+  "operlog.actions.publish-preview": "Xem trước khi đăng",
   "operlog.actions.profile": "Hồ sơ cá nhân",
   "operlog.actions.progress": "Xem tiến độ tải lên",
   "operlog.actions.providers": "Nguồn danh tính",

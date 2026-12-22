@@ -10,7 +10,7 @@
   "notice.sms_variables_too_many": "يمكن استخدام 20 متغيرًا كحد أقصى في الرسالة النصية",
   "notice.source_kind_invalid": "مصدر الرسالة غير صالح",
   "notice.target_type_invalid": "نطاق الاستقبال غير صالح",
-  "notice.target_users_too_many": "يمكن تحديد 500 مستلم كحد أقصى، وللوصول إلى عدد أكبر اختر جميع المستخدمين",
+  "notice.targets_too_many": "يمكن اختيار 500 مستخدم أو قسم أو دور كحد أقصى، وللوصول إلى عدد أكبر اختر جميع المستخدمين",
   "notice.title_required": "يرجى إدخال العنوان",
   "notice.title_too_long": "لا يمكن أن يتجاوز العنوان 128 حرفًا",
   "notice.type_invalid": "قيمة النوع غير صالحة"

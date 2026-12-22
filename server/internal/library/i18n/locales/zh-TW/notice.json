@@ -10,7 +10,7 @@
   "notice.sms_variables_too_many": "簡訊變數最多 20 個",
   "notice.source_kind_invalid": "訊息來源無效",
   "notice.target_type_invalid": "接收範圍無效",
-  "notice.target_users_too_many": "指定接收使用者最多 500 人，人數更多時請選擇全部使用者",
+  "notice.targets_too_many": "接收對象最多選擇 500 個，人數更多時請選擇全部使用者",
   "notice.title_required": "標題不能為空",
   "notice.title_too_long": "標題不能超過 128 個字元",
   "notice.type_invalid": "類型值無效"

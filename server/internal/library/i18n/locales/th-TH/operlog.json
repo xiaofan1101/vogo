@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "การตั้งค่าส่วนตัว",
   "operlog.actions.preview": "ตรวจสอบก่อนกู้คืน/ลบถาวร",
   "operlog.actions.preview-cron": "แสดงตัวอย่างกำหนดการ Cron",
+  "operlog.actions.publish-preview": "ดูตัวอย่างการเผยแพร่",
   "operlog.actions.profile": "ข้อมูลส่วนตัว",
   "operlog.actions.progress": "ดูความคืบหน้าการอัปโหลด",
   "operlog.actions.providers": "แหล่งข้อมูลประจำตัว",

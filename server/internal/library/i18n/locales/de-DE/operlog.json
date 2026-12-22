@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "Präferenzen",
   "operlog.actions.preview": "Vorabprüfung für Wiederherstellung/endgültige Löschung",
   "operlog.actions.preview-cron": "Cron-Zeitplan anzeigen",
+  "operlog.actions.publish-preview": "Vorschau der Veröffentlichung",
   "operlog.actions.profile": "Profil",
   "operlog.actions.progress": "Upload-Fortschritt anzeigen",
   "operlog.actions.providers": "Identitätsquellen",

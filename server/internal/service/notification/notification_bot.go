@@ -2,20 +2,18 @@ package notification
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/botplatform"
-	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
-	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -100,45 +98,29 @@ func (s *NotificationCenterService) UpdateBotChannel(ctx context.Context, status
 	})
 }
 
+// botRecipientBatch 是一次展开机器人私信的人数：公共发送能力按编号逐个绑定参数，PostgreSQL 一条语句最多 65535 个。
+const botRecipientBatch = 10_000
+
 // botDestinationsTx 返回一条公告在这个平台要发到的全部地方；配置里开了私信时加上公告的接收人。
 func botDestinationsTx(ctx context.Context, tx gdb.TX, tenant, channel string, users []int64) ([]bot.Destination, error) {
 	row, config, err := botChannelTx(ctx, tx, tenant, channel)
 	if err != nil {
 		return nil, err
 	}
-	if !config.App.PrivateMessage {
-		users = nil
+	ref := bot.ConfigRef{Owner: botOwner, ID: row.Id}
+	destinations, err := bot.DestinationsTx(ctx, tx, tenant, ref, nil)
+	if err != nil || !config.App.PrivateMessage {
+		return destinations, err
 	}
-	return bot.DestinationsTx(ctx, tx, tenant, bot.ConfigRef{Owner: botOwner, ID: row.Id}, users)
-}
-
-// enqueueBotDeliveriesTx 给一个平台的每个目的地各写一条投递。目的地在发布时固定：以后改了配置，排队中的不会改发到别处。
-func enqueueBotDeliveriesTx(ctx context.Context, tx gdb.TX, tenant, channel string, notice entity.AdminNotice, users []int64) error {
-	destinations, err := botDestinationsTx(ctx, tx, tenant, channel, users)
-	if err != nil {
-		return err
-	}
-	if len(destinations) == 0 {
-		return inputerror.Invalid("notification.bot_target_required", i18n.Params{"channel": botChannelNames[channel]})
-	}
-	now := time.Now()
-	for _, destination := range destinations {
-		if err = botplatform.ValidateContent(channel, destination.Kind, botplatform.Message{Title: notice.Title, Content: notice.Content, OccurredAt: now}); err != nil {
-			return err
-		}
-		id := snowflake.GenID()
-		payload, err := envelope.EncryptJSONObject(ctx, tenant, id, notificationchannel.NotificationPayloadPurpose,
-			map[string]any{"content": notice.Content, "occurredAt": now.Format(time.RFC3339)})
+	groups := len(destinations)
+	for batch := range slices.Chunk(users, botRecipientBatch) {
+		expanded, err := bot.DestinationsTx(ctx, tx, tenant, ref, batch)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if _, err = dao.NotificationDelivery.Ctx(ctx).TX(tx).Data(do.NotificationDelivery{Id: id, TenantId: tenant, NoticeId: notice.Id, UserId: destination.UserID,
-			Title: notice.Title, UserName: destination.Name, Channel: channel, ReceiverMasked: destination.Name, TargetKey: destination.Key,
-			Payload: gjson.New(payload), Status: "queued", CreatedBy: bizctx.UserID(ctx)}).InsertIgnore(); err != nil {
-			return err
-		}
+		destinations = append(destinations, expanded[groups:]...)
 	}
-	return nil
+	return destinations, nil
 }
 
 // botDeliveryError 带着机器人发送结果的原因和可以再发的时间，交给投递收尾写进记录。

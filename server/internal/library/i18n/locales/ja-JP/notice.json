@@ -10,7 +10,7 @@
   "notice.sms_variables_too_many": "SMS 変数は最大 20 個までです",
   "notice.source_kind_invalid": "メッセージのソースが無効です",
   "notice.target_type_invalid": "受信範囲が無効です",
-  "notice.target_users_too_many": "受信ユーザーの指定は最大 500 人までです。それ以上の場合は全ユーザーを選択してください",
+  "notice.targets_too_many": "受信対象の選択は最大 500 件までです。それ以上の場合は全ユーザーを選択してください",
   "notice.title_required": "タイトルは必須です",
   "notice.title_too_long": "タイトルは 128 文字以内で入力してください",
   "notice.type_invalid": "種類の値が無効です"

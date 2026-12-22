@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "環境設定",
   "operlog.actions.preview": "復元/完全削除の事前チェック",
   "operlog.actions.preview-cron": "Cron スケジュールをプレビュー",
+  "operlog.actions.publish-preview": "公開のプレビュー",
   "operlog.actions.profile": "プロフィール",
   "operlog.actions.progress": "アップロード進捗の表示",
   "operlog.actions.providers": "ID ソース",

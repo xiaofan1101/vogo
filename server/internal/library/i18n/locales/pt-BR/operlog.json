@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "Preferências",
   "operlog.actions.preview": "Pré-verificação de restauração/exclusão permanente",
   "operlog.actions.preview-cron": "Visualizar agendamento Cron",
+  "operlog.actions.publish-preview": "Pré-visualizar publicação",
   "operlog.actions.profile": "Dados pessoais",
   "operlog.actions.progress": "Ver progresso do upload",
   "operlog.actions.providers": "Fontes de identidade",

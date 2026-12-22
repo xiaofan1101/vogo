@@ -10,7 +10,7 @@
   "notice.sms_variables_too_many": "SMS 변수는 최대 20개입니다.",
   "notice.source_kind_invalid": "메시지 출처가 유효하지 않습니다.",
   "notice.target_type_invalid": "수신 범위가 유효하지 않습니다.",
-  "notice.target_users_too_many": "지정 수신 사용자는 최대 500명입니다. 더 많으면 전체 사용자를 선택하세요.",
+  "notice.targets_too_many": "수신 대상은 최대 500개까지 선택할 수 있습니다. 더 많으면 전체 사용자를 선택하세요.",
   "notice.title_required": "제목을 입력하세요.",
   "notice.title_too_long": "제목은 128자를 초과할 수 없습니다.",
   "notice.type_invalid": "유형 값이 유효하지 않습니다."

@@ -2229,8 +2229,8 @@ COMMENT ON COLUMN shared.admin_menu.link IS '外链地址(新窗口打开)';
 COMMENT ON COLUMN shared.admin_menu.iframe_src IS '内嵌页面地址';
 COMMENT ON TABLE shared.admin_notice IS '通知公告表';
 COMMENT ON COLUMN shared.admin_notice.type IS '类型(1通知 2公告)';
-COMMENT ON COLUMN shared.admin_notice.target_type IS '接收范围(all全部 users指定用户)';
-COMMENT ON COLUMN shared.admin_notice.target_ids IS '指定接收用户ID数组';
+COMMENT ON COLUMN shared.admin_notice.target_type IS '接收范围(all全部 users指定用户 depts指定部门含下级 roles指定角色)';
+COMMENT ON COLUMN shared.admin_notice.target_ids IS '指定的接收用户、部门或角色ID数组，弱引用；发布时展开成账号，已停用或删除的不产生接收人';
 COMMENT ON TABLE shared.admin_notice_recipient IS '用户通知收件箱';
 COMMENT ON TABLE shared.admin_post IS '岗位表';
 COMMENT ON COLUMN shared.admin_post.name IS '岗位名称';
@@ -3837,7 +3837,7 @@ INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SEL
 
 COMMENT ON COLUMN shared.admin_notice.source_kind IS '通知来源分类：公告、系统提醒或任务告警';
 COMMENT ON COLUMN shared.admin_notice.source_key IS '系统事件幂等标识，弱引用；允许源事件清理后失联';
-COMMENT ON COLUMN shared.admin_notice.delivery_settings IS '首次发布的渠道与短信模板变量配置；发布后修改不重复投递';
+COMMENT ON COLUMN shared.admin_notice.delivery_settings IS '首次发布的渠道与短信模板变量配置；发布后修改不重复投递，补发时按它投递';
 CREATE UNIQUE INDEX admin_notice_source_once_idx ON shared.admin_notice(tenant_id,source_kind,source_key) WHERE source_key<>'';
 -- 收件箱按 COALESCE(published_at, created_at) 倒序分页，表达式要和代码一致；按分类筛选用这条，不筛用下面那条。
 CREATE INDEX idx_admin_notice_inbox_category ON shared.admin_notice USING btree (tenant_id, source_kind, (COALESCE(published_at, created_at)) DESC, id DESC) WHERE (deleted_at IS NULL AND status = 1);

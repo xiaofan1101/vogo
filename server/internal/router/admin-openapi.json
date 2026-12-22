@@ -18803,6 +18803,53 @@
         },
         "type": "object"
       },
+      "vogo.api.admin.system.channels.v1.TestEmailReq": {
+        "properties": {
+          "from": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "host": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "password": {
+            "description": "留空使用已保存的密码；改了邮件服务器要重新填写",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "port": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "tlsMode": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.channels.v1.TestEmailRes": {
+        "properties": {
+          "reason": {
+            "description": "没有成功时的原因",
+            "type": "string"
+          },
+          "receiver": {
+            "description": "收件邮箱，已脱敏",
+            "type": "string"
+          },
+          "status": {
+            "description": "sent 邮件服务器已接收，failed 失败，unknown 没有收到确认",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "vogo.api.admin.system.channels.v1.UpdateBotReq": {
         "properties": {
           "config": {
@@ -18853,6 +18900,10 @@
           },
           "clearSecret": {
             "description": "明确清除可选加签密钥",
+            "type": "boolean"
+          },
+          "clearToken": {
+            "description": "明确清除 Webhook 可选的 Bearer Token",
             "type": "boolean"
           },
           "endpoint": {
@@ -23149,6 +23200,36 @@
         },
         "type": "object"
       },
+      "vogo.api.admin.system.notice.v1.ChannelSendPreview": {
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "sendCount": {
+            "description": "会发出的条数",
+            "format": "int32",
+            "type": "integer"
+          },
+          "skippedCount": {
+            "description": "仅补发：已发送、发送中、排队中和结果待确认，不再发送的条数",
+            "format": "int32",
+            "type": "integer"
+          },
+          "targets": {
+            "description": "会发到的群或 Webhook 名称",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unreachableCount": {
+            "description": "没有可用邮箱或手机号、发不了的人数",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "vogo.api.admin.system.notice.v1.CreateReq": {
         "properties": {
           "content": {
@@ -23168,7 +23249,8 @@
             "type": "string"
           },
           "status": {
-            "default": 1,
+            "default": 2,
+            "description": "1 立即发布，2 存为草稿；不传时存为草稿",
             "enum": [
               1,
               2
@@ -23177,7 +23259,7 @@
             "type": "integer"
           },
           "targetIds": {
-            "description": "接收范围为 users 时的接收用户ID，服务层限制最多500项；接收范围为 all 时忽略",
+            "description": "接收范围为 users、depts、roles 时的用户、部门或角色ID，最多500项；部门包含全部下级部门；接收范围为 all 时忽略",
             "items": {
               "format": "int64",
               "type": "integer"
@@ -23189,7 +23271,9 @@
             "default": "all",
             "enum": [
               "all",
-              "users"
+              "users",
+              "depts",
+              "roles"
             ],
             "type": "string"
           },
@@ -23320,7 +23404,9 @@
           "targetType": {
             "enum": [
               "all",
-              "users"
+              "users",
+              "depts",
+              "roles"
             ],
             "type": "string"
           },
@@ -23364,11 +23450,33 @@
           "createdByName": {
             "type": "string"
           },
+          "deliveryCounts": {
+            "additionalProperties": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "description": "外部渠道各投递状态的条数，键是 queued、sending、sent、failed、unknown、cancelled；没有「查看投递记录」权限时为 null",
+            "type": "object"
+          },
           "deliverySettings": {
             "$ref": "#/components/schemas/vogo.api.admin.system.notice.v1.DeliverySettings"
           },
           "id": {
             "type": "string"
+          },
+          "publishedAt": {
+            "description": "首次发布时间，草稿为空",
+            "type": "string"
+          },
+          "readCount": {
+            "description": "已读人数",
+            "format": "int32",
+            "type": "integer"
+          },
+          "recipientCount": {
+            "description": "站内接收人数，发布后才有",
+            "format": "int32",
+            "type": "integer"
           },
           "remark": {
             "type": "string"
@@ -23404,6 +23512,112 @@
           },
           "updatedByName": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.notice.v1.PublishPreviewReq": {
+        "properties": {
+          "deliverySettings": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/vogo.api.admin.system.notice.v1.DeliverySettingsInput"
+              }
+            ],
+            "nullable": true
+          },
+          "id": {
+            "description": "已保存的公告ID，新增时不传",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "targetIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "targetType": {
+            "enum": [
+              "all",
+              "users",
+              "depts",
+              "roles"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.notice.v1.PublishPreviewRes": {
+        "properties": {
+          "channels": {
+            "description": "各外部渠道的发送量",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.system.notice.v1.ChannelSendPreview"
+            },
+            "type": "array"
+          },
+          "recipientCount": {
+            "description": "站内接收人数",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.notice.v1.ResendPreviewReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.notice.v1.ResendPreviewRes": {
+        "properties": {
+          "channels": {
+            "description": "各外部渠道的发送量",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.system.notice.v1.ChannelSendPreview"
+            },
+            "type": "array"
+          },
+          "recipientCount": {
+            "description": "站内接收人数",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.notice.v1.ResendReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.notice.v1.ResendRes": {
+        "properties": {
+          "sendCount": {
+            "description": "重新加入发送队列的条数",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -23462,7 +23676,6 @@
             "type": "string"
           },
           "status": {
-            "default": 1,
             "enum": [
               1,
               2
@@ -23471,7 +23684,7 @@
             "type": "integer"
           },
           "targetIds": {
-            "description": "接收范围为 users 时的接收用户ID，服务层限制最多500项；接收范围为 all 时忽略",
+            "description": "接收范围为 users、depts、roles 时的用户、部门或角色ID，最多500项；部门包含全部下级部门；接收范围为 all 时忽略",
             "items": {
               "format": "int64",
               "type": "integer"
@@ -23483,7 +23696,9 @@
             "default": "all",
             "enum": [
               "all",
-              "users"
+              "users",
+              "depts",
+              "roles"
             ],
             "type": "string"
           },
@@ -23504,6 +23719,7 @@
         "required": [
           "content",
           "id",
+          "status",
           "title"
         ],
         "type": "object"
@@ -26602,6 +26818,11 @@
         "properties": {
           "accountSecurity": {
             "type": "boolean"
+          },
+          "operatorCode": {
+            "description": "操作人验证器的 6 位动态码，管理员关闭账户安全提醒时必填",
+            "maxLength": 6,
+            "type": "string"
           },
           "systemMessage": {
             "type": "boolean"
@@ -67133,7 +67354,9 @@
             "schema": {
               "enum": [
                 "all",
-                "users"
+                "users",
+                "depts",
+                "roles"
               ],
               "type": "string"
             }
@@ -67283,6 +67506,302 @@
         "x-permission": "system:notice:list",
         "x-request-type": "GetListReq",
         "x-response-type": "GetListRes"
+      }
+    },
+    "/api/v1/admin/notice/publish-preview": {
+      "post": {
+        "operationId": "system.notice.PublishPreview",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.system.notice.v1.PublishPreviewReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.notice.v1.PublishPreviewRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "预览发布通知公告的接收人数和发送量",
+        "tags": [
+          "通知中心-发布通知"
+        ],
+        "x-permission": "system:notice:status",
+        "x-request-type": "PublishPreviewReq",
+        "x-response-type": "PublishPreviewRes"
+      }
+    },
+    "/api/v1/admin/notice/resend": {
+      "post": {
+        "operationId": "system.notice.Resend",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.system.notice.v1.ResendReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.notice.v1.ResendRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "补发通知公告的外部渠道投递",
+        "tags": [
+          "通知中心-发布通知"
+        ],
+        "x-permission": "system:notice:status",
+        "x-request-type": "ResendReq",
+        "x-response-type": "ResendRes"
+      }
+    },
+    "/api/v1/admin/notice/resend-preview": {
+      "get": {
+        "operationId": "system.notice.ResendPreview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.notice.v1.ResendPreviewRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "预览补发通知公告的发送量",
+        "tags": [
+          "通知中心-发布通知"
+        ],
+        "x-permission": "system:notice:status",
+        "x-request-type": "ResendPreviewReq",
+        "x-response-type": "ResendPreviewRes"
       }
     },
     "/api/v1/admin/notice/status": {
@@ -67751,6 +68270,107 @@
         "x-permission": "notification:channel:manage",
         "x-request-type": "SimulateReq",
         "x-response-type": "SimulateRes"
+      }
+    },
+    "/api/v1/admin/notification-center/channels/test-email": {
+      "post": {
+        "operationId": "system.channels.TestEmail",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.system.channels.v1.TestEmailReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.channels.v1.TestEmailRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "用表单里的邮件配置给自己发一封测试邮件",
+        "tags": [
+          "通知中心"
+        ],
+        "x-permission": "notification:channel:manage",
+        "x-request-type": "TestEmailReq",
+        "x-response-type": "TestEmailRes"
       }
     },
     "/api/v1/admin/notification-center/channels/update": {

@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "Preferences",
   "operlog.actions.preview": "Check before restore/permanent deletion",
   "operlog.actions.preview-cron": "Preview Cron schedule",
+  "operlog.actions.publish-preview": "Preview publishing",
   "operlog.actions.profile": "Profile",
   "operlog.actions.progress": "View upload progress",
   "operlog.actions.providers": "Identity providers",

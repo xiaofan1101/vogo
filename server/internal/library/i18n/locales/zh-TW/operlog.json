@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "偏好設定",
   "operlog.actions.preview": "還原/永久刪除預檢",
   "operlog.actions.preview-cron": "預覽 Cron 排程",
+  "operlog.actions.publish-preview": "預覽發布",
   "operlog.actions.profile": "個人資料",
   "operlog.actions.progress": "檢視上傳進度",
   "operlog.actions.providers": "身分來源",

@@ -10,7 +10,7 @@
   "notice.sms_variables_too_many": "ตัวแปร SMS มีได้สูงสุด 20 ตัว",
   "notice.source_kind_invalid": "แหล่งที่มาของข้อความไม่ถูกต้อง",
   "notice.target_type_invalid": "ขอบเขตผู้รับไม่ถูกต้อง",
-  "notice.target_users_too_many": "ระบุผู้รับได้สูงสุด 500 คน หากมีมากกว่านั้นกรุณาเลือกผู้ใช้ทั้งหมด",
+  "notice.targets_too_many": "เลือกผู้ใช้ แผนก หรือบทบาทได้สูงสุด 500 รายการ หากมีมากกว่านั้นกรุณาเลือกผู้ใช้ทั้งหมด",
   "notice.title_required": "กรุณากรอกหัวข้อ",
   "notice.title_too_long": "หัวข้อต้องไม่เกิน 128 อักขระ",
   "notice.type_invalid": "ค่าประเภทไม่ถูกต้อง"

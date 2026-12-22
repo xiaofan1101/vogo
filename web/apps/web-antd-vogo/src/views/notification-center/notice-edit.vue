@@ -17,17 +17,21 @@ import {
   getNotificationChannelOptionsApi,
   getNotificationTemplatesApi,
 } from '#/api/notification-center';
-import { createNoticeApi, updateNoticeApi } from '#/api/notification-center/notice';
-import DictSelect from '#/components/dict-select.vue';
+import {
+  createNoticeApi,
+  previewNoticePublishApi,
+  updateNoticeApi,
+} from '#/api/notification-center/notice';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
-import { referenceOptionsResolver } from '#/composables/use-reference-labels';
-import { useRemoteOptions } from '#/composables/use-remote-options';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { joinList } from '#/utils/list-text';
 import { validateEditorForm } from '#/utils/validate-editor-form';
-import { searchNoticeUsers } from '#/views/notification-center/notice-users';
 import TemplatePreview from '#/views/notification-center/template-preview.vue';
+
+import NoticeRecipients from './notice-recipients.vue';
+import { confirmNoticeSend } from './notice-send-confirm';
 
 defineOptions({ name: 'NoticeEdit' });
 
@@ -43,8 +47,24 @@ const open = defineModel<boolean>('open', { default: false });
 
 const { hasAccessByCodes } = useAccess();
 const canSendExternal = computed(() => hasAccessByCodes(['notification:send']));
-// 启用会发布并投递公告，与列表的启停开关一样要求“启停通知公告”权限；没有权限时新建为停用，状态不可改。
-const canChangeStatus = computed(() => hasAccessByCodes(['system:notice:status']));
+const NOTICE_ENABLED = 1;
+const NOTICE_DISABLED = 2;
+const fieldAccess = useFieldAccess();
+/** 发布过的公告只保存修改，启停在列表里操作；没发布过的是草稿。 */
+const isPublished = computed(
+  () => !!props.record && (!!props.record.publishedAt || props.record.status === NOTICE_ENABLED),
+);
+// 发布会群发，与列表的启停开关一样要求“启停通知公告”权限；没有权限的人只能存草稿。
+const canPublish = computed(
+  () =>
+    !isPublished.value &&
+    hasAccessByCodes(['system:notice:status']) &&
+    fieldAccess.canEdit('status'),
+);
+const okText = computed(() => {
+  if (canPublish.value) return $t('notification-center.publish');
+  return isPublished.value ? undefined : $t('notification-center.saveDraft');
+});
 const messageTemplates = ref<MessageTemplate[]>([]);
 const selectedTemplate = ref<MessageTemplate>();
 const templatePreviewOpen = ref(false);
@@ -93,22 +113,13 @@ const templateFields = computed(
 );
 const confirmLoading = ref(false);
 const formRef = ref();
-// 接收用户先列前 100 个，输入关键字再到后端搜（按用户名和姓名，见 searchNoticeUsers）。
-const userSearch = useRemoteOptions(
-  searchNoticeUsers(),
-  referenceOptionsResolver('admin_user', (item) => {
-    const username = item.fields.username || item.id;
-    return `${item.fields.real_name || username} (${username})`;
-  }),
-);
-const userOptions = computed(() => userSearch.optionsWith(formState.value.targetIds ?? []));
 const formState = ref<NoticeApi.EditParams>({
   title: '',
   content: '',
   type: 1,
   targetType: 'all',
   targetIds: [],
-  status: canChangeStatus.value ? 1 : 2,
+  status: NOTICE_DISABLED,
   remark: '',
   deliverySettings: { channels: ['inbox'], smsVariables: {} },
 });
@@ -126,7 +137,7 @@ function noticeFormState(record?: NoticeApi.Item): NoticeApi.EditParams {
       type: 1,
       targetType: 'all',
       targetIds: [],
-      status: canChangeStatus.value ? 1 : 2,
+      status: NOTICE_DISABLED,
       remark: '',
       deliverySettings: { channels: ['inbox'], smsVariables: {} },
     };
@@ -152,18 +163,12 @@ function noticeFormState(record?: NoticeApi.Item): NoticeApi.EditParams {
   };
 }
 
-const canListUsers = computed(() => hasAccessByCodes(['system:user:list']));
-
 watch(open, async (val) => {
   if (!val) return;
   // 先按当前记录重置表单再加载选项：选项加载失败（例如没有用户列表权限）时不能保留上一次的内容，
   // 否则「编辑」会不带 id 保存成一条新公告。
   formState.value = noticeFormState(props.record);
   await nextTick();
-  if (canListUsers.value) {
-    await userSearch.search();
-    await userSearch.resolve(formState.value.targetIds ?? []);
-  }
   if (canUseTemplates.value) await loadMessageTemplates();
   if (canSendExternal.value) {
     const templateData = await getNotificationTemplatesApi();
@@ -173,16 +178,13 @@ watch(open, async (val) => {
   }
 });
 
-async function handleOk() {
-  if (!(await validateEditorForm(formRef.value))) return;
+async function save(status: number) {
+  const { id: recordId, ...fields } = formState.value;
+  const payload = { ...fields, status };
+  if (!canSendExternal.value) delete payload.deliverySettings;
+  confirmLoading.value = true;
   try {
-    confirmLoading.value = true;
-    const payload = { ...formState.value };
-    if (!canSendExternal.value) delete payload.deliverySettings;
-    const { id: recordId, ...writeFields } = payload;
-    await (recordId
-      ? updateNoticeApi({ ...writeFields, id: recordId })
-      : createNoticeApi(writeFields));
+    await (recordId ? updateNoticeApi({ ...payload, id: recordId }) : createNoticeApi(payload));
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');
@@ -190,16 +192,61 @@ async function handleOk() {
     confirmLoading.value = false;
   }
 }
+
+async function handleSave(status: number) {
+  if (await validateEditorForm(formRef.value)) await save(status);
+}
+
+/** 发布前先由后端算好接收人数和发送量，确认后才保存并发布；取消时留在表单里。 */
+async function handlePublish() {
+  if (!(await validateEditorForm(formRef.value))) return;
+  const { deliverySettings, id, targetIds, targetType, title } = formState.value;
+  confirmLoading.value = true;
+  try {
+    const preview = await previewNoticePublishApi({
+      id,
+      targetIds,
+      targetType,
+      ...(canSendExternal.value ? { deliverySettings } : {}),
+    });
+    await confirmNoticeSend('publish', title, preview, () => save(NOTICE_ENABLED));
+  } finally {
+    confirmLoading.value = false;
+  }
+}
+
+async function handleOk() {
+  if (canPublish.value) return handlePublish();
+  await handleSave(isPublished.value ? (props.record?.status ?? NOTICE_DISABLED) : NOTICE_DISABLED);
+}
 </script>
 
 <template>
   <FormDrawer
     v-model:open="open"
     :confirm-loading="confirmLoading"
+    :ok-text="okText"
     :title="record ? $t('system.texts.editAnnouncement') : $t('system.texts.addAnnouncement')"
     @ok="handleOk"
     icon="lucide:megaphone"
   >
+    <template v-if="canPublish" #secondary-action>
+      <a-button
+        class="min-w-24"
+        data-test="save-draft"
+        :disabled="confirmLoading"
+        @click="handleSave(NOTICE_DISABLED)"
+      >
+        {{ $t('notification-center.saveDraft') }}
+      </a-button>
+    </template>
+    <a-alert
+      v-if="isPublished"
+      class="mb-4"
+      type="info"
+      show-icon
+      :message="$t('notification-center.publishedEditHint')"
+    />
     <a-form layout="vertical" ref="formRef" scroll-to-first-error :model="formState" :rules="rules">
       <FormSection :title="$t('formLayout.basic')" icon="lucide:file-text">
         <a-form-item
@@ -301,47 +348,12 @@ async function handleOk() {
             </a-form-item>
           </template>
         </template>
-        <a-form-item
-          class="field-wide"
-          :label="$t('system.texts.recipientScope')"
-          name="targetType"
-        >
-          <a-segmented
-            v-model:value="formState.targetType"
-            :options="[
-              { label: $t('system.texts.allUsers'), value: 'all' },
-              { label: $t('system.texts.selectedUsers'), value: 'users' },
-            ]"
-          />
-        </a-form-item>
-        <a-form-item
-          class="field-wide"
-          v-if="formState.targetType === 'users'"
-          :label="$t('system.texts.recipients')"
-          name="targetIds"
-        >
-          <a-select
-            v-model:value="formState.targetIds"
-            :filter-option="false"
-            :loading="userSearch.loading.value"
-            :options="userOptions"
-            mode="multiple"
-            :placeholder="$t('system.texts.selectRecipients')"
-            show-search
-            @search="userSearch.search"
-          />
-        </a-form-item>
+        <NoticeRecipients
+          v-model:target-type="formState.targetType"
+          v-model:target-ids="formState.targetIds"
+        />
       </FormSection>
       <FormSection :title="$t('formLayout.settings')" icon="lucide:settings">
-        <a-form-item :label="$t('system.texts.status')" name="status">
-          <DictSelect
-            v-model:value="formState.status"
-            :disabled="!canChangeStatus"
-            :placeholder="$t('system.texts.selectAStatus')"
-            type="sys_common_status"
-            value-type="number"
-          />
-        </a-form-item>
         <a-form-item class="field-wide" :label="$t('system.texts.remarks')" name="remark">
           <a-textarea
             v-model:value="formState.remark"

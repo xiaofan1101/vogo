@@ -62,6 +62,12 @@ func bizFailedEmailDelivery(c *caseCtx) string {
 	return bizFirstField(res, "id")
 }
 
+// bizResendableNotice 造一条可以补发的公告：发布邮件通知时收件人没有邮箱，投递记为失败；再给他补上邮箱。
+func bizResendableNotice(c *caseCtx) string {
+	delivery := bizFailedEmailDelivery(c)
+	return c.value("SELECT notice_id FROM shared.notification_delivery WHERE tenant_id = $1 AND id = $2::bigint", testTenant, delivery)
+}
+
 func init() {
 	registerCases(map[string]caseFunc{
 		// 编辑填法先建一条再改它（列表里的第一行可能是收件箱里的消息，不是通知）。
@@ -69,6 +75,15 @@ func init() {
 		"POST /admin/notice/update": writeSystemNoticeCase,
 		"POST /admin/notice/status": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"ids": []any{bizNewNotice(c, bizStatusDisabled)}, "status": bizStatusEnabled}
+		},
+		"POST /admin/notice/publish-preview": func(c *caseCtx, req *request) {
+			req.body = map[string]any{"id": bizNewNotice(c, bizStatusDisabled)}
+		},
+		"GET /admin/notice/resend-preview": func(c *caseCtx, req *request) {
+			req.query = map[string]any{"id": bizResendableNotice(c)}
+		},
+		"POST /admin/notice/resend": func(c *caseCtx, req *request) {
+			req.body = map[string]any{"id": bizResendableNotice(c)}
 		},
 		"POST /admin/notice/delete": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"ids": []any{bizNewNotice(c, bizStatusEnabled)}}

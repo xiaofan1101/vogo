@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "Préférences",
   "operlog.actions.preview": "Vérification préalable à la restauration ou à la suppression définitive",
   "operlog.actions.preview-cron": "Aperçu de la planification Cron",
+  "operlog.actions.publish-preview": "Aperçu de la publication",
   "operlog.actions.profile": "Profil",
   "operlog.actions.progress": "Voir la progression du téléversement",
   "operlog.actions.providers": "Sources d'identité",

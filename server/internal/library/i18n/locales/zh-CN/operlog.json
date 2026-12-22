@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "偏好设置",
   "operlog.actions.preview": "恢复/永久删除预检",
   "operlog.actions.preview-cron": "预览 Cron 调度",
+  "operlog.actions.publish-preview": "预览发布",
   "operlog.actions.profile": "个人资料",
   "operlog.actions.progress": "查看上传进度",
   "operlog.actions.providers": "身份源",

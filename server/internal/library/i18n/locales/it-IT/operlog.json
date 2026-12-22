@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "Preferenze",
   "operlog.actions.preview": "Verifica preliminare di ripristino/eliminazione definitiva",
   "operlog.actions.preview-cron": "Anteprima pianificazione Cron",
+  "operlog.actions.publish-preview": "Anteprima della pubblicazione",
   "operlog.actions.profile": "Dati del profilo",
   "operlog.actions.progress": "Visualizza avanzamento del caricamento",
   "operlog.actions.providers": "Fonti di identità",

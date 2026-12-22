@@ -90,7 +90,9 @@ describe('dedicated status APIs', () => {
   ])('posts only the ids and new status of %s', async (_, change, url, body) => {
     await change();
 
-    expect(client.post).toHaveBeenCalledExactlyOnceWith(url, body);
+    // 第三个参数是请求选项（如超时），不属于提交的内容。
+    expect(client.post).toHaveBeenCalledOnce();
+    expect(client.post.mock.calls[0]?.slice(0, 2)).toEqual([url, body]);
     expect(client.get).not.toHaveBeenCalled();
   });
 });

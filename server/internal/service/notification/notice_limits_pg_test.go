@@ -19,7 +19,7 @@ import (
 // 公告的接收人、短信变量随每次编辑和列表反复读写，必须有上限；超限时在写库前直接拒绝。
 func TestNoticeEditRejectsOversizedRecipientsAndSMSVariablesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		tooManyUsers := make([]int64, noticeMaxTargetUsers+1)
+		tooManyUsers := make([]int64, noticeMaxTargets+1)
 		for i := range tooManyUsers {
 			tooManyUsers[i] = int64(i + 1)
 		}
@@ -41,7 +41,7 @@ func TestNoticeEditRejectsOversizedRecipientsAndSMSVariablesPostgres(t *testing.
 		}{
 			"too many recipients": {
 				input: &model.NoticeCreateInput{Title: "超限", Content: "内容", Type: 1, Status: 2, TargetType: "users", TargetIds: tooManyUsers},
-				want:  fmt.Sprintf("最多 %d 人", noticeMaxTargetUsers),
+				want:  fmt.Sprintf("最多 %d 人", noticeMaxTargets),
 			},
 			"too many sms variables": {
 				input: &model.NoticeCreateInput{Title: "超限", Content: "内容", Type: 1, Status: 2, TargetType: "all", DeliverySettings: sms(smsVariables(noticeSMSVariablesMaxKeys+1, 2, 1))},

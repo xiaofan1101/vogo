@@ -17,6 +17,11 @@ type Item struct {
 	TargetIds  []string `json:"targetIds"`
 	Status     int      `json:"status"`
 	Remark     string   `json:"remark"`
+
+	PublishedAt    string         `json:"publishedAt" dc:"首次发布时间，草稿为空"`
+	RecipientCount int            `json:"recipientCount" dc:"站内接收人数，发布后才有"`
+	ReadCount      int            `json:"readCount" dc:"已读人数"`
+	DeliveryCounts map[string]int `json:"deliveryCounts" dc:"外部渠道各投递状态的条数，键是 queued、sending、sent、failed、unknown、cancelled；没有「查看投递记录」权限时为 null"`
 }
 
 // The inbox is always retained; external channels are optional additions.
@@ -38,8 +43,7 @@ type Fields struct {
 	Title      string  `json:"title" v:"required|max-length:128#notice.title_required|notice.title_too_long"`
 	Content    string  `json:"content" v:"required|max-length:20000#notice.content_required|notice.content_too_long"`
 	Type       int     `json:"type" d:"1" v:"in:1,2#notice.type_invalid"`
-	TargetType string  `json:"targetType" d:"all" v:"in:all,users#notice.target_type_invalid"`
-	TargetIds  []int64 `json:"targetIds" v:"max-length:500#notice.target_users_too_many" dc:"接收范围为 users 时的接收用户ID，服务层限制最多500项；接收范围为 all 时忽略"`
-	Status     int     `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
+	TargetType string  `json:"targetType" d:"all" v:"in:all,users,depts,roles#notice.target_type_invalid"`
+	TargetIds  []int64 `json:"targetIds" v:"max-length:500#notice.targets_too_many" dc:"接收范围为 users、depts、roles 时的用户、部门或角色ID，最多500项；部门包含全部下级部门；接收范围为 all 时忽略"`
 	Remark     string  `json:"remark" v:"max-length:500#common.remark_too_long"`
 }

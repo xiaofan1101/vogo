@@ -10,7 +10,7 @@
   "notice.sms_variables_too_many": "Sie können höchstens 20 SMS-Variablen angeben.",
   "notice.source_kind_invalid": "Die Nachrichtenquelle ist ungültig.",
   "notice.target_type_invalid": "Der Empfängerkreis ist ungültig.",
-  "notice.target_users_too_many": "Sie können höchstens 500 Empfänger einzeln angeben. Wählen Sie bei mehr Empfängern „Alle Benutzer“.",
+  "notice.targets_too_many": "Sie können höchstens 500 Benutzer, Abteilungen oder Rollen auswählen. Wählen Sie bei mehr Empfängern „Alle Benutzer“.",
   "notice.title_required": "Bitte geben Sie den Titel ein.",
   "notice.title_too_long": "Der Titel darf höchstens 128 Zeichen lang sein.",
   "notice.type_invalid": "Der Typ ist ungültig."

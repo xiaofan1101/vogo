@@ -116,6 +116,26 @@ func TestScheduleIssueLifecyclePostgres(t *testing.T) {
 		if err = check("misfire"); err != nil {
 			return err
 		}
+		// 对已启用的任务再点启用：清掉异常标记，照常排下一次触发。
+		if err = Default().JobStatus(ctx, []int64{id}, true); err != nil {
+			return err
+		}
+		if err = check(""); err != nil {
+			return err
+		}
+		next, err := dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{Id: id, TenantId: consts.DefaultTenantId}).Fields("next_trigger_at").Value()
+		if err != nil {
+			return err
+		}
+		if next.IsNil() || !next.Time().After(now) {
+			return fmt.Errorf("re-enabling must keep the job scheduled, got %v", next)
+		}
+		if err = tick(time.Hour); err != nil {
+			return err
+		}
+		if err = check("misfire"); err != nil {
+			return err
+		}
 		if err = Default().JobStatus(ctx, []int64{id}, false); err != nil {
 			return err
 		}

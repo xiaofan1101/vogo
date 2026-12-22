@@ -25,7 +25,7 @@
   "sms.provider_send_failed_http": "Не удалось отправить через {provider}: HTTP {status}.",
   "sms.provider_template_id_filter_too_long": "ID шаблона у поставщика не может быть длиннее 200 символов.",
   "sms.provider_template_id_too_long": "ID шаблона у поставщика не может быть длиннее 128 символов.",
-  "sms.provider_unreachable": "Не удалось подключиться к {provider}. SMS не отправлено.",
+  "sms.provider_unreachable": "{provider}: не удалось подключиться, SMS не отправлено.",
   "sms.rendered_too_long": "Сформированный текст SMS слишком длинный.",
   "sms.request_build_failed": "Не удалось сформировать запрос SMS: {error}",
   "sms.request_id_filter_too_long": "ID запроса не может быть длиннее 200 символов.",

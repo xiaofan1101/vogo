@@ -41,12 +41,13 @@ type snowflakeNodeLeaseMetadata struct {
 
 // initSnowflakeWithDBLease 给本实例领取 Snowflake 节点号：多个 Server 实例在 Server 节点表 public.server_node
 // 各领一行，从 0 号起逐个尝试，领到后初始化生成器（utility/snowflake）并定期续期；
-// 续期失败时退出进程，避免两个实例用同一个节点号生成重复 ID。领到的那一行同时登记本进程的版本和启动时间，
+// 节点号被别的实例领走、或者直到租约快到期都没续上时退出进程，避免两个实例用同一个节点号生成重复 ID。领到的那一行同时登记本进程的版本和启动时间，
 // 并清掉上一个用这个节点号的进程上报的状态。
 func initSnowflakeWithDBLease(ctx context.Context) (int64, error) {
 	metadata := newSnowflakeNodeLeaseMetadata()
 	ttl := snowflakeLeaseTTL(ctx)
 	for nodeID := int64(0); nodeID <= snowflake.MaxNodeID; nodeID++ {
+		acquiredAt := time.Now()
 		result, err := g.DB().Ctx(ctx).Exec(ctx,
 			buildAcquireSnowflakeNodeLeaseSQL(),
 			nodeID,
@@ -74,7 +75,7 @@ func initSnowflakeWithDBLease(ctx context.Context) (int64, error) {
 			return 0, err
 		}
 		servernode.Set(servernode.Identity{NodeID: nodeID, InstanceID: metadata.InstanceID})
-		startSnowflakeLeaseRenewal(ctx, nodeID, metadata.InstanceID, ttl)
+		startSnowflakeLeaseRenewal(ctx, nodeID, metadata.InstanceID, ttl, acquiredAt)
 		return nodeID, nil
 	}
 	return 0, gerror.New("没有可用的 Snowflake nodeId 租约")
@@ -88,7 +89,7 @@ func snowflakeLeaseTTL(ctx context.Context) time.Duration {
 	return time.Duration(seconds) * time.Second
 }
 
-func startSnowflakeLeaseRenewal(ctx context.Context, nodeID int64, instanceID string, ttl time.Duration) {
+func startSnowflakeLeaseRenewal(ctx context.Context, nodeID int64, instanceID string, ttl time.Duration, acquiredAt time.Time) {
 	if ttl <= 0 {
 		ttl = defaultSnowflakeLeaseTTL
 	}
@@ -108,25 +109,93 @@ func startSnowflakeLeaseRenewal(ctx context.Context, nodeID int64, instanceID st
 
 	go func() {
 		defer close(done)
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-renewCtx.Done():
-				return
-			case <-ticker.C:
-				ok, err := renewSnowflakeNodeLease(renewCtx, nodeID, instanceID, ttl)
-				if renewCtx.Err() != nil {
-					// 停止时取消了续约：这次失败不是租约丢了，不退出进程。
-					return
-				}
-				if err != nil || !ok {
-					g.Log().Errorf(renewCtx, "Snowflake nodeId 租约续期失败 nodeId=%d owner=%s error=%s", nodeID, instanceID, safelog.DiagnosticError(err))
-					os.Exit(1)
-				}
-			}
+		err := keepSnowflakeLease(renewCtx, newLeaseTiming(ttl, interval), acquiredAt, func(ctx context.Context) (bool, error) {
+			return renewSnowflakeNodeLease(ctx, nodeID, instanceID, ttl)
+		})
+		if err != nil {
+			g.Log().Errorf(renewCtx, "Snowflake nodeId 租约已丢失，退出进程 nodeId=%d owner=%s error=%s", nodeID, instanceID, safelog.DiagnosticError(err))
+			os.Exit(1)
 		}
 	}()
+}
+
+// errSnowflakeLeaseTaken：续约没有改到行，节点号已经被别的实例领走（或那一行被删了）。
+var errSnowflakeLeaseTaken = gerror.New("节点号已被其他实例领走")
+
+// leaseTiming 是续约用的各个时长。
+type leaseTiming struct {
+	ttl time.Duration
+	// interval 是正常续约的间隔。
+	interval time.Duration
+	// retry 是续约失败后再试的间隔。
+	retry time.Duration
+	// attempt 是一次续约最多等多久；margin 是租约到期前多久就停止使用节点号。
+	attempt, margin time.Duration
+}
+
+// newLeaseTiming 按续约间隔定其余时长：默认租约 60 秒、间隔 15 秒时，失败后每 3 秒重试，一次最多等 5 秒，到期前 5 秒仍没续上就退出，
+// 所以数据库中断 40 秒以内进程不受影响（从最近一次续上算起可以撑 55 秒，中断可能正好发生在续约之前）。
+func newLeaseTiming(ttl, interval time.Duration) leaseTiming {
+	return leaseTiming{ttl: ttl, interval: interval, retry: interval / 5, attempt: interval / 3, margin: interval / 3}
+}
+
+// keepSnowflakeLease 一直续约到 ctx 取消（返回 nil），或者租约不能再用（返回原因）。续约出错时（数据库重启、网络抖动）租约还没到期，
+// 节点号仍归本进程，继续重试；只有明确被别的实例领走，或者临近到期还没续上才算丢失。到期时间从发出续约之前算起，不会比数据库里记的晚。
+func keepSnowflakeLease(ctx context.Context, timing leaseTiming, renewedAt time.Time, renew func(context.Context) (bool, error)) error {
+	wait := timing.interval
+	for {
+		deadline := renewedAt.Add(timing.ttl - timing.margin)
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(min(wait, time.Until(deadline))):
+		}
+		startedAt := time.Now()
+		// 到了停用时间也再续最后一次（retry 比 margin 短，仍在到期前结束）：进程被暂停过（调试断点、虚拟机挂起）醒来时
+		// 停用时间已经过了，节点号没被领走就能接着用，不必退出。
+		ok, err := renewWithin(ctx, min(timing.attempt, max(timing.retry, time.Until(deadline))), renew)
+		switch {
+		case ctx.Err() != nil:
+			// 停止时取消了续约：这次失败不是租约丢了。
+			return nil
+		case err == nil && !ok:
+			return errSnowflakeLeaseTaken
+		case err == nil:
+			renewedAt, wait = startedAt, timing.interval
+		case !time.Now().Before(deadline):
+			return gerror.Wrap(err, "租约到期前没有续上")
+		default:
+			g.Log().Warningf(ctx, "Snowflake nodeId 租约续期失败，稍后重试 remaining=%s error=%s", time.Until(deadline).Round(time.Second), safelog.DiagnosticError(err))
+			wait = timing.retry
+		}
+	}
+}
+
+// renewWithin 续约一次，最多等 limit。网络断了又没有断开通知时，数据库驱动收到取消也可能一直等着，所以不依赖它按时返回：
+// 否则租约过期了这里还卡着，节点号已被别的实例领走，本进程却继续用它生成 ID。
+func renewWithin(ctx context.Context, limit time.Duration, renew func(context.Context) (bool, error)) (bool, error) {
+	type outcome struct {
+		ok  bool
+		err error
+	}
+	attemptCtx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	done := make(chan outcome, 1)
+	go func() {
+		ok, err := renew(attemptCtx)
+		done <- outcome{ok, err}
+	}()
+	select {
+	case result := <-done:
+		return result.ok, result.err
+	case <-attemptCtx.Done():
+	}
+	if ctx.Err() == nil {
+		return false, attemptCtx.Err()
+	}
+	// 进程正在停止：等这次续约真正结束再返回，免得它在释放租约之后才执行，又把租约延长。
+	result := <-done
+	return result.ok, result.err
 }
 
 // releaseSnowflakeNodeLease 在正常停止的最后让本进程的节点号租约立即过期：节点管理页马上显示它离线，

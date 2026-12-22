@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"context"
+	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -73,7 +75,7 @@ func TestStoppedProcessReleasesItsNodeNumberPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	servernode.Set(servernode.Identity{NodeID: nodeID, InstanceID: "stopping-process"})
-	startSnowflakeLeaseRenewal(ctx, nodeID, "stopping-process", time.Minute)
+	startSnowflakeLeaseRenewal(ctx, nodeID, "stopping-process", time.Minute, time.Now())
 
 	releaseSnowflakeNodeLease(ctx)
 
@@ -90,5 +92,82 @@ func TestStoppedProcessReleasesItsNodeNumberPostgres(t *testing.T) {
 	}
 	if affected, _ := result.RowsAffected(); affected != 1 {
 		t.Fatal("the released node number must be available to the next process")
+	}
+}
+
+// testLeaseTiming 是缩短的租约：400 毫秒到期，最后 100 毫秒停用。
+var testLeaseTiming = leaseTiming{ttl: 400 * time.Millisecond, interval: 40 * time.Millisecond, retry: 20 * time.Millisecond,
+	attempt: 50 * time.Millisecond, margin: 100 * time.Millisecond}
+
+var errDatabaseDown = errors.New("connection refused")
+
+// 数据库短暂不可用时租约还没到期，进程不能退出：修复前任何一次续约报错都立即退出，数据库重启一次就让全部 Server 节点一起停掉。
+func TestLeaseSurvivesAShortDatabaseOutage(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var calls atomic.Int64
+	err := keepSnowflakeLease(ctx, testLeaseTiming, time.Now(), func(context.Context) (bool, error) {
+		switch n := calls.Add(1); {
+		case n <= 5:
+			return false, errDatabaseDown
+		case n >= 20:
+			// 恢复后已经连续续了很多次（超过一个租约的时间），可以停了。
+			cancel()
+		}
+		return true, nil
+	})
+	if err != nil {
+		t.Fatalf("a lease renewed again before it expired must be kept, got %v", err)
+	}
+	if calls.Load() < 20 {
+		t.Fatalf("renewal must go on after the outage, got %d calls", calls.Load())
+	}
+}
+
+// 一直续不上时，要在租约到期前停用节点号：到期后别的实例可以领走它，两个进程会生成重复 ID。
+func TestLeaseIsGivenUpBeforeItExpires(t *testing.T) {
+	for name, renew := range map[string]func(context.Context) (bool, error){
+		"数据库一直报错":       func(context.Context) (bool, error) { return false, errDatabaseDown },
+		"续约卡住，收到取消也不返回": func(context.Context) (bool, error) { select {} },
+	} {
+		startedAt := time.Now()
+		done := make(chan error, 1)
+		go func() { done <- keepSnowflakeLease(context.Background(), testLeaseTiming, startedAt, renew) }()
+		select {
+		case err := <-done:
+			if err == nil {
+				t.Errorf("%s: an expiring lease must be reported as lost", name)
+			}
+			if elapsed := time.Since(startedAt); elapsed < testLeaseTiming.ttl/2 || elapsed >= testLeaseTiming.ttl {
+				t.Errorf("%s: the lease must be retried and then given up before it expires, took %s", name, elapsed)
+			}
+		case <-time.After(5 * time.Second):
+			t.Errorf("%s: the lease expired but the process kept using the node number", name)
+		}
+	}
+}
+
+// 节点号明确被别的实例领走时立即停用，不再重试。
+func TestLeaseTakenByAnotherProcessIsGivenUpAtOnce(t *testing.T) {
+	calls := 0
+	err := keepSnowflakeLease(context.Background(), testLeaseTiming, time.Now(), func(context.Context) (bool, error) {
+		calls++
+		return false, nil
+	})
+	if !errors.Is(err, errSnowflakeLeaseTaken) || calls != 1 {
+		t.Fatalf("got %v after %d calls, want the lease reported as taken after one call", err, calls)
+	}
+}
+
+// 进程被暂停到租约过期之后才醒来（调试断点、虚拟机挂起），节点号没有被别人领走：再续一次就能接着用，不退出。
+func TestLeaseIsRenewedOnceMoreAfterThePausedProcessResumes(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	err := keepSnowflakeLease(ctx, testLeaseTiming, time.Now().Add(-time.Minute), func(context.Context) (bool, error) {
+		cancel()
+		return true, nil
+	})
+	if err != nil {
+		t.Fatalf("a node number nobody took must stay usable, got %v", err)
 	}
 }

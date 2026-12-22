@@ -40,7 +40,7 @@ if not valid_redis:
     sys.exit('VOGO_REDIS_INTEGRATION_ADDR must name a dedicated Redis host:port; no database was modified.')
 PY
 
-cd "$REPO_ROOT/apps/server"
+cd "$REPO_ROOT/server"
 export VOGO_RUN_DB_TESTS=1
 # Optional: VOGO_TEST_COVER_DIR=<dir> records statement coverage of every
 # internal package. CI sets it and then fails on database calls that no test

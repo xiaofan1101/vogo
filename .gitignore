@@ -35,8 +35,8 @@ logs
 *.log
 /.vogo/
 /.dev/
-# 开发环境的数据目录（日志、附件、租户备份、本地主密钥等，见 apps/server/internal/library/datadir）
-/apps/server/vogo/
+# 开发环境的数据目录（日志、附件、租户备份、本地主密钥等，见 server/internal/library/datadir）
+/server/vogo/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -74,14 +74,14 @@ skills-lock.json
 !.agents/skills/goframe-v2/**
 !skills-lock.json
 
-/apps/docker/*/data
-/apps/docker/kafka/*/data
+/docker/*/data
+/docker/kafka/*/data
 
 # Agent runtime credentials generated during local debugging.
-/apps/agent/*/manifest/config/credentials/
-/apps/server/internal/packed/zz_build_pack_data.go
-/apps/server/internal/packed/zz_build_pack_data.go.lock
-/apps/agent/*/internal/packed/zz_build_pack_data.go
+/agent/*/manifest/config/credentials/
+/server/internal/packed/zz_build_pack_data.go
+/server/internal/packed/zz_build_pack_data.go.lock
+/agent/*/internal/packed/zz_build_pack_data.go
 .atomcode
 datalog
 .playwright-mcp

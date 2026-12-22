@@ -1,41 +1,56 @@
+# lefthook 只读仓库根的配置，所以这个文件放在根目录；前端工具都装在 web/，要在 web/ 里运行。
+# lefthook 装在 web/node_modules，默认只找根目录的 node_modules，这里指明位置。
+lefthook: "$(ls web/node_modules/.bin/lefthook node_modules/.bin/lefthook 2>/dev/null | head -n 1)"
+
 pre-commit:
   # 串行执行（不设 parallel），避免与 check:type 同时运行导致低配机内存/CPU 瞬时飙升。
   # lint 检查暂存文件并回填修复；除纯资料变更外，check:type 保留全量。
   jobs:
     - name: oxlint
+      root: web/
       glob: '*.{js,jsx,ts,tsx,vue,cjs,mjs,cts,mts}'
       run: pnpm exec oxlint --fix --threads=4 --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
     - name: oxfmt
+      root: web/
       glob: '*.{js,jsx,ts,tsx,vue,cjs,mjs,cts,mts,json,jsonc}'
-      exclude:
-        - apps/server/internal/router/admin-openapi.json
       run: pnpm exec oxfmt --threads=4 --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
+    - name: oxfmt-outside-web
+      # web/ 以外的文件用仓库根的 oxfmt.config.ts。
+      glob: '*.{js,jsx,ts,tsx,vue,cjs,mjs,cts,mts,json,jsonc}'
+      exclude:
+        - 'web/**'
+        - server/internal/router/admin-openapi.json
+      run: web/node_modules/.bin/oxfmt --threads=4 --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
     - name: eslint
+      root: web/
       glob: '*.{js,jsx,ts,tsx,vue,cjs,mjs,cts,mts}'
       run: pnpm exec eslint --fix {staged_files}
       stage_fixed: true
     - name: stylelint
+      root: web/
       glob: '*.{vue,css,less,scss}'
       # 暂存的只有 .stylelintignore 忽略的文件（如 __tests__ 里的 golden 页面）时不算错误。
       run: pnpm exec stylelint --fix --allow-empty-input {staged_files}
       stage_fixed: true
     - name: checkType
-      # 仅排除资料；混合代码、依赖或配置提交仍检查。默认 glob 引擎需兼顾根目录与子目录。
+      # 仅排除资料；混合代码、依赖或配置提交仍检查（主应用会引用 server/ 里的 JSON，后端改动也查）。
+      # 默认 glob 引擎需兼顾根目录与子目录。
       exclude:
         - '*.{md,MD}'
         - '**/*.{md,MD}'
         - '.agents/**'
         - skills-lock.json
-      run: pnpm check:type
+      run: cd web && pnpm check:type
 
 post-merge:
   commands:
     install:
-      run: pnpm install
+      run: cd web && pnpm install
 
 commit-msg:
   commands:
     commitlint:
-      run: pnpm exec commitlint --edit $1
+      run: cd web && pnpm exec commitlint --edit $1

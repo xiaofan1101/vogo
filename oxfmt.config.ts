@@ -1,52 +1,20 @@
-import { oxfmtConfig } from '@vben/oxfmt-config';
-
-import { defineConfig } from 'oxfmt';
+import webConfig from './web/oxfmt.config.ts';
 
 /**
- * vogo 自有目录（上游 main 里没有的目录）行宽 100；其余目录沿用上游共享配置的 80，
- * 上游文件保持上游原样，合并上游时不产生纯格式差异。
- * vogo 新增顶层目录时登记到这里；没登记的目录按 80 格式化。
+ * web/ 以外的文件（server、agent、docker、docs、scripts）用这份配置，行宽 100；web/ 有自己的 oxfmt.config.ts。
+ * 仓库根没有 node_modules，在根目录运行 web/node_modules/.bin/oxfmt <文件>。
  */
-const VOGO_OWN_PATHS = [
-  'apps/agent/**',
-  'apps/docker/**',
-  'apps/portal/**',
-  'apps/server/**',
-  'apps/web-antd-vogo/**',
-  'docs/vogo/**',
-  'scripts/vogo/**',
-];
-
-const VOGO_PRINT_WIDTH = 100;
-
-export default defineConfig({
-  ...oxfmtConfig,
-  overrides: [
-    ...(oxfmtConfig.overrides ?? []),
-    { files: VOGO_OWN_PATHS, options: { printWidth: VOGO_PRINT_WIDTH } },
-  ],
+export default {
+  ...webConfig,
   ignorePatterns: [
-    'dist',
-    'dev-dist',
-    '.local',
-    '.claude',
-    '.agent',
+    '**/node_modules',
     '.agents',
-    '.codex',
-    '.output.js',
-    'node_modules',
-    '.nvmrc',
-    'coverage',
-    '.nitro',
-    '.output',
-    '**/*.svg',
-    '**/*.sh',
-    'public',
-    '.npmrc',
-    '*-lock.yaml',
+    '.claude',
     'skills-lock.json',
-    'apps/server/internal/router/admin-openapi.json',
+    'web',
     // 后端生成器的输出，Go 测试逐字节比对，格式化后会对不上。
-    'docs/vogo/generated/admin-api-contract.md',
+    'docs/generated/admin-api-contract.md',
+    'server/internal/router/admin-openapi.json',
   ],
-});
+  printWidth: 100,
+};

@@ -115,7 +115,7 @@ done
 echo 'Restricted PostgreSQL CI runner tests passed.'
 
 # SQL 采集不得在常驻性能实例上重建库或修改账号，失败退出也要释放自己的临时容器。
-mkdir -p "$fixture/perf/scripts/vogo/"{perf,ci} "$fixture/perf/apps/server"
+mkdir -p "$fixture/perf/scripts/vogo/"{perf,ci} "$fixture/perf/server"
 cp "$REPO_ROOT/scripts/vogo/perf/sqlperf.sh" "$fixture/perf/scripts/vogo/perf/"
 cat >"$fixture/bin/docker" <<'SH'
 #!/usr/bin/env bash

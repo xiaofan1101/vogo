@@ -4,14 +4,14 @@
 `.dev/runtime/pids` 记录的进程，不扫描或终止其他 Vogo/Go/Node 进程。无参数或 `run`
 会重新编译后台和门户，通过 GoFrame 将静态资源嵌入编译后的 Server，同时编译当前平台的全部可执行 Agent。
 全部编译成功后，自动停止正在运行的托管 Agent 和 Server，替换程序并从仓库根目录 `.dev` 重新启动；
-不需要先执行 `stop`。`server`、`build` 和 `package` 输出到 `dist/vogo`。线上发布用 `apps/server` 下的
+不需要先执行 `stop`。`server`、`build` 和 `package` 输出到 `dist/vogo`。线上发布用 `server` 下的
 `make build`，它调用 `server`。Server 只内嵌前端，部署时在可执行文件同目录只读挂载 `config.yaml`，
-见[生产部署说明](../../apps/server/deploy/README.md)。
+见[生产部署说明](../../server/deploy/README.md)。
 
 Server 的管理后台入口为 `/admin/`，会员门户入口为 `/`。统一构建必须同时生成并嵌入
 `resource/public/admin` 与 `resource/public/portal`；缺少任一入口时构建失败。
 运行时缺少门户的 GET/HEAD 请求返回 404，不跳转到后台。两套前端都使用同源 `/api/v1`。
-源码开发分别使用 `pnpm dev:antd-vogo` 和 `pnpm dev:portal`，访问各自 Vite 地址；
+源码开发时在 `web/` 分别运行 `pnpm dev:antd-vogo` 和 `pnpm dev:portal`，访问各自 Vite 地址；
 门户开发端口为 5178，`/api` 代理到本地 Server 8888 端口。
 
 ## 命令
@@ -21,7 +21,7 @@ Server 的管理后台入口为 `/admin/`，会员门户入口为 `/`。统一�
 ./scripts/vogo/vogo.sh --dry-run build
 
 # 只构建 Server（内嵌两个前端）：dist/vogo/server/vogo-server，
-# 与 apps/server 下的 make build 相同
+# 与 server 下的 make build 相同
 ./scripts/vogo/vogo.sh server
 
 # 构建 Server、前端，以及内嵌固定配置/Server CA 的 Agent 基础模板；
@@ -41,7 +41,9 @@ Server 的管理后台入口为 `/admin/`，会员门户入口为 `/`。统一�
 ./scripts/vogo/vogo.sh stop
 ```
 
-也可以使用根 `package.json` 中的快捷命令：`pnpm build:vogo`、
+合并上游 Vben 用 `./scripts/vogo/merge-upstream.sh`，见[说明](../../docs/development/upstream-merge.md)。
+
+也可以在 `web/` 使用 `package.json` 中的快捷命令：`pnpm build:vogo`、
 `pnpm package:vogo`、`pnpm run:vogo`、`pnpm status:vogo` 和
 `pnpm stop:vogo`。
 
@@ -55,7 +57,7 @@ Server 的管理后台入口为 `/admin/`，会员门户入口为 `/`。统一�
    `dist/vogo/builds/<build-id>/server/vogo-server`。gf build 写入版本（`-v`，即 `VOGO_VERSION` 或 git describe）、
    提交和 UTC 构建时间，`vogo-server version`、启动日志和后台服务监控显示这三项。`hack/config.yaml` 不设 `packSrc`，
    gf build 不会再把整个 `manifest`（含本地开发配置）打进去。生成代码在编译完成或失败后都会清理，前端不再作为独立目录交付。
-3. 发现 `apps/agent/*/go.mod`。目录根存在 `main.go` 时，使用 GoFrame `gf pack` 将
+3. 发现 `agent/*/go.mod`。目录根存在 `main.go` 时，使用 GoFrame `gf pack` 将
    `VOGO_AGENT_BASE_CONFIG` 指定的发布级固定配置和
    `VOGO_AGENT_SERVER_CA` 指定的公开 Server 根 CA 编入模板，再按
    `VOGO_AGENT_TARGETS` 交叉编译为 `agents/vogo-agent-<类型>-<os>-<arch>`。
@@ -65,7 +67,7 @@ Server 的管理后台入口为 `/admin/`，会员门户入口为 `/`。统一�
    `package` 再将当前这次构建（`server/`、`agents/`、`VERSION`、`RUNNING.md`）压缩为发布包；
    历史构建由部署侧按保留策略清理。
 
-新 Agent 使用 `apps/agent/<agent-name>/go.mod` 和目录根 `main.go`，并提供同样的
+新 Agent 使用 `agent/<agent-name>/go.mod` 和目录根 `main.go`，并提供同样的
 GoFrame 资源入口、`cmd/prepare-template` 输入检查和 `TestEmbeddedAgentTemplate` 资源校验，脚本即可发现；共享模块不会成为可执行模板。
 
 无参数或 `run` 不依赖 `dist/vogo/current` 中的发布产物；它先在 `.dev/.build.*` 临时目录中
@@ -123,14 +125,14 @@ export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
 ./scripts/vogo/vogo.sh
 ```
 
-本地调试未设置 `VOGO_SERVER_CONFIG` 时，默认读取 `apps/server/manifest/config`。生产部署须在可执行文件同目录
+本地调试未设置 `VOGO_SERVER_CONFIG` 时，默认读取 `server/manifest/config`。生产部署须在可执行文件同目录
 只读挂载一份 `config.yaml`，权限建议为 `0400` 或 `0440`。文件必须包含实际的数据库、Redis 和两个独立的 JWT 签名密钥。
 数据库和 Redis 默认使用 TLS，可分别显式配置 `database.default.extra: sslmode=disable`、`redis.default.tls: false`。
 真实凭据禁止进入 Git、镜像层、构建参数和日志。修改挂载配置后重启所有节点。
 
 - 固定基础配置只包含所有租户共享的 SaaS WSS 地址、Server Name、运行限制、启用的任务类型和内置脚本设置；
   禁止包含 `tenantId`、运行环境、一次性票据、长期 Bearer Token、`caFile` 或任何数据目录下的路径。
-- 发布前，构建脚本通过 [prepare-template](../../apps/agent/task/cmd/prepare-template/main.go) 严格读取单份 [示例格式](../../apps/agent/task/manifest/config/config.example.yaml) 的 YAML，重新编码后只打包公共字段。机器和 Agent ID 由安装端生成。网关地址不带用户信息、查询参数或片段。标签和值会公开给所有下载者，务必确认其中没有凭据或租户资料。根证书必须是一份在有效期内、自签名的 PEM 格式 Server 根 CA，不能附加其他证书、私钥或说明。检查失败不会创建发布目录。
+- 发布前，构建脚本通过 [prepare-template](../../agent/task/cmd/prepare-template/main.go) 严格读取单份 [示例格式](../../agent/task/manifest/config/config.example.yaml) 的 YAML，重新编码后只打包公共字段。机器和 Agent ID 由安装端生成。网关地址不带用户信息、查询参数或片段。标签和值会公开给所有下载者，务必确认其中没有凭据或租户资料。根证书必须是一份在有效期内、自签名的 PEM 格式 Server 根 CA，不能附加其他证书、私钥或说明。检查失败不会创建发布目录。
 - Agent 数据目录固定：发布模板（`build/package`）用 `-ldflags "-X vogo-task-agent/internal/config.buildMode=release"`
   标记，数据在 `/data/vogo/agent`（Windows `C:\ProgramData\vogo\agent`）；本地运行不加标记，数据在 Agent 运行目录下的
   `vogo/agent`，即 `.dev/agents/vogo/agent`。
@@ -229,11 +231,11 @@ CI 在两个前端生产构建后运行 `scripts/vogo/ci/test-embedded-frontends
 
 `scripts/vogo/perf/sqlperf.sh` 在本机单独起一个 PostgreSQL 容器 `vogo-postgres-perf`（只监听 `127.0.0.1:15433`，免密码，参数接近 RDS 默认参数组），
 不碰开发用的 `vogo-postgres` 和开发库。`all [N]` 依次采集完整连库测试发出的 SQL、按档位基数 N（默认 1000 万）造数据、跑三层测试、出报告，
-结果写到 `apps/server/temp/sqlperf/report.md`；采集时同时记录覆盖率（`test-postgres.sh` 设了 `VOGO_TEST_COVER_DIR` 就给每一步加
+结果写到 `server/temp/sqlperf/report.md`；采集时同时记录覆盖率（`test-postgres.sh` 设了 `VOGO_TEST_COVER_DIR` 就给每一步加
 `-coverpkg=vogo/internal/... -coverprofile`），报告列出连库测试没执行过的数据库调用点（CI 用 `callsites -strict` 对照 `callsites-allow.yaml` 检查，有就失败），并带上接口巡检（逐个调用全部接口）的汇总；
 1000 万档的大库装好后保留复用（同档位、同一版初始化 SQL 时 `prepare` 直接复用；版本对不上时 `prepare`、`check`、`bench`、`scenario` 都停下，补好结构并核对后用 `tool prepare -n N -remark` 记版本，否则 `-force` 重装；改动数据的场景测试在副本上跑），
 `destroy` 会连它一起删掉容器和数据卷。设计、档位、合格线见
-[SQL 大数据量性能测试](../../docs/vogo/design/2026-12-14-sql-performance-test.md)。
+[SQL 大数据量性能测试](../../docs/design/2026-12-14-sql-performance-test.md)。
 
 ```bash
 ./scripts/vogo/perf/sqlperf.sh all 10000000

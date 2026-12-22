@@ -7,15 +7,19 @@ runs:
   steps:
     - name: Install pnpm
       uses: pnpm/action-setup@v6
+      with:
+        package_json_file: web/package.json
 
     - name: Install Node.js
       uses: actions/setup-node@v6
       with:
-        node-version-file: .node-version
+        node-version-file: web/.node-version
         cache: 'pnpm'
+        cache-dependency-path: web/pnpm-lock.yaml
 
     - name: Get pnpm store directory
       shell: bash
+      working-directory: web
       run: |
         echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
 
@@ -37,4 +41,5 @@ runs:
 
     - name: Install dependencies
       shell: bash
+      working-directory: web
       run: pnpm install --frozen-lockfile

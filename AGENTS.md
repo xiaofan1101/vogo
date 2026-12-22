@@ -1,6 +1,6 @@
 # AGENTS.md - Vogo 项目约束
 
-回答使用中文，先给结论，再说明必要依据。主要后端是 `apps/server/`（GoFrame），前端是 `apps/web-antd-vogo/`（Vue / Vben Admin）；中间件配置在 `apps/docker/`。
+回答使用中文，先给结论，再说明必要依据。主要后端是 `server/`（GoFrame），前端是 `web/apps/web-antd-vogo/`（Vue / Vben Admin）；中间件配置在 `docker/`。`web/` 是上游 Vben 的整个工作区，前端命令都在 `web/` 运行；没有必要不改上游文件。
 
 ## 开发基线：全新开发，不做历史兼容
 
@@ -15,14 +15,15 @@
 
 | 任务范围 | 入口 |
 | --- | --- |
-| `apps/server/` 后端代码、接口或配置 | [后端开发规范](docs/vogo/development/backend.md) |
-| 主应用及其使用的前端共享包 | [前端开发规范](docs/vogo/development/frontend.md)；共享包目录以所在模块现有结构为准 |
-| 数据库查询、写入、结构、迁移、备份恢复或维护 | [数据库开发规范](docs/vogo/development/database.md) |
-| 新增或修改字典、内置字典，或在页面、代码生成器中引用字典编码 | [字典约定](docs/vogo/development/dictionaries.md) |
+| `server/` 后端代码、接口或配置 | [后端开发规范](docs/development/backend.md) |
+| 主应用及其使用的前端共享包 | [前端开发规范](docs/development/frontend.md)；共享包目录以所在模块现有结构为准 |
+| 数据库查询、写入、结构、迁移、备份恢复或维护 | [数据库开发规范](docs/development/database.md) |
+| 新增或修改字典、内置字典，或在页面、代码生成器中引用字典编码 | [字典约定](docs/development/dictionaries.md) |
 | GoFrame 代码或明确引入 GoFrame | [仓库 goframe-v2 技能](.agents/skills/goframe-v2/SKILL.md)，再按任务选资料；通用 Go、前端、Shell、纯文档任务无需加载 |
-| 维护代理规则、技能或工作流 | [维护说明](docs/vogo/development/agent-instructions.md) |
+| 合并上游 Vben，或新增、移动仓库根和 `web/` 下的文件 | [web 目录与上游合并](docs/development/upstream-merge.md) |
+| 维护代理规则、技能或工作流 | [维护说明](docs/development/agent-instructions.md) |
 
-`docs/vogo/design/` 中的设计按需求查阅；其中的执行步骤不自动成为当前流程或提交、委派、部署的授权。
+`docs/design/` 中的设计按需求查阅；其中的执行步骤不自动成为当前流程或提交、委派、部署的授权。
 
 ## 推进工作
 
@@ -40,17 +41,17 @@
 - 默认 PostgreSQL；仅在明确要求时实现 MySQL 兼容。标准 CRUD 使用 ORM、`dao` 和 `do`；Raw SQL 仅用于数据库细则允许的场景。
 - 租户业务访问携带可信 `tenant_id`，保持 token、tenantId、域名租户上下文、RLS、部门数据范围与事务一致。普通租户隔离，默认只访问授权范围；跨租户、跨部门和平台管理必须有明确权限码及后端校验，不能依赖前端隐藏。
 - 菜单、角色、权限、套餐授权和初始化 SQL 保持一致。接口或需求变化时同步检查前端 UI、后端 API、共享类型、文档、注释、测试和 i18n，调整受影响项。
-- 代码搬包、改名、改路径、改函数名后，全仓 Markdown（含 `docs/vogo/design` 的设计方案、`docs/vogo/history` 的记录、各级 README 和 AGENTS.md）里描述它的位置和名字一并改，链接要能打开；历史文档记录的决策、步骤和验收结果本身不改。
+- 代码搬包、改名、改路径、改函数名后，全仓 Markdown（含 `docs/design` 的设计方案、`docs/history` 的记录、各级 README 和 AGENTS.md）里描述它的位置和名字一并改，链接要能打开；历史文档记录的决策、步骤和验收结果本身不改。
 - 禁止新增数据库外键；初始化 SQL 禁止加入 `DROP SCHEMA`、`DROP TABLE`、`TRUNCATE` 等破坏性清理，数据库清理由人工执行。`dao/do/entity` 的 Go 文件只能由 `gf gen dao` 生成，不手工新增或修改。
 - 密码、Token、密钥、AK/SK 等敏感信息不得写入日志；敏感配置加密存储，配置文件只保留启动强依赖项。接口错误不得向前端暴露连接串、密钥或完整 SQL 参数。
-- 使用项目日志组件，不用 `println` 或 `console.log` 输出业务日志；关键链路携带 `trace_id`，后端日志遵循当前配置及 `apps/server/logs/` 约定。
+- 使用项目日志组件，不用 `println` 或 `console.log` 输出业务日志；关键链路携带 `trace_id`，后端日志遵循当前配置及 `server/logs/` 约定。
 
 ## 验证与交付
 
 - bug 先建立复现测试；新功能先明确并测试关键行为。低影响、可逆修改不编写仅复述实现的测试；只复述源码、检查旧名字或空转的测试发现了直接删（判定标准见各端规范的测试一节）。纯文档和技能说明检查引用、命令、规则一致性，工作流修改验证实际触发行为。
 - 开发库 `vogo` 由维护人自己删库重建。不对它执行写操作，不写同步脚本，也不在交付时列出开发库需要的变化。不改动维护人常驻的开发服务。
 - 普通连库测试、结构验证和代码生成用按当前初始化 SQL 新建的一次性库（`vogo_deleted_test_<用途>`），用完删除。
-- **SQL 大数据量性能测试优先复用** `vogo-postgres-perf` 容器中的常驻库 `vogo_deleted_test_sqlperf`。按[性能库复用规则](docs/vogo/development/database.md#sql-性能库复用)先核对档位和版本，默认不另建同规模环境。保留常驻库和数据卷，不按库名前缀清理。确需重建时先说明差异并取得维护人同意。
+- **SQL 大数据量性能测试优先复用** `vogo-postgres-perf` 容器中的常驻库 `vogo_deleted_test_sqlperf`。按[性能库复用规则](docs/development/database.md#sql-性能库复用)先核对档位和版本，默认不另建同规模环境。保留常驻库和数据卷，不按库名前缀清理。确需重建时先说明差异并取得维护人同意。
 - 按模块细则选择受影响包或测试文件；认证、授权、支付、租户隔离、数据权限改动必须有测试。跨模块或高风险改动扩大回归范围；检查通过后，仅在相关改动、新失败或未解决问题出现时重跑。
 - 完成前运行 `git diff --check`。缺少环境或跳过的检查要明确报告，不能当作通过；完整 CI 的必需检查仍需通过。
 - 交付简述关键文件、验证命令与结果、未跑项及原因、剩余风险。说明「主动补充的逻辑」及必要性、影响和复核点；没有则写「没有额外主动逻辑」。篇幅随改动复杂度调整。

@@ -22,11 +22,12 @@ AGENT_RUN_DIR="${VOGO_AGENT_RUN_DIR:-$DEV_AGENT_RUN_DIR}"
 # Release Agent templates use the fixed data directory /data/vogo/agent; development builds omit this
 # marker and keep their data in vogo/agent below the run directory (.dev/agents/vogo/agent).
 AGENT_RELEASE_LDFLAGS="-X vogo-task-agent/internal/config.buildMode=release"
+WEB_DIR="$REPO_ROOT/web"
 FRONTEND_PACKAGE="@vben/web-antd-vogo"
-FRONTEND_DIST="$REPO_ROOT/apps/web-antd-vogo/dist"
+FRONTEND_DIST="$WEB_DIR/apps/web-antd-vogo/dist"
 PORTAL_PACKAGE="@vben/portal"
-PORTAL_DIST="$REPO_ROOT/apps/portal/dist"
-SERVER_DIR="$REPO_ROOT/apps/server"
+PORTAL_DIST="$WEB_DIR/apps/portal/dist"
+SERVER_DIR="$REPO_ROOT/server"
 SERVER_RELEASE_TARGET="${VOGO_SERVER_TARGET:-linux/amd64}"
 SERVER_BIN="$BUILD_DIR/server/vogo-server"
 DRY_RUN=false
@@ -40,7 +41,7 @@ Usage: ./scripts/vogo/vogo.sh [--dry-run] [command]
 Commands:
   (none)      Rebuild Server+admin+portal and every Agent, then restart managed services.
   server      Build the Server+admin+portal binary into dist/vogo/server/vogo-server.
-              This is what `make build` in apps/server runs.
+              This is what `make build` in server runs.
   build       Build the Server+admin+portal binary and every Agent executable.
   package     Run build and create dist/vogo/packages/vogo-...-<platform>.tar.gz.
               Mount Server config.yaml next to the executable at runtime.
@@ -62,7 +63,7 @@ Environment:
   VOGO_RELEASE_DIR       Build/package root (default: dist/vogo).
   VOGO_RUNTIME_DIR       PID/log root (default: .dev/runtime).
   VOGO_AGENT_RUN_DIR     Runnable development Agents (default: .dev/agents).
-  VOGO_SERVER_CONFIG     Local Server config directory with config.yaml (default: apps/server/manifest/config).
+  VOGO_SERVER_CONFIG     Local Server config directory with config.yaml (default: server/manifest/config).
   VOGO_SERVER_TARGET     GOOS/GOARCH of release Server binaries (default: linux/amd64).
   VOGO_AGENT_TEMPLATE_DIR Agent template directory written into the local Server config (default: .dev/templates).
   VOGO_AGENT_BASE_CONFIG Immutable Agent base YAML packed at release build time.
@@ -146,7 +147,7 @@ discover_agent_modules() {
     if [[ -f "$module_dir/main.go" ]]; then
       printf '%s\n' "$module_dir"
     fi
-  done < <(find "$REPO_ROOT/apps/agent" -mindepth 2 -maxdepth 4 -type f -name go.mod -print 2>/dev/null | sort)
+  done < <(find "$REPO_ROOT/agent" -mindepth 2 -maxdepth 4 -type f -name go.mod -print 2>/dev/null | sort)
 
 }
 
@@ -204,7 +205,7 @@ build_agent_templates() {
   )
 }
 
-# run_in_server_dir runs a command from apps/server, where gf build finds main.go and hack/config.yaml.
+# run_in_server_dir runs a command from server, where gf build finds main.go and hack/config.yaml.
 run_in_server_dir() {
   (cd "$SERVER_DIR" && "$@")
 }
@@ -347,7 +348,7 @@ validate_development_executables() {
     agent_count=$((agent_count + 1))
     [[ "$DRY_RUN" == true || -x "$agent_binary" ]] || die "development Agent is missing or not executable: $agent_binary"
   done < <(development_agent_binaries)
-  ((agent_count > 0)) || die "no executable Agent modules were found under apps/agent"
+  ((agent_count > 0)) || die "no executable Agent modules were found under agent"
 }
 
 build_development_agent() {
@@ -403,16 +404,16 @@ build_development_all() {
   SERVER_BIN="$DEV_SERVER_BIN"
   run_command "prepare development directories" mkdir -p "$DEV_SERVER_DIR" "$DEV_AGENT_TEMPLATE_DIR" "$AGENT_RUN_DIR" "$DEV_TOOL_DIR" "$PID_DIR" "$LOG_DIR"
   prepare_development_pki
-  run_command "build development frontend" pnpm --dir "$REPO_ROOT" --filter "$FRONTEND_PACKAGE" run build
-  run_command "build development portal" pnpm --dir "$REPO_ROOT" --filter "$PORTAL_PACKAGE" run build
+  run_command "build development frontend" pnpm --dir "$WEB_DIR" --filter "$FRONTEND_PACKAGE" run build
+  run_command "build development portal" pnpm --dir "$WEB_DIR" --filter "$PORTAL_PACKAGE" run build
   build_server_with_frontend "build development Server with embedded frontend" "$target_os/$target_arch" develop
-  run_command "build Agent bootstrap tool" go -C "$REPO_ROOT/apps/agent/bundle" build -trimpath -o "$DEV_TOOL_DIR/vogo-agent-pack" ./cmd/vogo-agent-pack
+  run_command "build Agent bootstrap tool" go -C "$REPO_ROOT/agent/bundle" build -trimpath -o "$DEV_TOOL_DIR/vogo-agent-pack" ./cmd/vogo-agent-pack
   while IFS= read -r agent_dir; do
     [[ -n "$agent_dir" ]] || continue
     build_development_agent "$release_version" "$agent_dir" "$target_os" "$target_arch"
     agent_count=$((agent_count + 1))
   done < <(discover_agent_modules)
-  ((agent_count > 0)) || die "no executable Agent modules were found under apps/agent"
+  ((agent_count > 0)) || die "no executable Agent modules were found under agent"
 }
 
 build_development_for_restart() {
@@ -488,8 +489,8 @@ build_all() {
 }
 
 build_release_frontends() {
-  run_command "build frontend" pnpm --dir "$REPO_ROOT" --filter "$FRONTEND_PACKAGE" run build
-  run_command "build portal" pnpm --dir "$REPO_ROOT" --filter "$PORTAL_PACKAGE" run build
+  run_command "build frontend" pnpm --dir "$WEB_DIR" --filter "$FRONTEND_PACKAGE" run build
+  run_command "build portal" pnpm --dir "$WEB_DIR" --filter "$PORTAL_PACKAGE" run build
 }
 
 # Build only the release Server with both embedded frontends for `make build`.

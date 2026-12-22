@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SQL 大数据量性能测试的入口（设计见 docs/vogo/design/2026-12-14-sql-performance-test.md）。
+# SQL 大数据量性能测试的入口（设计见 docs/design/2026-12-14-sql-performance-test.md）。
 #
 # 用法：scripts/vogo/perf/sqlperf.sh <命令> [参数]
 #   start              起性能测试专用的 PostgreSQL 容器（只监听 127.0.0.1，免密码，不碰开发用的 vogo-postgres）
@@ -9,11 +9,11 @@
 #   tool <子命令> ...   直接调用 hack/tools/sqlperf（prepare、check、bench、scenario、tenants、callsites、report）
 #   destroy            删除性能测试容器、数据卷和临时 Redis，连同保留复用的大库（重装 1000 万档要 20 分钟上下）
 #
-# 输出目录默认 apps/server/temp/sqlperf（不进仓库），可用 SQLPERF_OUT 改。
+# 输出目录默认 server/temp/sqlperf（不进仓库），可用 SQLPERF_OUT 改。
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-SERVER_DIR="$REPO_ROOT/apps/server"
+SERVER_DIR="$REPO_ROOT/server"
 CONTAINER="vogo-postgres-perf"
 VOLUME="vogo-postgres-perf-data"
 REDIS_CONTAINER="vogo-redis-perf"

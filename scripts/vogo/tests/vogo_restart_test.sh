@@ -30,7 +30,7 @@ export VOGO_DEV_PKI_DIR="$fixture/pki"
 export VOGO_RUNTIME_DIR="$VOGO_DEV_DIR/runtime"
 export VOGO_AGENT_RUN_DIR="$VOGO_DEV_DIR/agents"
 export VOGO_AGENT_TEMPLATE_DIR="$VOGO_DEV_DIR/templates"
-export VOGO_SERVER_CONFIG="$project/apps/server/manifest/config"
+export VOGO_SERVER_CONFIG="$project/server/manifest/config"
 export VOGO_DEV_SKIP_BUILD=0 VOGO_DEV_SKIP_HEALTHCHECK=1 VOGO_VERSION=restart-test
 export VOGO_TEST_EVENTS="$fixture/events"
 export VOGO_TEST_PROCESS="$fixture/process"
@@ -43,14 +43,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
-mkdir -p "$project/scripts/vogo/config" "$project/apps/server/internal/packed" \
-  "$project/apps/server/resource" "$VOGO_SERVER_CONFIG" \
-  "$project/apps/agent/task/internal/packed" "$project/apps/agent/bundle" \
+mkdir -p "$project/scripts/vogo/config" "$project/server/internal/packed" \
+  "$project/server/resource" "$VOGO_SERVER_CONFIG" \
+  "$project/agent/task/internal/packed" "$project/agent/bundle" \
   "$fixture/bin" "$VOGO_DEV_PKI_DIR"
 cp "$REPO_ROOT/scripts/vogo/vogo.sh" "$launcher"
-touch "$project/apps/agent/task/go.mod" "$project/apps/agent/task/main.go"
+touch "$project/agent/task/go.mod" "$project/agent/task/main.go"
 printf 'fixture\n' > "$project/scripts/vogo/config/agent-task.dev.yaml"
-cp "$REPO_ROOT/apps/server/manifest/config/config.yaml" "$VOGO_SERVER_CONFIG/config.yaml"
+cp "$REPO_ROOT/server/manifest/config/config.yaml" "$VOGO_SERVER_CONFIG/config.yaml"
 for name in server-ca.crt server-fullchain.crt server.key agent-client-ca.crt agent-client-ca.key; do
   printf 'fixture\n' > "$VOGO_DEV_PKI_DIR/$name"
 done
@@ -137,7 +137,7 @@ while (($#)); do
   shift
 done
 printf 'build %s\n' "$output" >> "$VOGO_TEST_EVENTS"
-if [[ "$module" == */apps/agent/task && "${VOGO_TEST_FAIL_BUILD:-0}" == 1 ]]; then exit 9; fi
+if [[ "$module" == */agent/task && "${VOGO_TEST_FAIL_BUILD:-0}" == 1 ]]; then exit 9; fi
 mkdir -p "$(dirname "$output")"
 if [[ "$output" == */vogo-agent-pack ]]; then
   cp "$VOGO_TEST_PACKER" "$output"
@@ -156,7 +156,7 @@ run_fixture() {
 
 # A running Server build owns the generated file while its process (recorded in the lock) is alive.
 # Refuse to replace or clean it.
-server_pack="$project/apps/server/internal/packed/zz_build_pack_data.go"
+server_pack="$project/server/internal/packed/zz_build_pack_data.go"
 server_pack_lock="$server_pack.lock"
 sleep 300 &
 busy_build=$!
@@ -180,7 +180,7 @@ grep -q 'removing resources left by an interrupted build' "$fixture/leftover.log
 [[ ! -e "$server_pack" && ! -e "$server_pack_lock" ]] || fail 'the interrupted build left resources behind'
 
 seed_agent_pack() {
-  printf 'previous generated resource\n' > "$project/apps/agent/task/internal/packed/zz_build_pack_data.go"
+  printf 'previous generated resource\n' > "$project/agent/task/internal/packed/zz_build_pack_data.go"
 }
 
 seed_agent_pack

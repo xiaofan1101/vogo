@@ -16,6 +16,7 @@
   "encryption.number_out_of_range": "{name} harus antara {min} dan {max}",
   "encryption.provider_invalid": "Penyedia KMS harus AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure, atau Google Cloud",
   "encryption.rewrap_running": "Tugas enkripsi ulang sedang berjalan. Tunggu hingga selesai",
+  "encryption.rewrap_interrupted": "Tugas terputus: node Server yang menjalankannya telah keluar atau menghentikan tugas. Anda dapat memulainya lagi",
   "encryption.probe_config": "Pembacaan konfigurasi",
   "encryption.probe_reason_config_unreadable": "Konfigurasi tidak dapat dibaca",
   "encryption.probe_reason_fingerprint_mismatch": "Sidik jari kunci tidak cocok",

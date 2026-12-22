@@ -16,6 +16,7 @@
   "encryption.number_out_of_range": "{name}は {min}～{max} の範囲で指定してください",
   "encryption.provider_invalid": "KMS プロバイダーは AWS、Alibaba Cloud、Tencent Cloud、Huawei Cloud、Azure、Google Cloud のいずれかにしてください",
   "encryption.rewrap_running": "再暗号化タスクが既に実行中です。完了するまでお待ちください",
+  "encryption.rewrap_interrupted": "タスクが中断されました。実行していた Server ノードが終了したか、タスクを停止しました。もう一度開始できます",
   "encryption.probe_config": "設定の読み込み",
   "encryption.probe_reason_config_unreadable": "設定を読み込めません",
   "encryption.probe_reason_fingerprint_mismatch": "キーの指紋が一致しません",

@@ -13,6 +13,8 @@ const (
 	opsHeapProfile = "heap"
 	// opsRewrapRetireGap 是换主密钥和启动重新加密之间等的时间：两者都按秒记，重新加密的开始时间不能早于退役时间。
 	opsRewrapRetireGap = time.Second
+	// opsRewrapTimeout 是等一次重新加密结束的最长时间：刚换过主密钥时它先等满 30 秒才开始扫描。
+	opsRewrapTimeout = 90 * time.Second
 )
 
 // opsEncryptionStatus 读加密主密钥状态（当前、历史主密钥，最近一次重新加密）。
@@ -47,11 +49,11 @@ func opsRetireMasterKey(c *caseCtx) string {
 	}
 	time.Sleep(opsRewrapRetireGap)
 	// 写阶段已经启动过一次重新加密，还没跑完时启动会被拒绝（同时只跑一个），等它结束再启动。
-	started := opsWait(func() bool {
+	started := opsWaitFor(opsRewrapTimeout, func() bool {
 		return opsPlatform(c, "POST /admin/server-center/encryption/rewrap", nil, map[string]any{}).Code == consts.CodeSuccess
 	})
 	if started {
-		opsWait(func() bool {
+		opsWaitFor(opsRewrapTimeout, func() bool {
 			rewrap, _ := opsEncryptionStatus(c)["rewrap"].(map[string]any)
 			return rewrap["state"] != nil && rewrap["state"] != "running"
 		})

@@ -16,6 +16,7 @@
   "encryption.number_out_of_range": "{name} doit être compris entre {min} et {max}",
   "encryption.provider_invalid": "Le fournisseur KMS doit être AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure ou Google Cloud",
   "encryption.rewrap_running": "Une tâche de rechiffrement est déjà en cours. Attendez qu'elle se termine",
+  "encryption.rewrap_interrupted": "La tâche a été interrompue : le nœud Server qui l'exécutait s'est arrêté ou a mis fin à la tâche. Vous pouvez la relancer",
   "encryption.probe_config": "Lecture de la configuration",
   "encryption.probe_reason_config_unreadable": "Configuration illisible",
   "encryption.probe_reason_fingerprint_mismatch": "Empreinte de clé incorrecte",

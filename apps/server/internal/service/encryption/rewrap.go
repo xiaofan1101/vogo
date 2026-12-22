@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gogf/gf/v2/container/gvar"
@@ -18,6 +17,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/envelope"
+	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/operlog"
 	"vogo/internal/library/pgmodel"
@@ -26,11 +26,17 @@ import (
 )
 
 const (
-	// rewrapStatusKey、rewrapLockKey：重新加密任务的进度（JSON）和全平台只跑一个的锁。
+	// rewrapStatusKey 是重新加密任务的进度（JSON）；全平台只跑一个的锁见 rewrap_lock.go。
 	rewrapStatusKey = "vogo:encryption:rewrap:status"
-	rewrapLockKey   = "vogo:encryption:rewrap:lock"
-	rewrapLockTTL   = 120
+	// rewrapConflictRounds 是同一批行写回时发现被别人改过、重新读出来再加密的最多轮数。每一轮都要正好又赶上一次保存才会用掉，
+	// 正常一两轮就结束；用完仍写不进去说明有程序在不停改写这些行，任务报错停下，不无限重试。
+	rewrapConflictRounds = 10
 )
+
+// rewrapSettleWait 是换主密钥后至少隔多久才开始扫描：其他 Server 节点每 5 秒重新读一次加密配置，读到之前还会用旧主密钥写密文，
+// 正在处理的请求也可能晚一点才提交。扫描过的表里之后又写进旧主密钥的密文，统计不到，删掉这把历史主密钥后就再也解不开。
+// 30 秒是 5 秒加上请求里单条语句的最长时间后取的整数。测试改成 0。
+var rewrapSettleWait = 30 * time.Second
 
 // 测试改成很小的值来验证分段、分批接得上。
 var (
@@ -78,23 +84,46 @@ func StartRewrap(ctx context.Context) error {
 	if settings.Current == nil {
 		return envelope.ErrMasterKeyMissing
 	}
-	locked, err := g.Redis().Do(ctx, "SET", rewrapLockKey, nodeName(), "NX", "EX", rewrapLockTTL)
+	lock, err := acquireRewrapLock(ctx)
 	if err != nil {
 		return err
 	}
-	if locked.IsNil() {
+	if lock == nil {
 		return inputerror.Invalid("encryption.rewrap_running")
 	}
 	status := &RewrapStatus{State: RewrapRunning, StartedAt: time.Now().UTC().Format(time.RFC3339), StartedBy: bizctx.Username(ctx),
 		Fields: len(envelope.Fields()), Remaining: map[string]int64{}}
 	saveRewrapStatus(ctx, status)
 	operlog.Record(ctx, "encryption_settings", "rewrap", settingsKey, nil, map[string]any{"current": settings.Current.Ref().String()})
-	go runRewrap(gctx.NeverDone(ctx), settings, status)
+	go func() {
+		ctx, release := lock.keep(gctx.NeverDone(ctx))
+		defer release()
+		runRewrap(ctx, settings, status)
+	}()
 	return nil
 }
 
-// GetRewrapStatus 返回最近一次重新加密任务的状态；没跑过返回 nil。
+// GetRewrapStatus 返回最近一次重新加密任务的状态；没跑过返回 nil。进度记着「运行中」、锁却没有人持有时，说明跑任务的 Server 进程
+// 已经退出（或丢了锁、自己停下），任务不会再有进展：按失败返回并写明原因，管理员可以重新开始。
 func GetRewrapStatus(ctx context.Context) (*RewrapStatus, error) {
+	status, err := loadRewrapStatus(ctx)
+	if err != nil || status == nil || status.State != RewrapRunning {
+		return status, err
+	}
+	held, err := rewrapLockHeld(ctx)
+	if err != nil || held {
+		return status, err
+	}
+	// 任务结束时先写最终状态、再放锁，读到「运行中」之后它可能正好结束，或者又开始了新的一次，所以再读一次。
+	startedAt := status.StartedAt
+	if status, err = loadRewrapStatus(ctx); err != nil || status == nil || status.State != RewrapRunning || status.StartedAt != startedAt {
+		return status, err
+	}
+	status.State, status.LastError = RewrapFailed, i18n.T(ctx, "encryption.rewrap_interrupted", nil)
+	return status, nil
+}
+
+func loadRewrapStatus(ctx context.Context) (*RewrapStatus, error) {
 	value, err := g.Redis().Do(ctx, "GET", rewrapStatusKey)
 	if err != nil || value.IsNil() {
 		return nil, err
@@ -114,9 +143,7 @@ func saveRewrapStatus(ctx context.Context, status *RewrapStatus) {
 }
 
 func runRewrap(ctx context.Context, settings envelope.Settings, status *RewrapStatus) {
-	defer func() {
-		_, _ = g.Redis().Do(ctx, "DEL", rewrapLockKey)
-	}()
+	waitContext(ctx, settleWait(settings, time.Now()))
 	rewrapper := envelope.NewRewrapper(settings)
 	tenants, err := allTenantIDs(ctx)
 	if err == nil {
@@ -128,6 +155,11 @@ func runRewrap(ctx context.Context, settings envelope.Settings, status *RewrapSt
 			saveRewrapStatus(ctx, status)
 		}
 	}
+	if ctx.Err() != nil {
+		// 锁丢了：别的节点可能已经开始新的一次，不能再写进度。
+		g.Log().Warningf(ctx, "重新加密任务丢了锁，已停下 rows=%d rewrapped=%d failed=%d", status.Rows, status.Rewrapped, status.Failed)
+		return
+	}
 	status.FinishedAt = time.Now().UTC().Format(time.RFC3339)
 	status.State = RewrapFinished
 	if err != nil {
@@ -137,6 +169,28 @@ func runRewrap(ctx context.Context, settings envelope.Settings, status *RewrapSt
 		g.Log().Infof(ctx, "重新加密任务完成 rows=%d rewrapped=%d failed=%d", status.Rows, status.Rewrapped, status.Failed)
 	}
 	saveRewrapStatus(ctx, status)
+}
+
+// settleWait 返回离最近一次换主密钥满 rewrapSettleWait 还差多久。换下时间是保存配置的那个节点记的，
+// 两个节点时钟不一致时也最多等 rewrapSettleWait。
+func settleWait(settings envelope.Settings, now time.Time) time.Duration {
+	var wait time.Duration
+	for _, config := range settings.History {
+		retiredAt, err := time.Parse(time.RFC3339, config.RetiredAt)
+		if err != nil {
+			continue
+		}
+		wait = max(wait, retiredAt.Add(rewrapSettleWait).Sub(now))
+	}
+	return min(wait, rewrapSettleWait)
+}
+
+// waitContext 等一段时间，ctx 取消时提前返回。
+func waitContext(ctx context.Context, wait time.Duration) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(wait):
+	}
 }
 
 // allTenantIDs 返回全部租户，包括已删除、还能从回收站恢复的：它们的密文也要改用新主密钥，
@@ -181,16 +235,14 @@ func waitTenantMaintenanceEnded(ctx context.Context, tenant string) error {
 		if err != nil || !inMaintenance {
 			return err
 		}
-		select {
-		case <-ctx.Done():
+		if waitContext(ctx, rewrapMaintenanceWait); ctx.Err() != nil {
 			return ctx.Err()
-		case <-time.After(rewrapMaintenanceWait):
 		}
 	}
 }
 
-// rewrapTenantField 按主键分段扫描（每段最多 rewrapScanRows 行），读出段里含信封的行，逐行重新加密后写回；
-// 业务密文不变，所以不需要知道信封绑定的对象。每批一个短事务，最多改写 rewrapBatch 行，段里没改完的下一批接着改。
+// rewrapTenantField 按主键分段扫描（每段最多 rewrapScanRows 行），读出段里含信封的行，重新加密后写回；
+// 业务密文不变，所以不需要知道信封绑定的对象。每批最多改写 rewrapBatch 行，段里没改完的下一批接着改。
 func rewrapTenantField(ctx context.Context, rewrapper *envelope.Rewrapper, field envelope.Field, tenant string, status *RewrapStatus) error {
 	var after any
 	for {
@@ -198,24 +250,18 @@ func rewrapTenantField(ctx context.Context, rewrapper *envelope.Rewrapper, field
 			rows  gdb.Result
 			upper *gvar.Var
 		)
-		// 已删除的租户也要扫，直接按编号进入它的数据范围（不经「租户存在」检查）。
-		err := tenancy.WithResolvedTenantContext(ctx, tenancy.ScopeInfo{Id: tenant}, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+		err := inTenantData(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 			var err error
 			if upper, err = rewrapScanUpper(ctx, tx, field, tenant, after); err != nil {
 				return err
 			}
 			rows, err = envelopeRowsModel(ctx, tx, field, tenant, after, upper).OrderAsc(field.Key).Limit(rewrapBatch).All()
-			if err != nil {
-				return err
-			}
-			for _, row := range rows {
-				if err := rewrapRow(ctx, tx, rewrapper, field, tenant, row, status); err != nil {
-					return err
-				}
-			}
-			return nil
+			return err
 		})
 		if err != nil {
+			return err
+		}
+		if err := rewrapRows(ctx, rewrapper, field, tenant, rows, status); err != nil {
 			return err
 		}
 		switch {
@@ -228,9 +274,82 @@ func rewrapTenantField(ctx context.Context, rewrapper *envelope.Rewrapper, field
 		default:
 			after = upper.Val()
 		}
-		_, _ = g.Redis().Do(ctx, "EXPIRE", rewrapLockKey, rewrapLockTTL)
 		saveRewrapStatus(ctx, status)
 	}
+}
+
+// inTenantData 在一个新的短事务里访问一个租户的数据。已删除的租户也要扫，直接按编号进入它的数据范围（不经「租户存在」检查）。
+func inTenantData(ctx context.Context, tenant string, run func(ctx context.Context, tx gdb.TX) error) error {
+	return tenancy.WithResolvedTenantContext(ctx, tenancy.ScopeInfo{Id: tenant}, gdb.PropagationRequiresNew, run)
+}
+
+// rewrapRows 重新加密一批行并写回。加密可能要调用外部 KMS，放在事务外；写回只改内容还和读到时一样的行，
+// 期间被别人保存过的行重新读出来再加密，不会用旧内容盖掉刚保存的新内容。
+func rewrapRows(ctx context.Context, rewrapper *envelope.Rewrapper, field envelope.Field, tenant string, rows gdb.Result, status *RewrapStatus) error {
+	status.Rows += int64(len(rows))
+	for round := 0; len(rows) > 0; round++ {
+		if round == rewrapConflictRounds {
+			return gerror.Newf("%d 行在重新加密期间不断被改写，写回 %d 次都没有成功", len(rows), rewrapConflictRounds)
+		}
+		writes := make([]*rowRewrite, 0, len(rows))
+		for _, row := range rows {
+			rewrite, err := rewrapRow(ctx, rewrapper, field, row)
+			if err != nil {
+				return err
+			}
+			if !rewrite.changed() {
+				status.add(rewrite.tally)
+				continue
+			}
+			writes = append(writes, rewrite)
+		}
+		if err := writeRewrapped(ctx, field, tenant, writes); err != nil {
+			return err
+		}
+		stale := make([]any, 0)
+		for _, rewrite := range writes {
+			if rewrite.written {
+				status.add(rewrite.tally)
+			} else {
+				stale = append(stale, rewrite.key)
+			}
+		}
+		if len(stale) == 0 {
+			return nil
+		}
+		err := inTenantData(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+			var err error
+			rows, err = envelopeRowsModel(ctx, tx, field, tenant, nil, nil).WhereIn(field.Key, stale).OrderAsc(field.Key).All()
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// writeRewrapped 在一个短事务里写回一批行，只改内容还和读到时一样的；没改到的（被别人改过或删掉了）written 为 false。
+func writeRewrapped(ctx context.Context, field envelope.Field, tenant string, writes []*rowRewrite) error {
+	if len(writes) == 0 {
+		return nil
+	}
+	return inTenantData(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		for _, rewrite := range writes {
+			// 登记的字段分布在各模块的表里，没有对应的 do 结构体，按「列名, 值」单列更新。
+			result, err := tenantFieldModel(ctx, tx, field, tenant).Data(field.Column, rewrite.updated).
+				Where(field.Key, rewrite.key).Where(field.Column+"::text = ?", rewrite.original).Update()
+			if err != nil {
+				return err
+			}
+			affected, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			rewrite.written = affected > 0
+		}
+		return nil
+	})
 }
 
 // rewrapScanUpper 返回这一段扫描的上界：主键大于 after 的第 rewrapScanRows 行的主键（按主键索引数行，不读表里的列）；
@@ -244,8 +363,9 @@ func rewrapScanUpper(ctx context.Context, tx gdb.TX, field envelope.Field, tenan
 }
 
 // envelopeRowsModel 返回这一段（主键大于 after、不超过 upper；upper 为空时到表尾）里含信封的行的查询。
+// 内容一律按 ::text 读出，写回时用同样的文字核对这一行有没有被改过（jsonb 列经驱动转换后的文字可能和库里的不同）。
 func envelopeRowsModel(ctx context.Context, tx gdb.TX, field envelope.Field, tenant string, after any, upper *gvar.Var) *gdb.Model {
-	query := tenantFieldModel(ctx, tx, field, tenant).Fields(field.Key, field.Column)
+	query := tenantFieldModel(ctx, tx, field, tenant).Fields(field.Key, field.Column+"::text AS "+field.Column)
 	if field.JSON {
 		query = query.Where(field.Column+"::text LIKE ?", "%"+envelope.Prefix+"%")
 	} else {
@@ -270,59 +390,86 @@ func tenantFieldModel(ctx context.Context, tx gdb.TX, field envelope.Field, tena
 	return query
 }
 
-func rewrapRow(ctx context.Context, tx gdb.TX, rewrapper *envelope.Rewrapper, field envelope.Field, tenant string, row gdb.Record, status *RewrapStatus) error {
-	status.Rows++
+// rewrapTally 是一行里各信封的处理结果，这一行写回成功（或不用写回）后才并入任务进度：写回时发现行已被改过的那次不算。
+type rewrapTally struct {
+	rewrapped int64
+	failed    int64
+	lastError string
+	remaining map[string]int64
+}
+
+// add 把一行的处理结果并入任务进度。
+func (s *RewrapStatus) add(tally rewrapTally) {
+	s.Rewrapped += tally.rewrapped
+	s.Failed += tally.failed
+	if tally.lastError != "" {
+		s.LastError = tally.lastError
+	}
+	for ref, count := range tally.remaining {
+		s.Remaining[ref] += count
+	}
+}
+
+// rowRewrite 是一行重新加密前后的内容。
+type rowRewrite struct {
+	key      any
+	original string
+	updated  string
+	tally    rewrapTally
+	// written：已经写回。
+	written bool
+}
+
+func (r *rowRewrite) changed() bool { return r.updated != r.original }
+
+// rewrapRow 重新加密一行里的全部信封，只算出新内容，不写库。JSON 解析不了的行保留原样，计为失败。
+func rewrapRow(ctx context.Context, rewrapper *envelope.Rewrapper, field envelope.Field, row gdb.Record) (*rowRewrite, error) {
 	original := row[field.Column].String()
-	updated, changed := original, false
-	if field.JSON && !envelope.IsEnvelope(original) {
-		decoder := json.NewDecoder(strings.NewReader(original))
-		decoder.UseNumber()
-		var value any
-		if err := decoder.Decode(&value); err != nil {
-			status.Failed++
-			return nil
-		}
-		value, changed = walkJSON(ctx, rewrapper, value, status)
-		if changed {
-			var buf bytes.Buffer
-			encoder := json.NewEncoder(&buf)
-			encoder.SetEscapeHTML(false)
-			if err := encoder.Encode(value); err != nil {
-				return err
-			}
-			updated = strings.TrimSpace(buf.String())
-		}
-	} else {
-		updated, changed = rewrapString(ctx, rewrapper, original, status)
+	rewrite := &rowRewrite{key: row[field.Key].Val(), original: original, updated: original, tally: rewrapTally{remaining: map[string]int64{}}}
+	if !field.JSON || envelope.IsEnvelope(original) {
+		rewrite.updated, _ = rewrapString(ctx, rewrapper, original, &rewrite.tally)
+		return rewrite, nil
 	}
+	decoder := json.NewDecoder(strings.NewReader(original))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		rewrite.tally.failed++
+		return rewrite, nil
+	}
+	value, changed := walkJSON(ctx, rewrapper, value, &rewrite.tally)
 	if !changed {
-		return nil
+		return rewrite, nil
 	}
-	// 登记的字段分布在各模块的表里，没有对应的 do 结构体，按「列名, 值」单列更新。
-	_, err := tenantFieldModel(ctx, tx, field, tenant).Data(field.Column, updated).
-		Where(field.Key, row[field.Key].Val()).Update()
-	return err
+	var buf bytes.Buffer
+	encoder := json.NewEncoder(&buf)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(value); err != nil {
+		return nil, err
+	}
+	rewrite.updated = strings.TrimSpace(buf.String())
+	return rewrite, nil
 }
 
 // walkJSON 把 JSON 里所有信封字符串重新加密。
-func walkJSON(ctx context.Context, rewrapper *envelope.Rewrapper, value any, status *RewrapStatus) (any, bool) {
+func walkJSON(ctx context.Context, rewrapper *envelope.Rewrapper, value any, tally *rewrapTally) (any, bool) {
 	switch typed := value.(type) {
 	case string:
 		if !envelope.IsEnvelope(typed) {
 			return typed, false
 		}
-		return rewrapString(ctx, rewrapper, typed, status)
+		return rewrapString(ctx, rewrapper, typed, tally)
 	case map[string]any:
 		changed := false
 		for key, item := range typed {
-			next, itemChanged := walkJSON(ctx, rewrapper, item, status)
+			next, itemChanged := walkJSON(ctx, rewrapper, item, tally)
 			typed[key], changed = next, changed || itemChanged
 		}
 		return typed, changed
 	case []any:
 		changed := false
 		for i, item := range typed {
-			next, itemChanged := walkJSON(ctx, rewrapper, item, status)
+			next, itemChanged := walkJSON(ctx, rewrapper, item, tally)
 			typed[i], changed = next, changed || itemChanged
 		}
 		return typed, changed
@@ -331,23 +478,19 @@ func walkJSON(ctx context.Context, rewrapper *envelope.Rewrapper, value any, sta
 	}
 }
 
-var statusMu sync.Mutex
-
 // rewrapString 重新加密一个信封并按结果统计；解不开的保留原样，计入失败和它原来的主密钥。
-func rewrapString(ctx context.Context, rewrapper *envelope.Rewrapper, value string, status *RewrapStatus) (string, bool) {
+func rewrapString(ctx context.Context, rewrapper *envelope.Rewrapper, value string, tally *rewrapTally) (string, bool) {
 	result, changed, err := rewrapper.Rewrap(ctx, value)
-	statusMu.Lock()
-	defer statusMu.Unlock()
 	if err != nil {
-		status.Failed++
-		status.LastError = safelog.PublicText(err.Error(), 300)
+		tally.failed++
+		tally.lastError = safelog.PublicText(err.Error(), 300)
 		result = value
 	} else if changed {
-		status.Rewrapped++
+		tally.rewrapped++
 	}
 	if refs, inspectErr := envelope.Inspect(result); inspectErr == nil {
 		for _, ref := range refs {
-			status.Remaining[ref.String()]++
+			tally.remaining[ref.String()]++
 		}
 	}
 	return result, changed

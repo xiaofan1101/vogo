@@ -16,6 +16,7 @@
   "encryption.number_out_of_range": "{name}应在 {min} 到 {max} 之间",
   "encryption.provider_invalid": "KMS 服务商只能是 AWS、阿里云、腾讯云、华为云、Azure 或 Google Cloud",
   "encryption.rewrap_running": "已有重新加密任务在运行，请等它完成",
+  "encryption.rewrap_interrupted": "任务中断：执行它的 Server 节点已退出或停下了任务，可以重新开始",
   "encryption.probe_config": "读取配置",
   "encryption.probe_reason_config_unreadable": "无法读取配置",
   "encryption.probe_reason_fingerprint_mismatch": "密钥指纹不匹配",

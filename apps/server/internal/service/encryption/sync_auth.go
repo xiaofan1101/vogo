@@ -60,6 +60,9 @@ func trustedSyncKey(ctx context.Context, node servernode.Node) bool {
 	return err == nil && hmac.Equal([]byte(want), []byte(node.SyncSignature))
 }
 
+// publishToNodes 把消息发给别的节点；测试换成模拟 Redis 故障和节点回报的函数。
+var publishToNodes = clusterevent.Publish
+
 // publishSync 签名后把一条同步消息发给别的节点。
 func publishSync(ctx context.Context, message syncMessage) error {
 	body, err := json.Marshal(message)
@@ -70,7 +73,7 @@ func publishSync(ctx context.Context, message syncMessage) error {
 	if err != nil {
 		return err
 	}
-	return clusterevent.Publish(ctx, syncChannel, signedSyncMessage{Body: string(body), MAC: mac})
+	return publishToNodes(ctx, syncChannel, signedSyncMessage{Body: string(body), MAC: mac})
 }
 
 // openSyncMessage 核对签名后取出同步消息；没签名、签名不对的报错。

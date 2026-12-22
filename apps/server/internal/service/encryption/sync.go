@@ -26,13 +26,14 @@ import (
 const (
 	// syncChannel 是同步本地主密钥用的节点间通知频道。消息里只有用目标进程封装公钥加密过的主密钥，Redis 不保存消息。
 	syncChannel = "vogo:encryption:master-key-sync"
-	// syncWaitTimeout 是页面等各目标节点回报的上限（拟，与 KMS 单次调用超时一致）；到时没回报的显示「未确认」。
-	syncWaitTimeout = 10 * time.Second
 
 	syncKindRelay   = "relay"
 	syncKindDeliver = "deliver"
 	syncKindResult  = "result"
 )
+
+// syncWaitTimeout 是页面等各目标节点回报的上限（拟，与 KMS 单次调用超时一致）；到时没回报的显示「未确认」。测试改短。
+var syncWaitTimeout = 10 * time.Second
 
 // 同步结果：已同步、本来就有、失败、未确认（等待超时，以节点下次上报为准）。
 const (
@@ -206,11 +207,7 @@ func SyncLocalKeys(ctx context.Context, in SyncInput) ([]SyncResult, error) {
 			results = append(results, failAll(ctx, plan, syncReasonNoHolder)...)
 			continue
 		}
-		item, err := startKeySync(ctx, plan)
-		if err != nil {
-			return nil, err
-		}
-		pending = append(pending, item)
+		pending = append(pending, startKeySync(ctx, plan))
 	}
 	deadline := time.Now().Add(syncWaitTimeout)
 	for _, item := range pending {
@@ -237,12 +234,11 @@ func planNodeSync(ctx context.Context, nodes []servernode.Node, fingerprints []s
 	return plans
 }
 
-// startKeySync 把一把主密钥发给它的目标：发送方是本节点就自己发，否则请发送方代发。
-func startKeySync(ctx context.Context, plan keySync) (pendingSync, error) {
-	requestID, err := newSyncRequestID()
-	if err != nil {
-		return pendingSync{}, err
-	}
+// startKeySync 把一把主密钥发给它的目标：发送方是本节点就自己发，否则请发送方代发。请求没发出去只打日志，照常等结果，
+// 到时间显示「未确认」：前面的主密钥可能已经发出去了，这里报错返回会让它们没有操作日志和站内信；
+// 而且发布报错时消息也可能已经到了 Redis，代发方会照样执行。
+func startKeySync(ctx context.Context, plan keySync) pendingSync {
+	requestID := newSyncRequestID()
 	waiter := make(chan syncNodeResult, len(plan.Targets)*2)
 	syncWaiters.Store(requestID, waiter)
 	item := pendingSync{plan: plan, requestID: requestID, waiter: waiter}
@@ -252,11 +248,13 @@ func startKeySync(ctx context.Context, plan keySync) (pendingSync, error) {
 	}
 	if plan.Source.IsCurrent() {
 		deliverToTargets(ctx, requestID, plan.Fingerprint, refs)
-		return item, nil
+		return item
 	}
-	err = publishSync(ctx, syncMessage{Kind: syncKindRelay, RequestID: requestID, Fingerprint: plan.Fingerprint,
-		SourceNodeID: plan.Source.NodeID, Targets: refs})
-	return item, err
+	if err := publishSync(ctx, syncMessage{Kind: syncKindRelay, RequestID: requestID, Fingerprint: plan.Fingerprint,
+		SourceNodeID: plan.Source.NodeID, Targets: refs}); err != nil {
+		g.Log().Warningf(ctx, "请持有节点代发本地主密钥失败 fingerprint=%s node=%d error=%s", plan.Fingerprint, plan.Source.NodeID, safelog.DiagnosticError(err))
+	}
+	return item
 }
 
 // failAll 把一把主密钥在全部目标上记为失败。
@@ -493,12 +491,11 @@ func syncMessageKey(result syncNodeResult) string {
 	return syncMessageKeys[result.Status]
 }
 
-func newSyncRequestID() (string, error) {
+func newSyncRequestID() string {
 	raw := make([]byte, 16)
-	if _, err := rand.Read(raw); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(raw), nil
+	// crypto/rand.Read 不会返回错误（取不到随机数时进程直接退出）。
+	_, _ = rand.Read(raw)
+	return hex.EncodeToString(raw)
 }
 
 // recordSync 记操作日志，并给全部平台管理员发站内信：主密钥被复制到了哪些节点。

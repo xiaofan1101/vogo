@@ -16,6 +16,7 @@
   "encryption.number_out_of_range": "{name} ต้องอยู่ระหว่าง {min} ถึง {max}",
   "encryption.provider_invalid": "ผู้ให้บริการ KMS ต้องเป็น AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure หรือ Google Cloud เท่านั้น",
   "encryption.rewrap_running": "มีงานเข้ารหัสใหม่กำลังรันอยู่แล้ว กรุณารอให้เสร็จก่อน",
+  "encryption.rewrap_interrupted": "งานถูกขัดจังหวะ: โหนด Server ที่รันงานนี้ปิดไปแล้วหรือหยุดงาน คุณสามารถเริ่มงานใหม่ได้",
   "encryption.probe_config": "การอ่านการตั้งค่า",
   "encryption.probe_reason_config_unreadable": "อ่านการตั้งค่าไม่ได้",
   "encryption.probe_reason_fingerprint_mismatch": "ลายนิ้วมือคีย์ไม่ตรงกัน",

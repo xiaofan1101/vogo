@@ -96,15 +96,20 @@ func opsUnique(prefix string) string {
 // opsTenantAdmin 是测试租户管理员的编号：站内信告警的接收人要填本租户启用的后台用户。
 var opsTenantAdmin = strconv.FormatInt(tenantAdminID, 10)
 
-// opsPollInterval、opsPollTimeout 是等后台任务（重新加密、性能剖析采集）完成时查询状态的间隔和最长等待时间。
+// opsPollInterval、opsPollTimeout 是等后台任务（性能剖析采集等）完成时查询状态的间隔和最长等待时间。
 const (
 	opsPollInterval = 500 * time.Millisecond
 	opsPollTimeout  = 30 * time.Second
 )
 
-// opsWait 每隔 opsPollInterval 调一次 done，直到它返回 true 或超过 opsPollTimeout；返回最后一次的结果。
+// opsWait 等到 done 返回 true 或超过 opsPollTimeout；返回最后一次的结果。
 func opsWait(done func() bool) bool {
-	deadline := time.Now().Add(opsPollTimeout)
+	return opsWaitFor(opsPollTimeout, done)
+}
+
+// opsWaitFor 每隔 opsPollInterval 调一次 done，直到它返回 true 或超过 timeout；返回最后一次的结果。
+func opsWaitFor(timeout time.Duration, done func() bool) bool {
+	deadline := time.Now().Add(timeout)
 	for {
 		if done() {
 			return true

@@ -157,6 +157,9 @@ func TestMasterKeyChangeAndRewrapPostgres(t *testing.T) {
 		t.Fatalf("removing a history key before rewrap = %v, want history_in_use", err)
 	}
 
+	previousSettle := rewrapSettleWait
+	rewrapSettleWait = 0
+	t.Cleanup(func() { rewrapSettleWait = previousSettle })
 	status := &RewrapStatus{State: RewrapRunning, StartedAt: "9999-01-01T00:00:00Z", Remaining: map[string]int64{}}
 	runRewrap(ctx, settings, status)
 	if status.State != RewrapFinished || status.Rewrapped == 0 || status.Remaining[refA] != 0 {

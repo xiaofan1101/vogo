@@ -16,6 +16,7 @@
   "encryption.number_out_of_range": "يجب أن تكون قيمة {name} بين {min} و{max}",
   "encryption.provider_invalid": "لا يمكن أن يكون مزوّد KMS إلا AWS أو Alibaba Cloud أو Tencent Cloud أو Huawei Cloud أو Azure أو Google Cloud",
   "encryption.rewrap_running": "توجد بالفعل مهمة إعادة تشفير قيد التشغيل، يرجى الانتظار حتى اكتمالها",
+  "encryption.rewrap_interrupted": "توقفت المهمة قبل اكتمالها: توقفت عقدة Server التي كانت تنفذها أو أوقفت المهمة. يمكنك بدء المهمة من جديد",
   "encryption.probe_config": "قراءة الإعدادات",
   "encryption.probe_reason_config_unreadable": "تعذرت قراءة الإعدادات",
   "encryption.probe_reason_fingerprint_mismatch": "بصمة المفتاح غير متطابقة",

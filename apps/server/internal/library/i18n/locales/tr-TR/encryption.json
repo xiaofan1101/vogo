@@ -16,6 +16,7 @@
   "encryption.number_out_of_range": "{name}: değer {min} ile {max} arasında olmalıdır.",
   "encryption.provider_invalid": "KMS sağlayıcısı yalnızca AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure veya Google Cloud olabilir.",
   "encryption.rewrap_running": "Zaten çalışan bir yeniden şifreleme görevi var. Tamamlanmasını bekleyin.",
+  "encryption.rewrap_interrupted": "Görev yarıda kesildi: Görevi çalıştıran Server düğümü kapandı veya görevi durdurdu. Görevi yeniden başlatabilirsiniz.",
   "encryption.probe_config": "Yapılandırmayı okuma",
   "encryption.probe_reason_config_unreadable": "Yapılandırma okunamıyor",
   "encryption.probe_reason_fingerprint_mismatch": "Anahtar parmak izi eşleşmiyor",

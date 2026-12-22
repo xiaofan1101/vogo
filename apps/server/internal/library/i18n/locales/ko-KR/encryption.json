@@ -16,6 +16,7 @@
   "encryption.number_out_of_range": "{name}은(는) {min}~{max} 사이여야 합니다.",
   "encryption.provider_invalid": "KMS 서비스 제공자는 AWS, 알리바바 클라우드, 텐센트 클라우드, 화웨이 클라우드, Azure 또는 Google Cloud만 가능합니다.",
   "encryption.rewrap_running": "이미 재암호화 작업이 실행 중입니다. 완료될 때까지 기다리세요.",
+  "encryption.rewrap_interrupted": "작업이 중단되었습니다. 작업을 실행하던 Server 노드가 종료되었거나 작업을 중지했습니다. 다시 시작할 수 있습니다.",
   "encryption.probe_config": "설정 읽기",
   "encryption.probe_reason_config_unreadable": "설정을 읽을 수 없음",
   "encryption.probe_reason_fingerprint_mismatch": "키 지문 불일치",

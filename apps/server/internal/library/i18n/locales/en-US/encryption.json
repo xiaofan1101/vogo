@@ -16,6 +16,7 @@
   "encryption.number_out_of_range": "{name} must be between {min} and {max}",
   "encryption.provider_invalid": "The KMS provider must be AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure or Google Cloud",
   "encryption.rewrap_running": "A re-encryption task is already running. Wait for it to finish",
+  "encryption.rewrap_interrupted": "The task was interrupted: the Server node running it exited or stopped the task. You can start it again",
   "encryption.probe_config": "Configuration read",
   "encryption.probe_reason_config_unreadable": "Cannot read configuration",
   "encryption.probe_reason_fingerprint_mismatch": "Key fingerprint mismatch",

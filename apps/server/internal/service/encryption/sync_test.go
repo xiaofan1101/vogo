@@ -5,14 +5,17 @@ import (
 	"crypto/mlkem"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/library/envelope"
+	"vogo/internal/library/operlog"
 	"vogo/internal/library/servernode"
 )
 
@@ -267,5 +270,81 @@ func TestSyncKeySignatureOnlyTrustsItsOwnNodeRow(t *testing.T) {
 		if trustedSyncKey(ctx, moved) {
 			t.Fatalf("a signature must not be trusted on %+v", moved)
 		}
+	}
+}
+
+// 一次同步几把主密钥时，后面一把请别的节点代发失败（Redis 出错），前面已经发出去的照样要有操作日志和站内信，
+// 失败的那把显示「未确认」。修复前直接报错返回：主密钥已经复制到别的节点，却查不到是谁、什么时候复制的。
+func TestSyncRecordsKeysAlreadySentWhenALaterRelayFailsPostgres(t *testing.T) {
+	configureDB(t)
+	useMasterKeys(t)
+	recorderCtx, recorder := operlog.WithRecorder(platformRequest(), 0)
+	settings, err := loadSettings(recorderCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := settings.Current.Fingerprint
+	_, remote, _ := envelope.GenerateLocalKey()
+	if err := registerLocalKey(recorderCtx, localKeyRecord{Fingerprint: remote}, 1); err != nil {
+		t.Fatal(err)
+	}
+	previousIdentity, _ := servernode.Current()
+	servernode.Set(servernode.Identity{NodeID: 1015, InstanceID: "this-node"})
+	previousPublish, previousWait := publishToNodes, syncWaitTimeout
+	syncWaitTimeout = 300 * time.Millisecond
+	publishToNodes = func(_ context.Context, _ string, payload any) error {
+		var message syncMessage
+		if err := json.Unmarshal([]byte(payload.(signedSyncMessage).Body), &message); err != nil {
+			return err
+		}
+		if message.Kind == syncKindRelay {
+			return errors.New("redis: connection refused")
+		}
+		if message.Kind == syncKindDeliver {
+			dispatchSyncResult(message.RequestID, syncNodeResult{Target: *message.Target, Status: SyncSynced})
+		}
+		return nil
+	}
+	t.Cleanup(func() {
+		servernode.Set(previousIdentity)
+		publishToNodes, syncWaitTimeout = previousPublish, previousWait
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.sys_config WHERE tenant_id='default' AND key=$1", localKeysKey)
+		_, _ = g.DB().Exec(context.Background(), `DELETE FROM shared.admin_notice_recipient WHERE tenant_id='default'
+			AND notice_id IN (SELECT id FROM shared.admin_notice WHERE tenant_id='default' AND text_params::text LIKE $1)`, "%"+held+"%")
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.admin_notice WHERE tenant_id='default' AND text_params::text LIKE $1", "%"+held+"%")
+	})
+	onlineServerNode(t, 1015, "this-node", held)
+	onlineServerNode(t, 1016, "remote-holder", held, remote)
+	onlineServerNode(t, 1017, "target")
+	_, public := newSyncKey(t)
+	signature, err := clusterMAC(recorderCtx, "public-key", "1017", "target", public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.DB().Exec(recorderCtx, "UPDATE public.server_node SET master_key_sync_public_key=$1, master_key_sync_signature=$2 WHERE node_id=1017", public, signature); err != nil {
+		t.Fatal(err)
+	}
+
+	results, err := SyncLocalKeys(recorderCtx, SyncInput{NodeID: 1017})
+
+	if err != nil {
+		t.Fatalf("a relay that cannot be sent must not hide the keys already sent: %v", err)
+	}
+	statuses := map[string]string{}
+	for _, result := range results {
+		statuses[result.Fingerprint] = result.Status
+	}
+	if len(results) != 2 || statuses[held] != SyncSynced || statuses[remote] != SyncUnconfirmed {
+		t.Fatalf("results = %+v, want the sent key synced and the other unconfirmed", results)
+	}
+	if ids := operlog.TargetIds(recorder.Changes()); !slices.Contains(ids, held) || !slices.Contains(ids, remote) {
+		t.Fatalf("every key must be in the operation log, got %v", ids)
+	}
+	notices, err := g.DB().GetValue(recorderCtx, "SELECT count(*) FROM shared.admin_notice WHERE tenant_id='default' AND text_params::text LIKE $1", "%"+held+"%")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if notices.Int() == 0 {
+		t.Fatal("platform administrators must be told that the key was copied")
 	}
 }

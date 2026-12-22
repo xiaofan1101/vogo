@@ -76,7 +76,11 @@ async function flush() {
 
 async function mountPage() {
   mocks.get.mockImplementation(
-    async (_url: string, config: { params: Parameters<typeof serve>[0] }) => serve(config.params),
+    async (_url: string, config: { params: Parameters<typeof serve>[0] }) => {
+      // 像真实请求一样隔一拍才返回：树控件和页面会在这期间同时要同一个部门的下级。
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return serve(config.params);
+    },
   );
   const host = document.createElement('div');
   document.body.append(host);
@@ -95,6 +99,13 @@ function nodeNames() {
   return [...document.querySelectorAll('.organization-tree .ant-tree-treenode')]
     .map((node) => node.querySelector('.organization-node .truncate')?.textContent?.trim())
     .filter(Boolean);
+}
+
+async function clickButton(text: string) {
+  [...document.querySelectorAll<HTMLButtonElement>('.ant-form button')]
+    .find((button) => button.textContent?.trim() === text)!
+    .click();
+  await flush();
 }
 
 function deptRequests() {
@@ -134,10 +145,7 @@ describe('department tree', () => {
     input.value = '前端';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
-    [...document.querySelectorAll<HTMLButtonElement>('.ant-form button')]
-      .find((button) => button.textContent?.trim() === 'common.search')!
-      .click();
-    await flush();
+    await clickButton('common.search');
     expect(deptRequests().at(-1)).toEqual({ keyword: '前端', page: 1, pageSize: 100 });
     expect(nodeNames()).toEqual([
       'identity.organization.all',
@@ -145,5 +153,24 @@ describe('department tree', () => {
       'identity.employees.unassigned',
     ]);
     expect(document.querySelector('.organization-node-path')?.textContent).toBe('研发中心');
+  });
+
+  it('keeps expanded departments open after a refresh', async () => {
+    await mountPage();
+    expect(nodeNames()).toContain('前端组');
+    await clickButton('common.refresh');
+    expect(nodeNames()).toContain('前端组');
+  });
+
+  it('restores the expanded departments when a search is reset', async () => {
+    await mountPage();
+    const input = document.querySelector<HTMLInputElement>('.ant-form input')!;
+    input.value = '市场';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    await clickButton('common.search');
+    expect(nodeNames()).not.toContain('前端组');
+    await clickButton('common.reset');
+    expect(nodeNames()).toContain('前端组');
   });
 });

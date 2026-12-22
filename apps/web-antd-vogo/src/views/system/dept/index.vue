@@ -55,6 +55,9 @@ const selectedKeys = ref<string[]>([ALL_ORGANIZATIONS]);
 const expandedKeys = ref<string[]>([]);
 const initialPid = ref('0');
 let opened = false;
+// 逐级展开时打开着的部门。搜索结果是平铺的、没有展开状态，清掉搜索后按这里恢复。
+let browsing: string[] = [];
+let showsSearch = false;
 const canEdit = computed(() => hasAccessByCodes(['system:dept:edit']));
 const canBatch = computed(() => canEdit.value || hasAccessByCodes(['system:dept:delete']));
 const manual = (node: { identitySourceId?: string }) =>
@@ -171,21 +174,23 @@ async function reopen(ids: string[]) {
 
 async function loadData() {
   loading.value = true;
-  const expanded = expandedKeys.value.filter(
-    (id) => id !== ALL_ORGANIZATIONS && !id.startsWith(MORE_PREFIX),
-  );
+  if (!showsSearch)
+    browsing = expandedKeys.value.filter(
+      (id) => id !== ALL_ORGANIZATIONS && !id.startsWith(MORE_PREFIX),
+    );
+  showsSearch = searching.value;
   try {
     tree.reset();
     await tree.loadPage(searching.value ? LAZY_TREE_SEARCH : LAZY_TREE_ROOT);
     let reopened: string[] = [];
     if (!searching.value) {
       const roots = tree.children(LAZY_TREE_ROOT);
-      if (opened) reopened = expanded;
+      if (opened) reopened = browsing;
       else if (roots.length <= AUTO_EXPAND_ROOT_LIMIT)
         reopened = roots.filter((item) => item.hasChildren).map((item) => item.id);
       await reopen(reopened);
+      opened = true;
     }
-    opened = true;
     expandedKeys.value = [ALL_ORGANIZATIONS, ...reopened.filter((id) => tree.groups.value.has(id))];
     const key = selectedKeys.value[0];
     if (key && key !== ALL_ORGANIZATIONS && key !== UNASSIGNED_DEPARTMENT && !tree.itemOf(key))

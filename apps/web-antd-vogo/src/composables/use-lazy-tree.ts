@@ -33,6 +33,7 @@ export const LAZY_TREE_SEARCH = 'search';
 export function useLazyTree<T extends LazyTreeItem>(load: LazyTreeLoad<T>, pageSize: number) {
   const groups = shallowRef(new Map<string, LazyTreeGroup<T>>());
   const pending = shallowRef(new Set<string>());
+  const requests = new Map<string, Promise<void>>();
   let sequence = 0;
 
   function children(pid: string): T[] {
@@ -60,10 +61,23 @@ export function useLazyTree<T extends LazyTreeItem>(load: LazyTreeLoad<T>, pageS
     pending.value = next;
   }
 
-  /** 取上级的第一批下级；more 为 true 时接着取下一批。已经取过第一批时不重复请求。 */
-  async function loadPage(pid: string, more = false): Promise<void> {
+  /**
+   * 取上级的第一批下级；more 为 true 时接着取下一批。已经取过第一批时不重复请求。
+   * 同一个上级正在请求时返回那一次请求：树控件和页面会同时要同一个上级，后到的也要等到结果。
+   */
+  function loadPage(pid: string, more = false): Promise<void> {
+    const running = requests.get(pid);
+    if (running) return running;
+    if (more ? !hasMore(pid) : groups.value.has(pid)) return Promise.resolve();
+    const request = requestPage(pid, more).finally(() => {
+      if (requests.get(pid) === request) requests.delete(pid);
+    });
+    requests.set(pid, request);
+    return request;
+  }
+
+  async function requestPage(pid: string, more: boolean): Promise<void> {
     const current = groups.value.get(pid);
-    if (pending.value.has(pid) || (current && !more) || (more && !hasMore(pid))) return;
     const page = more && current ? current.page + 1 : 1;
     const started = sequence;
     setPending(pid, true);
@@ -83,6 +97,7 @@ export function useLazyTree<T extends LazyTreeItem>(load: LazyTreeLoad<T>, pageS
     ++sequence;
     groups.value = new Map();
     pending.value = new Set();
+    requests.clear();
   }
 
   onBeforeUnmount(() => {

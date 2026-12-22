@@ -149,7 +149,7 @@ Server 部署多个节点时，Agent 怎么连 Server。状态：**第八节 6 �
 
 **同一通道在两个节点上各有一条连接。** Agent 网络闪断后重连到了节点 B，节点 A 上的旧连接要等读超时（默认 75 秒）才发现。这段时间里：
 
-- `control` 通道两个节点都会下发同一条命令。现有的「每个心跳间隔重发直到应答」本来就会重复下发，Agent 已能处理：排空、恢复、取消重复执行结果相同（`agent/task/internal/agent/manager.go`），剖析采集按命令编号去重（`internal/profiling/worker.go`），不是新问题。
+- `control` 通道两个节点都会下发同一条命令。现有的「每个心跳间隔重发直到应答」本来就会重复下发，Agent 已能处理：排空、恢复、取消重复执行结果相同（`agent/task/internal/agent/manager.go`），剖析采集按命令编号去重（`agent/client/profiling/worker.go`），不是新问题。
 - 连接目录会显示两条，按 5.1 的规则排序显示。
 
 **负载均衡把 6 条通道分到不同节点。** 正常情况，不影响功能（第三节已核对）。
@@ -234,7 +234,7 @@ Server 部署多个节点时，Agent 怎么连 Server。状态：**第八节 6 �
 ### 验证中发现、随后修复的问题
 
 - **Agent 重启后一直是「排空中」**（原有问题）：Agent 正常停止时报 `draining`，Server 把它存成「排空中」；Agent 重启后报的是不排空，但 Server 分不出这是管理员要求的排空还是 Agent 自己停机时的排空，一律保留，节点从此领不到任务，要管理员手动点「恢复」。改为在 `agent_node.drain_requested` 单独记「管理员要求排空」：注册、心跳和下发排空命令都看这个字段，Agent 自己报的排空只在本次进程内有效；排空回执迟于管理员「恢复」到达时也不再把节点写回排空中。测试见 `server/internal/service/agentmanager/node_drain_pg_test.go`。
-- **Agent 日志里的错误显示成 `{}`**（原有问题）：`agent/task/internal/logging` 把普通 `error` 原样放进结构化字段，GoFrame 输出 JSON 时变成空对象，看不到原因。改为把错误写成它的文字（`TestErrorFieldsAreLoggedWithTheirMessage`）。
+- **Agent 日志里的错误显示成 `{}`**（原有问题）：`agent/client/logging/gflog` 把普通 `error` 原样放进结构化字段，GoFrame 输出 JSON 时变成空对象，看不到原因。改为把错误写成它的文字（`TestErrorFieldsAreLoggedWithTheirMessage`）。
 
 ### 验证中发现、随后另做设计的问题
 

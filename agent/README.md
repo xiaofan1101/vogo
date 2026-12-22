@@ -4,12 +4,40 @@
 
 ```text
 agent/
-├── bundle/ # bounded executable-footer codec shared by Server and Agents
-├── client/ # reusable mTLS, multi-channel WebSocket client and wire envelope
-└── task/   # GoFrame Task Center executor (vogo-agent-task)
+├── bundle/     # bounded executable-footer codec shared by Server and Agents
+├── scriptspec/ # script declaration format shared by Server and the Task Agent
+├── client/     # everything that is the same for every Agent type (library, no binary)
+└── task/       # GoFrame Task Center executor (vogo-agent-task)
 ```
 
 `go.work` connects the modules for local development. Production artifacts stay independent: Server does not embed or start an Agent, and an Agent can be released or scaled without releasing Server.
+
+## Shared code and new Agent types
+
+`client` holds the code that does not depend on what an Agent does. A concrete Agent imports it and adds its own work.
+
+| Package                    | Purpose                                                                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `identity`                 | tenant, environment, machine, type and Agent ID; certificate identity check; persistent IDs                                    |
+| `config`                   | embedded base configuration and tenant footer, Server/TLS/logger settings, data directory layout, release template preparation |
+| `gateway`                  | first enrollment, certificate renewal, the six connections and the `control`, `config` and `diagnostic` calls                  |
+| `control`                  | command loop, acknowledgements and performance profiling requests                                                              |
+| `remoteconfig`             | revisioned configuration polling and typed setting readers                                                                     |
+| `diagnostic`               | process metrics and periodic reports                                                                                           |
+| `profiling`                | pprof collection and chunked upload                                                                                            |
+| `logging`, `logging/gflog` | logger contract and its GoFrame implementation                                                                                 |
+| `transport`, `protocol`    | multi-channel WebSocket transport, envelope and the messages shared by every type                                              |
+
+The boundary follows the channels. Messages on `control`, `config` and `diagnostic` are identical for every type and live in `client`. Messages on `report`, `task` and `log` carry slots, leases and execution output, so they stay in `task`, including registration and heartbeat.
+
+A new Agent type is a sibling directory with its own module and `main.go`. It reuses `client` as follows (`task` is the working example):
+
+1. Load configuration: `config.ReadEmbedded`, `Embedded.DecodeBase`, `config.NewPaths(root, "<type>")`, `Paths.ResolveIdentity`, `config.ConfigureGoFrame`.
+2. Connect: `gateway.WaitForCredentials`, then `gateway.New`. Embed the returned client and send the type's own messages with `Call`.
+3. Run `control.NewDispatcher` with a command handler, `remoteconfig.NewSyncer` with a function that validates and applies settings, and `diagnostic.NewReporter` with a function that adds the type's own figures.
+4. Provide `cmd/prepare-template` (`config.StageTemplate`) and `internal/packed` with `TestEmbeddedAgentTemplate`, so `scripts/vogo/vogo.sh` can build its template.
+
+Server currently issues packages, registers nodes and routes work only for the `task` type, so a second type also needs Server changes.
 
 ## Identity and connections
 
@@ -38,7 +66,7 @@ Each channel owns a bounded queue, read/write loop, ping/pong check and jittered
 
 Runtime environments, enrollment settings, Agent nodes, CA material, client certificates, remote configuration and diagnostics are managed in the Agent Center UI. CA private keys are write-only through the UI and AES-GCM encrypted in the Server database. Sensitive Agent settings, cloud KMS ciphertext, and cloud authentication methods are also configured in that UI. Cloud SDKs run only in Server: Agents receive the decrypted runtime value over the mTLS `config` channel and never receive KMS credentials or ciphertext. Runtime secrets must never be committed to this workspace.
 
-Concrete Agents adapt the shared transport logger to GoFrame. Connection, protocol, enrollment, certificate-renewal and third-party execution errors are therefore written to the configured rolling Agent logs with their original error chain, while credentials, task payloads and secret values are excluded.
+Agents log through GoFrame (`client/logging/gflog`). Connection, protocol, enrollment, certificate-renewal and third-party execution errors are therefore written to the configured rolling Agent logs with their original error chain, while credentials, task payloads and secret values are excluded.
 
 ## Gateway topology
 
@@ -50,9 +78,9 @@ The six channels of one Agent may land on different Server nodes; no stickiness 
 
 ```bash
 cd agent
-go test ./bundle/... ./client/... ./task/...
-go test -race ./bundle/... ./client/... ./task/...
-go vet ./bundle/... ./client/... ./task/...
+go test ./bundle/... ./client/... ./scriptspec/... ./task/...
+go test -race ./bundle/... ./client/... ./scriptspec/... ./task/...
+go vet ./bundle/... ./client/... ./scriptspec/... ./task/...
 ```
 
 Use `scripts/vogo/vogo.sh build` to create resource-packed Agent templates. The Server exposes those templates through the authenticated Agent Center download flow; a raw `go build ./task` output deliberately cannot start because it contains neither trusted resources nor a tenant footer.

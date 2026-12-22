@@ -1,4 +1,4 @@
-package logging
+package gflog
 
 import (
 	"bytes"

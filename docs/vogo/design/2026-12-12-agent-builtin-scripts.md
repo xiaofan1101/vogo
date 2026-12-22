@@ -108,7 +108,7 @@ Server 只下发「运行哪个脚本、用什么参数」，Agent 只运行程�
 ```
 
 数据根目录不能配置，内置基础配置里写了这些路径时 Agent 不启动。发布构建由 `scripts/vogo/vogo.sh` 用
-`-ldflags "-X vogo-task-agent/internal/config.buildMode=release"` 标记；`vogo.sh` 默认的本地运行（`run`）不加这个标记，
+`-ldflags "-X vogo-agent-client/config.buildMode=release"` 标记；`vogo.sh` 默认的本地运行（`run`）不加这个标记，
 数据在 `.dev/agents/vogo/agent`。
 
 ## 七、边界情况

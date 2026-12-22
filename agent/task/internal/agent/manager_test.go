@@ -55,7 +55,7 @@ func TestManagerStartsRenewsCompletesAndUploadsLogs(t *testing.T) {
 
 func TestManagerAppliesRemoteConfigurationAndBuildsDiagnosticReport(t *testing.T) {
 	api := newFakeAPI(protocol.TaskSpec{})
-	api.configResponse = protocol.ConfigGetResponse{
+	api.configResponse = wsprotocol.ConfigGetResponse{
 		Revision: 7,
 		Changed:  true,
 		Settings: map[string]any{
@@ -63,36 +63,31 @@ func TestManagerAppliesRemoteConfigurationAndBuildsDiagnosticReport(t *testing.T
 		},
 	}
 	rtt := int64(17)
-	api.transportStats = protocol.TransportStats{ReconnectCount: 3, WebsocketRTTMs: &rtt}
+	api.transportStats = wsprotocol.TransportStats{ReconnectCount: 3, WebsocketRTTMs: &rtt}
 	manager, err := NewManager(testOptions(t, api, executor.NewEmptyRegistry()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = manager.syncConfiguration(context.Background()); err != nil {
+	if err = manager.configuration.Sync(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if manager.configurationRevision.Load() != 7 || manager.currentDiagnosticInterval() != 5*time.Second {
-		t.Fatalf("remote configuration was not applied: revision=%d interval=%s", manager.configurationRevision.Load(), manager.currentDiagnosticInterval())
+	if manager.configuration.Revision() != 7 || manager.diagnostics.Interval() != 5*time.Second {
+		t.Fatalf("remote configuration was not applied: revision=%d interval=%s", manager.configuration.Revision(), manager.diagnostics.Interval())
 	}
-	remoteSettings := manager.RemoteSettings()
-	if remoteSettings["maxConcurrency"] != float64(1) {
-		t.Fatalf("current remote setting was not retained by the Agent: %#v", remoteSettings)
-	}
-	remoteSettings["maxConcurrency"] = float64(99)
-	if manager.RemoteSettings()["maxConcurrency"] != float64(1) {
-		t.Fatal("remote settings escaped without a defensive copy")
+	if manager.currentSlotLimit() != 1 {
+		t.Fatalf("remote concurrency was not applied: %d", manager.currentSlotLimit())
 	}
 	if _, err = manager.spool.Enqueue(protocol.LogChunk{AttemptID: "attempt-a", Seq: 1, Content: "queued"}); err != nil {
 		t.Fatal(err)
 	}
-	report, err := manager.collectDiagnosticReport()
+	report, err := manager.diagnostics.Collect()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if report.Goroutines <= 0 || report.SpoolBytes <= 0 || report.ReconnectCount != 3 || report.WebsocketRttMs == nil || *report.WebsocketRttMs != 17 {
 		t.Fatalf("diagnostic report is incomplete: %#v", report)
 	}
-	if err = manager.sendDiagnostic(context.Background()); err != nil {
+	if err = manager.diagnostics.Send(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	api.mu.Lock()
@@ -104,7 +99,7 @@ func TestManagerAppliesRemoteConfigurationAndBuildsDiagnosticReport(t *testing.T
 
 func TestManagerCapsRemoteConcurrencyAtPackagedSlotsWithoutRejectingRevision(t *testing.T) {
 	api := newFakeAPI(protocol.TaskSpec{})
-	api.configResponse = protocol.ConfigGetResponse{
+	api.configResponse = wsprotocol.ConfigGetResponse{
 		Revision: 8,
 		Changed:  true,
 		Settings: map[string]any{"maxConcurrency": float64(100)},
@@ -116,16 +111,16 @@ func TestManagerCapsRemoteConcurrencyAtPackagedSlotsWithoutRejectingRevision(t *
 		t.Fatal(err)
 	}
 
-	if err = manager.syncConfiguration(context.Background()); err != nil {
+	if err = manager.configuration.Sync(context.Background()); err != nil {
 		t.Fatalf("a cluster-wide concurrency ceiling above local capacity rejected the whole revision: %v", err)
 	}
-	if manager.configurationRevision.Load() != 8 {
-		t.Fatalf("capped remote concurrency did not advance revision: %d", manager.configurationRevision.Load())
+	if manager.configuration.Revision() != 8 {
+		t.Fatalf("capped remote concurrency did not advance revision: %d", manager.configuration.Revision())
 	}
 	if manager.currentSlotLimit() != 4 || manager.availableSlots() != 4 {
 		t.Fatalf("effective concurrency limit=%d available=%d want packaged slots=4", manager.currentSlotLimit(), manager.availableSlots())
 	}
-	report, err := manager.collectDiagnosticReport()
+	report, err := manager.diagnostics.Collect()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +131,7 @@ func TestManagerCapsRemoteConcurrencyAtPackagedSlotsWithoutRejectingRevision(t *
 
 func TestManagerDoesNotPullUntilInitialRemoteConfigurationIsApplied(t *testing.T) {
 	api := newFakeAPI(protocol.TaskSpec{})
-	api.configResponse = protocol.ConfigGetResponse{}
+	api.configResponse = wsprotocol.ConfigGetResponse{}
 	manager, err := NewManager(testOptions(t, api, executor.NewEmptyRegistry()))
 	if err != nil {
 		t.Fatal(err)
@@ -161,34 +156,34 @@ func TestManagerDoesNotPullUntilInitialRemoteConfigurationIsApplied(t *testing.T
 
 func TestManagerRejectsInvalidRemoteDiagnosticIntervalWithoutAdvancingRevision(t *testing.T) {
 	api := newFakeAPI(protocol.TaskSpec{})
-	api.configResponse = protocol.ConfigGetResponse{
+	api.configResponse = wsprotocol.ConfigGetResponse{
 		Revision: 2, Changed: true, Settings: map[string]any{"diagnosticIntervalSeconds": float64(1)},
 	}
 	manager, err := NewManager(testOptions(t, api, executor.NewEmptyRegistry()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = manager.syncConfiguration(context.Background()); err == nil {
+	if err = manager.configuration.Sync(context.Background()); err == nil {
 		t.Fatal("invalid remote diagnostic interval was accepted")
 	}
-	if manager.configurationRevision.Load() != 0 || manager.currentDiagnosticInterval() != 30*time.Second {
-		t.Fatalf("invalid remote configuration mutated state: revision=%d interval=%s", manager.configurationRevision.Load(), manager.currentDiagnosticInterval())
+	if manager.configuration.Revision() != 0 || manager.diagnostics.Interval() != 30*time.Second {
+		t.Fatalf("invalid remote configuration mutated state: revision=%d interval=%s", manager.configuration.Revision(), manager.diagnostics.Interval())
 	}
 }
 
 func TestManagerRejectsUnknownRemoteConfigurationField(t *testing.T) {
 	api := newFakeAPI(protocol.TaskSpec{})
-	api.configResponse = protocol.ConfigGetResponse{
+	api.configResponse = wsprotocol.ConfigGetResponse{
 		Revision: 2, Changed: true, Settings: map[string]any{"futureUnreviewedPolicy": true},
 	}
 	manager, err := NewManager(testOptions(t, api, executor.NewEmptyRegistry()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = manager.syncConfiguration(context.Background()); err == nil {
+	if err = manager.configuration.Sync(context.Background()); err == nil {
 		t.Fatal("unknown remote Task Agent field was accepted without an explicit implementation")
 	}
-	if manager.configurationRevision.Load() != 0 {
+	if manager.configuration.Revision() != 0 {
 		t.Fatal("rejected unknown setting advanced the live revision")
 	}
 }
@@ -203,7 +198,7 @@ func TestManagerHotConfigurationAppliesConcurrencyAndRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	api := newFakeAPI(protocol.TaskSpec{})
-	api.configResponse = protocol.ConfigGetResponse{Revision: 9, Changed: true, Settings: map[string]any{
+	api.configResponse = wsprotocol.ConfigGetResponse{Revision: 9, Changed: true, Settings: map[string]any{
 		"maxConcurrency": float64(2),
 		"handlers":       map[string]any{"enabled": []any{"go"}, "maxOutputBytes": float64(2048), "killGraceSeconds": float64(1)},
 		"http":           map[string]any{"timeoutSeconds": float64(5), "maxResponseBytes": float64(4096), "allowedCidrs": []any{"127.0.0.0/8"}},
@@ -216,7 +211,7 @@ func TestManagerHotConfigurationAppliesConcurrencyAndRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = manager.syncConfiguration(context.Background()); err != nil {
+	if err = manager.configuration.Sync(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if manager.currentSlotLimit() != 2 || manager.availableSlots() != 2 {
@@ -229,38 +224,33 @@ func TestManagerHotConfigurationAppliesConcurrencyAndRegistry(t *testing.T) {
 		t.Fatalf("hot handler capability advertisement was not updated: %v", capabilities)
 	}
 
-	api.configResponse = protocol.ConfigGetResponse{Revision: 10, Changed: true, Settings: map[string]any{"server": map[string]any{"url": "wss://other"}}}
-	if err = manager.syncConfiguration(context.Background()); err == nil {
+	api.configResponse = wsprotocol.ConfigGetResponse{Revision: 10, Changed: true, Settings: map[string]any{"server": map[string]any{"url": "wss://other"}}}
+	if err = manager.configuration.Sync(context.Background()); err == nil {
 		t.Fatal("immutable Server identity and transport settings were accepted as a hot update")
 	}
-	if manager.configurationRevision.Load() != 9 || manager.currentSlotLimit() != 2 {
+	if manager.configuration.Revision() != 9 || manager.currentSlotLimit() != 2 {
 		t.Fatal("rejected hot update partially mutated live Agent state")
-	}
-}
-
-func TestInvalidControlCommandReturnsFailedAck(t *testing.T) {
-	manager, err := NewManager(testOptions(t, newFakeAPI(protocol.TaskSpec{}), executor.NewEmptyRegistry()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ack := manager.prepareCommandAck(protocol.Command{ID: "command-a", ValidationError: "wire payload is invalid"})
-	if ack.CommandID != "command-a" || ack.Status != protocol.CommandStatusFailed || strings.Contains(ack.Message, "wire payload") {
-		t.Fatalf("invalid control did not produce a sanitized failed ACK: %#v", ack)
 	}
 }
 
 func TestDiagnosticUsesRealQueueDepthOptionalMetricsAndHandlerOutcome(t *testing.T) {
 	api := newFakeAPI(protocol.TaskSpec{})
-	api.transportStats = protocol.TransportStats{QueueDepth: 4}
+	api.transportStats = wsprotocol.TransportStats{QueueDepth: 4}
 	registry := executor.NewEmptyRegistry()
 	registry.Register("fake", fakeHandler{})
 	manager, err := NewManager(testOptions(t, api, registry))
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager.commandAcks <- protocol.CommandAckRequest{CommandID: "queued-ack"}
 	lifecycle, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	// 第一条应答卡在发送中，第二条留在队列里。
+	api.ackRelease = make(chan struct{})
+	defer close(api.ackRelease)
+	go manager.control.Run(lifecycle)
+	for _, id := range []string{"sending", "queued"} {
+		api.commandStream <- wsprotocol.Command{ID: id, Type: wsprotocol.CommandResume}
+	}
 	manager.startTask(lifecycle, lifecycle, protocol.TaskSpec{
 		ExecutionID: "execution-a", JobID: "job-a", AttemptID: "attempt-a", LeaseToken: "lease-a",
 		HandlerName: "fake", LeaseExpiresAt: time.Now().Add(time.Minute),
@@ -275,7 +265,10 @@ func TestDiagnosticUsesRealQueueDepthOptionalMetricsAndHandlerOutcome(t *testing
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	report, err := manager.collectDiagnosticReport()
+	for manager.control.PendingAcks() != 1 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	report, err := manager.diagnostics.Collect()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,19 +288,6 @@ func TestDiagnosticUsesRealQueueDepthOptionalMetricsAndHandlerOutcome(t *testing
 	fake, ok := handlers["fake"].(map[string]any)
 	if !ok || fake["succeeded"] != uint64(1) || fake["failed"] != uint64(0) || fake["totalDurationMs"].(int64) <= 0 {
 		t.Fatalf("handler outcome/duration metrics are incomplete: %#v", handlers)
-	}
-	empty, err := json.Marshal(protocol.DiagnosticReport{
-		CollectedAt:        time.Now().Format(time.RFC3339Nano),
-		UnavailableMetrics: []string{"cpuPercent", "memoryBytes", "diskFreeBytes", "openFds", "websocketRttMs"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(empty), `"cpuPercent":`) || strings.Contains(string(empty), `"memoryBytes":`) || strings.Contains(string(empty), `"openFds":`) {
-		t.Fatalf("unavailable metrics were serialized as fabricated zero values: %s", empty)
-	}
-	if !strings.Contains(string(empty), `"unavailableMetrics"`) {
-		t.Fatalf("unavailable metric metadata was not serialized: %s", empty)
 	}
 }
 
@@ -497,7 +477,7 @@ func TestManagerControlChannelCancellationCommandStopsAttempt(t *testing.T) {
 		TimeoutSeconds: 5,
 		LeaseExpiresAt: time.Now().Add(time.Second),
 	})
-	api.commands = []protocol.Command{{ID: "command-a", Type: protocol.CommandCancel, AttemptID: "attempt-a"}}
+	api.commands = []wsprotocol.Command{{ID: "command-a", Type: wsprotocol.CommandCancel, AttemptID: "attempt-a"}}
 	registry := executor.NewEmptyRegistry()
 	registry.Register("blocking", blockingHandler{})
 	manager, err := NewManager(testOptions(t, api, registry))
@@ -513,23 +493,8 @@ func TestManagerControlChannelCancellationCommandStopsAttempt(t *testing.T) {
 	if api.lastComplete.Status != protocol.StatusCancelled || api.commandAckCalls == 0 {
 		t.Fatalf("cancel command was not applied: complete=%#v acks=%d", api.lastComplete, api.commandAckCalls)
 	}
-	if api.lastCommandAck.Status != protocol.CommandStatusAccepted {
+	if api.lastCommandAck.Status != wsprotocol.CommandStatusAccepted {
 		t.Fatalf("cancel acknowledgement should mean accepted, got %#v", api.lastCommandAck)
-	}
-}
-
-func TestProfileCommandIsRejectedWhenTheAPICannotUploadProfiles(t *testing.T) {
-	manager, err := NewManager(testOptions(t, newFakeAPI(protocol.TaskSpec{}), executor.NewEmptyRegistry()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	command := protocol.Command{ID: "profile:1", Type: protocol.CommandProfile, ProfileTypes: []string{"heap"}}
-	if manager.submitProfile(command) {
-		t.Fatal("an API without profile upload must not queue profile commands")
-	}
-	ack := manager.prepareCommandAck(command)
-	if ack.Status != protocol.CommandStatusFailed || ack.Message != "profiling unavailable" {
-		t.Fatalf("profile acknowledgement without profiling = %#v", ack)
 	}
 }
 
@@ -540,34 +505,12 @@ func TestManagerResumeCommandLeavesDrainingState(t *testing.T) {
 		t.Fatal(err)
 	}
 	manager.setDraining(true)
-	ack := manager.prepareCommandAck(protocol.Command{ID: "resume:1", Type: protocol.CommandResume})
+	status, _ := manager.handleCommand(wsprotocol.Command{ID: "resume:1", Type: wsprotocol.CommandResume})
 	if manager.isDraining() {
 		t.Fatal("resume command must make the Agent poll for work again")
 	}
-	if ack.Status != protocol.CommandStatusCompleted {
-		t.Fatalf("resume acknowledgement = %#v", ack)
-	}
-}
-
-func TestCommandBurstIsAppliedWithoutWaitingForAcknowledgementRPC(t *testing.T) {
-	api := newFakeAPI(protocol.TaskSpec{})
-	api.commandStream = make(chan protocol.Command, protocol.MaxControlCommands)
-	manager, err := NewManager(testOptions(t, api, executor.NewEmptyRegistry()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for index := 0; index < protocol.MaxControlCommands; index++ {
-		api.commandStream <- protocol.Command{ID: fmt.Sprintf("drain:%d", index), Type: protocol.CommandDrain}
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go manager.commandLoop(ctx)
-	deadline := time.Now().Add(time.Second)
-	for len(manager.commandAcks) < protocol.MaxControlCommands && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
-	if len(manager.commandAcks) != protocol.MaxControlCommands || !manager.isDraining() {
-		t.Fatalf("control burst blocked before local application: queued=%d draining=%t", len(manager.commandAcks), manager.isDraining())
+	if status != wsprotocol.CommandStatusCompleted {
+		t.Fatalf("resume status = %q", status)
 	}
 }
 
@@ -1012,7 +955,7 @@ type fakeAPI struct {
 	mu               sync.Mutex
 	task             protocol.TaskSpec
 	pulled           bool
-	commands         []protocol.Command
+	commands         []wsprotocol.Command
 	registerCalls    int
 	startCalls       int
 	renewCalls       int
@@ -1021,7 +964,7 @@ type fakeAPI struct {
 	pullCalls        int
 	commandAckCalls  int
 	lastComplete     protocol.CompleteRequest
-	lastCommandAck   protocol.CommandAckRequest
+	lastCommandAck   wsprotocol.CommandAckRequest
 	lastHeartbeat    protocol.HeartbeatRequest
 	uploadedChunks   []protocol.LogChunk
 	logRequests      []protocol.LogsRequest
@@ -1031,19 +974,21 @@ type fakeAPI struct {
 	startEntered     chan struct{}
 	startRelease     chan struct{}
 	renewResponse    *protocol.RenewResponse
-	commandStream    chan protocol.Command
+	commandStream    chan wsprotocol.Command
 	configCalls      int
 	diagnosticCalls  int
-	configResponse   protocol.ConfigGetResponse
-	lastDiagnostic   protocol.DiagnosticReport
-	transportStats   protocol.TransportStats
+	configResponse   wsprotocol.ConfigGetResponse
+	lastDiagnostic   wsprotocol.DiagnosticReport
+	transportStats   wsprotocol.TransportStats
 	// registerErrors, startErrors and completeErrors are returned by the
 	// next calls, one each, before the calls succeed; renewErr by every renewal.
 	registerErrors []error
 	startErrors    []error
 	completeErrors []error
 	renewErr       error
-	startedAt      []time.Time
+	// ackRelease 不为 nil 时，命令应答一直等到它关闭。
+	ackRelease chan struct{}
+	startedAt  []time.Time
 }
 
 // popError returns and removes the first queued error; callers hold f.mu.
@@ -1062,24 +1007,24 @@ func tenantMaintenanceError() error {
 
 func newFakeAPI(task protocol.TaskSpec) *fakeAPI {
 	return &fakeAPI{
-		task: task, commandStream: make(chan protocol.Command, 16),
-		configResponse: protocol.ConfigGetResponse{Revision: 1, Changed: true, Settings: map[string]any{}},
+		task: task, commandStream: make(chan wsprotocol.Command, 16),
+		configResponse: wsprotocol.ConfigGetResponse{Revision: 1, Changed: true, Settings: map[string]any{}},
 	}
 }
 
-func (f *fakeAPI) Commands() <-chan protocol.Command { return f.commandStream }
+func (f *fakeAPI) Commands() <-chan wsprotocol.Command { return f.commandStream }
 
-func (f *fakeAPI) GetConfiguration(_ context.Context, request protocol.ConfigGetRequest) (protocol.ConfigGetResponse, error) {
+func (f *fakeAPI) GetConfiguration(_ context.Context, request wsprotocol.ConfigGetRequest) (wsprotocol.ConfigGetResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.configCalls++
 	if f.configResponse.Revision == 0 {
-		return protocol.ConfigGetResponse{Revision: request.KnownRevision, Changed: false}, nil
+		return wsprotocol.ConfigGetResponse{Revision: request.KnownRevision, Changed: false}, nil
 	}
 	return f.configResponse, nil
 }
 
-func (f *fakeAPI) ReportDiagnostic(_ context.Context, report protocol.DiagnosticReport) error {
+func (f *fakeAPI) ReportDiagnostic(_ context.Context, report wsprotocol.DiagnosticReport) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.diagnosticCalls++
@@ -1087,7 +1032,15 @@ func (f *fakeAPI) ReportDiagnostic(_ context.Context, report protocol.Diagnostic
 	return nil
 }
 
-func (f *fakeAPI) TransportStats() protocol.TransportStats { return f.transportStats }
+func (*fakeAPI) UploadProfileChunk(context.Context, wsprotocol.DiagnosticProfileChunk) error {
+	return nil
+}
+
+func (*fakeAPI) ReportProfileResult(context.Context, wsprotocol.DiagnosticProfileResult) error {
+	return nil
+}
+
+func (f *fakeAPI) TransportStats() wsprotocol.TransportStats { return f.transportStats }
 
 func (f *fakeAPI) Register(context.Context, protocol.RegisterRequest) (protocol.RegisterResponse, error) {
 	f.mu.Lock()
@@ -1126,7 +1079,7 @@ func (f *fakeAPI) StartTask(_ context.Context, request protocol.StartRequest) er
 		return err
 	}
 	entered, release := f.startEntered, f.startRelease
-	commands := append([]protocol.Command(nil), f.commands...)
+	commands := append([]wsprotocol.Command(nil), f.commands...)
 	f.commands = nil
 	f.mu.Unlock()
 	if entered != nil {
@@ -1190,7 +1143,10 @@ func (f *fakeAPI) Complete(_ context.Context, req protocol.CompleteRequest) erro
 	}
 	return nil
 }
-func (f *fakeAPI) AckCommand(_ context.Context, req protocol.CommandAckRequest) error {
+func (f *fakeAPI) AckCommand(_ context.Context, req wsprotocol.CommandAckRequest) error {
+	if f.ackRelease != nil {
+		<-f.ackRelease
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.commandAckCalls++

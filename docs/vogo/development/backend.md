@@ -480,7 +480,7 @@ Input、Output 放 `internal/model`，按指针传入。
 - `Raw(...)` 取单行（`Scan` 进结构体、`One`、`Value`）时 GoFrame 会在末尾再补一个 `LIMIT 1`，SQL 自己也写了 `LIMIT` 就叠成语法错误。这类语句用 `tx.GetValue`、`tx.GetOne` 原样执行；扫进切片（`Scan(&rows)`）不会补。
 - 事务里所有 ORM 和 Raw SQL 绑定同一个 `tx`，不混用 `g.DB()`。
 - 修改接口定义后在 `server` 运行 `make ctrl`（GoFrame CLI v2.10.7 的 `gf gen ctrl` 默认模式），补齐生成的占位实现。删除或改名时手动移除失效的方法文件。再运行一次应无新增文件和内容变化。
-- `gf gen dao` 只在表结构变化后运行，流程见[数据库开发规范](database.md)。升级 GoFrame 用 `make up`（`gf up -a`，同时升级命令行工具并自动修复代码）；Agent 的 task 模块在 `agent/task` 下运行 `gf up -f`。
+- `gf gen dao` 只在表结构变化后运行，流程见[数据库开发规范](database.md)。升级 GoFrame 用 `make up`（`gf up -a`，同时升级命令行工具并自动修复代码）；Agent 的 client 和 task 模块都用 GoFrame，分别在 `agent/client`、`agent/task` 下运行 `gf up -f`，两边版本保持一致。
 
 ## 14. 接口变化后要同步的内容
 

@@ -170,31 +170,6 @@ func TestDefaultControlQueueCoversMaximumTaskCommandBurst(t *testing.T) {
 	}
 }
 
-func TestCertificateIdentityMatchesTenantBoundSPIFFEAgent(t *testing.T) {
-	certificate := &x509.Certificate{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/default/machine/machine-a/agent/task/agent-a"}}}
-	if !certificateMatchesAgent(certificate, "tenant-a", "default", "machine-a", "task", "agent-a") {
-		t.Fatalf("expected tenant-bound certificate identity to match: %#v", certificate)
-	}
-	rejected := []*x509.Certificate{
-		{Subject: pkix.Name{CommonName: "agent-a"}},
-		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/agent/agent-a"}}},
-		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/agent/agent-a"}}},
-		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/agent/other/agent-a"}}},
-		{Subject: pkix.Name{CommonName: "agent-a-prefix"}},
-		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/agent/agent-a-prefix"}}},
-		{URIs: []*url.URL{{Scheme: "spiffe", Host: "attacker", Path: "/agent/agent-a"}}},
-		{URIs: []*url.URL{{Scheme: "https", Host: "vogo", Path: "/agent/agent-a"}}},
-		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant//agent/task/agent-a"}}},
-		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/agent//agent-a"}}},
-		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/agent/task/agent-a/extra"}}},
-	}
-	for _, certificate := range rejected {
-		if certificateMatchesAgent(certificate, "tenant-a", "default", "machine-a", "task", "agent-a") {
-			t.Fatalf("certificate prefix or malformed SPIFFE identity was accepted: %#v", certificate)
-		}
-	}
-}
-
 func TestNewRequiresWSSAndMutualTLS(t *testing.T) {
 	validTLS := &tls.Config{
 		RootCAs: x509.NewCertPool(), Certificates: []tls.Certificate{{Certificate: [][]byte{{1}}}}, MinVersion: tls.VersionTLS13,

@@ -1,4 +1,4 @@
-package client
+package gateway
 
 import (
 	"context"
@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo-task-agent/internal/config"
+	"vogo-agent-client/config"
 )
 
 type enrollmentRetryTestLogger struct {
@@ -97,7 +97,7 @@ func TestWaitForCredentialsStopsPromptlyWhenCanceled(t *testing.T) {
 }
 
 func TestCredentialEnrollmentRetryBoundsAvoidBusyLoop(t *testing.T) {
-	cfg := config.Default().Server
+	cfg := config.DefaultServer()
 	cfg.ReconnectMin = 100 * time.Millisecond
 	cfg.ReconnectMax = 2 * time.Second
 	minimum, maximum := credentialEnrollmentRetryBounds(cfg)
@@ -116,11 +116,11 @@ func TestEnsureCredentialsKeepsExistingProvisionedIdentity(t *testing.T) {
 	if err := os.WriteFile(tokenFile, []byte("existing-token\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Default().Server
+	cfg := config.DefaultServer()
 	cfg.URL = "wss://scheduler.example.test"
 	cfg.BearerTokenFile = tokenFile
 	cfg.TLS = config.TLSConfig{CAPEM: caPEM, CertFile: certFile, KeyFile: keyFile}
-	if err := EnsureCredentials(context.Background(), cfg, "tenant-a", "default", "machine-a", "agent-a"); err != nil {
+	if err := EnsureCredentials(context.Background(), cfg, testAgent("agent-a")); err != nil {
 		t.Fatal(err)
 	}
 	if raw, err := os.ReadFile(tokenFile); err != nil || string(raw) != "existing-token\n" {
@@ -135,13 +135,13 @@ func TestCredentialsReadyRejectsIncompleteEnrollment(t *testing.T) {
 	if err := os.WriteFile(tokenFile, []byte("existing-token\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Default().Server
+	cfg := config.DefaultServer()
 	cfg.BearerTokenFile = tokenFile
 	cfg.TLS = config.TLSConfig{CAPEM: caPEM, CertFile: certFile, KeyFile: keyFile}
 	if err := os.WriteFile(certFile+".enrollment-pending", []byte("pending\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ready, err := credentialsReady(cfg, "tenant-a", "default", "machine-a", "agent-a")
+	ready, err := credentialsReady(cfg, testAgent("agent-a"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestNextCredentialRenewalDelayUsesRemainingCertificateLifetime(t *testing.T
 }
 
 func TestEnrollmentAuthorizationAllowsTicketlessPendingRegistration(t *testing.T) {
-	cfg := config.Default().Server
+	cfg := config.DefaultServer()
 	cfg.BearerTokenFile = filepath.Join(t.TempDir(), "not-issued-yet")
 	token, ticketUsed, err := enrollmentAuthorization(cfg)
 	if err != nil {
@@ -228,7 +228,7 @@ func TestEnsureCredentialsBootstrapsThroughTLSAndPersistsAgentOwnedIdentity(t *t
 
 	directory := t.TempDir()
 	serverCAPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
-	cfg := config.Default().Server
+	cfg := config.DefaultServer()
 	cfg.URL = "wss" + strings.TrimPrefix(server.URL, "https")
 	cfg.EnrollmentToken = "enrollment-secret"
 	cfg.BearerTokenFile = filepath.Join(directory, "bearer-token")
@@ -237,7 +237,7 @@ func TestEnsureCredentialsBootstrapsThroughTLSAndPersistsAgentOwnedIdentity(t *t
 		KeyFile: filepath.Join(directory, "client.key"),
 	}
 	expectedKeyFile = cfg.TLS.KeyFile
-	if err := EnsureCredentials(context.Background(), cfg, "tenant-a", "default", "machine-a", "agent-a"); err != nil {
+	if err := EnsureCredentials(context.Background(), cfg, testAgent("agent-a")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(cfg.TLS.CertFile + ".enrollment-pending"); !os.IsNotExist(err) {
@@ -292,11 +292,11 @@ func TestEnrollmentRetriesWithoutStaleNodeCredential(t *testing.T) {
 	if err = os.WriteFile(bearerFile, []byte("stale-node-token\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Default().Server
+	cfg := config.DefaultServer()
 	cfg.URL = "wss" + strings.TrimPrefix(server.URL, "https")
 	cfg.BearerTokenFile = bearerFile
 	cfg.TLS.CAPEM = serverCAPEM
-	result, err := requestEnrollment(context.Background(), cfg, "tenant-a", "default", "machine-a", "agent-a", "csr")
+	result, err := requestEnrollment(context.Background(), cfg, testAgent("agent-a"), "csr")
 	if err != nil {
 		t.Fatal(err)
 	}

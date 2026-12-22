@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,22 +14,26 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"vogo-agent-client/control"
+	"vogo-agent-client/diagnostic"
 	agentlogging "vogo-agent-client/logging"
 	wsprotocol "vogo-agent-client/protocol"
+	"vogo-agent-client/remoteconfig"
 	"vogo-task-agent/internal/completion"
 	"vogo-task-agent/internal/executor"
-	"vogo-task-agent/internal/profiling"
 	"vogo-task-agent/internal/protocol"
 	"vogo-task-agent/internal/spool"
 )
 
 const (
-	maxLogUploadPayloadBytes  = 3 * 1024 * 1024
-	defaultDiagnosticInterval = 30 * time.Second
-	configurationPollInterval = 5 * time.Second
+	maxLogUploadPayloadBytes = 3 * 1024 * 1024
 )
 
+// API 是 Manager 用到的 Server 接口：前三项是各种 Agent 共用的控制命令、远程配置和诊断，其余是 Task Agent 的消息。
 type API interface {
+	control.API
+	remoteconfig.API
+	diagnostic.API
 	Register(context.Context, protocol.RegisterRequest) (protocol.RegisterResponse, error)
 	Heartbeat(context.Context, protocol.HeartbeatRequest) (protocol.HeartbeatResponse, error)
 	Pull(context.Context, protocol.PullRequest) (protocol.PullResponse, error)
@@ -38,23 +41,6 @@ type API interface {
 	Renew(context.Context, protocol.RenewRequest) (protocol.RenewResponse, error)
 	UploadLogs(context.Context, protocol.LogsRequest) error
 	Complete(context.Context, protocol.CompleteRequest) error
-	AckCommand(context.Context, protocol.CommandAckRequest) error
-}
-
-type commandSource interface {
-	Commands() <-chan protocol.Command
-}
-
-type configurationAPI interface {
-	GetConfiguration(context.Context, protocol.ConfigGetRequest) (protocol.ConfigGetResponse, error)
-}
-
-type diagnosticAPI interface {
-	ReportDiagnostic(context.Context, protocol.DiagnosticReport) error
-}
-
-type transportStatsAPI interface {
-	TransportStats() protocol.TransportStats
 }
 
 type Options struct {
@@ -95,16 +81,11 @@ type Manager struct {
 	observedSpoolDeadLetterEvicted      atomic.Uint64
 	observedCompletionDeadLetterEvicted atomic.Uint64
 	completionBackpressureLogged        atomic.Bool
-	commandAcks                         chan protocol.CommandAckRequest
-	profiler                            *profiling.Worker
+	control                             *control.Dispatcher
+	configuration                       *remoteconfig.Syncer
+	diagnostics                         *diagnostic.Reporter
 	slotLimit                           atomic.Int64
 	configurationRequired               atomic.Bool
-	configurationRevision               atomic.Int64
-	configurationSettings               atomic.Value
-	diagnosticIntervalNanos             atomic.Int64
-	diagnosticMu                        sync.Mutex
-	lastDiagnosticAt                    time.Time
-	lastProcessCPUTime                  time.Duration
 	handlerMetrics                      sync.Map
 }
 
@@ -137,7 +118,7 @@ type runningAttempt struct {
 }
 
 func NewManager(options Options) (*Manager, error) {
-	if err := protocol.ValidateAgentID(options.AgentID); err != nil {
+	if err := wsprotocol.ValidateAgentID(options.AgentID); err != nil {
 		return nil, err
 	}
 	if options.Environment == "" || options.Slots <= 0 || options.Slots > protocol.MaxAgentSlots {
@@ -173,14 +154,13 @@ func NewManager(options Options) (*Manager, error) {
 		completionOutbox: completionOutbox,
 		logger:           logger,
 		running:          make(map[string]*runningAttempt),
-		commandAcks:      make(chan protocol.CommandAckRequest, protocol.MaxControlCommands),
 	}
-	if api, ok := options.API.(profiling.API); ok {
-		manager.profiler = profiling.NewWorker(options.AgentID, api, logger)
-	}
-	manager.diagnosticIntervalNanos.Store(int64(defaultDiagnosticInterval))
+	manager.control = control.NewDispatcher(options.AgentID, options.API, manager.handleCommand, logger)
+	manager.configuration = remoteconfig.NewSyncer(options.API, manager.applyConfiguration, logger)
+	manager.diagnostics = diagnostic.NewReporter(
+		options.API, filepath.Dir(filepath.Clean(options.SpoolDir)), manager.fillDiagnosticReport, logger,
+	)
 	manager.slotLimit.Store(int64(options.Slots))
-	manager.configurationSettings.Store(map[string]any{})
 	manager.reportDurableQueueEvictions()
 	return manager, nil
 }
@@ -224,25 +204,19 @@ func (m *Manager) Run(ctx context.Context) error {
 	m.options.HeartbeatInterval = heartbeatInterval
 	m.options.LeaseRenewInterval = leaseRenewInterval
 	m.leaseTTL = time.Duration(response.LeaseTTLSeconds) * time.Second
-	if _, required := m.options.API.(configurationAPI); required {
-		m.configurationRequired.Store(true)
-	}
-	if err = m.syncConfiguration(ctx); err != nil {
+	m.configurationRequired.Store(true)
+	if err = m.configuration.Sync(ctx); err != nil {
 		m.logger.Warn("initial Agent configuration synchronization failed", "error", err)
 	}
 
 	lifecycleCtx, stopLifecycle := context.WithCancel(context.Background())
 	var loops sync.WaitGroup
-	loops.Add(9)
-	go func() { defer loops.Done(); m.heartbeatLoop(lifecycleCtx) }()
-	go func() { defer loops.Done(); m.renewLoop(lifecycleCtx) }()
-	go func() { defer loops.Done(); m.logUploadLoop(lifecycleCtx) }()
-	go func() { defer loops.Done(); m.completionReplayLoop(lifecycleCtx) }()
-	go func() { defer loops.Done(); m.commandLoop(lifecycleCtx) }()
-	go func() { defer loops.Done(); m.commandAckLoop(lifecycleCtx) }()
-	go func() { defer loops.Done(); m.configurationLoop(lifecycleCtx) }()
-	go func() { defer loops.Done(); m.diagnosticLoop(lifecycleCtx) }()
-	go func() { defer loops.Done(); m.profileLoop(lifecycleCtx) }()
+	for _, loop := range []func(context.Context){
+		m.heartbeatLoop, m.renewLoop, m.logUploadLoop, m.completionReplayLoop,
+		m.control.Run, m.configuration.Run, m.diagnostics.Run,
+	} {
+		loops.Go(func() { loop(lifecycleCtx) })
+	}
 
 	pullErr := m.pullLoop(ctx, lifecycleCtx)
 	m.setDraining(true)
@@ -400,7 +374,7 @@ func (m *Manager) startTask(parent, lifecycle context.Context, spec protocol.Tas
 		if result.Error != "" {
 			m.logger.Warn(
 				"task handler execution failed", "attemptId", spec.AttemptID,
-				"handler", boundedLogValue(spec.HandlerName), "error", result.Error,
+				"handler", agentlogging.Bounded(spec.HandlerName), "error", result.Error,
 			)
 		}
 		m.recordHandlerResult(spec.HandlerName, status == protocol.StatusSucceeded, time.Since(handlerStartedAt))
@@ -528,65 +502,6 @@ func normalizeProtocolText(value string) string {
 	return strings.ReplaceAll(value, "\x00", `\0`)
 }
 
-func (m *Manager) commandLoop(ctx context.Context) {
-	source, ok := m.options.API.(commandSource)
-	if !ok {
-		<-ctx.Done()
-		return
-	}
-	commands := source.Commands()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case command, open := <-commands:
-			if !open {
-				return
-			}
-			if command.Type == protocol.CommandProfile && command.ValidationError == "" && m.submitProfile(command) {
-				// The profiler acknowledges the command itself when its collection starts.
-				continue
-			}
-			ack := m.prepareCommandAck(command)
-			if ack.Status == protocol.CommandStatusFailed {
-				m.logger.Warn("control command rejected", "commandId", boundedLogValue(command.ID), "commandType", boundedLogValue(command.Type))
-			}
-			select {
-			case m.commandAcks <- ack:
-			default:
-				// The local command has already been applied. The Server keeps the
-				// command durable and will resend it, so dropping only this ACK is
-				// safer than blocking command consumption behind a slow control RPC.
-				m.logger.Warn("command acknowledgement queue is full", "commandId", command.ID)
-			}
-		}
-	}
-}
-
-// submitProfile queues a profile command; false means it must be rejected.
-func (m *Manager) submitProfile(command protocol.Command) bool {
-	return m.profiler != nil && m.profiler.Submit(command)
-}
-
-func (m *Manager) profileLoop(ctx context.Context) {
-	if m.profiler == nil {
-		<-ctx.Done()
-		return
-	}
-	m.profiler.Run(ctx)
-}
-
-func (m *Manager) commandAckLoop(ctx context.Context) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case request := <-m.commandAcks:
-			m.sendCommandAck(ctx, request)
-		}
-	}
-}
-
 func (m *Manager) completeWithRetry(lifecycle context.Context, request protocol.CompleteRequest) {
 	request = normalizeCompletion(request)
 	backoff := 100 * time.Millisecond
@@ -674,66 +589,23 @@ func isPermanentDeliveryError(err error) bool {
 	return errors.As(err, &classified) && classified.Permanent()
 }
 
-func (m *Manager) configurationLoop(ctx context.Context) {
-	ticker := time.NewTicker(configurationPollInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			requestCtx, cancel := context.WithTimeout(ctx, minDuration(10*time.Second, configurationPollInterval))
-			err := m.syncConfiguration(requestCtx)
-			cancel()
-			if err != nil {
-				m.logger.Warn("Agent configuration synchronization failed", "error", err)
-			}
-		}
-	}
-}
-
-func (m *Manager) syncConfiguration(ctx context.Context) error {
-	api, ok := m.options.API.(configurationAPI)
-	if !ok {
-		return nil
-	}
-	knownRevision := m.configurationRevision.Load()
-	response, err := api.GetConfiguration(ctx, protocol.ConfigGetRequest{KnownRevision: knownRevision})
-	if err != nil {
+// applyConfiguration 检查一版远程配置并整体生效；返回错误时正在用的配置不变。
+func (m *Manager) applyConfiguration(revision int64, settings map[string]any) error {
+	if err := m.options.Registry.ValidateImmutableSettings(settings); err != nil {
 		return err
 	}
-	if response.Revision <= 0 || response.Revision < knownRevision {
-		return errors.New("server returned an invalid Agent configuration revision")
-	}
-	if !response.Changed {
-		if response.Revision != knownRevision {
-			return errors.New("unchanged Agent configuration revision does not match the local revision")
-		}
-		return nil
-	}
-	settings, err := cloneRemoteSettings(response.Settings)
-	if err != nil {
-		return err
-	}
-	if err = m.options.Registry.ValidateImmutableSettings(settings); err != nil {
-		return err
-	}
-	if !configurationKeysAllowed(
-		settings, "diagnosticIntervalSeconds", "maxConcurrency", "handlers", "http", "runtime",
+	if !remoteconfig.HasOnlyKeys(
+		settings, diagnostic.IntervalSetting, "maxConcurrency", "handlers", "http", "runtime",
 	) {
 		return errors.New("remote Task Agent configuration contains an unsupported top-level field")
 	}
-	interval := defaultDiagnosticInterval
-	if value, exists := settings["diagnosticIntervalSeconds"]; exists {
-		seconds, valid := configurationInteger(value)
-		if !valid || seconds < 5 || seconds > 3600 {
-			return errors.New("remote diagnostic interval must be between 5 and 3600 seconds")
-		}
-		interval = time.Duration(seconds) * time.Second
+	interval, err := diagnostic.ParseInterval(settings)
+	if err != nil {
+		return err
 	}
 	slotLimit := m.options.Slots
 	if value, exists := settings["maxConcurrency"]; exists {
-		limit, valid := configurationInteger(value)
+		limit, valid := remoteconfig.Integer(value)
 		if !valid || limit < 1 {
 			return errors.New("remote maxConcurrency must be a positive integer")
 		}
@@ -741,7 +613,7 @@ func (m *Manager) syncConfiguration(ctx context.Context) error {
 			slotLimit = m.options.Slots
 			m.logger.Warn(
 				"remote maxConcurrency exceeds packaged Agent capacity; applying local cap",
-				"revision", response.Revision, "requested", limit,
+				"revision", revision, "requested", limit,
 				"packagedSlots", m.options.Slots, "effective", slotLimit,
 			)
 		} else {
@@ -757,36 +629,34 @@ func (m *Manager) syncConfiguration(ctx context.Context) error {
 			return fmt.Errorf("apply remote Task Agent execution policy: %w", err)
 		}
 	}
-	m.diagnosticIntervalNanos.Store(int64(interval))
+	m.diagnostics.SetInterval(interval)
 	m.slotLimit.Store(int64(slotLimit))
-	m.configurationSettings.Store(settings)
-	m.configurationRevision.Store(response.Revision)
 	return nil
 }
 
 func parseExecutorRemoteConfiguration(settings map[string]any) (executor.RemoteConfiguration, error) {
 	remote := executor.RemoteConfiguration{}
 	if value, exists := settings["handlers"]; exists {
-		handlers, valid := configurationObject(value)
-		if !valid || !configurationKeysAllowed(handlers, "enabled", "maxOutputBytes", "killGraceSeconds") {
+		handlers, valid := remoteconfig.Object(value)
+		if !valid || !remoteconfig.HasOnlyKeys(handlers, "enabled", "maxOutputBytes", "killGraceSeconds") {
 			return remote, errors.New("remote handlers configuration contains an invalid or unsupported field")
 		}
 		if raw, ok := handlers["enabled"]; ok {
-			items, valid := configurationStringSlice(raw)
+			items, valid := remoteconfig.StringSlice(raw)
 			if !valid {
 				return remote, errors.New("remote handlers.enabled must be a string array")
 			}
 			remote.Enabled = &items
 		}
 		if raw, ok := handlers["maxOutputBytes"]; ok {
-			value, valid := configurationPositiveInt(raw)
+			value, valid := remoteconfig.PositiveInt(raw)
 			if !valid {
 				return remote, errors.New("remote handlers.maxOutputBytes must be a positive integer")
 			}
 			remote.MaxOutputBytes = &value
 		}
 		if raw, ok := handlers["killGraceSeconds"]; ok {
-			seconds, valid := configurationPositiveInt(raw)
+			seconds, valid := remoteconfig.PositiveInt(raw)
 			if !valid {
 				return remote, errors.New("remote handlers.killGraceSeconds must be a positive integer")
 			}
@@ -795,13 +665,13 @@ func parseExecutorRemoteConfiguration(settings map[string]any) (executor.RemoteC
 		}
 	}
 	if value, exists := settings["http"]; exists {
-		httpSettings, valid := configurationObject(value)
-		if !valid || !configurationKeysAllowed(httpSettings, "timeoutSeconds", "maxResponseBytes", "allowedCidrs") {
+		httpSettings, valid := remoteconfig.Object(value)
+		if !valid || !remoteconfig.HasOnlyKeys(httpSettings, "timeoutSeconds", "maxResponseBytes", "allowedCidrs") {
 			return remote, errors.New("remote HTTP configuration contains an invalid or unsupported field")
 		}
 		remote.HTTP = &executor.RemoteHTTPConfiguration{}
 		if raw, ok := httpSettings["timeoutSeconds"]; ok {
-			seconds, valid := configurationPositiveInt(raw)
+			seconds, valid := remoteconfig.PositiveInt(raw)
 			if !valid {
 				return remote, errors.New("remote http.timeoutSeconds must be a positive integer")
 			}
@@ -809,14 +679,14 @@ func parseExecutorRemoteConfiguration(settings map[string]any) (executor.RemoteC
 			remote.HTTP.Timeout = &duration
 		}
 		if raw, ok := httpSettings["maxResponseBytes"]; ok {
-			bytes, valid := configurationInteger(raw)
+			bytes, valid := remoteconfig.Integer(raw)
 			if !valid || bytes <= 0 {
 				return remote, errors.New("remote http.maxResponseBytes must be a positive integer")
 			}
 			remote.HTTP.MaxResponseBytes = &bytes
 		}
 		if raw, ok := httpSettings["allowedCidrs"]; ok {
-			items, valid := configurationStringSlice(raw)
+			items, valid := remoteconfig.StringSlice(raw)
 			if !valid {
 				return remote, errors.New("remote http.allowedCidrs must be a string array")
 			}
@@ -824,8 +694,8 @@ func parseExecutorRemoteConfiguration(settings map[string]any) (executor.RemoteC
 		}
 	}
 	if value, exists := settings["runtime"]; exists {
-		runtimeSettings, valid := configurationObject(value)
-		if !valid || !configurationKeysAllowed(runtimeSettings, "maxExecutionSeconds", "maxPayloadBytes") {
+		runtimeSettings, valid := remoteconfig.Object(value)
+		if !valid || !remoteconfig.HasOnlyKeys(runtimeSettings, "maxExecutionSeconds", "maxPayloadBytes") {
 			return remote, errors.New("remote runtime configuration contains an invalid or unsupported field")
 		}
 		limits := executor.RuntimeLimits{}
@@ -838,7 +708,7 @@ func parseExecutorRemoteConfiguration(settings map[string]any) (executor.RemoteC
 		}
 		for _, field := range fields {
 			if raw, ok := runtimeSettings[field.name]; ok {
-				value, valid := configurationPositiveInt(raw)
+				value, valid := remoteconfig.PositiveInt(raw)
 				if !valid {
 					return remote, fmt.Errorf("remote runtime.%s must be a positive integer", field.name)
 				}
@@ -850,211 +720,28 @@ func parseExecutorRemoteConfiguration(settings map[string]any) (executor.RemoteC
 	return remote, nil
 }
 
-func configurationObject(value any) (map[string]any, bool) {
-	result, ok := value.(map[string]any)
-	return result, ok
-}
-
-func configurationStringSlice(value any) ([]string, bool) {
-	switch items := value.(type) {
-	case []string:
-		result := append([]string(nil), items...)
-		for _, item := range result {
-			if strings.TrimSpace(item) == "" {
-				return nil, false
-			}
-		}
-		return result, true
-	case []any:
-		result := make([]string, 0, len(items))
-		for _, item := range items {
-			text, ok := item.(string)
-			if !ok || strings.TrimSpace(text) == "" {
-				return nil, false
-			}
-			result = append(result, text)
-		}
-		return result, true
-	default:
-		return nil, false
-	}
-}
-
-func configurationKeysAllowed(values map[string]any, allowed ...string) bool {
-	set := make(map[string]struct{}, len(allowed))
-	for _, item := range allowed {
-		set[item] = struct{}{}
-	}
-	for key := range values {
-		if _, ok := set[key]; !ok {
-			return false
-		}
-	}
-	return true
-}
-
-func configurationPositiveInt(value any) (int, bool) {
-	parsed, ok := configurationInteger(value)
-	if !ok || parsed <= 0 || int64(int(parsed)) != parsed {
-		return 0, false
-	}
-	return int(parsed), true
-}
-
-func (m *Manager) RemoteSettings() map[string]any {
-	settings, _ := m.configurationSettings.Load().(map[string]any)
-	cloned, err := cloneRemoteSettings(settings)
-	if err != nil {
-		return map[string]any{}
-	}
-	return cloned
-}
-
-func cloneRemoteSettings(settings map[string]any) (map[string]any, error) {
-	if settings == nil {
-		return map[string]any{}, nil
-	}
-	raw, err := json.Marshal(settings)
-	if err != nil {
-		return nil, errors.New("remote Agent settings are not valid JSON")
-	}
-	cloned := make(map[string]any)
-	if err = json.Unmarshal(raw, &cloned); err != nil {
-		return nil, errors.New("remote Agent settings are not valid JSON")
-	}
-	return cloned, nil
-}
-
-func configurationInteger(value any) (int64, bool) {
-	switch typed := value.(type) {
-	case int:
-		return int64(typed), true
-	case int64:
-		return typed, true
-	case float64:
-		if typed >= math.MinInt64 && typed <= math.MaxInt64 && typed == math.Trunc(typed) {
-			return int64(typed), true
-		}
-	case json.Number:
-		parsed, err := typed.Int64()
-		return parsed, err == nil
-	}
-	return 0, false
-}
-
-func (m *Manager) currentDiagnosticInterval() time.Duration {
-	interval := time.Duration(m.diagnosticIntervalNanos.Load())
-	if interval <= 0 {
-		return defaultDiagnosticInterval
-	}
-	return interval
-}
-
-func (m *Manager) diagnosticLoop(ctx context.Context) {
-	for {
-		requestCtx, cancel := context.WithTimeout(ctx, minDuration(10*time.Second, m.currentDiagnosticInterval()))
-		err := m.sendDiagnostic(requestCtx)
-		cancel()
-		if err != nil {
-			m.logger.Warn("Agent diagnostic report failed", "error", err)
-		}
-		timer := time.NewTimer(m.currentDiagnosticInterval())
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return
-		case <-timer.C:
-		}
-	}
-}
-
-func (m *Manager) sendDiagnostic(ctx context.Context) error {
-	api, ok := m.options.API.(diagnosticAPI)
-	if !ok {
-		return nil
-	}
-	report, err := m.collectDiagnosticReport()
-	if err != nil {
-		return err
-	}
-	return api.ReportDiagnostic(ctx, report)
-}
-
-func (m *Manager) collectDiagnosticReport() (protocol.DiagnosticReport, error) {
-	now := time.Now().UTC()
-	var memory runtime.MemStats
-	runtime.ReadMemStats(&memory)
-	diskFree, err := diskFreeBytes(filepath.Dir(filepath.Clean(m.options.SpoolDir)))
-	if err != nil {
-		m.logger.Warn("read Agent data disk metric failed", "error", err)
-		diskFree = nil
-	}
+// fillDiagnosticReport 在进程指标之外补上任务、本地缓冲和处理函数的数字。
+func (m *Manager) fillDiagnosticReport(report wsprotocol.DiagnosticReport) (wsprotocol.DiagnosticReport, error) {
 	spoolStats, err := m.spool.Stats()
 	if err != nil {
-		return protocol.DiagnosticReport{}, err
+		return report, err
 	}
 	outboxStats, err := m.completionOutbox.Stats()
 	if err != nil {
-		return protocol.DiagnosticReport{}, err
+		return report, err
 	}
-	transportStats := protocol.TransportStats{}
-	if source, ok := m.options.API.(transportStatsAPI); ok {
-		transportStats = source.TransportStats()
+	report.RunningTasks = len(m.runningSnapshot())
+	report.QueueDepth += m.control.PendingAcks()
+	report.SpoolBytes = spoolStats.ActiveBytes
+	report.OutboxItems = outboxStats.Pending
+	report.DeadLetterItems = spoolStats.DeadLetterItems + outboxStats.DeadLetter
+	report.HandlerMetrics = map[string]any{
+		"availableSlots": m.availableSlots(), "draining": m.isDraining(),
+		"effectiveConcurrency": m.currentSlotLimit(), "packagedSlots": m.options.Slots,
+		"spoolItems": spoolStats.ActiveItems, "completionPendingBytes": outboxStats.PendingBytes,
+		"droppedLogs": m.spool.Dropped(), "handlers": m.handlerMetricsSnapshot(),
 	}
-	runningTasks := len(m.runningSnapshot())
-	cpuPercent := m.sampleCPUPercent(now)
-	memoryBytes := processRSSBytes()
-	openFDs := openFDCount()
-	unavailable := make([]string, 0, 5)
-	for _, metric := range []struct {
-		name      string
-		available bool
-	}{
-		{"cpuPercent", cpuPercent != nil}, {"memoryBytes", memoryBytes != nil},
-		{"diskFreeBytes", diskFree != nil}, {"openFds", openFDs != nil},
-		{"websocketRttMs", transportStats.WebsocketRTTMs != nil},
-	} {
-		if !metric.available {
-			unavailable = append(unavailable, metric.name)
-		}
-	}
-	return protocol.DiagnosticReport{
-		CollectedAt: now.Format(time.RFC3339Nano), CpuPercent: cpuPercent,
-		MemoryBytes: memoryBytes, HeapBytes: int64(memory.HeapAlloc), DiskFreeBytes: diskFree,
-		Goroutines: runtime.NumGoroutine(), GcPauseNs: int64(memory.PauseTotalNs), OpenFds: openFDs,
-		RunningTasks: runningTasks, QueueDepth: transportStats.QueueDepth + len(m.commandAcks), SpoolBytes: spoolStats.ActiveBytes,
-		OutboxItems: outboxStats.Pending, DeadLetterItems: spoolStats.DeadLetterItems + outboxStats.DeadLetter,
-		ReconnectCount: transportStats.ReconnectCount, WebsocketRttMs: transportStats.WebsocketRTTMs,
-		UnavailableMetrics: unavailable,
-		HandlerMetrics: map[string]any{
-			"availableSlots": m.availableSlots(), "draining": m.isDraining(),
-			"effectiveConcurrency": m.currentSlotLimit(), "packagedSlots": m.options.Slots,
-			"spoolItems": spoolStats.ActiveItems, "completionPendingBytes": outboxStats.PendingBytes,
-			"droppedLogs": m.spool.Dropped(), "handlers": m.handlerMetricsSnapshot(),
-		},
-	}, nil
-}
-
-func (m *Manager) sampleCPUPercent(now time.Time) *float64 {
-	cpuTime, available := processCPUTime()
-	if !available {
-		return nil
-	}
-	m.diagnosticMu.Lock()
-	defer m.diagnosticMu.Unlock()
-	previousAt, previousCPU := m.lastDiagnosticAt, m.lastProcessCPUTime
-	m.lastDiagnosticAt, m.lastProcessCPUTime = now, cpuTime
-	if previousAt.IsZero() || cpuTime < previousCPU || !now.After(previousAt) {
-		return nil
-	}
-	percent := float64(cpuTime-previousCPU) / float64(now.Sub(previousAt)) * 100 / float64(max(1, runtime.NumCPU()))
-	if percent < 0 {
-		percent = 0
-	}
-	if percent > 100 {
-		percent = 100
-	}
-	return &percent
+	return report, nil
 }
 
 func (m *Manager) recordHandlerResult(name string, succeeded bool, duration time.Duration) {
@@ -1131,48 +818,26 @@ func (m *Manager) sendHeartbeat(parent context.Context) {
 	}
 }
 
-func (m *Manager) prepareCommandAck(command protocol.Command) protocol.CommandAckRequest {
-	status := protocol.CommandStatusFailed
-	message := "command not applicable"
-	if command.ValidationError != "" {
-		return protocol.CommandAckRequest{
-			AgentID: m.options.AgentID, CommandID: command.ID,
-			Status: protocol.CommandStatusFailed, Message: "invalid control command",
-		}
-	}
+// handleCommand 处理排空、恢复和取消命令；检查命令、应答和采集剖析由 control.Dispatcher 负责。
+func (m *Manager) handleCommand(command wsprotocol.Command) (status, message string) {
 	switch command.Type {
-	case protocol.CommandDrain:
+	case wsprotocol.CommandDrain:
 		m.setDraining(true)
-		status, message = protocol.CommandStatusCompleted, "agent draining"
-	case protocol.CommandResume:
+		return wsprotocol.CommandStatusCompleted, "agent draining"
+	case wsprotocol.CommandResume:
 		m.setDraining(false)
-		status, message = protocol.CommandStatusCompleted, "agent resumed"
-	case protocol.CommandProfile:
-		message = "profile queue is full"
-		if m.profiler == nil {
-			message = "profiling unavailable"
-		}
-	case protocol.CommandCancel:
+		return wsprotocol.CommandStatusCompleted, "agent resumed"
+	case wsprotocol.CommandCancel:
 		m.mu.Lock()
 		running := m.running[command.AttemptID]
 		m.mu.Unlock()
-		if running != nil {
-			running.cancel()
-			status, message = protocol.CommandStatusAccepted, "attempt cancellation requested"
+		if running == nil {
+			return wsprotocol.CommandStatusFailed, "command not applicable"
 		}
+		running.cancel()
+		return wsprotocol.CommandStatusAccepted, "attempt cancellation requested"
 	default:
-		message = "unknown command"
-	}
-	return protocol.CommandAckRequest{
-		AgentID: m.options.AgentID, CommandID: command.ID, Status: status, Message: message,
-	}
-}
-
-func (m *Manager) sendCommandAck(parent context.Context, request protocol.CommandAckRequest) {
-	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
-	defer cancel()
-	if err := m.options.API.AckCommand(ctx, request); err != nil {
-		m.logger.Warn("command acknowledgement failed", "commandId", request.CommandID, "error", err)
+		return wsprotocol.CommandStatusFailed, "unknown command"
 	}
 }
 
@@ -1426,7 +1091,7 @@ func (m *Manager) isDraining() bool {
 }
 
 func (m *Manager) availableSlots() int {
-	if m.configurationRequired.Load() && m.configurationRevision.Load() <= 0 {
+	if m.configurationRequired.Load() && m.configuration.Revision() <= 0 {
 		return 0
 	}
 	pendingBytes := m.completionOutbox.PendingBytes()
@@ -1475,14 +1140,6 @@ func (m *Manager) currentCapabilities() []string {
 		}
 	}
 	return result
-}
-
-func boundedLogValue(value string) string {
-	value = strings.TrimSpace(value)
-	if len(value) > 128 {
-		return value[:128] + "..."
-	}
-	return value
 }
 
 func (m *Manager) runningSnapshot() []protocol.RunningAttempt {

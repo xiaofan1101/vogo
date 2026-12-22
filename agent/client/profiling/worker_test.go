@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo-task-agent/internal/protocol"
+	"vogo-agent-client/protocol"
 )
 
 type fakeAPI struct {

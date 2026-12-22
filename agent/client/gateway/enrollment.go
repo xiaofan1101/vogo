@@ -1,4 +1,4 @@
-package client
+package gateway
 
 import (
 	"bytes"
@@ -21,9 +21,10 @@ import (
 	"strings"
 	"time"
 
-	agentlogging "vogo-agent-client/logging"
-	"vogo-task-agent/internal/config"
-	"vogo-task-agent/internal/protocol"
+	"vogo-agent-client/config"
+	"vogo-agent-client/identity"
+	"vogo-agent-client/logging"
+	"vogo-agent-client/protocol"
 )
 
 const (
@@ -55,8 +56,8 @@ type enrollmentResponse struct {
 // EnsureCredentials enrolls a new Agent only when its durable node credential
 // or mTLS certificate is missing or approaching expiry. The private key is
 // generated and retained locally; only its signed CSR is sent to Server.
-func EnsureCredentials(ctx context.Context, cfg config.ServerConfig, tenantID, environment, machineID, agentID string) error {
-	ready, err := credentialsReady(cfg, tenantID, environment, machineID, agentID)
+func EnsureCredentials(ctx context.Context, cfg config.ServerConfig, agent identity.Agent) error {
+	ready, err := credentialsReady(cfg, agent)
 	if err != nil {
 		return err
 	}
@@ -66,7 +67,7 @@ func EnsureCredentials(ctx context.Context, cfg config.ServerConfig, tenantID, e
 	if !cfg.AutomaticEnrollmentConfigured() {
 		return errors.New("Agent credentials are missing or expire soon and automatic enrollment is not configured")
 	}
-	if err = ValidateEnrollmentConfiguration(cfg, tenantID, machineID, agentID); err != nil {
+	if err = ValidateEnrollmentConfiguration(cfg, agent); err != nil {
 		return err
 	}
 	privateKey, keyPEM, err := loadOrCreateEnrollmentKey(cfg.TLS.KeyFile)
@@ -83,15 +84,15 @@ func EnsureCredentials(ctx context.Context, cfg config.ServerConfig, tenantID, e
 	if err = writeCredentialFile(pendingPath, []byte("pending\n"), 0o600); err != nil {
 		return fmt.Errorf("persist Agent enrollment marker: %w", err)
 	}
-	csrPEM, err := createCSR(privateKey, agentID)
+	csrPEM, err := createCSR(privateKey, agent.ID)
 	if err != nil {
 		return err
 	}
-	result, err := requestEnrollment(ctx, cfg, tenantID, environment, machineID, agentID, string(csrPEM))
+	result, err := requestEnrollment(ctx, cfg, agent, string(csrPEM))
 	if err != nil {
 		return err
 	}
-	if err = validateIssuedIdentity(result.CertificatePEM, privateKey, tenantID, environment, machineID, agentID); err != nil {
+	if err = validateIssuedIdentity(result.CertificatePEM, privateKey, agent); err != nil {
 		return fmt.Errorf("validate enrolled Agent certificate: %w", err)
 	}
 	if strings.TrimSpace(result.BearerToken) == "" {
@@ -115,22 +116,22 @@ func EnsureCredentials(ctx context.Context, cfg config.ServerConfig, tenantID, e
 func WaitForCredentials(
 	ctx context.Context,
 	cfg config.ServerConfig,
-	tenantID, environment, machineID, agentID string,
-	logger agentlogging.Logger,
+	agent identity.Agent,
+	logger logging.Logger,
 ) error {
 	if logger == nil {
-		logger = agentlogging.Default()
+		logger = logging.Default()
 	}
 	minimum, maximum := credentialEnrollmentRetryBounds(cfg)
 	return waitForCredentials(ctx, minimum, maximum, logger, func(attemptCtx context.Context) error {
-		return EnsureCredentials(attemptCtx, cfg, tenantID, environment, machineID, agentID)
+		return EnsureCredentials(attemptCtx, cfg, agent)
 	})
 }
 
 func waitForCredentials(
 	ctx context.Context,
 	minimum, maximum time.Duration,
-	logger agentlogging.Logger,
+	logger logging.Logger,
 	ensure func(context.Context) error,
 ) error {
 	retryAfter := minimum
@@ -172,7 +173,7 @@ func nextCredentialEnrollmentRetry(current, maximum time.Duration) time.Duration
 	return current * 2
 }
 
-func ValidateEnrollmentConfiguration(cfg config.ServerConfig, tenantID, machineID, agentID string) error {
+func ValidateEnrollmentConfiguration(cfg config.ServerConfig, agent identity.Agent) error {
 	if !cfg.AutomaticEnrollmentConfigured() {
 		return errors.New("server bearerTokenFile and TLS credential paths are required for automatic enrollment")
 	}
@@ -180,14 +181,8 @@ func ValidateEnrollmentConfiguration(cfg config.ServerConfig, tenantID, machineI
 		strings.TrimSpace(cfg.TLS.CertFile) == "" || strings.TrimSpace(cfg.TLS.KeyFile) == "" {
 		return errors.New("automatic enrollment requires an embedded Server CA and writable bearerTokenFile, certFile and keyFile paths")
 	}
-	if err := protocol.ValidateAgentID(agentID); err != nil {
+	if err := agent.Validate(); err != nil {
 		return err
-	}
-	if err := protocol.ValidateAgentID(machineID); err != nil {
-		return err
-	}
-	if strings.TrimSpace(tenantID) == "" {
-		return errors.New("agent tenant ID is required for automatic enrollment")
 	}
 	if _, err := buildServerTLSConfig(cfg.TLS); err != nil {
 		return err
@@ -200,7 +195,23 @@ func ValidateEnrollmentConfiguration(cfg config.ServerConfig, tenantID, machineI
 	return nil
 }
 
-func credentialsReady(cfg config.ServerConfig, tenantID, environment, machineID, agentID string) (bool, error) {
+// CheckCredentials 供 -health-check 使用：本地凭证能用就通过；还没有时，检查自动接入需要的配置和目录是否可用。
+func CheckCredentials(cfg config.ServerConfig, agent identity.Agent) error {
+	_, tokenErr := cfg.TokenProvider()()
+	_, clientErr := New(cfg, agent, nil)
+	if tokenErr == nil && clientErr == nil {
+		return nil
+	}
+	if cfg.AutomaticEnrollmentConfigured() {
+		return ValidateEnrollmentConfiguration(cfg, agent)
+	}
+	if tokenErr != nil {
+		return tokenErr
+	}
+	return clientErr
+}
+
+func credentialsReady(cfg config.ServerConfig, agent identity.Agent) (bool, error) {
 	if info, err := os.Stat(cfg.TLS.CertFile + enrollmentPendingSuffix); err == nil {
 		if !info.Mode().IsRegular() {
 			return false, errors.New("Agent enrollment marker must be a regular file")
@@ -209,7 +220,7 @@ func credentialsReady(cfg config.ServerConfig, tenantID, environment, machineID,
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return false, fmt.Errorf("inspect Agent enrollment marker: %w", err)
 	}
-	if _, err := serverTokenProvider(cfg)(); err != nil {
+	if _, err := cfg.TokenProvider()(); err != nil {
 		if errors.Is(err, os.ErrNotExist) || strings.Contains(err.Error(), "empty") {
 			return false, nil
 		}
@@ -229,7 +240,7 @@ func credentialsReady(cfg config.ServerConfig, tenantID, environment, machineID,
 	if err != nil {
 		return false, fmt.Errorf("parse Agent mTLS certificate: %w", err)
 	}
-	if err = validateCertificateIdentity(certificate, tenantID, environment, machineID, agentID); err != nil {
+	if err = validateCertificateIdentity(certificate, agent); err != nil {
 		return false, err
 	}
 	renewBefore := certificateRenewBefore(certificate)
@@ -270,19 +281,19 @@ func certificateRenewBefore(certificate *x509.Certificate) time.Duration {
 	return renewBefore
 }
 
-func requestEnrollment(ctx context.Context, cfg config.ServerConfig, tenantID, environment, machineID, agentID, csrPEM string) (*enrollmentResult, error) {
+func requestEnrollment(ctx context.Context, cfg config.ServerConfig, agent identity.Agent, csrPEM string) (*enrollmentResult, error) {
 	token, ticketUsed, err := enrollmentAuthorization(cfg)
 	if err != nil {
 		return nil, err
 	}
-	result, err := requestEnrollmentOnce(ctx, cfg, token, tenantID, environment, machineID, agentID, csrPEM)
+	result, err := requestEnrollmentOnce(ctx, cfg, token, agent, csrPEM)
 	var requestErr *enrollmentRequestError
 	if err != nil && strings.TrimSpace(token) != "" && errors.As(err, &requestErr) && requestErr.Status == http.StatusUnauthorized {
 		// The Server may have committed a credential rotation before its response
 		// was lost. Retry without the now-stale bearer; the enrollment endpoint
 		// still requires proof of the existing Agent-owned private key and keeps a
 		// new identity pending unless a valid one-time ticket was accepted.
-		result, err = requestEnrollmentOnce(ctx, cfg, "", tenantID, environment, machineID, agentID, csrPEM)
+		result, err = requestEnrollmentOnce(ctx, cfg, "", agent, csrPEM)
 	}
 	_ = ticketUsed // Server consumes a footer ticket atomically; the executable stays immutable.
 	return result, err
@@ -298,12 +309,12 @@ func (e *enrollmentRequestError) Error() string {
 	return fmt.Sprintf("Agent enrollment rejected (code %d): %s", e.Code, e.Message)
 }
 
-func requestEnrollmentOnce(ctx context.Context, cfg config.ServerConfig, token, tenantID, environment, machineID, agentID, csrPEM string) (*enrollmentResult, error) {
+func requestEnrollmentOnce(ctx context.Context, cfg config.ServerConfig, token string, agent identity.Agent, csrPEM string) (*enrollmentResult, error) {
 	endpoint, err := enrollmentURL(cfg.URL)
 	if err != nil {
 		return nil, err
 	}
-	body, err := json.Marshal(enrollmentRequest{Name: agentID, CSRPEM: csrPEM})
+	body, err := json.Marshal(enrollmentRequest{Name: agent.ID, CSRPEM: csrPEM})
 	if err != nil {
 		return nil, fmt.Errorf("encode Agent enrollment request: %w", err)
 	}
@@ -315,11 +326,11 @@ func requestEnrollmentOnce(ctx context.Context, cfg config.ServerConfig, token, 
 	if strings.TrimSpace(token) != "" {
 		request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(token))
 	}
-	request.Header.Set("X-Agent-Tenant-ID", tenantID)
-	request.Header.Set("X-Agent-ID", agentID)
-	request.Header.Set("X-Agent-Machine-ID", machineID)
-	request.Header.Set("X-Agent-Type", "task")
-	request.Header.Set("X-Agent-Environment", environment)
+	request.Header.Set("X-Agent-Tenant-ID", agent.TenantID)
+	request.Header.Set("X-Agent-ID", agent.ID)
+	request.Header.Set("X-Agent-Machine-ID", agent.MachineID)
+	request.Header.Set("X-Agent-Type", agent.Type)
+	request.Header.Set("X-Agent-Environment", agent.Environment)
 	request.Header.Set("X-Agent-Protocol-Version", protocol.Version)
 	tlsConfig, err := buildServerTLSConfig(cfg.TLS)
 	if err != nil {
@@ -351,7 +362,7 @@ func requestEnrollmentOnce(ctx context.Context, cfg config.ServerConfig, token, 
 }
 
 func enrollmentAuthorization(cfg config.ServerConfig) (string, bool, error) {
-	if token, err := serverTokenProvider(cfg)(); err == nil {
+	if token, err := cfg.TokenProvider()(); err == nil {
 		return token, false, nil
 	} else if strings.TrimSpace(cfg.BearerToken) != "" || (strings.TrimSpace(cfg.BearerTokenFile) != "" && !errors.Is(err, os.ErrNotExist) && !strings.Contains(err.Error(), "no such file") && !strings.Contains(err.Error(), "empty")) {
 		return "", false, err
@@ -469,7 +480,7 @@ func parseEnrollmentPrivateKey(raw []byte) (*ecdsa.PrivateKey, error) {
 	return key, nil
 }
 
-func validateIssuedIdentity(certificatePEM string, key *ecdsa.PrivateKey, tenantID, environment, machineID, agentID string) error {
+func validateIssuedIdentity(certificatePEM string, key *ecdsa.PrivateKey, agent identity.Agent) error {
 	block, rest := pem.Decode([]byte(strings.TrimSpace(certificatePEM)))
 	if block == nil || block.Type != "CERTIFICATE" || len(bytes.TrimSpace(rest)) != 0 {
 		return errors.New("enrollment response contains invalid certificate PEM")
@@ -481,7 +492,7 @@ func validateIssuedIdentity(certificatePEM string, key *ecdsa.PrivateKey, tenant
 	if !publicKeysEqual(certificate.PublicKey, &key.PublicKey) {
 		return errors.New("enrolled certificate does not match the local private key")
 	}
-	if err = validateCertificateIdentity(certificate, tenantID, environment, machineID, agentID); err != nil {
+	if err = validateCertificateIdentity(certificate, agent); err != nil {
 		return err
 	}
 	if !certificate.NotAfter.After(time.Now().UTC()) {
@@ -490,14 +501,11 @@ func validateIssuedIdentity(certificatePEM string, key *ecdsa.PrivateKey, tenant
 	return nil
 }
 
-func validateCertificateIdentity(certificate *x509.Certificate, tenantID, environment, machineID, agentID string) error {
-	wantPath := "/tenant/" + tenantID + "/environment/" + environment + "/machine/" + machineID + "/agent/task/" + agentID
-	for _, identity := range certificate.URIs {
-		if identity.Scheme == "spiffe" && identity.Host == "vogo" && identity.Path == wantPath {
-			return nil
-		}
+func validateCertificateIdentity(certificate *x509.Certificate, agent identity.Agent) error {
+	if !agent.MatchesCertificate(certificate) {
+		return errors.New("Agent certificate identity does not match tenant, environment, machine, type and Agent ID")
 	}
-	return errors.New("Agent certificate identity does not match tenant, environment, machine, type and Agent ID")
+	return nil
 }
 
 func publicKeysEqual(left, right any) bool {

@@ -1,3 +1,5 @@
+// Package protocol 是 Task Agent 在 report、task、log 三条通道上的消息。其余三条通道的消息各种 Agent 都一样，
+// 在 vogo-agent-client/protocol。
 package protocol
 
 import (
@@ -11,9 +13,7 @@ import (
 )
 
 const (
-	Version                  = "1"
 	MaxAgentSlots            = 1000
-	MaxControlCommands       = MaxAgentSlots + 1
 	MaxLogChunkBytes         = 64 * 1024
 	MaxCompletionOutputBytes = 1024 * 1024
 	MaxCompletionErrorBytes  = 64 * 1024
@@ -37,16 +37,6 @@ const (
 
 	StreamStdout = "stdout"
 	StreamStderr = "stderr"
-
-	CommandCancel = "cancel"
-	CommandDrain  = "drain"
-	CommandResume = "resume"
-	// CommandProfile 要求 Agent 采集一份 pprof 剖析，采完经诊断通道分片传回。
-	CommandProfile = "profile"
-
-	CommandStatusAccepted  = "accepted"
-	CommandStatusCompleted = "completed"
-	CommandStatusFailed    = "failed"
 )
 
 type RegisterRequest struct {
@@ -70,42 +60,6 @@ type RegisterResponse struct {
 	HeartbeatIntervalSeconds int    `json:"heartbeatIntervalSeconds,omitempty"`
 	LeaseTTLSeconds          int    `json:"leaseTTLSeconds,omitempty"`
 	MaxLogChunkBytes         int    `json:"maxLogChunkBytes,omitempty"`
-}
-
-type ConfigGetRequest struct {
-	KnownRevision int64 `json:"knownRevision"`
-}
-
-type ConfigGetResponse struct {
-	Revision int64          `json:"revision"`
-	Changed  bool           `json:"changed"`
-	Settings map[string]any `json:"settings,omitempty"`
-}
-
-type DiagnosticReport struct {
-	CollectedAt        string         `json:"collectedAt"`
-	CpuPercent         *float64       `json:"cpuPercent,omitempty"`
-	MemoryBytes        *int64         `json:"memoryBytes,omitempty"`
-	HeapBytes          int64          `json:"heapBytes"`
-	DiskFreeBytes      *int64         `json:"diskFreeBytes,omitempty"`
-	Goroutines         int            `json:"goroutines"`
-	GcPauseNs          int64          `json:"gcPauseNs"`
-	OpenFds            *int           `json:"openFds,omitempty"`
-	RunningTasks       int            `json:"runningTasks"`
-	QueueDepth         int            `json:"queueDepth"`
-	SpoolBytes         int64          `json:"spoolBytes"`
-	OutboxItems        int            `json:"outboxItems"`
-	DeadLetterItems    int            `json:"deadLetterItems"`
-	ReconnectCount     int64          `json:"reconnectCount"`
-	WebsocketRttMs     *int64         `json:"websocketRttMs,omitempty"`
-	UnavailableMetrics []string       `json:"unavailableMetrics,omitempty"`
-	HandlerMetrics     map[string]any `json:"handlerMetrics"`
-}
-
-type TransportStats struct {
-	ReconnectCount int64
-	WebsocketRTTMs *int64
-	QueueDepth     int
 }
 
 type RunningAttempt struct {
@@ -264,38 +218,4 @@ type CompleteRequest struct {
 	Error           string    `json:"error,omitempty"`
 	Retryable       bool      `json:"retryable"`
 	FinishedAt      time.Time `json:"finishedAt"`
-}
-
-type Command struct {
-	ID        string `json:"id"`
-	Type      string `json:"type"`
-	AttemptID string `json:"attemptId,omitempty"`
-	Reason    string `json:"reason,omitempty"`
-	// ProfileTypes、Seconds 只用于采集剖析命令：要采的几种剖析和按时长采集的剖析共用的时长（只有快照类时为 0）。
-	ProfileTypes    []string `json:"profileTypes,omitempty"`
-	Seconds         int      `json:"seconds,omitempty"`
-	ValidationError string   `json:"-"`
-}
-
-// DiagnosticProfileChunk 是回传打包的剖析文件（zip）的一片，Data 是 base64；ID 是采集命令的编号。
-type DiagnosticProfileChunk struct {
-	ID   string `json:"id"`
-	Seq  int    `json:"seq"`
-	Data string `json:"data"`
-}
-
-// DiagnosticProfileResult 是一次采集的结果：成功时带文件大小和 SHA-256，失败时带原因。
-type DiagnosticProfileResult struct {
-	ID     string `json:"id"`
-	Status string `json:"status"`
-	Size   int64  `json:"size,omitempty"`
-	SHA256 string `json:"sha256,omitempty"`
-	Error  string `json:"error,omitempty"`
-}
-
-type CommandAckRequest struct {
-	AgentID   string `json:"agentId"`
-	CommandID string `json:"commandId"`
-	Status    string `json:"status"`
-	Message   string `json:"message,omitempty"`
 }

@@ -13,16 +13,17 @@ import (
 	"time"
 
 	agentbundle "vogo-agent-bundle"
+	clientconfig "vogo-agent-client/config"
 )
 
-func testCertificate(t *testing.T, ca bool, expiry time.Time) []byte {
+func testRoot(t *testing.T) []byte {
 	t.Helper()
 	pub, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cert := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour), NotAfter: expiry,
-		BasicConstraintsValid: true, IsCA: ca, KeyUsage: x509.KeyUsageCertSign}
+	cert := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		BasicConstraintsValid: true, IsCA: true, KeyUsage: x509.KeyUsageCertSign}
 	der, err := x509.CreateCertificate(rand.Reader, cert, cert, pub, key)
 	if err != nil {
 		t.Fatal(err)
@@ -35,7 +36,7 @@ func TestReleaseTemplateOnlyEmbedsSharedResources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ca := testCertificate(t, true, time.Now().Add(time.Hour))
+	ca := testRoot(t)
 	base = append(base, []byte("\n# fixture-not-public\n")...)
 	clean, root, err := PrepareTemplate(base, ca)
 	if err != nil {
@@ -44,14 +45,16 @@ func TestReleaseTemplateOnlyEmbedsSharedResources(t *testing.T) {
 	if bytes.Contains(clean, []byte("fixture-not-public")) || !bytes.Equal(root, ca) {
 		t.Fatal("published non-shared data or changed root")
 	}
-	cfg, err := LoadContent(t.Context(), clean, root, agentbundle.BootstrapConfig{TenantID: "test", Environment: "test"}, t.TempDir())
+	cfg, err := LoadContent(t.Context(), clientconfig.Embedded{
+		Base: clean, ServerCA: root, Bootstrap: agentbundle.BootstrapConfig{TenantID: "test", Environment: "test"}, DataRoot: t.TempDir(),
+	})
 	if err != nil || cfg.Agent.Slots != 4 || cfg.Server.ReconnectMin != 100*time.Millisecond || cfg.Agent.Labels["region"] != "local" || cfg.Logger.RotateBackupExpire != 168*time.Hour {
 		t.Fatal("normalized template does not load with the documented settings", err)
 	}
 }
 
 func TestReleaseTemplateRejectsNonPublicInputs(t *testing.T) {
-	ca := testCertificate(t, true, time.Now().Add(time.Hour))
+	ca := testRoot(t)
 	const base = "server:\n  url: wss://scheduler.example.test\n"
 	const marker = "fixture-not-public"
 	for _, bad := range []string{
@@ -64,14 +67,6 @@ func TestReleaseTemplateRejectsNonPublicInputs(t *testing.T) {
 		clean, root, err := PrepareTemplate([]byte(bad), ca)
 		if err == nil || strings.Contains(err.Error(), marker) || len(clean)+len(root) != 0 {
 			t.Error("must reject non-shared configuration without revealing the input")
-		}
-	}
-	private := []byte("-----BEGIN PRIVATE KEY-----\n" + marker + "\n-----END PRIVATE KEY-----\n")
-	for _, bad := range [][]byte{private, append(private, ca...), append(bytes.Clone(ca), private...), append(bytes.Clone(ca), ca...),
-		[]byte(testRootCertificatePEM), testCertificate(t, false, time.Now().Add(time.Hour)), testCertificate(t, true, time.Now().Add(-time.Minute))} {
-		clean, root, err := PrepareTemplate([]byte(base), bad)
-		if err == nil || strings.Contains(err.Error(), marker) || len(clean)+len(root) != 0 {
-			t.Error("must reject non-root input without publishing any bytes")
 		}
 	}
 }

@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	agentlogging "vogo-agent-client/logging"
-	"vogo-task-agent/internal/protocol"
+	"vogo-agent-client/logging"
+	"vogo-agent-client/protocol"
 )
 
 const (
@@ -39,7 +39,7 @@ type API interface {
 type Worker struct {
 	agentID string
 	api     API
-	logger  agentlogging.Logger
+	logger  logging.Logger
 	queue   chan protocol.Command
 	mu      sync.Mutex
 	seen    map[string]time.Time
@@ -47,7 +47,7 @@ type Worker struct {
 }
 
 // NewWorker returns a worker for the Agent agentID.
-func NewWorker(agentID string, api API, logger agentlogging.Logger) *Worker {
+func NewWorker(agentID string, api API, logger logging.Logger) *Worker {
 	return &Worker{
 		agentID: agentID, api: api, logger: logger,
 		queue: make(chan protocol.Command, queueSize), seen: make(map[string]time.Time), now: time.Now,

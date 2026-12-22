@@ -1,15 +1,13 @@
 package config
 
 import (
-	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	agentbundle "vogo-agent-bundle"
+	clientconfig "vogo-agent-client/config"
 	"vogo-task-agent/internal/protocol"
 )
 
@@ -38,11 +36,16 @@ func validConfig(t *testing.T) Config {
 	return cfg
 }
 
+// embeddedWith 拼出程序自带的内容，数据目录用 dataRoot。
+func embeddedWith(base []byte, bootstrap agentbundle.BootstrapConfig, dataRoot string) clientconfig.Embedded {
+	return clientconfig.Embedded{Base: base, ServerCA: []byte(testRootCertificatePEM), Bootstrap: bootstrap, DataRoot: dataRoot}
+}
+
 func TestLoadContentPlacesEverythingUnderTheFixedDataDirectory(t *testing.T) {
 	root := t.TempDir()
-	cfg, err := LoadContent(context.Background(), []byte(minimalBase), []byte(testRootCertificatePEM), agentbundle.BootstrapConfig{
+	cfg, err := LoadContent(t.Context(), embeddedWith([]byte(minimalBase), agentbundle.BootstrapConfig{
 		TenantID: "tenant-a", Environment: "default", EnrollmentToken: "one-time-ticket",
-	}, root)
+	}, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,28 +70,11 @@ func TestLoadContentPlacesEverythingUnderTheFixedDataDirectory(t *testing.T) {
 	}
 }
 
-func TestLoadContentRejectsConfiguredPaths(t *testing.T) {
-	for _, line := range []string{
-		"agent:\n  dataDir: ./data", "logger:\n  path: ./logs", "server:\n  bearerTokenFile: ./token",
-		"agent:\n  machineIdFile: ./machine-id", "server:\n  tls:\n    certFile: ./client.crt",
-	} {
-		t.Run(strings.SplitN(line, "\n", 2)[1], func(t *testing.T) {
-			raw := "server:\n  url: wss://scheduler.example.test\n" + line + "\n"
-			_, err := LoadContent(context.Background(), []byte(raw), []byte(testRootCertificatePEM), agentbundle.BootstrapConfig{
-				TenantID: "tenant-a", Environment: "default",
-			}, t.TempDir())
-			if err == nil {
-				t.Fatal("a path inside the fixed data directory was accepted from the base configuration")
-			}
-		})
-	}
-}
-
 func TestLoadContentKeepsGeneratedIdentitiesAcrossLoads(t *testing.T) {
 	root := t.TempDir()
 	raw := []byte("server:\n  url: wss://scheduler.example.test\nhandlers:\n  enabled: [http]\n")
 	bootstrap := agentbundle.BootstrapConfig{TenantID: "tenant-a", Environment: "default", EnrollmentToken: "ticket-a"}
-	cfg, err := LoadContent(context.Background(), raw, []byte(testRootCertificatePEM), bootstrap, root)
+	cfg, err := LoadContent(t.Context(), embeddedWith(raw, bootstrap, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +85,7 @@ func TestLoadContentKeepsGeneratedIdentitiesAcrossLoads(t *testing.T) {
 		t.Fatalf("durable machine/agent identities were not generated: machine=%q agent=%q", cfg.Agent.MachineID, cfg.Agent.ID)
 	}
 	firstMachine, firstAgent := cfg.Agent.MachineID, cfg.Agent.ID
-	cfg, err = LoadContent(context.Background(), raw, []byte(testRootCertificatePEM), bootstrap, root)
+	cfg, err = LoadContent(t.Context(), embeddedWith(raw, bootstrap, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,25 +96,11 @@ func TestLoadContentKeepsGeneratedIdentitiesAcrossLoads(t *testing.T) {
 
 func TestLoadContentRejectsStaticBearerToken(t *testing.T) {
 	raw := []byte("server:\n  url: wss://scheduler.example.test\n  bearerToken: must-not-be-embedded\n")
-	_, err := LoadContent(context.Background(), raw, []byte(testRootCertificatePEM), agentbundle.BootstrapConfig{
+	_, err := LoadContent(t.Context(), embeddedWith(raw, agentbundle.BootstrapConfig{
 		TenantID: "tenant-a", Environment: "default",
-	}, t.TempDir())
+	}, t.TempDir()))
 	if err == nil {
 		t.Fatal("long-lived bearer token was accepted in the immutable base configuration")
-	}
-}
-
-func TestDevelopmentBuildUsesRunDirectoryDataRoot(t *testing.T) {
-	root, err := DataRoot()
-	if err != nil {
-		t.Fatal(err)
-	}
-	working, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if root != filepath.Join(working, "vogo", "agent") {
-		t.Fatalf("development data root must be vogo/agent under the run directory: %q", root)
 	}
 }
 
@@ -146,7 +118,7 @@ func TestValidateRejectsUnsafeSettings(t *testing.T) {
 		"slots over protocol":     func(c *Config) { c.Agent.Slots = protocol.MaxAgentSlots + 1 },
 		"execution over 24h":      func(c *Config) { c.Runtime.MaxExecutionSeconds = 24*60*60 + 1 },
 		"payload over message":    func(c *Config) { c.Runtime.MaxPayloadBytes = int(c.Server.MaxMessageBytes) + 1 },
-		"relative data root":      func(c *Config) { c.Paths.TaskDir = "vogo/agent/task" },
+		"relative data root":      func(c *Config) { c.Paths.AgentDir = "vogo/agent/task" },
 		"relative interpreter":    func(c *Config) { c.Scripts.Python.Interpreter = "python3" },
 		"capability not enabled": func(c *Config) {
 			c.Handlers.Enabled = []string{"http"}
@@ -195,32 +167,5 @@ func TestValidateAgentIDMatchesServerHeaderContract(t *testing.T) {
 		if err := cfg.Validate(); err != nil {
 			t.Fatalf("valid Agent ID length %d rejected: %v", len(valid), err)
 		}
-	}
-}
-
-func TestBearerTokenReadsRotatedFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "token")
-	if err := os.WriteFile(path, []byte("first\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg := Default()
-	cfg.Server.BearerTokenFile = path
-	provider := cfg.TokenProvider()
-	if got, err := provider(); err != nil || got != "first" {
-		t.Fatalf("first token: got=%q err=%v", got, err)
-	}
-	if err := os.WriteFile(path, []byte("second\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := provider(); err != nil || got != "second" {
-		t.Fatalf("rotated token: got=%q err=%v", got, err)
-	}
-}
-
-func TestDefaultLoggerUsesBoundedRollingRetention(t *testing.T) {
-	logger := Default().Logger
-	if logger.RotateSize <= 0 || logger.RotateBackupLimit <= 0 || logger.RotateBackupExpire <= 0 ||
-		logger.RotateBackupCompress < 0 || logger.RotateBackupCompress > 9 || logger.RotateBackupExpire > 30*24*time.Hour {
-		t.Fatalf("Agent errors would not use bounded rolling logs: %#v", logger)
 	}
 }

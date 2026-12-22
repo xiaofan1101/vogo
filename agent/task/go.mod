@@ -6,9 +6,6 @@ toolchain go1.26.12
 
 require (
 	github.com/gogf/gf/v2 v2.10.7
-	github.com/google/pprof v0.0.0-20260202012954-cb029daf43ef
-	go.yaml.in/yaml/v3 v3.0.6
-	golang.org/x/sys v0.50.0
 	vogo-agent-bundle v0.0.0
 	vogo-agent-client v0.0.0
 	vogo-agent-scriptspec v0.0.0
@@ -23,6 +20,7 @@ require (
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
+	github.com/google/pprof v0.0.0-20260202012954-cb029daf43ef // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4 // indirect
 	github.com/grokify/html-strip-tags-go v0.1.0 // indirect
@@ -40,7 +38,9 @@ require (
 	go.opentelemetry.io/otel/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/sdk v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 )
 

@@ -1,7 +1,6 @@
 package config
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -35,7 +34,7 @@ http:
 		EnrollmentToken: "one-time-ticket",
 	}
 	directory := t.TempDir()
-	cfg, err := LoadContent(context.Background(), base, []byte(testRootCertificatePEM), bootstrap, directory)
+	cfg, err := LoadContent(t.Context(), embeddedWith(base, bootstrap, directory))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,22 +62,6 @@ http:
 	}
 }
 
-func TestLoadContentRejectsDynamicIdentityInStaticConfig(t *testing.T) {
-	base := []byte(`
-server:
-  url: wss://agents.saas.example.com:8443
-agent:
-  tenantId: must-not-be-static
-  environment: must-not-be-static
-`)
-	_, err := LoadContent(context.Background(), base, []byte(testRootCertificatePEM), agentbundle.BootstrapConfig{
-		TenantID: "tenant-a", Environment: "default",
-	}, t.TempDir())
-	if err == nil {
-		t.Fatal("tenant identity in the static Agent configuration was accepted")
-	}
-}
-
 const testRootCertificatePEM = "-----BEGIN CERTIFICATE-----\nTEST ROOT\n-----END CERTIFICATE-----\n"
 
 func TestSampleBaseConfigurationLoads(t *testing.T) {
@@ -86,9 +69,9 @@ func TestSampleBaseConfigurationLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := LoadContent(context.Background(), raw, []byte(testRootCertificatePEM), agentbundle.BootstrapConfig{
+	cfg, err := LoadContent(t.Context(), embeddedWith(raw, agentbundle.BootstrapConfig{
 		TenantID: "tenant-a", Environment: "default",
-	}, t.TempDir())
+	}, t.TempDir()))
 	if err != nil {
 		t.Fatalf("the documented base configuration must load: %v", err)
 	}

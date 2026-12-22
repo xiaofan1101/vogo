@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	clientconfig "vogo-agent-client/config"
 	"vogo-task-agent/internal/config"
 )
 
@@ -58,7 +59,7 @@ func validHealthCheckConfig(t *testing.T) config.Config {
 	cfg := config.Default()
 	cfg.Server.URL = "wss://scheduler.example.test"
 	cfg.Server.BearerTokenFile = filepath.Join(directory, "bearer-token")
-	cfg.Server.TLS = config.TLSConfig{CAPEM: caPEM, CertFile: certFile, KeyFile: keyFile, ServerName: "scheduler.example.test"}
+	cfg.Server.TLS = clientconfig.TLSConfig{CAPEM: caPEM, CertFile: certFile, KeyFile: keyFile, ServerName: "scheduler.example.test"}
 	return cfg
 }
 

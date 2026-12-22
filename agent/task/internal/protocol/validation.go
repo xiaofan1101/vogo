@@ -3,8 +3,6 @@ package protocol
 import (
 	"errors"
 	"strings"
-
-	clientprotocol "vogo-agent-client/protocol"
 )
 
 const (
@@ -13,10 +11,6 @@ const (
 	MaxAgentLabelKeyBytes   = 128
 	MaxAgentLabelValueBytes = 512
 )
-
-func ValidateAgentID(agentID string) error {
-	return clientprotocol.ValidateAgentID(agentID)
-}
 
 // ValidateRegistrationMetadata keeps local configuration and Manager options
 // within the public Agent registration protocol bounds.

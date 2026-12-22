@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	clientprotocol "vogo-agent-client/protocol"
 )
 
 func TestTaskSpecKeepsIdentifiersAndLeaseTokenAsJSONStrings(t *testing.T) {
@@ -26,16 +28,13 @@ func TestTaskSpecKeepsIdentifiersAndLeaseTokenAsJSONStrings(t *testing.T) {
 	}
 }
 
-func TestAgentCommandsIncludeExplicitResume(t *testing.T) {
-	if CommandDrain != "drain" || CommandResume != "resume" {
-		t.Fatalf("unexpected drain command contract: drain=%q resume=%q", CommandDrain, CommandResume)
+func TestControlQueueCoversACancellationForEveryRunningAttempt(t *testing.T) {
+	if clientprotocol.MaxControlCommands <= MaxAgentSlots {
+		t.Fatalf("control queue=%d cannot hold %d cancellations plus drain/resume", clientprotocol.MaxControlCommands, MaxAgentSlots)
 	}
 }
 
 func TestRegisterResponseUsesExactLeaseTTLJSONName(t *testing.T) {
-	if Version != "1" {
-		t.Fatalf("machine-bound WebSocket transport requires Agent protocol v1, got %q", Version)
-	}
 	raw, err := json.Marshal(RegisterResponse{
 		Accepted: true, LeaseTTLSeconds: 30, MaxLogChunkBytes: MaxLogChunkBytes,
 	})

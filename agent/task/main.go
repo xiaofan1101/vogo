@@ -16,11 +16,12 @@ import (
 	"github.com/gogf/gf/v2/os/gctx"
 	"github.com/gogf/gf/v2/os/glog"
 
+	"vogo-agent-client/gateway"
+	"vogo-agent-client/logging/gflog"
 	"vogo-task-agent/internal/agent"
 	"vogo-task-agent/internal/client"
 	"vogo-task-agent/internal/config"
 	"vogo-task-agent/internal/executor"
-	agentlogging "vogo-task-agent/internal/logging"
 )
 
 var version = "dev"
@@ -58,7 +59,7 @@ func runAgent(ctx context.Context, parser *gcmd.Parser) error {
 	if err != nil {
 		return gerror.Wrap(err, "load embedded Agent configuration")
 	}
-	logger := agentlogging.New(ctx)
+	logger := gflog.New(ctx)
 	if parser.GetOpt("health-check") != nil {
 		if err := healthCheck(cfg); err != nil {
 			return gerror.Wrap(err, "Agent health check")
@@ -68,13 +69,13 @@ func runAgent(ctx context.Context, parser *gcmd.Parser) error {
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := client.WaitForCredentials(ctx, cfg.Server, cfg.Agent.TenantID, cfg.Agent.Environment, cfg.Agent.MachineID, cfg.Agent.ID, logger); err != nil {
+	if err := gateway.WaitForCredentials(ctx, cfg.Server, cfg.Identity(), logger); err != nil {
 		if errors.Is(err, context.Canceled) {
 			return nil
 		}
 		return gerror.Wrap(err, "enroll Agent credentials")
 	}
-	api, err := client.New(cfg.Server, cfg.Agent.TenantID, cfg.Agent.Environment, cfg.Agent.MachineID, cfg.Agent.ID, logger)
+	api, err := client.New(cfg.Server, cfg.Identity(), logger)
 	if err != nil {
 		return gerror.Wrap(err, "create scheduler client")
 	}
@@ -127,23 +128,13 @@ func buildRegistry(cfg config.Config) (*executor.Registry, error) {
 }
 
 func healthCheck(cfg config.Config) error {
-	_, tokenErr := cfg.TokenProvider()()
-	_, clientErr := client.New(cfg.Server, cfg.Agent.TenantID, cfg.Agent.Environment, cfg.Agent.MachineID, cfg.Agent.ID)
-	if tokenErr != nil || clientErr != nil {
-		if !cfg.Server.AutomaticEnrollmentConfigured() {
-			if tokenErr != nil {
-				return tokenErr
-			}
-			return clientErr
-		}
-		if err := client.ValidateEnrollmentConfiguration(cfg.Server, cfg.Agent.TenantID, cfg.Agent.MachineID, cfg.Agent.ID); err != nil {
-			return err
-		}
+	if err := gateway.CheckCredentials(cfg.Server, cfg.Identity()); err != nil {
+		return err
 	}
 	if _, err := buildRegistry(cfg); err != nil {
 		return err
 	}
-	for _, directory := range []string{cfg.Paths.TaskDir, cfg.Paths.Workspace, cfg.Paths.State} {
+	for _, directory := range []string{cfg.Paths.AgentDir, cfg.Paths.Workspace, cfg.Paths.State} {
 		if err := os.MkdirAll(directory, 0o700); err != nil {
 			return err
 		}

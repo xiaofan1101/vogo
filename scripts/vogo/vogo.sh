@@ -21,7 +21,7 @@ LOG_DIR="$RUNTIME_DIR/logs"
 AGENT_RUN_DIR="${VOGO_AGENT_RUN_DIR:-$DEV_AGENT_RUN_DIR}"
 # Release Agent templates use the fixed data directory /data/vogo/agent; development builds omit this
 # marker and keep their data in vogo/agent below the run directory (.dev/agents/vogo/agent).
-AGENT_RELEASE_LDFLAGS="-X vogo-task-agent/internal/config.buildMode=release"
+AGENT_RELEASE_LDFLAGS="-X vogo-agent-client/config.buildMode=release"
 WEB_DIR="$REPO_ROOT/web"
 FRONTEND_PACKAGE="@vben/web-antd-vogo"
 FRONTEND_DIST="$WEB_DIR/apps/web-antd-vogo/dist"

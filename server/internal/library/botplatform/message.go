@@ -15,6 +15,14 @@ type Message struct {
 	Content string
 	// OccurredAt 是事件发生的时间，写在正文末尾；排队晚到时能看出是什么时候的事，也让两次不同的消息内容不同。
 	OccurredAt time.Time
+	// Link 是消息末尾可以点开的地址，没有时不显示。
+	Link Link
+}
+
+// Link 是系统拼出来的链接，不能放用户填写的地址：消息内容一律当普通文字，只有它能点开。
+type Link struct {
+	Text string
+	URL  string
 }
 
 // 各平台一条消息的长度上限，单位字节（Telegram 是字符）。
@@ -66,6 +74,21 @@ func occurredText(at time.Time) string {
 	return "\n\n" + at.Format("2006-01-02 15:04:05") + " (UTC" + at.Format("-07:00") + ")"
 }
 
+// linkSuffix 是接在正文后面的链接：企业微信的应用消息认 <a>，其他平台写出地址由客户端识别。飞书富文本另起一段放链接标签，
+// 见 feishuPost，这里只用来预留长度。
+func linkSuffix(platform, kind string, link Link) string {
+	if link.URL == "" {
+		return ""
+	}
+	if platform == WeCom && kind != TargetWebhook {
+		return "\n\n<a href=\"" + link.URL + "\">" + link.Text + "</a>"
+	}
+	return "\n\n" + link.Text + "\n" + link.URL
+}
+
+// hasLinkTag 判断平台的链接单独放在标签里，不写进正文。
+func hasLinkTag(platform string) bool { return platform == Feishu || platform == Lark }
+
 // ValidateContent 校验消息不为空、没有超过平台的长度。公告在发布时调用，超长时拒绝发布；告警和提醒由发送时截断。
 func ValidateContent(platform, kind string, message Message) error {
 	if strings.TrimSpace(message.Content) == "" {
@@ -78,10 +101,13 @@ func ValidateContent(platform, kind string, message Message) error {
 	return nil
 }
 
-// renderBody 返回正文加时间，超过平台长度时截断正文并注明；标题的长度也算在内。
+// renderBody 返回正文加时间和链接，超过平台长度时截断正文并注明；标题和链接的长度也算在内，链接不会被截掉。
 func renderBody(platform, kind string, message Message) string {
-	content, tail := plainText(platform, message.Content), occurredText(message.OccurredAt)
-	available := textLimit(platform, kind) - textLength(platform, plainText(platform, message.Title)+"\n\n"+tail)
+	content, tail, link := plainText(platform, message.Content), occurredText(message.OccurredAt), linkSuffix(platform, kind, message.Link)
+	available := textLimit(platform, kind) - textLength(platform, plainText(platform, message.Title)+"\n\n"+tail+link)
+	if !hasLinkTag(platform) {
+		tail += link
+	}
 	if textLength(platform, content) <= available {
 		return content + tail
 	}

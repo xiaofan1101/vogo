@@ -179,14 +179,13 @@ export const useAuthStore = defineStore('auth', () => {
       });
     }
 
-    // 回登录页带上当前路由地址
+    // 回登录页带上当前页面的地址。刚打开网页就发现会话已过期时还没进入任何页面，当前路由是初始的「/」，要用地址栏里正在打开的
+    // 地址，否则从站外消息点进来的人登录后找不到原来要看的内容。
+    const { fullPath, matched } = router.currentRoute.value;
+    const target = matched.length > 0 ? fullPath : router.options.history.location;
     await router.replace({
       path: LOGIN_PATH,
-      query: redirect
-        ? {
-            redirect: encodeURIComponent(router.currentRoute.value.fullPath),
-          }
-        : {},
+      query: redirect ? { redirect: encodeURIComponent(target) } : {},
     });
   }
 

@@ -36,6 +36,8 @@
   "enterSecret": "請輸入金鑰",
   "flowEnabled": "流程提醒同時私訊",
   "flowHint": "啟用後，待辦、副本、轉交、催辦、退回和結果提醒會同時私訊給同一人，站內訊息照常發送。",
+  "flowLinkHint": "私訊末尾附「檢視流程」連結，開啟 {origin}。",
+  "flowLinkMissing": "還沒有後台存取網址，私訊裡不附「檢視流程」連結。請在「系統管理 → 系統設定 → 基礎設定」裡填寫。",
   "flowTitle": "流程機器人",
   "groupId": "群組 ID",
   "groupIdRequired": "請填寫群組 ID",

@@ -67,6 +67,7 @@
   "read": "已读",
   "unread": "未读",
   "detail": "查看详情",
+  "viewFlow": "查看流程",
   "deliveryChannels": "投递渠道",
   "deliverySettingsHint": "站内消息始终保留。邮件、短信按所选用户投递；企业聊天软件和 Webhook 按渠道配置发送。仅首次发布触发发送。",
   "smsTemplate": "短信模板",

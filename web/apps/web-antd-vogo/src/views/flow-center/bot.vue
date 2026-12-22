@@ -18,6 +18,8 @@ const loading = ref(false);
 const saving = ref(false);
 const enabled = ref(false);
 const configId = ref('0');
+// 私信里「查看流程」链接用的后台地址；还没加载时不提示。
+const adminOrigin = ref<string>();
 const saved = ref<BotConfigView | null>(null);
 const form = ref<BotForm>(appForm('feishu'));
 const platforms = botPlatforms.filter((item) => supportsPrivate(item));
@@ -34,6 +36,7 @@ async function load() {
   try {
     const data = await getFlowBotApi();
     configId.value = data.id;
+    adminOrigin.value = data.adminOrigin;
     saved.value = data.config;
     enabled.value = data.status === 1;
     form.value = appForm(data.config?.platform ?? 'feishu', data.config);
@@ -67,6 +70,17 @@ onMounted(load);
           <a-form-item :label="$t('bot.flowEnabled')">
             <a-switch v-model:checked="enabled" />
           </a-form-item>
+          <a-alert
+            v-if="adminOrigin !== undefined"
+            class="field-wide mb-5"
+            show-icon
+            :type="adminOrigin ? 'info' : 'warning'"
+            :message="
+              adminOrigin
+                ? $t('bot.flowLinkHint', { origin: adminOrigin })
+                : $t('bot.flowLinkMissing')
+            "
+          />
           <a-form-item :label="$t('bot.platform')" required>
             <a-select
               :value="form.platform"

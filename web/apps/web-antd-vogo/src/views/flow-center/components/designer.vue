@@ -38,6 +38,7 @@ const empty = (): FlowDefinition => ({
   enabled: false,
   revision: 0,
   publishedVersionId: '0',
+  unpublishedChanges: false,
   updatedAt: '',
   roleIds: [],
   config: { fields: [], steps: [] },
@@ -51,6 +52,10 @@ const saving = ref(false);
 const baseline = ref('');
 const preview = ref<Record<string, any>>({});
 const dirty = computed(() => JSON.stringify(draft.value) !== baseline.value);
+const draftState = computed(() => {
+  if (dirty.value) return t('unsaved');
+  return t(draft.value.unpublishedChanges ? 'unpublishedChanges' : 'savedState');
+});
 const step = computed(() => draft.value.config.steps[selected.value]);
 const types: FlowField['type'][] = ['text', 'textarea', 'integer', 'datetime', 'select', 'boolean'];
 const ready = ref(false);
@@ -382,8 +387,8 @@ function useVersion(config: FlowConfig) {
                     v-model:value="step.assigneeType"
                     :options="
                       (step.kind === 'approval'
-                        ? ['users', 'roles']
-                        : ['users', 'roles', 'initiator']
+                        ? ['users', 'roles', 'deptLeader']
+                        : ['users', 'roles', 'initiator', 'deptLeader']
                       ).map((value) => ({ value, label: t(value) }))
                     "
                   />
@@ -392,6 +397,7 @@ function useVersion(config: FlowConfig) {
                   <ActorSelect
                     v-model:value="step.userIds"
                     multiple
+                    :purpose="step.kind === 'approval' ? 'handle' : 'view'"
                     :disabled="!editable"
                   /> </a-form-item
                 ><a-form-item v-if="step.assigneeType === 'roles'">
@@ -402,6 +408,9 @@ function useVersion(config: FlowConfig) {
                     :disabled="!editable"
                   />
                 </a-form-item>
+                <p v-if="step.assigneeType === 'deptLeader'" class="mb-6 text-muted-foreground">
+                  {{ t('deptLeaderHint') }}
+                </p>
                 <a-form-item v-if="step.kind === 'approval'" :label="t('voteMode')">
                   <a-radio-group
                     v-model:value="step.mode"
@@ -474,7 +483,7 @@ function useVersion(config: FlowConfig) {
       </a-tabs> </a-spin
     ><template #footer>
       <div class="flex items-center justify-between">
-        <span class="text-muted-foreground">{{ dirty ? t('unsaved') : t('savedState') }}</span
+        <span class="text-muted-foreground">{{ draftState }}</span
         ><a-space>
           <a-button @click="close">{{ t('close') }}</a-button
           ><a-button

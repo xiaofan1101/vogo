@@ -3120,13 +3120,14 @@ VALUES
 -- 实例：发起人、部门取发起时的账号；配置快照取所用版本的配置；请求键与 start 事件相同
 INSERT INTO shared.flow_instance (id, tenant_id, definition_id, version_id, version, flow_name, number, title, initiator_id, initiator_name,
                                   dept_id, business_key, request_key, request_hash, priority, status, step_index, round, revision,
-                                  form_data, config_snapshot, created_at, updated_at, ended_at)
+                                  form_data, config_snapshot, created_at, updated_at, ended_at, resubmit_by)
 SELECT i.id, 'vogo_test', i.definition_id, i.version_id, v.version, v.name,
        'FLOW' || to_char(now() - i.age, 'YYYYMMDD') || '-' || i.id, i.title, u.id, COALESCE(NULLIF(u.real_name, ''), u.username),
        u.dept_id, i.business_key, 'vt-start-' || lpad((i.id - 9000000000524000000)::text, 4, '0'),
        encode(sha256(convert_to('vt-start-' || i.id, 'UTF8')), 'hex'), i.priority, i.status, i.step_index, i.round, i.revision,
        i.form_data, v.config, now() - i.age, now() - i.age + i.duration,
-       CASE WHEN i.status IN ('approved', 'rejected', 'cancelled') THEN now() - i.age + i.duration END
+       CASE WHEN i.status IN ('approved', 'rejected', 'withdrawn') THEN now() - i.age + i.duration END,
+       CASE WHEN i.status = 'returned' THEN now() + interval '28 days' END
   FROM (VALUES
     (9000000000524000001, 9000000000521000001, 9000000000522000001, '租户测试-年假 2 天（待负责人审批）', 9000000000106000003, '', 'normal', 'running', 0, 1, 1,
      '{"leaveType":"年假","days":2,"reason":"家中有事"}'::jsonb, interval '3 hours', interval '0'),
@@ -3144,7 +3145,7 @@ SELECT i.id, 'vogo_test', i.definition_id, i.version_id, v.version, v.name,
      '{"leaveType":"年假","days":5,"reason":"春节回家"}'::jsonb, interval '10 days', interval '2 days'),
     (9000000000524000008, 9000000000521000001, 9000000000522000001, '租户测试-事假 2 天（已拒绝）', 9000000000106000004, '', 'normal', 'rejected', 0, 1, 2,
      '{"leaveType":"事假","days":2,"reason":"私事"}'::jsonb, interval '8 days', interval '6 hours'),
-    (9000000000524000009, 9000000000521000001, 9000000000522000001, '租户测试-病假 1 天（已撤回）', 9000000000106000003, '', 'normal', 'cancelled', 0, 1, 2,
+    (9000000000524000009, 9000000000521000001, 9000000000522000001, '租户测试-病假 1 天（已撤回）', 9000000000106000003, '', 'normal', 'withdrawn', 0, 1, 2,
      '{"leaveType":"病假","days":1,"reason":"已康复"}'::jsonb, interval '6 days', interval '1 hour')
   ) AS i(id, definition_id, version_id, title, initiator_id, business_key, priority, status, step_index, round, revision, form_data, age, duration)
   JOIN shared.flow_version v ON v.tenant_id = 'vogo_test' AND v.id = i.version_id
@@ -3157,7 +3158,7 @@ SELECT 9000000000524000100 + g, 'vogo_test', v.definition_id, v.id, v.version, v
        'FLOW' || to_char(now() - (12 + g) * interval '1 day', 'YYYYMMDD') || '-' || (9000000000524000100 + g),
        '租户测试-批量请假' || lpad(g::text, 2, '0'), u.id, COALESCE(NULLIF(u.real_name, ''), u.username), u.dept_id, '',
        'vt-start-' || lpad((100 + g)::text, 4, '0'), encode(sha256(convert_to('vt-start-bulk-' || g, 'UTF8')), 'hex'), 'normal',
-       CASE WHEN g % 2 = 0 THEN 'approved' ELSE 'cancelled' END, CASE WHEN g % 2 = 0 THEN 3 ELSE 0 END, 1, 2,
+       CASE WHEN g % 2 = 0 THEN 'approved' ELSE 'withdrawn' END, CASE WHEN g % 2 = 0 THEN 3 ELSE 0 END, 1, 2,
        '{"leaveType":"年假","days":1,"reason":"批量数据"}'::jsonb, v.config,
        now() - (12 + g) * interval '1 day', now() - (11 + g) * interval '1 day', now() - (11 + g) * interval '1 day'
   FROM generate_series(1, 20) g

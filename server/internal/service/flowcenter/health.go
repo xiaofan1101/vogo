@@ -175,7 +175,9 @@ func publishedConfigsTx(ctx context.Context, tx gdb.TX, defs []entity.FlowDefini
 type flowTargets struct {
 	users, roles map[string]bool // 仍有效的用户、角色
 	handlers     map[string]bool // 能办理流程任务的用户
+	viewers      map[string]bool // 能查看流程的用户
 	approvers    map[string]int  // 角色里能办理流程任务的成员数
+	readers      map[string]int  // 角色里能查看流程的成员数
 	crowded      map[string]bool // 人数超过上限的节点，键见 stepRolesKey
 }
 
@@ -200,15 +202,21 @@ func loadTargetsTx(ctx context.Context, tx gdb.TX, configs []fm.Config) (t flowT
 		if t.handlers, err = handlersTx(ctx, tx, users); err != nil {
 			return
 		}
+		if t.viewers, err = viewersTx(ctx, tx, users); err != nil {
+			return
+		}
 	}
 	if len(roles) > 0 {
 		if t.roles, err = idSet(roleQuery(ctx, tx).WhereIn("id", roles).Fields("id")); err != nil {
 			return
 		}
-		if t.approvers, err = roleSizesTx(ctx, tx, roles, withHandlePermission(ctx, tx, userQuery(ctx, tx))); err != nil {
+		if t.approvers, err = roleSizesTx(ctx, tx, roles, stepAudience(ctx, tx, "approval")); err != nil {
 			return
 		}
-		t.crowded, err = crowdedStepsTx(ctx, tx, configs, roles, t.approvers)
+		if t.readers, err = roleSizesTx(ctx, tx, roles, stepAudience(ctx, tx, "cc")); err != nil {
+			return
+		}
+		t.crowded, err = t.crowdedStepsTx(ctx, tx, configs)
 	}
 	return
 }
@@ -228,33 +236,35 @@ func roleSizesTx(ctx context.Context, tx gdb.TX, roles []string, users *gdb.Mode
 }
 
 // crowdedStepsTx 找出人数超过上限的节点。先按角色人数相加筛掉绝大多数，相加超过的再逐个去重数准：同一个人可能在几个角色里。
-func crowdedStepsTx(ctx context.Context, tx gdb.TX, configs []fm.Config, roles []string, approvers map[string]int) (map[string]bool, error) {
-	members, e := roleSizesTx(ctx, tx, roles, userQuery(ctx, tx))
-	if e != nil {
-		return nil, e
-	}
+func (t flowTargets) crowdedStepsTx(ctx context.Context, tx gdb.TX, configs []fm.Config) (map[string]bool, error) {
 	crowded := map[string]bool{}
 	for _, c := range configs {
 		for _, step := range c.Steps {
-			sizes := members
-			if step.Kind == "approval" {
-				sizes = approvers
-			}
 			_, stepRoles := stepTargets(step)
 			total := 0
 			for _, role := range stepRoles {
-				total += sizes[role]
+				total += t.roleSizes(step.Kind)[role]
 			}
 			key := stepRolesKey(step)
 			if _, checked := crowded[key]; checked || total <= maxStepRecipients {
 				continue
 			}
-			if crowded[key], e = crowdedTx(ctx, tx, step); e != nil {
+			over, e := crowdedTx(ctx, tx, step)
+			if e != nil {
 				return nil, e
 			}
+			crowded[key] = over
 		}
 	}
 	return crowded, nil
+}
+
+// roleSizes 返回这类节点能派给的人在每个角色里有多少。
+func (t flowTargets) roleSizes(kind string) map[string]int {
+	if kind == "approval" {
+		return t.approvers
+	}
+	return t.readers
 }
 
 // problems 说明配置里处理人的问题，没有问题时返回空串。
@@ -267,16 +277,20 @@ func (t flowTargets) problems(ctx context.Context, c fm.Config) string {
 			inactive = true
 			continue
 		}
-		// 指定的用户要全部能办理；角色只要有一个成员能办理，和派待办时一致。
-		staffed := containsAll(t.handlers, users)
+		// 指定的用户要全部能办理（抄送是能查看）；角色只要有一个成员能办理，和派待办时一致。
+		able, problem := t.handlers, "flow.issue_step_no_handler"
+		if step.Kind == "cc" {
+			able, problem = t.viewers, "flow.issue_cc_no_viewer"
+		}
+		staffed := containsAll(able, users)
 		if step.AssigneeType == "roles" {
-			staffed = slices.ContainsFunc(roles, func(id string) bool { return t.approvers[id] > 0 })
+			staffed = slices.ContainsFunc(roles, func(id string) bool { return t.roleSizes(step.Kind)[id] > 0 })
 			if t.crowded[stepRolesKey(step)] {
 				messages = append(messages, i18n.T(ctx, "flow.step_too_many_people", i18n.Params{"step": step.Name}))
 			}
 		}
-		if step.Kind == "approval" && !staffed {
-			messages = append(messages, i18n.T(ctx, "flow.issue_step_no_handler", i18n.Params{"step": step.Name}))
+		if !staffed {
+			messages = append(messages, i18n.T(ctx, problem, i18n.Params{"step": step.Name}))
 		}
 	}
 	if inactive {

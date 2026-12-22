@@ -31,6 +31,9 @@ func actionOn(d fm.Detail, action string) fm.ActionInput {
 // 自己的待办已经取消（或签被别人先同意）时提示流程已变化；管理操作仍按打开详情时的修订号核对。
 func TestFlowApproversActIndependentlyPostgres(t *testing.T) {
 	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
+		if e := allowViewTx(ctx, tx, f.outsider); e != nil {
+			return e
+		}
 		together := approvalBy("together", f.reviewer, f.second)
 		together.Mode = "all"
 		definition, e := publishSteps(ctx, f, nil, []fm.Step{ccTo(f.outsider), together})
@@ -252,6 +255,9 @@ func TestFlowReceiverProblemsAreNamedPostgres(t *testing.T) {
 // 流程阻塞、抄送跳过是系统做的：操作人是「系统」，不能记成刚好点了同意的那位审批人。
 func TestFlowSystemEventsAreNotAttributedToTheApproverPostgres(t *testing.T) {
 	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
+		if e := allowViewTx(ctx, tx, f.outsider); e != nil {
+			return e
+		}
 		definition, e := publishSteps(ctx, f, nil, []fm.Step{named("初审", approvalBy("first", f.reviewer)), ccTo(f.outsider), named("复审", approvalBy("last", f.second))})
 		if e != nil {
 			return e

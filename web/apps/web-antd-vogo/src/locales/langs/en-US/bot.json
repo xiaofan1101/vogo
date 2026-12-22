@@ -36,6 +36,8 @@
   "enterSecret": "Enter the secret",
   "flowEnabled": "Also send workflow reminders privately",
   "flowHint": "When enabled, to-do, copy, transfer, reminder, return and result notices are also sent privately to the same person. Inbox messages are unchanged.",
+  "flowLinkHint": "Messages end with a \"View flow\" link that opens {origin}.",
+  "flowLinkMissing": "No admin console address is set, so messages carry no \"View flow\" link. Enter it in the basic settings of the system configuration.",
   "flowTitle": "Workflow Bot",
   "groupId": "Group ID",
   "groupIdRequired": "Enter the group ID",

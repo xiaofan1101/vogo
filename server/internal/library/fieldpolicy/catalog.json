@@ -1069,7 +1069,8 @@
         "config_snapshot",
         "created_at",
         "updated_at",
-        "ended_at"
+        "ended_at",
+        "resubmit_by"
       ],
       "owner": "",
       "table": "flow_instance"
@@ -5716,6 +5717,20 @@
           "sensitive": false,
           "sources": [],
           "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "flowInstanceId",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "流程实例",
+          "nameEn": "Flow instance id",
+          "output": true,
+          "sensitive": false,
+          "writable": false
         },
         {
           "allowedModes": ["hidden", "readonly"],
@@ -29163,6 +29178,7 @@
       "outputs": {
         "items[].content": "system:notice.content",
         "items[].createdAt": "system:notice.createdAt",
+        "items[].flowInstanceId": "system:notice.flowInstanceId",
         "items[].isRead": "system:notice.isRead",
         "items[].noticeId": "system:notice.noticeId",
         "items[].sourceKind": "system:notice.sourceKind",
@@ -29185,6 +29201,7 @@
       "outputs": {
         "item.content": "system:notice.content",
         "item.createdAt": "system:notice.createdAt",
+        "item.flowInstanceId": "system:notice.flowInstanceId",
         "item.isRead": "system:notice.isRead",
         "item.noticeId": "system:notice.noticeId",
         "item.sourceKind": "system:notice.sourceKind",

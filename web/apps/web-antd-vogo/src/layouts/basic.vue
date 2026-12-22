@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import type { NotificationItem } from '@vben/layouts';
 
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 import { AuthenticationLoginExpiredModal } from '@vben/common-ui';
 import { useWatermark } from '@vben/hooks';
@@ -34,9 +34,33 @@ import MaintenanceNotice from './maintenance-notice.vue';
 
 defineOptions({ name: 'BasicLayout' });
 
+const route = useRoute();
+const router = useRouter();
+// 点流程消息时才加载。
+const FlowDetail = defineAsyncComponent(
+  () => import('#/views/flow-center/components/instance-detail.vue'),
+);
+const flowInstanceId = ref('');
+const flowOpen = ref(false);
+function openFlow(id: string) {
+  flowInstanceId.value = id;
+  flowOpen.value = true;
+}
+// 机器人私信里的「查看流程」带着 ?flow=编号 进来。打开详情后去掉它：刷新页面不再弹出，同一条链接再点一次也还能打开。
+watch(
+  () => route.query.flow,
+  (id) => {
+    if (typeof id !== 'string' || !/^\d+$/.test(id)) return;
+    openFlow(id);
+    const query = { ...route.query };
+    delete query.flow;
+    void router.replace({ query });
+  },
+  { immediate: true },
+);
+
 const notifications = ref<NotificationItem[]>([]);
 const unreadCount = ref(0);
-const router = useRouter();
 const userStore = useUserStore();
 const authStore = useAuthStore();
 const accessStore = useAccessStore();
@@ -67,6 +91,7 @@ async function loadInbox() {
     id: item.id,
     avatar: avatar.value,
     date: formatDateTime(item.createdAt),
+    flowInstanceId: item.flowInstanceId,
     isRead: item.isRead,
     message: item.content,
     title: item.title,
@@ -107,6 +132,11 @@ async function handleMakeAll() {
 
 async function handleNoticeClick(item: NotificationItem) {
   if (!item.isRead) await markRead(item.id);
+  // 流程消息直接打开流程详情，在当前页面上就能办理。
+  if (item.flowInstanceId) {
+    openFlow(item.flowInstanceId);
+    return;
+  }
   await router.push({ name: 'Inbox', query: { id: String(item.id) } });
 }
 
@@ -193,6 +223,7 @@ watch(
       <AuthenticationLoginExpiredModal v-model:open="accessStore.loginExpired" :avatar>
         <LoginForm />
       </AuthenticationLoginExpiredModal>
+      <FlowDetail v-if="flowInstanceId" v-model:open="flowOpen" :id="flowInstanceId" />
     </template>
     <template #lock-screen>
       <LockScreen

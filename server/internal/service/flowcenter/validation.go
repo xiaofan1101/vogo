@@ -125,6 +125,7 @@ func validateConfig(c fm.Config) error {
 			if s.Kind == "approval" {
 				return invalid("flow.initiator_cannot_approve")
 			}
+		case "deptLeader":
 		default:
 			return invalid("flow.assignee_type_unsupported")
 		}

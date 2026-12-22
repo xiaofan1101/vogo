@@ -67,6 +67,7 @@
   "read": "Okundu",
   "unread": "Okunmamış",
   "detail": "Ayrıntıları görüntüle",
+  "viewFlow": "İş akışını görüntüle",
   "deliveryChannels": "Teslim kanalları",
   "deliverySettingsHint": "Gelen kutusu her zaman saklanır. E-posta ve SMS seçilen kullanıcılara gönderilir. Sohbet platformları ve Webhook kanal ayarlarına göre gönderilir. Yalnızca ilk yayımlama gönderimi tetikler.",
   "smsTemplate": "SMS şablonu",

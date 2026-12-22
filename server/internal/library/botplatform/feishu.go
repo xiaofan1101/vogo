@@ -22,12 +22,13 @@ func (c *Client) requestFeishuToken(ctx context.Context, config Config) response
 		map[string]string{"app_id": config.App.AppID, "app_secret": config.App.Secret})
 }
 
-// feishuPost 是飞书富文本。正文放在 text 标签里，标签内的文字不会被解析成链接或 @。
+// feishuPost 是飞书富文本。正文放在 text 标签里，标签内的文字不会被解析成链接或 @；系统拼的链接另起一段，用 a 标签。
 func feishuPost(platform, kind string, message Message) map[string]any {
-	return map[string]any{"zh_cn": map[string]any{
-		"title":   message.Title,
-		"content": [][]map[string]string{{{"tag": "text", "text": renderBody(platform, kind, message)}}},
-	}}
+	content := [][]map[string]string{{{"tag": "text", "text": renderBody(platform, kind, message)}}}
+	if message.Link.URL != "" {
+		content = append(content, []map[string]string{{"tag": "a", "text": message.Link.Text, "href": message.Link.URL}})
+	}
+	return map[string]any{"zh_cn": map[string]any{"title": message.Title, "content": content}}
 }
 
 func (c *Client) sendFeishu(ctx context.Context, config Config, token string, target Target, message Message, sendKey string) Result {

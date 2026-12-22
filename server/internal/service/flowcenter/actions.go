@@ -13,6 +13,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
@@ -31,7 +32,7 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 	case "cancel", "resubmit", "remind":
 		codes = []string{"flow:start"}
 	case "terminate", "retry", "reassign":
-		codes = []string{"flow:instance:manage"}
+		codes = []string{manageCode}
 	case "read":
 		// 抄送不看办理权限派发，能打开详情的人都能把抄送给自己的标为已阅。
 		codes = append([]string{handleTaskCode}, viewCodes...)
@@ -60,7 +61,7 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 			return forbidden()
 		}
 		var i entity.FlowInstance
-		if e = optional(dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: tenant, Id: in.ID}).Fields("id,tenant_id,definition_id,version_id,version,flow_name,number,title,initiator_id,initiator_name,dept_id,business_key,priority,status,step_index,round,revision,form_data,config_snapshot,created_at,ended_at").LockUpdate().Scan(&i)); e != nil {
+		if e = optional(dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: tenant, Id: in.ID}).Fields(instanceStateFields).LockUpdate().Scan(&i)); e != nil {
 			return e
 		}
 		if i.Id == 0 {
@@ -99,10 +100,9 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 				return e
 			}
 		}
-		if e = one(dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: tenant, Id: i.Id, Revision: i.Revision}).Data(do.FlowInstance{Revision: i.Revision + 1}).Update()); e != nil {
+		if e = bumpRevisionTx(ctx, tx, &i); e != nil {
 			return e
 		}
-		i.Revision++
 		// 先记下这次操作再执行：执行中可能接着写系统记录（节点阻塞、抄送跳过），操作记录才会按先后排列。
 		// 转交、改派的意见要带上接收人姓名，核对完接收人再记。
 		record := func(comment string) error {
@@ -158,14 +158,14 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 			}
 			switch in.Action {
 			case "reject":
-				e = finishTx(ctx, tx, &i, "rejected")
+				e = finishTx(ctx, tx, &i, "rejected", in.Comment)
 			case "return":
 				if _, e = dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, InstanceId: i.Id, Status: "pending", Kind: "approval"}).Data(do.FlowTask{Status: "cancelled", CompletedAt: gtime.Now()}).Update(); e != nil {
 					return e
 				}
-				i.Status = "returned"
+				i.Status, i.ResubmitBy = "returned", resubmitBy(runtime)
 				if e = persistInstanceTx(ctx, tx, i); e == nil {
-					e = notifyTx(ctx, tx, i, i.InitiatorId, "return_"+strconv.Itoa(i.Round), returnedNotice(i, in.Comment))
+					e = notifyTx(ctx, tx, i, i.InitiatorId, "return_"+strconv.Itoa(i.Round), returnedNotice(i, in.Comment, runtime.ReturnedDays))
 				}
 			case "approve":
 				m := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, InstanceId: i.Id, Round: i.Round, StepIndex: i.StepIndex, Kind: "approval"})
@@ -187,10 +187,14 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 			if !active {
 				return conflict()
 			}
-			if in.Action == "cancel" && i.InitiatorId != user {
+			if in.Action == "terminate" {
+				e = finishTx(ctx, tx, &i, "cancelled", in.Comment)
+				break
+			}
+			if i.InitiatorId != user {
 				return forbidden()
 			}
-			e = finishTx(ctx, tx, &i, "cancelled")
+			e = finishTx(ctx, tx, &i, "withdrawn", nil)
 		case "resubmit":
 			if i.InitiatorId != user || i.Status != "returned" {
 				return forbidden()
@@ -224,7 +228,7 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 }
 
 // remindInstanceTx 给当前还没办的审批人发提醒，间隔内提醒过的不再发。overdue 为真是后台的超时提醒，只提醒超时的；否则是发起人催办，
-// 一个人也没提醒到要报错。处理人已经办不了的不提醒，催办时告诉发起人去找管理员改派。
+// 一个人也没提醒到要报错。处理人已经办不了的不提醒：催办时告诉发起人去找管理员改派，后台直接通知管理员。
 func remindInstanceTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, runtime fm.Runtime, overdue bool) error {
 	m := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: i.TenantId, InstanceId: i.Id, Kind: "approval", Status: "pending"})
 	if overdue {
@@ -242,7 +246,7 @@ func remindInstanceTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, run
 	if e != nil {
 		return e
 	}
-	sent := 0
+	sent, stuck := 0, ""
 	for index, t := range tasks {
 		if t.RemindedAt != nil && time.Since(t.RemindedAt.Time) < time.Duration(runtime.ReminderMinutes)*time.Minute {
 			continue
@@ -256,12 +260,17 @@ func remindInstanceTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, run
 			if e := notifyTx(ctx, tx, i, t.AssigneeId, key, taskNotice("flow.inbox_remind_title", i, t.StepName)); e != nil {
 				return e
 			}
+		} else {
+			stuck = t.StepName
 		}
 		// 后台提醒时办不了的人也记下时间：巡检每次只取最早超时的一批，不记的话他们会一直占着位置，后面的人收不到提醒。
 		if e := one(dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: i.TenantId, Id: t.Id, Status: "pending"}).Data(do.FlowTask{RemindedAt: gtime.Now()}).Update()); e != nil {
 			return e
 		}
 		sent++
+	}
+	if stuck != "" {
+		return notifyManagersTx(ctx, tx, i, fmt.Sprintf("stuck_%d_%d", i.Round, time.Now().Unix()/60), i18n.M("flow.assignee_unavailable", i18n.Params{"step": stuck}))
 	}
 	if sent > 0 || overdue {
 		return nil

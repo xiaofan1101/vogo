@@ -80,7 +80,7 @@ const columns = computed(() => [
     ellipsis: true,
   },
   { title: t('revision'), key: 'revision', dataIndex: 'revision', width: 110, ellipsis: true },
-  { title: $t('listColumns.publication'), dataIndex: 'publishedVersionId', width: 160 },
+  { title: $t('listColumns.publication'), dataIndex: 'publishedVersionId', width: 280 },
   { title: t('status'), key: 'status', width: LIST_WIDTH.status },
   { title: t('updatedAt'), key: 'updatedAt', width: LIST_WIDTH.dateTime, ellipsis: true },
   createActionColumn(1),
@@ -145,7 +145,12 @@ const columns = computed(() => [
         </template>
         <template v-else-if="column.dataIndex === 'publishedVersionId'">
           <a-tag v-if="record.publishedVersionId === '0'">{{ t('unpublished') }}</a-tag>
-          <template v-else>{{ t('published') }}</template>
+          <div v-else class="flex min-w-0 items-center gap-2">
+            <span class="min-w-0 truncate" :title="t('published')">{{ t('published') }}</span>
+            <a-tag v-if="record.unpublishedChanges" class="!me-0 shrink-0" color="orange">
+              {{ t('unpublishedChanges') }}
+            </a-tag>
+          </div>
         </template>
         <template v-else-if="column.key === 'updatedAt'">
           {{ timeText(record.updatedAt) }}

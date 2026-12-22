@@ -27,7 +27,7 @@ vi.mock('#/utils/browser-session', () => ({
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({
-    currentRoute: { value: { fullPath: '/system/user' } },
+    currentRoute: { value: { fullPath: '/system/user', matched: [{}] } },
     go: mocks.go,
     push: vi.fn(),
     replace: vi.fn(),

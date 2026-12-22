@@ -10,6 +10,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	fm "vogo/internal/model/flowcenter"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/snowflake"
 )
 
@@ -103,7 +104,7 @@ func TestFlowOptionsShowSelectedNamesIncludingInactivePostgres(t *testing.T) {
 			for id := range inactive {
 				ids = append(ids, fmt.Sprint(id))
 			}
-			items, e := New().Options(ctx, kind, "", ids)
+			items, e := New().Options(ctx, fm.OptionQuery{Kind: kind, IDs: ids})
 			if e != nil {
 				return e
 			}
@@ -123,7 +124,7 @@ func TestFlowOptionsShowSelectedNamesIncludingInactivePostgres(t *testing.T) {
 		if e = check("roles", map[int64]bool{f.role: false, role: true}); e != nil {
 			return e
 		}
-		items, e := New().Options(ctx, "users", fmt.Sprintf("flow_fixture_%d", f.second), nil)
+		items, e := New().Options(ctx, fm.OptionQuery{Kind: "users", Keyword: fmt.Sprintf("flow_fixture_%d", f.second)})
 		if e != nil {
 			return e
 		}
@@ -176,7 +177,7 @@ func TestFlowLaunchCatalogShowsThePublishedNamePostgres(t *testing.T) {
 	})
 }
 
-// 角色成员超过 100 人的节点发布不了：审批会停住，抄送一个人也发不出去。审批只数能办理的成员，抄送数全部有效成员；
+// 角色成员超过 100 人的节点发布不了：审批会停住，抄送一个人也发不出去。审批只数能办理的成员，抄送只数能查看流程的成员；
 // 发布之后角色里又加了人时，流程体检要报出来。
 func TestFlowCrowdedRoleStepIsReportedPostgres(t *testing.T) {
 	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
@@ -189,14 +190,18 @@ func TestFlowCrowdedRoleStepIsReportedPostgres(t *testing.T) {
 				return e
 			}
 		}
-		first, e := newRoleTx(ctx, tx, members[:60]...)
-		if e != nil {
-			return e
+		roles := [2]int64{}
+		for index, group := range [][]int64{members[:60], members[40:]} {
+			role, e := permissionRoleTx(ctx, tx, systemaccess.DataScopeSelf, "flow:task:list")
+			if e != nil {
+				return e
+			}
+			if e = addRoleTx(ctx, tx, role, group...); e != nil {
+				return e
+			}
+			roles[index] = role
 		}
-		second, e := newRoleTx(ctx, tx, members[40:]...)
-		if e != nil {
-			return e
-		}
+		first, second := roles[0], roles[1]
 		cc := named("抄送全员", approvalByRole("copy", first))
 		cc.Kind, cc.RoleIDs = "cc", []string{fmt.Sprint(first), fmt.Sprint(second)}
 		definition, e := publishSteps(ctx, f, nil, []fm.Step{approvalBy("review", f.reviewer), cc})

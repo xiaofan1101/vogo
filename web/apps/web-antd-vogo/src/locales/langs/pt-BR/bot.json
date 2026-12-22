@@ -36,6 +36,8 @@
   "enterSecret": "Informe o segredo",
   "flowEnabled": "Enviar também em particular os lembretes de fluxo",
   "flowHint": "Quando ativado, as notificações de pendências, cópias, transferências, cobranças, devoluções e resultados também são enviadas em particular para a mesma pessoa. As mensagens internas não mudam.",
+  "flowLinkHint": "As mensagens terminam com um link \"Ver fluxo\" que abre {origin}.",
+  "flowLinkMissing": "Não há endereço do console, portanto as mensagens não têm o link \"Ver fluxo\". Informe-o nas configurações básicas do sistema.",
   "flowTitle": "Bot de fluxo",
   "groupId": "ID do grupo",
   "groupIdRequired": "Informe o ID do grupo",

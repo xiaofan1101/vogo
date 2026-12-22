@@ -152,6 +152,9 @@ func TestRuntimeHealthExplainsEachInstancePostgres(t *testing.T) {
 		if e != nil {
 			return e
 		}
+		if e = allowViewTx(ctx, tx, f.outsider); e != nil {
+			return e
+		}
 		both, e := publishSteps(ctx, f, nil, []fm.Step{ccTo(f.outsider), named("审批", approvalBy("approve", f.reviewer, f.second))})
 		if e != nil {
 			return e

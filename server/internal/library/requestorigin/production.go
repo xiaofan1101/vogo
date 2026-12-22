@@ -44,6 +44,9 @@ func withoutLoopbackOrigins(ctx context.Context, origins []string) []string {
 	return kept
 }
 
+// IsLoopback 判断来源是不是本机地址（localhost、*.localhost、127.0.0.0/8、::1）。
+func IsLoopback(origin string) bool { return isLoopbackOrigin(origin) }
+
 func isLoopbackOrigin(origin string) bool {
 	parsed, err := url.Parse(strings.TrimSpace(origin))
 	if err != nil {

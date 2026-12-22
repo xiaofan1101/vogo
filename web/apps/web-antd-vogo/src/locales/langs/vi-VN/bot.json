@@ -36,6 +36,8 @@
   "enterSecret": "Vui lòng nhập khóa bí mật",
   "flowEnabled": "Đồng thời gửi nhắc việc quy trình qua tin nhắn riêng",
   "flowHint": "Khi bật, các thông báo việc cần làm, sao chép, chuyển tiếp, nhắc xử lý, trả lại và kết quả cũng được gửi qua tin nhắn riêng cho cùng người đó. Tin nhắn nội bộ không thay đổi.",
+  "flowLinkHint": "Cuối tin nhắn có liên kết \"Xem quy trình\" mở {origin}.",
+  "flowLinkMissing": "Chưa có địa chỉ trang quản trị nên tin nhắn không kèm liên kết \"Xem quy trình\". Hãy nhập trong phần cấu hình cơ bản của cấu hình hệ thống.",
   "flowTitle": "Bot quy trình",
   "groupId": "Mã nhóm",
   "groupIdRequired": "Vui lòng nhập mã nhóm",

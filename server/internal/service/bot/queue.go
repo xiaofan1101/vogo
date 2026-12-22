@@ -58,6 +58,8 @@ type Source struct {
 type queuedPayload struct {
 	Content    string `json:"content"`
 	OccurredAt string `json:"occurredAt"`
+	LinkText   string `json:"linkText,omitempty"`
+	LinkURL    string `json:"linkUrl,omitempty"`
 	// UserID 用文字存：大整数经 JSON 对象转换会丢精度。
 	UserID int64 `json:"userId,string"`
 }
@@ -79,7 +81,8 @@ func EnqueueTx(ctx context.Context, tx gdb.TX, tenant string, ref ConfigRef, des
 	}
 	for _, destination := range UniqueDestinations(destinations) {
 		id := snowflake.GenID()
-		payload, err := encryptPayload(ctx, tenant, id, queuedPayload{Content: message.Content, OccurredAt: message.OccurredAt.Format(time.RFC3339), UserID: destination.UserID})
+		payload, err := encryptPayload(ctx, tenant, id, queuedPayload{Content: message.Content, OccurredAt: message.OccurredAt.Format(time.RFC3339),
+			LinkText: message.Link.Text, LinkURL: message.Link.URL, UserID: destination.UserID})
 		if err != nil {
 			return err
 		}
@@ -238,7 +241,8 @@ func (s *Service) sendQueued(ctx context.Context, row entity.BotMessage) (Result
 	occurredAt, _ := time.Parse(time.RFC3339, payload.OccurredAt)
 	return s.Send(ctx, row.TenantId, ConfigRef{Owner: row.ConfigOwner, ID: row.ConfigId},
 		Destination{Kind: row.TargetKind, Key: row.TargetKey, Name: row.ReceiverName, UserID: payload.UserID},
-		Message{Title: row.Title, Content: payload.Content, OccurredAt: occurredAt.Local()}, SendKey("queue", row.Id))
+		Message{Title: row.Title, Content: payload.Content, OccurredAt: occurredAt.Local(), Link: Link{Text: payload.LinkText, URL: payload.LinkURL}},
+		SendKey("queue", row.Id))
 }
 
 // SendKey 是一条投递的发送标识：同一条投递重试时不变，飞书用它去重（最长 50 个字符）。

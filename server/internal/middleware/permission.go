@@ -132,9 +132,9 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/flow-center/definitions/create":  {codes: []string{"flow:definition:manage"}},
 	"POST /admin/flow-center/definitions/update":  {codes: []string{"flow:definition:manage"}},
 	"POST /admin/flow-center/definitions/publish": {codes: []string{"flow:definition:publish"}},
-	"GET /admin/flow-center/options":              {codes: []string{"flow:definition:list", "flow:definition:manage", "flow:task:handle", "flow:instance:manage"}},
-	"GET /admin/flow-center/instances":            {codes: []string{"flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"}},
-	"GET /admin/flow-center/instances/detail":     {codes: []string{"flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"}},
+	"GET /admin/flow-center/options":              {codes: []string{"flow:definition:list", "flow:definition:manage", "flow:task:list", "flow:task:handle", "flow:instance:list", "flow:instance:manage", "flow:start"}},
+	"GET /admin/flow-center/instances":            {codes: []string{"flow:task:list", "flow:task:handle", "flow:instance:list", "flow:instance:manage", "flow:start"}},
+	"GET /admin/flow-center/instances/detail":     {codes: []string{"flow:task:list", "flow:task:handle", "flow:instance:list", "flow:instance:manage", "flow:start"}},
 	"POST /admin/flow-center/instances/start":     {codes: []string{"flow:start"}},
 	// 各动作要的权限由 service 按动作核对；查看权限在这里放行，是为了把抄送给自己的标为已阅。
 	"POST /admin/flow-center/instances/action": {codes: []string{"flow:task:handle", "flow:start", "flow:instance:manage", "flow:task:list", "flow:instance:list"}},

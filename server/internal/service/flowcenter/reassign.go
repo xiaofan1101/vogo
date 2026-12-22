@@ -95,7 +95,7 @@ func reassignTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, c fm.Con
 	if i.Status == "running" {
 		return replaceAssigneeTx(ctx, tx, *i, step, in, target, runtime, record)
 	}
-	people, reason, e := recipientsTx(ctx, tx, step, i.InitiatorId, &target)
+	people, reason, e := recipientsTx(ctx, tx, step, *i, &target)
 	if e != nil {
 		return e
 	}

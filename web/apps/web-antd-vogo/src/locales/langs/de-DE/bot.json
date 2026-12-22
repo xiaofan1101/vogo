@@ -36,6 +36,8 @@
   "enterSecret": "Geben Sie das Secret ein",
   "flowEnabled": "Workflow-Erinnerungen zusätzlich privat senden",
   "flowHint": "Bei Aktivierung werden Aufgaben-, Kopie-, Weiterleitungs-, Erinnerungs-, Rücksende- und Ergebnishinweise zusätzlich privat an dieselbe Person gesendet. Interne Nachrichten bleiben unverändert.",
+  "flowLinkHint": "Nachrichten enden mit einem Link „Workflow anzeigen“, der {origin} öffnet.",
+  "flowLinkMissing": "Es ist keine Konsolenadresse festgelegt, daher enthalten Nachrichten keinen Link „Workflow anzeigen“. Tragen Sie sie in den Grundeinstellungen der Systemkonfiguration ein.",
   "flowTitle": "Workflow-Bot",
   "groupId": "Gruppen-ID",
   "groupIdRequired": "Geben Sie die Gruppen-ID ein",

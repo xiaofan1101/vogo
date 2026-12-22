@@ -56,6 +56,8 @@ type BotSetting struct {
 	ID     int64
 	Status int
 	Config *botplatform.PublicConfig
+	// AdminOrigin 是私信里「查看流程」链接用的后台地址，没有时私信不带链接。
+	AdminOrigin string
 }
 
 // Bot 返回流程机器人的设置，不含密钥。
@@ -66,6 +68,7 @@ func (s *Service) Bot(ctx context.Context) (BotSetting, error) {
 	}
 	err := transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
+		setting.AdminOrigin = configSvc.AdminOriginTx(ctx, tx, tenant)
 		row, err := flowBotTx(ctx, tx, tenant)
 		if err != nil || row.Id == 0 {
 			return err
@@ -75,7 +78,7 @@ func (s *Service) Bot(ctx context.Context) (BotSetting, error) {
 			return err
 		}
 		view := botplatform.Public(config)
-		setting = BotSetting{ID: row.Id, Status: row.Status, Config: &view}
+		setting.ID, setting.Status, setting.Config = row.Id, row.Status, &view
 		return nil
 	})
 	return setting, err
@@ -146,10 +149,19 @@ func remindByBotTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, user i
 		if err != nil {
 			return err
 		}
-		message := bot.Message{Title: i18n.Text(i18n.Default, text.TitleKey, text.Params), Content: i18n.Text(i18n.Default, text.ContentKey, text.Params), OccurredAt: time.Now()}
+		message := bot.Message{Title: i18n.Text(i18n.Default, text.TitleKey, text.Params), Content: i18n.Text(i18n.Default, text.ContentKey, text.Params), OccurredAt: time.Now(), Link: flowLink(configSvc.AdminOriginTx(ctx, tx, i.TenantId), i.Id)}
 		return bot.EnqueueTx(ctx, tx, i.TenantId, ref, destinations, message, bot.Source{Kind: botOwner, Key: key})
 	})
 	if err != nil {
 		g.Log().Warningf(ctx, "流程提醒没有放进机器人发送队列 tenant=%s instance=%s error=%s", i.TenantId, strconv.FormatInt(i.Id, 10), safelog.DiagnosticError(err))
 	}
+}
+
+// flowLink 是私信末尾的「查看流程」：打开后台的收件箱页（谁都能进），由页面直接弹出这个流程的详情，没登录时先登录。
+// 后台地址不知道时不带链接。
+func flowLink(origin string, instance int64) bot.Link {
+	if origin == "" {
+		return bot.Link{}
+	}
+	return bot.Link{Text: i18n.Text(i18n.Default, "flow.bot_view_flow", nil), URL: origin + "/admin/inbox?flow=" + strconv.FormatInt(instance, 10)}
 }

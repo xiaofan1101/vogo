@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   logout: vi.fn(),
   markRead: vi.fn(),
   push: vi.fn(),
+  replace: vi.fn(),
+  route: undefined as unknown as { query: Record<string, string> },
   subscribe: vi.fn(),
 }));
 
@@ -20,7 +22,14 @@ vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key,
 }));
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: state.push }) }));
+vi.mock('vue-router', async () => {
+  const { reactive } = await import('vue');
+  state.route = reactive({ query: {} });
+  return {
+    useRoute: () => state.route,
+    useRouter: () => ({ push: state.push, replace: state.replace }),
+  };
+});
 vi.mock('@vben/hooks', () => ({
   useWatermark: () => ({ destroyWatermark: vi.fn(), updateWatermark: vi.fn() }),
 }));
@@ -73,6 +82,7 @@ vi.mock('@vben/layouts', async () => {
             }),
             slots['user-dropdown']?.(),
             slots.notification?.(),
+            slots.extra?.(),
           ]),
     }),
     LockScreen: define({ render: () => null }),
@@ -106,6 +116,19 @@ vi.mock('@vben/common-ui', () => ({
 vi.mock('#/views/_core/authentication/login.vue', () => ({
   default: () => null,
 }));
+// 流程详情：打开时显示流程编号。
+vi.mock('#/views/flow-center/components/instance-detail.vue', async () => {
+  const { h: render } = await import('vue');
+  return {
+    // 异步组件按这个标记取 default。
+    __esModule: true,
+    default: {
+      props: ['id', 'open'],
+      setup: (props: { id: string; open: boolean }) => () =>
+        props.open ? render('div', { 'data-test': 'flow-detail' }, props.id) : null,
+    },
+  };
+});
 vi.mock('#/api/core/auth', () => ({ unlockScreenApi: vi.fn() }));
 vi.mock('#/api/core/lock-screen', () => ({
   getLockScreenPreferencesApi: vi.fn(async () => ({ autoLock: { minutes: 0 } })),
@@ -154,9 +177,17 @@ async function mountLayout() {
   return host;
 }
 
-function inboxPage(items: { id: string; isRead: boolean; title: string }[], unreadCount: number) {
+function inboxPage(
+  items: { flowInstanceId?: string; id: string; isRead: boolean; title: string }[],
+  unreadCount: number,
+) {
   return {
-    items: items.map((item) => ({ content: '', createdAt: '2026-12-01 10:00:00', ...item })),
+    items: items.map((item) => ({
+      content: '',
+      createdAt: '2026-12-01 10:00:00',
+      flowInstanceId: '',
+      ...item,
+    })),
     total: items.length,
     unreadCount,
   };
@@ -178,6 +209,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
+  state.route.query = {};
   vi.clearAllMocks();
 });
 
@@ -230,6 +262,42 @@ describe('basic layout inbox', () => {
 
     expect(state.markRead).toHaveBeenCalledWith('11');
     expect(state.push).toHaveBeenCalledWith({ name: 'Inbox', query: { id: '11' } });
+    expect(host.querySelector('[data-test="flow-detail"]')).toBeNull();
+  });
+
+  it('opens the flow of a clicked flow notification in place', async () => {
+    state.markRead.mockResolvedValue({});
+    state.inbox.mockResolvedValue(
+      inboxPage([{ flowInstanceId: '99', id: '11', isRead: false, title: 'New flow task' }], 1),
+    );
+    const host = await mountLayout();
+
+    host.querySelector<HTMLButtonElement>('[data-test="notifications"] button')!.click();
+    await flush();
+
+    expect(state.markRead).toHaveBeenCalledWith('11');
+    expect(host.querySelector('[data-test="flow-detail"]')?.textContent).toBe('99');
+    expect(state.push).not.toHaveBeenCalled();
+  });
+});
+
+describe('basic layout flow links', () => {
+  it('opens the flow named in the address once and drops it from the address', async () => {
+    state.route.query = { flow: '2135307372439015424', id: '11' };
+    const host = await mountLayout();
+
+    expect(host.querySelector('[data-test="flow-detail"]')?.textContent).toBe(
+      '2135307372439015424',
+    );
+    expect(state.replace).toHaveBeenCalledExactlyOnceWith({ query: { id: '11' } });
+  });
+
+  it('ignores an address whose flow is not a number', async () => {
+    state.route.query = { flow: '../../admin' };
+    const host = await mountLayout();
+
+    expect(host.querySelector('[data-test="flow-detail"]')).toBeNull();
+    expect(state.replace).not.toHaveBeenCalled();
   });
 });
 

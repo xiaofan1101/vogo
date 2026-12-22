@@ -92,7 +92,7 @@ func TestRoleOptionsSearchIgnoresCasePostgres(t *testing.T) {
 		if _, e := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: role, TenantId: "default", Name: name, Code: fmt.Sprintf("flow_role_%d", role), DataScope: 1, Status: 1}).Insert(); e != nil {
 			return e
 		}
-		items, e := New().Options(ctx, "roles", strings.ToLower(name), nil)
+		items, e := New().Options(ctx, fm.OptionQuery{Kind: "roles", Keyword: strings.ToLower(name)})
 		if e != nil {
 			return e
 		}

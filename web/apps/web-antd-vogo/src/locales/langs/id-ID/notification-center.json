@@ -67,6 +67,7 @@
   "read": "Sudah dibaca",
   "unread": "Belum dibaca",
   "detail": "Lihat detail",
+  "viewFlow": "Lihat alur kerja",
   "deliveryChannels": "Kanal pengiriman",
   "deliverySettingsHint": "Kotak masuk selalu disimpan. Email dan SMS dikirim ke pengguna yang dipilih. Platform chat dan Webhook mengikuti pengaturan saluran. Hanya penerbitan pertama yang memicu pengiriman.",
   "smsTemplate": "Templat SMS",

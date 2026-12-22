@@ -28,7 +28,7 @@ type FlowInstance struct {
 	RequestKey     any         //
 	RequestHash    any         //
 	Priority       any         //
-	Status         any         //
+	Status         any         // running 进行中、returned 已退回、blocked 停在异常、approved 已通过、rejected 已拒绝、withdrawn 发起人撤回、cancelled 被终止（管理员终止、退回逾期、恢复备份）
 	StepIndex      any         //
 	Round          any         //
 	Revision       any         //
@@ -37,4 +37,5 @@ type FlowInstance struct {
 	CreatedAt      *gtime.Time //
 	UpdatedAt      *gtime.Time //
 	EndedAt        *gtime.Time // 终态默认保留180天，按租户每批最多100条联动清理任务和事件
+	ResubmitBy     *gtime.Time // 退回后最晚重新提交时间，逾期由巡检终止；只在已退回时有值，NULL 表示没有期限
 }

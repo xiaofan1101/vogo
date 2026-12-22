@@ -29,6 +29,8 @@ func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (*v1.Get
 			Type:       item.Type,
 			IsRead:     item.IsRead,
 			CreatedAt:  viewtime.Format(item.CreatedAt),
+
+			FlowInstanceId: item.FlowInstanceId,
 		})
 	}
 	return &v1.GetListRes{Items: items, Total: output.Total, UnreadCount: output.UnreadCount}, nil

@@ -3,6 +3,7 @@ package config
 import (
 	"net"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"vogo/internal/library/ipallowlist"
 	"vogo/internal/library/observability"
 	"vogo/internal/library/outboundhttp"
+	"vogo/internal/library/requestorigin"
 )
 
 // Kind 是配置值的类型，决定页面控件和保存时的校验。
@@ -160,6 +162,7 @@ const (
 	FlowReminderMinutesKey = "flow.reminderMinutes"
 	FlowHistoryDaysKey     = "flow.historyDays"
 	FlowTimeoutEnabledKey  = "flow.timeoutEnabled"
+	FlowReturnedDaysKey    = "flow.returnedDays"
 	// MemberDeletedRetentionYearsKey 是删除的会员（本人注销或后台删除）保留的年数，满期后由后台任务清除个人数据。
 	MemberDeletedRetentionYearsKey = "member.deletedRetentionYears"
 	// 任务中心历史数据保留天数，由任务中心的清理任务按租户读取。
@@ -180,8 +183,13 @@ const (
 	OperationLogModuleKey = "sys.log.module"
 )
 
+// AdminOriginKey 是本租户打开后台用的地址（https://域名[:端口]，不带路径），发到站外的消息用它拼链接；每个租户各自设置，
+// 不继承平台的值：后台按访问的域名识别租户，用平台的地址会进错租户。
+const AdminOriginKey = "site.adminOrigin"
+
 var definitions = slices.Concat([]Definition{
 	{Key: "site.adminEntryEnabled", Group: "basic", Kind: KindBool, Default: "true"},
+	{Key: AdminOriginKey, Group: "basic", Kind: KindString, check: checkAdminOrigin},
 	{Key: "tenant.defaultHomePath", Group: "basic", Kind: KindString, Default: "/analytics", Required: true, check: checkHomePath},
 	{Key: "system.timezone", Group: "basic", Kind: KindTimezone, Default: "Asia/Shanghai", Required: true, Platform: true, check: checkTimezone},
 	{Key: RequestMaxBodyMbKey, Group: "basic", Kind: KindNumber, Default: "8", Min: 1, Max: 100, Platform: true},
@@ -246,6 +254,7 @@ var definitions = slices.Concat([]Definition{
 	{Key: FlowReminderMinutesKey, Group: FlowGroup, Kind: KindNumber, Default: "240", Min: 5, Max: 10080},
 	{Key: FlowHistoryDaysKey, Group: FlowGroup, Kind: KindNumber, Default: "180", Min: 180, Max: 3650},
 	{Key: FlowTimeoutEnabledKey, Group: FlowGroup, Kind: KindBool, Default: "true"},
+	{Key: FlowReturnedDaysKey, Group: FlowGroup, Kind: KindNumber, Default: "30", Min: 0, Max: 365},
 	{Key: MemberDeletedRetentionYearsKey, Group: "member", Kind: KindNumber, Default: "10", Min: 1, Max: 30, Platform: true},
 	{Key: MemberLoginOriginKey, Group: "member", Kind: KindString, Platform: true, check: checkMemberLoginOrigin},
 
@@ -417,6 +426,26 @@ func MemberLoginOriginFromValue(value string) (string, error) {
 		return "", inputerror.Invalid("config.member_login_origin_invalid")
 	}
 	return raw, nil
+}
+
+func checkAdminOrigin(value string) error {
+	_, err := adminOriginFromValue(value)
+	return err
+}
+
+// adminOriginPattern 只收域名、IP 和端口用得到的字符：地址会拼进站外消息的链接标签，引号、尖括号能改掉标签的内容。
+var adminOriginPattern = regexp.MustCompile(`^https?://([a-z0-9.-]+|\[[0-9a-f:.]+\])(:[0-9]{1,5})?$`)
+
+// adminOriginFromValue 校验并规范后台访问地址，留空返回空串。后台登录要求 HTTPS，只有本机地址能用 HTTP。
+func adminOriginFromValue(value string) (string, error) {
+	if strings.TrimSpace(value) == "" {
+		return "", nil
+	}
+	origin, ok := requestorigin.NormalizeOrigin(value)
+	if !ok || !adminOriginPattern.MatchString(origin) || (!strings.HasPrefix(origin, "https://") && !requestorigin.IsLoopback(origin)) {
+		return "", inputerror.Invalid("config.admin_origin_invalid")
+	}
+	return origin, nil
 }
 
 // ConfigLines 把多行配置拆成去掉首尾空白的非空行。

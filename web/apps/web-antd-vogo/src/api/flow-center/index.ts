@@ -3,6 +3,11 @@ import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
+
+/** 流程办理成功后调用：正在显示的流程列表会重新加载。 */
+export function notifyFlowChanged() {
+  window.dispatchEvent(new Event('vogo:flow-changed'));
+}
 export interface FlowField {
   key: string;
   label: string;
@@ -15,7 +20,8 @@ export interface FlowStep {
   name: string;
   kind: 'approval' | 'cc';
   mode: 'all' | 'any';
-  assigneeType: 'initiator' | 'roles' | 'users';
+  /** deptLeader：从发起人所在部门往上找第一个设了负责人、且负责人不是发起人本人的部门。 */
+  assigneeType: 'deptLeader' | 'initiator' | 'roles' | 'users';
   userIds: string[];
   roleIds: string[];
   dueHours: number;
@@ -34,6 +40,8 @@ export interface FlowDefinition {
   enabled: boolean;
   revision: number;
   publishedVersionId: string;
+  /** 已发布过，但草稿和正在使用的发布版不同。 */
+  unpublishedChanges: boolean;
   updatedAt: string;
   config: FlowConfig;
   roleIds: string[];
@@ -57,6 +65,7 @@ export interface FlowInstance {
   deptId: string;
   businessKey: string;
   priority: string;
+  /** withdrawn 是发起人撤回；cancelled 是被终止（管理员终止、退回逾期、恢复备份）。 */
   status: string;
   stepIndex: number;
   round: number;
@@ -64,6 +73,15 @@ export interface FlowInstance {
   createdAt: string;
   endedAt: string;
   overdue: boolean;
+  /** 当前节点名，已结束的为空。 */
+  currentStep: string;
+  /** 当前处理人姓名，最多 3 个；已退回时是发起人。 */
+  currentHandlers: string[];
+  currentHandlerTotal: number;
+  /** 未办审批的最早截止时间，待办视图里是本人那条的；没有为空。 */
+  dueAt: string;
+  /** 已退回的流程最晚重新提交时间，没有期限为空。 */
+  resubmitBy: string;
 }
 export interface FlowTask {
   id: string;
@@ -78,6 +96,25 @@ export interface FlowTask {
   dueAt: string;
   completedAt: string;
 }
+/** 一个节点的办理进度，按节点顺序返回。 */
+export interface FlowProgress {
+  name: string;
+  kind: FlowStep['kind'];
+  mode: FlowStep['mode'];
+  /** skipped：没命中条件或没有人可抄送；stopped：流程在这个节点被撤回或终止；waiting：还没走到。 */
+  status:
+    | 'blocked'
+    | 'current'
+    | 'done'
+    | 'rejected'
+    | 'returned'
+    | 'skipped'
+    | 'stopped'
+    | 'waiting';
+  /** 最多 10 个，status 是各自的任务状态。 */
+  people: { id: string; name: string; status: string }[];
+  peopleTotal: number;
+}
 export interface FlowEvent {
   id: string;
   actorName: string;
@@ -89,6 +126,7 @@ export interface FlowDetail {
   instance: FlowInstance;
   config: FlowConfig;
   formData: Record<string, any>;
+  progress: FlowProgress[];
   tasks: FlowTask[];
   events: FlowEvent[];
   pendingTasks: FlowTask[];
@@ -113,6 +151,9 @@ export interface FlowOption {
   /** 已停用或不在有效期内，只在按编号回显时出现。 */
   inactive?: boolean;
 }
+export type FlowOptionKind = 'definitions' | 'depts' | 'roles' | 'users';
+/** 选人时只列能办理流程任务的人（handle）或能查看流程的人（view）。 */
+export type FlowUserPurpose = 'handle' | 'view';
 export interface FlowIssue {
   id: string;
   name: string;
@@ -135,10 +176,12 @@ export const updateFlowDefinitionApi = (data: UpdatePayload<Partial<FlowDefiniti
   requestClient.post<{ id: string }>(`${base}/definitions/update`, data);
 export const publishFlowDefinitionApi = (id: string, revision: number) =>
   requestClient.post(`${base}/definitions/publish`, { id, revision });
-export const getFlowOptionsApi = (kind: string, keyword = '') =>
-  requestClient.get<{ items: FlowOption[] }>(`${base}/options`, { params: { kind, keyword } });
-/** 按编号回显已选的用户或角色，一次最多 100 个，已失效的也返回。 */
-export const getSelectedFlowOptionsApi = (kind: string, ids: string[]) =>
+export const getFlowOptionsApi = (kind: FlowOptionKind, keyword = '', purpose?: FlowUserPurpose) =>
+  requestClient.get<{ items: FlowOption[] }>(`${base}/options`, {
+    params: { kind, keyword, purpose },
+  });
+/** 按编号回显已选项，一次最多 100 个，已失效的也返回。 */
+export const getSelectedFlowOptionsApi = (kind: FlowOptionKind, ids: string[]) =>
   requestClient.get<{ items: FlowOption[] }>(`${base}/options`, {
     params: { kind, ids },
     paramsSerializer: 'brackets',

@@ -404,7 +404,7 @@ func (s *NoticeService) InboxList(ctx context.Context, input model.NoticeInboxLi
 	}
 	items := make([]model.NoticeInboxItem, 0)
 	if err := buildModel().
-		Fields("r.id, r.notice_id, n.title, n.content, n.text_params, n.type, n.source_kind, r.is_read, COALESCE(n.published_at, n.created_at) AS created_at").
+		Fields("r.id, r.notice_id, n.title, n.content, n.text_params, n.type, n.source_kind, n.source_key, r.is_read, COALESCE(n.published_at, n.created_at) AS created_at").
 		Order("COALESCE(n.published_at, n.created_at) DESC, r.id DESC").
 		Limit((input.Page-1)*input.PageSize, input.PageSize).
 		Scan(&items); err != nil {
@@ -481,7 +481,7 @@ func (s *NoticeService) InboxDetail(ctx context.Context, id int64) (*model.Notic
 		Where("r.tenant_id", bizctx.TenantIDOrDefault(ctx)).Where("r.user_id", bizctx.UserID(ctx)).Where("r.id", id).
 		WhereNull("r.dismissed_at").Where("n.status", 1).WhereNull("n.deleted_at")
 	err = whereNoticeAfterInboxClear(query, clearedAt).
-		Fields("r.id,r.notice_id,n.title,n.content,n.text_params,n.type,n.source_kind,r.is_read,COALESCE(n.published_at,n.created_at) AS created_at").
+		Fields("r.id,r.notice_id,n.title,n.content,n.text_params,n.type,n.source_kind,n.source_key,r.is_read,COALESCE(n.published_at,n.created_at) AS created_at").
 		Scan(&item)
 	if err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err

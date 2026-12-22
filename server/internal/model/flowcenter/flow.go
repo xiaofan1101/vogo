@@ -52,6 +52,7 @@ type Definition struct {
 	Enabled            bool     `json:"enabled"`
 	Revision           int      `json:"revision"`
 	PublishedVersionID int64    `json:"publishedVersionId,string"`
+	UnpublishedChanges bool     `json:"unpublishedChanges"`
 	UpdatedAt          string   `json:"updatedAt"`
 	Config             Config   `json:"config"`
 	RoleIDs            []string `json:"roleIds"`
@@ -115,6 +116,30 @@ type Instance struct {
 	CreatedAt     string `json:"createdAt"`
 	EndedAt       string `json:"endedAt"`
 	Overdue       bool   `json:"overdue"`
+	// CurrentStep 是停在的节点名，已结束为空。
+	CurrentStep string `json:"currentStep"`
+	// CurrentHandlers 是当前处理人的姓名，只列前几个，总人数是 CurrentHandlerTotal；已退回时是发起人。
+	CurrentHandlers     []string `json:"currentHandlers"`
+	CurrentHandlerTotal int      `json:"currentHandlerTotal"`
+	// DueAt 是未办的审批待办最早的截止时间，待办视图里是本人那条的。
+	DueAt string `json:"dueAt"`
+	// ResubmitBy 是退回后最晚重新提交的时间，没有期限时为空。
+	ResubmitBy string `json:"resubmitBy"`
+}
+
+// Progress 是一个节点的进度，Status 的取值见 flowcenter.stepStatus。
+type Progress struct {
+	Name        string           `json:"name"`
+	Kind        string           `json:"kind"`
+	Mode        string           `json:"mode"`
+	Status      string           `json:"status"`
+	People      []ProgressPerson `json:"people"`
+	PeopleTotal int              `json:"peopleTotal"`
+}
+type ProgressPerson struct {
+	ID     int64  `json:"id,string"`
+	Name   string `json:"name"`
+	Status string `json:"status"`
 }
 type Task struct {
 	ID             int64  `json:"id,string"`
@@ -156,6 +181,14 @@ type Detail struct {
 	BlockedReason string `json:"blockedReason"`
 	// UnavailableTasks 是处理人已经办不了的审批待办（账号失效或没有办理权限），只给能管理这个实例的人看，用来改派。
 	UnavailableTasks []Task `json:"unavailableTasks"`
+	// Progress 是每个节点的进度，按节点顺序。
+	Progress []Progress `json:"progress"`
+}
+type OptionQuery struct {
+	Kind    string
+	Purpose string
+	Keyword string
+	IDs     []string
 }
 type Option struct {
 	ID       int64  `json:"id,string"`
@@ -169,6 +202,8 @@ type Runtime struct {
 	ReminderMinutes int  `json:"reminderMinutes"`
 	HistoryDays     int  `json:"historyDays"`
 	TimeoutEnabled  bool `json:"timeoutEnabled"`
+	// ReturnedDays 是退回后几天内要重新提交，逾期自动终止；0 表示不限。
+	ReturnedDays int `json:"returnedDays"`
 }
 type Delegation struct {
 	DelegateID int64  `json:"delegateId,string"`

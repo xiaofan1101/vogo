@@ -12,7 +12,7 @@ func (c *ControllerV1) GetOne(ctx context.Context, req *v1.GetOneReq) (*v1.GetOn
 	if err != nil {
 		return nil, err
 	}
-	res := &v1.GetOneRes{Id: setting.ID, Status: setting.Status}
+	res := &v1.GetOneRes{Id: setting.ID, Status: setting.Status, AdminOrigin: setting.AdminOrigin}
 	if setting.Config != nil {
 		view := botcontroller.ViewFromConfig(*setting.Config)
 		res.Config = &view

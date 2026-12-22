@@ -701,7 +701,7 @@ func TestFlowTransferRejectWithdrawAndRevisionPostgres(t *testing.T) {
 		if e != nil {
 			return e
 		}
-		if detail.Instance.Status != "cancelled" {
+		if detail.Instance.Status != "withdrawn" {
 			return errors.New("withdrawal not terminal")
 		}
 		for _, task := range detail.Tasks {

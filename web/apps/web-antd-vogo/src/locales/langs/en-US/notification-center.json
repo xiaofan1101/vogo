@@ -67,6 +67,7 @@
   "read": "Read",
   "unread": "Unread",
   "detail": "View details",
+  "viewFlow": "View flow",
   "deliveryChannels": "Delivery channels",
   "deliverySettingsHint": "Inbox is always retained. Email and SMS go to selected users. Chat platforms and Webhook follow the channel settings. Only the first publication sends.",
   "smsTemplate": "SMS template",

@@ -378,6 +378,8 @@ async function handleOk() {
 ## 17. 工具链
 
 - 提交时 lefthook 依次运行 oxlint、oxfmt、eslint、stylelint（只针对暂存文件）和 `pnpm check:type`；commit-msg 运行 commitlint。
+- 在 `.claude/worktrees/` 下的工作目录提交，钩子照样检查全部暂存文件，忽略规则里的 `.claude` 不影响它。先在该目录的 `web/` 装好依赖。
+- 手工检查多个文件时，每个路径必须是单独的参数。zsh 不拆分变量，`oxlint $FILES` 会把整串当成一个不存在的路径，工具提示 `No files found`、`excluded by ignore rules`，带 `--no-error-on-unmatched-pattern` 或 `--allow-empty-input` 时还会直接成功，实际一个文件都没查。写成 `${=FILES}`，或在 `web/` 用 `git diff --name-only --relative --diff-filter=d HEAD -- '*.ts' '*.vue' | xargs pnpm exec oxlint`。不要用 `-c` 指向主工作区的配置，那样 `.claude` 忽略规则才会真的排除这些文件。
 - 禁止 `console.log`（只允许 `console.warn`、`console.error`），业务日志不输出到控制台。
 - 改了 `web/internal/lint-configs/eslint-config/src` 后在该目录运行 `pnpm exec tsdown` 重建 `dist`，否则新规则不生效；再用一个临时违规文件确认规则确实报错。
 

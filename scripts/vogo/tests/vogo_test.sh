@@ -3,8 +3,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
-VOGO_SCRIPT="$REPO_ROOT/scripts/vogo.sh"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
+VOGO_SCRIPT="$REPO_ROOT/scripts/vogo/vogo.sh"
 
 fail() {
   printf 'FAIL: %s\n' "$1" >&2
@@ -62,7 +62,6 @@ for command in server build package; do
   fi
 done
 build_output="$("$VOGO_SCRIPT" --dry-run build)"
-assert_not_contains "$build_output" "server/deploy/"
 assert_before "$build_output" "pack frontend into Server with GoFrame" "verify embedded frontend"
 assert_contains "$build_output" "-tags=vogo_release"
 assert_contains "$build_output" "build frontend"
@@ -99,7 +98,7 @@ assert_not_contains "$server_output" "activate release"
 package_output="$("$VOGO_SCRIPT" --dry-run package)"
 assert_contains "$package_output" "create package vogo-"
 assert_contains "$package_output" "-linux-amd64.tar.gz"
-assert_not_contains "$package_output" "server/deploy/config.yaml"
+assert_not_contains "$package_output" "server/manifest/config"
 assert_contains "$package_output" ".tar.gz"
 assert_contains "$package_output" "server/vogo-server agents VERSION RUNNING.md"
 assert_not_contains "$package_output" "server/vogo-server web"
@@ -234,4 +233,4 @@ if "$VOGO_SCRIPT" --dry-run unsupported >/dev/null 2>&1; then
 fi
 
 bash "$SCRIPT_DIR/vogo_restart_test.sh"
-printf 'PASS: scripts/vogo.sh contract\n'
+printf 'PASS: scripts/vogo/vogo.sh contract\n'

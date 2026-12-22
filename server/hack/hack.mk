@@ -6,10 +6,10 @@
 up: cli.install
 	@GOPATH="$(shell go env GOPATH)" gf up -a -m=install
 
-# make build 只内嵌后台和门户前端。配置由运维在运行时挂载，见 deploy/README.md。
+# make build 只内嵌后台和门户前端。配置由运维在运行时挂载，见 manifest/config/README.md。
 .PHONY: build
 build: cli.install
-	@../scripts/vogo.sh server
+	@../scripts/vogo/vogo.sh server
 
 # Generate controller interfaces and missing methods from versioned API definitions.
 .PHONY: ctrl

@@ -755,7 +755,7 @@ go test ./...
 ```
 
 ```bash
-VOGO_PG_INTEGRATION_RESET=1 bash scripts/ci/test-postgres.sh
+VOGO_PG_INTEGRATION_RESET=1 bash scripts/vogo/ci/test-postgres.sh
 ```
 
 （指向一次性测试库和测试 Redis，见 `docs/development/full-verification.md`。）

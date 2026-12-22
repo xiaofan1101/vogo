@@ -16,7 +16,7 @@ Vogo is a multi-tenant application with a GoFrame Server, a Vue/Vben administrat
 | [web/packages](web/packages/) | Shared frontend components and libraries | Dependencies of the frontend applications |
 | [web/internal](web/internal/) | Frontend build and development tooling | Workspace tools; distinct from Go's `server/internal/` |
 | [docker](docker/) | Middleware environment definitions | PostgreSQL and Redis are the core local dependencies |
-| [scripts](scripts/README.md) | Product build, package and local process management | `dist/vogo` releases; `.dev` local runtime |
+| [scripts](scripts/vogo/README.md) | Product build, package and local process management | `dist/vogo` releases; `.dev` local runtime |
 
 The `web-antd`, `web-antdv-next`, `web-ele`, `web-naive`, `web-tdesign` (in `web/apps`), and `web/playground` apps remain Vben reference applications. `web/docs` contains the upstream UI documentation site. They are separate from Vogo's product release; product releases build only `web-antd-vogo` and `portal`. Shared-library and workspace checks can also cover these reference apps.
 
@@ -54,17 +54,17 @@ Open the Vite URLs printed in the terminals. Both frontend development servers p
 
 The production topology is one Server serving both frontends and the API, connected to PostgreSQL and Redis, plus separate Agents where task execution is needed. Administrator and member authentication remain independent. Server does not start Agent processes.
 
-Run the `pnpm` commands below in `web/`, or run `./scripts/vogo.sh <command>` from the repository root.
+Run the `pnpm` commands below in `web/`, or run `./scripts/vogo/vogo.sh <command>` from the repository root.
 
 | Command | Result |
 | --- | --- |
-| `make build` (in `server`) | Builds `dist/vogo/server/vogo-server` with both frontends embedded. Mount [config.yaml](server/deploy/README.md) beside the executable at runtime. |
+| `make build` (in `server`) | Builds `dist/vogo/server/vogo-server` with both frontends embedded. Mount [config.yaml](server/manifest/config/README.md) beside the executable at runtime. |
 | `pnpm build:vogo` | Builds Server with both frontends and Agent templates in `dist/vogo` |
 | `pnpm package:vogo` | Creates the release archive without Server deployment credentials |
 | `pnpm run:vogo` | Builds and starts Server plus local Agent processes under `.dev` |
 | `pnpm status:vogo` / `pnpm stop:vogo` | Inspects or stops only processes managed by the local launcher |
 
-Production builds require the Agent base configuration and public Server CA. Agent templates receive tenant/environment enrollment information when downloaded from Agent Center. The local launcher handles development PKI and process ownership; production uses an external process supervisor; the Server reads only the configuration embedded at build time, and other runtime settings live in System settings. Follow [unified build and deployment](scripts/README.md) and [Agent identity and deployment](agent/README.md) for the complete resource, certificate and startup contract.
+Production builds require the Agent base configuration and public Server CA. Agent templates receive tenant/environment enrollment information when downloaded from Agent Center. The local launcher handles development PKI and process ownership; production uses an external process supervisor; the Server reads only the configuration embedded at build time, and other runtime settings live in System settings. Follow [unified build and deployment](scripts/vogo/README.md) and [Agent identity and deployment](agent/README.md) for the complete resource, certificate and startup contract.
 
 Generic `pnpm dev` and `pnpm build` operate on the wider Vben workspace. Use the product commands above for Vogo development and releases.
 

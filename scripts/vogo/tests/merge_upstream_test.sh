@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 在临时仓库里验证 merge-upstream.sh：上游的改动进 web/，不落到仓库根。
 set -euo pipefail
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 fixture="$(mktemp -d)"
 trap 'rm -rf -- "$fixture"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
@@ -30,14 +30,14 @@ commit "$upstream" base
 project="$fixture/project"
 git clone -q -o vben "$upstream" "$project"
 git -C "$project" switch -qc dev
-mkdir -p "$project/web" "$project/server" "$project/scripts"
+mkdir -p "$project/web" "$project/server" "$project/scripts/vogo"
 git -C "$project" mv packages pnpm-workspace.yaml web/
 git -C "$project" rm -rq .github
-cp "$REPO_ROOT/scripts/merge-upstream.sh" "$project/scripts/"
+cp "$REPO_ROOT/scripts/vogo/merge-upstream.sh" "$project/scripts/vogo/"
 echo 'package main' > "$project/server/main.go"
 sed -i.bak 's/line 9/line 9 ours/' "$project/web/packages/ui/button.ts" && rm "$project/web/packages/ui/button.ts.bak"
 commit "$project" layout
-merge() { bash "$project/scripts/merge-upstream.sh" >"$fixture/log" 2>&1; }
+merge() { bash "$project/scripts/vogo/merge-upstream.sh" >"$fixture/log" 2>&1; }
 
 merge && grep -q '上游没有新提交' "$fixture/log" || fail 'An up-to-date branch must not start a merge.'
 

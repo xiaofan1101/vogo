@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Exercise the release packager in a disposable source tree using the two frontends that are already built.
 set -euo pipefail
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 stage="$(mktemp -d)"
 trap 'rm -rf -- "$stage"' EXIT
 repo="$stage/repo"
 marker="fixture-config-$$-must-not-leak"
-mkdir -p "$repo/scripts" "$repo/server/manifest/config" "$stage/cwd" "$stage/bin"
-cp "$REPO_ROOT/scripts/vogo.sh" "$REPO_ROOT/scripts/README.md" "$repo/scripts/"
+mkdir -p "$repo/scripts/vogo" "$repo/server/manifest/config" "$stage/cwd" "$stage/bin"
+cp "$REPO_ROOT/scripts/vogo/vogo.sh" "$REPO_ROOT/scripts/vogo/README.md" "$repo/scripts/vogo/"
 # Exclude local settings and build outputs. Copy source, module files and go:embed inputs only.
 python3 - "$REPO_ROOT" "$repo" <<'PY'
 from pathlib import Path
@@ -51,9 +51,9 @@ export VOGO_AGENT_BASE_CONFIG="$stage/agent.yaml" VOGO_AGENT_SERVER_CA="$stage/p
 export VOGO_TEST_EXCLUDED_MARKER="$marker"
 printf 'system: {mode: %s}\n' "$marker" > "$repo/server/manifest/config/config.yaml"
 cp "$repo/server/manifest/config/config.yaml" "$stage/cwd/config.yaml"
-bash "$REPO_ROOT/scripts/generate-agent-pki.sh" --out-dir "$stage/pki" >"$stage/keys.log" 2>&1
+bash "$REPO_ROOT/scripts/vogo/generate-agent-pki.sh" --out-dir "$stage/pki" >"$stage/keys.log" 2>&1
 run_package() {
-  (cd "$repo" && bash scripts/vogo.sh package) >>"$stage/build.log" 2>&1
+  (cd "$repo" && bash scripts/vogo/vogo.sh package) >>"$stage/build.log" 2>&1
 }
 reject_input() {
   if run_package || [[ -e "$VOGO_RELEASE_DIR" ]] || LC_ALL=C grep -aFq "$marker" "$stage/build.log"; then

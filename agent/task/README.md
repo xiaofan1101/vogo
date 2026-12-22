@@ -27,7 +27,7 @@ docker run --read-only --tmpfs /tmp -v vogo-agent-data:/data/vogo/agent vogo-age
 
 The image runs as the unprivileged `agent` user. Persist `/data/vogo/agent`; it contains the shared machine ID, Task Agent ID, client key/certificate, Bearer Token, durable logs/completions, execution directories and script state. Future Agent types use sibling data directories while sharing the machine identity file.
 
-The data directory is fixed and cannot be configured, like the Server's `/data/vogo`: release builds use `/data/vogo/agent` (`C:\ProgramData\vogo\agent` on Windows), development and test builds use `vogo/agent` below the run directory. `scripts/vogo.sh` marks release templates with `-ldflags "-X vogo-task-agent/internal/config.buildMode=release"`.
+The data directory is fixed and cannot be configured, like the Server's `/data/vogo`: release builds use `/data/vogo/agent` (`C:\ProgramData\vogo\agent` on Windows), development and test builds use `vogo/agent` below the run directory. `scripts/vogo/vogo.sh` marks release templates with `-ldflags "-X vogo-task-agent/internal/config.buildMode=release"`.
 
 ```
 <data>/machine-id                  shared by every Agent type on the host

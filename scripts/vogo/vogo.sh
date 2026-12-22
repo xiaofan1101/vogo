@@ -3,7 +3,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 RELEASE_ROOT="${VOGO_RELEASE_DIR:-$REPO_ROOT/dist/vogo}"
 CURRENT_RELEASE="$RELEASE_ROOT/current"
 BUILD_DIR="$CURRENT_RELEASE"
@@ -36,7 +36,7 @@ DEVELOPMENT_BUILD_STAGE=""
 
 usage() {
   cat <<'EOF'
-Usage: ./scripts/vogo.sh [--dry-run] [command]
+Usage: ./scripts/vogo/vogo.sh [--dry-run] [command]
 
 Commands:
   (none)      Rebuild Server+admin+portal and every Agent, then restart managed services.
@@ -322,7 +322,7 @@ prepare_development_pki() {
     return
   fi
   if "$DRY_RUN"; then
-    run_command "generate development Agent PKI" "$REPO_ROOT/scripts/generate-agent-pki.sh" --out-dir "$DEV_PKI_DIR"
+    run_command "generate development Agent PKI" "$REPO_ROOT/scripts/vogo/generate-agent-pki.sh" --out-dir "$DEV_PKI_DIR"
     return
   fi
   for name in server-ca.crt server-fullchain.crt server.key agent-client-ca.crt agent-client-ca.key; do
@@ -330,7 +330,7 @@ prepare_development_pki() {
   done
   "$found" && die "development PKI is incomplete in $DEV_PKI_DIR; repair it or set VOGO_DEV_PKI_DIR to a complete PKI directory"
   require_command openssl
-  run_command "generate development Agent PKI" "$REPO_ROOT/scripts/generate-agent-pki.sh" --out-dir "$DEV_PKI_DIR"
+  run_command "generate development Agent PKI" "$REPO_ROOT/scripts/vogo/generate-agent-pki.sh" --out-dir "$DEV_PKI_DIR"
 }
 
 discover_development_agent_binaries() {
@@ -360,7 +360,7 @@ build_development_agent() {
   local release_version="$1" agent_dir="$2" target_os="$3" target_arch="$4"
   local agent_type config_source packed_file template_path output_path
   agent_type="$(basename "$agent_dir")"
-  config_source="$REPO_ROOT/scripts/config/agent-$agent_type.dev.yaml"
+  config_source="$REPO_ROOT/scripts/vogo/config/agent-$agent_type.dev.yaml"
   packed_file="$agent_dir/internal/packed/zz_build_pack_data.go"
   template_path="$DEV_AGENT_TEMPLATE_DIR/vogo-agent-$agent_type-$target_os-$target_arch"
   output_path="$AGENT_RUN_DIR/vogo-agent-$agent_type"
@@ -487,7 +487,7 @@ build_all() {
     done < <(discover_agent_modules)
   )
 
-  run_command "copy runtime configuration guide" cp "$REPO_ROOT/scripts/README.md" "$BUILD_DIR/RUNNING.md"
+  run_command "copy runtime configuration guide" cp "$REPO_ROOT/scripts/vogo/README.md" "$BUILD_DIR/RUNNING.md"
   run_command "write release metadata" bash -c 'printf "%s\n" "$1" > "$2"' _ "$release_version" "$BUILD_DIR/VERSION"
   run_command "activate release" ln -sfn "builds/$build_id" "$CURRENT_RELEASE"
   log "release directory: $BUILD_DIR"

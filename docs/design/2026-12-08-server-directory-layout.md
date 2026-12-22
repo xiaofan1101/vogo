@@ -209,6 +209,6 @@ server/
 
 ### 9.5 hack 清理（2026-12-09）
 
-- 删除 `hack/permission-regression`：它直接读 `manifest/config` 里的数据库配置（默认是开发库）并打开连库测试，会往开发库写夹具数据；连库测试现在只用一次性库，按 `scripts/ci/test-postgres.sh` 的方式运行。
+- 删除 `hack/permission-regression`：它直接读 `manifest/config` 里的数据库配置（默认是开发库）并打开连库测试，会往开发库写夹具数据；连库测试现在只用一次性库，按 `scripts/vogo/ci/test-postgres.sh` 的方式运行。
 - `hack/hack.mk` 删除用不上的 `service`（项目不用 logic 层）、`enums`、`pb`、`pbentity`（项目没有 protobuf），只留 `up`、`build`、`ctrl`、`dao`。
 - 自研代码生成器已从 `hack/cli` 挪到 `internal/service/devtool`（见提交 c54246832、f60527141）。

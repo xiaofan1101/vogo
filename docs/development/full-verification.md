@@ -17,10 +17,10 @@ pnpm build:antd-vogo
 pnpm build:portal
 ```
 
-`pnpm test:unit` 包含全部前端及共享包的单元测试。两个前端构建完，再在仓库根目录运行[发布制品校验](../../scripts/ci/test-embedded-frontends.sh)：
+`pnpm test:unit` 包含全部前端及共享包的单元测试。两个前端构建完，再在仓库根目录运行[发布制品校验](../../scripts/vogo/ci/test-embedded-frontends.sh)：
 
 ```bash
-bash scripts/ci/test-embedded-frontends.sh
+bash scripts/vogo/ci/test-embedded-frontends.sh
 ```
 
 它在临时源码副本复用两端刚构建的前端文件。用无效模板和混杂私钥的证书检查打包前拒绝，再用测试根证书生成当前平台发布包，检查解码资源、解包文件、日志及 Server 的启动配置隔离。Agent 目录同时放置另一份构建文件，确认发布只使用本次校验的资源，保留其他构建的文件。
@@ -45,14 +45,14 @@ python3 hack/tools/field-catalog/field_catalog.py --check
 只用于可销毁的测试环境，不能指向开发或生产数据。先准备专用的 PostgreSQL 18.7 和无密码的 Redis，库名为 `vogo_deleted_test_<name>`，再在仓库根目录运行：
 
 ```bash
-bash scripts/tests/ci_postgres_test.sh
-VOGO_PG_INTEGRATION_RESET=1 VOGO_PG_INTEGRATION_DSN='<管理员连接>' VOGO_REDIS_INTEGRATION_ADDR='<host:port>' VOGO_TEST_COVER_DIR='<覆盖率目录>' bash scripts/ci/test-postgres.sh
-VOGO_PG_INTEGRATION_DSN='<vogo_app 连接>' VOGO_PG_PARTITION_CLEANUP_DSN='<管理员连接>' VOGO_REDIS_INTEGRATION_ADDR='<host:port>' bash scripts/ci/test-postgres-role.sh
+bash scripts/vogo/tests/ci_postgres_test.sh
+VOGO_PG_INTEGRATION_RESET=1 VOGO_PG_INTEGRATION_DSN='<管理员连接>' VOGO_REDIS_INTEGRATION_ADDR='<host:port>' VOGO_TEST_COVER_DIR='<覆盖率目录>' bash scripts/vogo/ci/test-postgres.sh
+VOGO_PG_INTEGRATION_DSN='<vogo_app 连接>' VOGO_PG_PARTITION_CLEANUP_DSN='<管理员连接>' VOGO_REDIS_INTEGRATION_ADDR='<host:port>' bash scripts/vogo/ci/test-postgres-role.sh
 ```
 
-[test-postgres.sh](../../scripts/ci/test-postgres.sh) 先运行会重置 schema 的 `internal/test/integration` 初始化与隔离用例；成功后动态发现并串行运行其他所有 Go 包，关闭重置开关，启用 `VOGO_RUN_DB_TESTS=1` 和 `VOGO_PG_SECURITY_ASSERT_INITIALIZED=1`，新增的包不会漏跑。初始化及角色探测拒绝包含其他业务库或常驻性能库的实例，直接执行 Go 测试也要核对实际库名与账号。脚本不打印 DSN；缺少数据库或 Redis 配置时，在数据库初始化前停止。
+[test-postgres.sh](../../scripts/vogo/ci/test-postgres.sh) 先运行会重置 schema 的 `internal/test/integration` 初始化与隔离用例；成功后动态发现并串行运行其他所有 Go 包，关闭重置开关，启用 `VOGO_RUN_DB_TESTS=1` 和 `VOGO_PG_SECURITY_ASSERT_INITIALIZED=1`，新增的包不会漏跑。初始化及角色探测拒绝包含其他业务库或常驻性能库的实例，直接执行 Go 测试也要核对实际库名与账号。脚本不打印 DSN；缺少数据库或 Redis 配置时，在数据库初始化前停止。
 
-[test-postgres-role.sh](../../scripts/ci/test-postgres-role.sh) 用受限账号 `vogo_app` 复核跨租户、部门、字段、会员通知及文件权限，仅清理时使用同一临时库的管理员连接。脚本核对实际角色及已执行测试，漏跑和跳过都会失败。
+[test-postgres-role.sh](../../scripts/vogo/ci/test-postgres-role.sh) 用受限账号 `vogo_app` 复核跨租户、部门、字段、会员通知及文件权限，仅清理时使用同一临时库的管理员连接。脚本核对实际角色及已执行测试，漏跑和跳过都会失败。
 
 随后在 `server/` 运行，连接参数同 `test-postgres-role.sh`，另加 `VOGO_RUN_DB_TESTS=1`：
 
@@ -79,9 +79,9 @@ go build ./bundle/... ./client/... ./scriptspec/... ./task/...
 在仓库根目录运行：
 
 ```bash
-bash scripts/tests/vogo_test.sh
-bash scripts/tests/generate_agent_pki_test.sh
-bash scripts/tests/merge_upstream_test.sh
+bash scripts/vogo/tests/vogo_test.sh
+bash scripts/vogo/tests/generate_agent_pki_test.sh
+bash scripts/vogo/tests/merge_upstream_test.sh
 ```
 
 ## 依赖公告检查

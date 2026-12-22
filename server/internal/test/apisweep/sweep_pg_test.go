@@ -24,7 +24,7 @@ const requestIDPrefix = "apisweep-"
 // 除会改写源码的接口外，每个接口都要独立调通，每种已执行的正向填法都要成功。连库全量测试采集 SQL 时，这里发出的语句
 // 和别的测试一起进入 SQL 大数据量性能测试；每次调用发了几条语句写进报告（设置 VOGO_APISWEEP_OUT 时）。
 // 巡检会改平台级设置（加密主密钥、会员登录站点）、留下平台租户的数据，只能在一次性测试库上跑，
-// 连库全量测试（scripts/ci/test-postgres.sh）把它放在所有包之后；同一个库要再跑先重建。
+// 连库全量测试（scripts/vogo/ci/test-postgres.sh）把它放在所有包之后；同一个库要再跑先重建。
 func TestEveryAPIRouteRunsPostgres(t *testing.T) {
 	ops, err := loadOperations()
 	if err != nil {

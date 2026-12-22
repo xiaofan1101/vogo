@@ -29,7 +29,7 @@ const (
 )
 
 // 数据目录固定，不能配置（与 Server 的数据目录同一做法）：发布构建是 /data/vogo/agent（Windows 是
-// C:\ProgramData\vogo\agent），开发和测试构建是运行目录下的 vogo/agent。发布构建由 scripts/vogo.sh 用
+// C:\ProgramData\vogo\agent），开发和测试构建是运行目录下的 vogo/agent。发布构建由 scripts/vogo/vogo.sh 用
 // -ldflags "-X vogo-task-agent/internal/config.buildMode=release" 标记。
 const (
 	releaseBuildMode   = "release"

@@ -19,7 +19,7 @@ Vogo は GoFrame Server、Vue/Vben 管理画面、会員ポータル、および
 
 `pnpm` コマンドは `web/` で実行します。開発用のフロントエンド起動は `pnpm dev:antd-vogo` と `pnpm dev:portal`、製品ビルドは `pnpm build:vogo`、パッケージ作成は `pnpm package:vogo` です。詳細な準備手順、Server の起動、検証方法は [English](README.md) または [中文](README.zh-CN.md) を参照してください。
 
-- [統合ビルド・配備](scripts/README.md)
+- [統合ビルド・配備](scripts/vogo/README.md)
 - [Agent の接続・証明書](agent/README.md)
 - [全体検証](docs/development/full-verification.md)
 - [開発ルール](AGENTS.md)

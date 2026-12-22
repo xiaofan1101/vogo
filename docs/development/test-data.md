@@ -48,7 +48,7 @@ docker exec -i vogo-postgres psql -U <账号> -d <库名> -v ON_ERROR_STOP=1 < s
 
   入库存储 bcrypt 哈希（cost 10，`$2a$` 前缀）。清理时保留 `pgcrypto`。
 - **登录方式**：后台登录页没有租户编号输入框，按访问的域名识别租户。装入成功后输出最后逐行打印下面这些，可直接复制：测试租户、测试租户域名、测试租户后台地址、管理员账号、管理员密码、平台租户后台地址、其余测试账号密码。
-  - 测试租户 `vogo_test`：域名 `vogo-test.localhost`，后台地址 `http://vogo-test.localhost:8888/admin/`（`./scripts/vogo.sh` 启动的 Server 地址；单独用 `pnpm dev:antd-vogo` 起前端开发服务时把端口换成 5666）。账号 `admin` 用管理员密码，`vt_` 开头的账号用共用密码。
+  - 测试租户 `vogo_test`：域名 `vogo-test.localhost`，后台地址 `http://vogo-test.localhost:8888/admin/`（`./scripts/vogo/vogo.sh` 启动的 Server 地址；单独用 `pnpm dev:antd-vogo` 起前端开发服务时把端口换成 5666）。账号 `admin` 用管理员密码，`vt_` 开头的账号用共用密码。
   - 平台租户 `default`：后台地址 `http://localhost:8888/admin/`。`vd_` 开头的账号用共用密码；`admin` 是初始化种子里的平台管理员，用它原来的密码，测试数据不改它。
   - Chrome、Edge、Firefox 会把 `*.localhost` 自动解析到本机。其他浏览器打不开时，在 `/etc/hosts` 加一行 `127.0.0.1 vogo-test.localhost`。
 

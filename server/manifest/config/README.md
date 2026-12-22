@@ -3,8 +3,8 @@
 ## 构建与挂载
 
 在 `web/` 执行 `pnpm install` 后，在 `server` 下执行 `make build`。构建机需要 Go、GoFrame CLI、Node 和 pnpm。
-脚本 `scripts/vogo.sh server` 用 `vogo_release` 标签编译 `dist/vogo/server/vogo-server`，默认目标为 linux/amd64。
-程序只内嵌管理后台和会员门户。需要一起交付 Agent 模板时用 [scripts/vogo.sh package](../../scripts/README.md)。
+脚本 `scripts/vogo/vogo.sh server` 用 `vogo_release` 标签编译 `dist/vogo/server/vogo-server`，默认目标为 linux/amd64。
+程序只内嵌管理后台和会员门户。需要一起交付 Agent 模板时用 [scripts/vogo/vogo.sh package](../../../scripts/vogo/README.md)。
 
 1. 用[无密模板](config.example.yaml)在仓库和构建机之外生成这个环境的配置。由运维或密钥管理服务下发，
    生产凭据禁止进入 Git（含私有分支）、构建参数、CI 日志、镜像层、前端资源或发布包。
@@ -54,12 +54,12 @@ Agent 网关前的负载均衡必须满足两条：
 
 不需要会话保持：同一个 Agent 的 6 条通道连到不同节点也能正常工作。滚动发布时逐个停止节点即可，停止的节点先停止接受新连接，
 再在 5 秒内分批断开已有连接，Agent 陆续重连到其他节点。设计见
-[Agent 网关多节点部署](../../docs/design/2026-12-12-agent-gateway-multi-node.md)。
+[Agent 网关多节点部署](../../../docs/design/2026-12-12-agent-gateway-multi-node.md)。
 
 管理后台 HTTP 端口前的负载均衡用 `/api/v1/health` 做健康检查（返回 503 时不转发）。用本地主密钥加密时，主密钥只在
 Server 节点的主密钥目录里：后台生成的主密钥只写进处理请求的那台节点，其他节点在后台「Server中心 → 节点管理」手动同步；
 某台节点缺当前主密钥而别的节点有时，它的健康检查返回 503，同步过去后恢复。设计见
-[Server中心与本地主密钥同步](../../docs/design/2026-12-12-server-center.md)。
+[Server中心与本地主密钥同步](../../../docs/design/2026-12-12-server-center.md)。
 
 多节点和单节点是同一个程序、同一份配置，节点号、节点登记和节点之间的通知都是自动的，不需要多节点专用的开关。
 但下面这些在单节点上用不到，多节点必须准备好：

@@ -19,7 +19,7 @@
 工作区没有未提交的改动时，在开发分支运行：
 
 ```bash
-./scripts/merge-upstream.sh
+./scripts/vogo/merge-upstream.sh
 ```
 
 它按仓库地址找到上游远程，拉取 `main`，再执行 `git merge --no-commit --no-ff -X subtree=web`，停在提交之前。

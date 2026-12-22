@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run only after test-postgres.sh has initialized the disposable database.
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
+cd "$(dirname "${BASH_SOURCE[0]}")/../../../server"
 
 exec python3 - <<'PY'
 import json

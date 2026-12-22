@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SQL 大数据量性能测试的入口（设计见 docs/design/2026-12-14-sql-performance-test.md）。
 #
-# 用法：scripts/perf/sqlperf.sh <命令> [参数]
+# 用法：scripts/vogo/perf/sqlperf.sh <命令> [参数]
 #   start              起性能测试专用的 PostgreSQL 容器（只监听 127.0.0.1，免密码，不碰开发用的 vogo-postgres）
 #   record             跑一遍完整连库测试，采集代码发出的全部 SQL，写到输出目录的 record/
 #   all [N]            start、record，再按档位基数 N（默认 10000000）装大库、跑三层测试、出报告；同档位、同一版
@@ -12,7 +12,7 @@
 # 输出目录默认 server/temp/sqlperf（不进仓库），可用 SQLPERF_OUT 改。
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 SERVER_DIR="$REPO_ROOT/server"
 CONTAINER="vogo-postgres-perf"
 VOLUME="vogo-postgres-perf-data"
@@ -72,7 +72,7 @@ record() (
   (cd "$SERVER_DIR" && VOGO_PG_INTEGRATION_DSN="postgres://postgres:${password}@${addr}/${db}?sslmode=disable" \
     VOGO_REDIS_INTEGRATION_ADDR="127.0.0.1:${REDIS_PORT}" VOGO_PG_INTEGRATION_RESET=1 \
     VOGO_SQLPERF_RECORD_DIR="$OUT/record" VOGO_TEST_COVER_DIR="$OUT/cover" VOGO_APISWEEP_OUT="$OUT" \
-    bash "$REPO_ROOT/scripts/ci/test-postgres.sh") \
+    bash "$REPO_ROOT/scripts/vogo/ci/test-postgres.sh") \
     >"$OUT/record.log" 2>&1 || status=$?
   echo "record finished (test suite exit $status); $(ls "$OUT/record" | wc -l | tr -d ' ') files in $OUT/record"
   local profiles=("$OUT"/cover/*.out)

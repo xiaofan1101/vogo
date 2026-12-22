@@ -34,7 +34,7 @@ server/
 │   └── test/                   测试辅助（pgtest、bizfixture 等）和仓库规则检查 repocheck
 ├── utility/<名称>/              通用工具：不含业务规则、不读配置、不连数据库和 Redis
 ├── manifest/sql/               public.sql、shared.sql：表结构和种子；tenant_partitions.sql：租户分区函数；roles.sql：运行账号授权；devtool.sql：开发用可视化建表
-├── manifest/config/            只放启动强依赖的配置
+├── manifest/config/            config.yaml：本地开发的启动配置；config.example.yaml：生产配置的无密模板；README.md：生产部署说明
 └── hack/                       hack.mk、gf 的配置、tools/（gen-api-contract、field-catalog）
 ```
 
@@ -431,7 +431,7 @@ Input、Output 放 `internal/model`，按指针传入。
 - 新增的运行配置做成后台可改的配置，并在代码里给默认值：数据库连不上时按默认值启动，不因此把配置留在配置文件里。
 - 需要密钥的配置在后台加密存储（`internal/library/envelope`）。
 - Server 代码不读环境变量（线上机器登录不了，没法设）：启动强依赖项写在配置文件里，其余放后台。只放行 Kubernetes 自动注入的实例标识 `POD_NAME`、`POD_UID`、`SERVER_INSTANCE_ID`，由 `internal/test/repocheck/env_usage_test.go` 检查。第三方 SDK 的默认凭据链也会读环境变量，同样不用：S3、MinIO 存储配置不填访问密钥时只用云服务器的实例角色（`library/objectstore` 的 `instanceRoleCredentials`，显式给出实例元数据地址），不读 `AWS_*`、`MINIO_*` 环境变量和 `~/.aws` 共享配置；平台主密钥的 KMS 同样只用六家各自的实例角色（`library/kms`，见[信封加密设计](../design/2026-12-06-envelope-encryption.md)「KMS 对接」）。容器任务角色（ECS）、EKS Pod Identity、IRSA 暂不支持（2026-12-21 定）。
-- 配置文件只保留启动强依赖项（运行模式、监听地址、数据库、Redis、Agent 网关监听和证书文件、租户模式、JWT 密钥、日志）。本地开发用 `manifest/config/config.yaml`。线上用 `make build`（即 `scripts/vogo.sh server`，整套构建用 `build` 或 `package`），仅内嵌前端。部署时在可执行文件同目录只读挂载 `config.yaml`，禁止将真实凭据写入 Git、构建输入、镜像或发布包。生产 PostgreSQL 和 Redis 默认启用 TLS，可分别显式关闭（见 [deploy/README.md](../../server/deploy/README.md)）。
+- 配置文件只保留启动强依赖项（运行模式、监听地址、数据库、Redis、Agent 网关监听和证书文件、租户模式、JWT 密钥、日志）。本地开发用 `manifest/config/config.yaml`。线上用 `make build`（即 `scripts/vogo/vogo.sh server`，整套构建用 `build` 或 `package`），仅内嵌前端。部署时在可执行文件同目录只读挂载 `config.yaml`，禁止将真实凭据写入 Git、构建输入、镜像或发布包。生产 PostgreSQL 和 Redis 默认启用 TLS，可分别显式关闭（见 [生产部署说明](../../server/manifest/config/README.md)）。
 - 平台级的运行参数（任务中心、Agent中心、邮件发送、跨域、可信代理、CSP、外连内网地址等）定义在 `internal/service/system/config/platform_runtime.go`：使用方用 `PlatformRuntimeInt`、`PlatformRuntimeString`、`PlatformRuntimeLines`、`PlatformRuntimeSecret` 读进程内快照，每次用时读，改了不用重启；库包不能引用 service 包，由 `internal/cmd/platform_runtime.go` 的 `registerPlatformRuntimeSettings` 用 `OnPlatformRuntimeChange` 把值推给它们（平台发件账户每次发信时现读现解密）；中间件的可信代理和 CSP 由 `middleware.ConfigureClientIP`、`ConfigureSecurityHeaders` 自己登记。快照在启动时、每分钟和本机保存后刷新，读不到数据库时沿用上次的值或默认值。新增这类参数照这个做法，测试用 `SetPlatformRuntimeValuesForTest` 换值。
 - 运行模式由配置文件的 `system.mode` 决定（develop、testing、product），不写按 product，`main` 最开始用 `utility/runmode` 设置。
 
@@ -526,9 +526,9 @@ Input、Output 放 `internal/model`，按指针传入。
 - Go 直接运行和脚本使用同一套测试库限制。连接 URL 只允许显式账号、主机、端口和单个可选的 `sslmode`。库名为 `vogo_deleted_test_<用途>`，只用 ASCII 字母、数字和下划线，总长不超过 63 字节，常驻库 `vogo_deleted_test_sqlperf` 永远排除。连接后还要核对实际库名和登录账号。进程演练用专门的环境变量传递受限格式的进程标记。
 - 初始化会变更实例级角色，角色探测也会临时授予成员资格，两者都要求独立一次性 PostgreSQL 实例。实例内除了 `postgres`、`template0`、`template1` 和目标测试库外不得有其他数据库。租户隔离测试直接使用初始化生成的 `vogo_app`，无需另外创建和销毁测试角色。
 - 测试库按顺序用 `manifest/sql/public.sql`、`tenant_partitions.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建一次性库，不连开发库。没有租户行和分区的租户号写不进任何租户业务表：`pgtest.NewTenant` 已经建好分区；测试里直接插入 `public.tenant` 的租户插入后调 `pgtest.UseTenantPartitions`，临时起名的租户号用 `pgtest.UseTenant`（已提交）或 `pgtest.CreateTenantTx`（在测试事务里，跟着回滚）。`pgtest.Main` 在每个测试包跑完后删掉租户行已被删掉的分区。常规连库测试使用超级用户，不受行级安全限制，但不写 schema 的表名仍按 `search_path` 落到当前租户的分区：一个事务里先后进入几个租户的数据范围时，之后的查询落在最后进入的那个租户上。`VOGO_PG_INTEGRATION_RESET=1` 只用于专用测试库，不能套用到开发或生产数据。
-- 常规连库测试初始化一次性库后，再用 [受限账号回归脚本](../../scripts/ci/test-postgres-role.sh) 运行租户隔离、授权和导出测试。先验证实际连接是受限的 `vogo_app`，再逐包核对列出的测试都运行且通过。测试改名、缺失或任一子测试跳过都视为失败。直接运行脚本时把 `VOGO_PG_INTEGRATION_DSN` 换成该账号连接，按下述规则配置单独的清理连接和专用 `VOGO_REDIS_INTEGRATION_ADDR`，保持 `VOGO_PG_INTEGRATION_RESET=0`。脚本只接受一次性库，拒绝常驻性能库。
+- 常规连库测试初始化一次性库后，再用 [受限账号回归脚本](../../scripts/vogo/ci/test-postgres-role.sh) 运行租户隔离、授权和导出测试。先验证实际连接是受限的 `vogo_app`，再逐包核对列出的测试都运行且通过。测试改名、缺失或任一子测试跳过都视为失败。直接运行脚本时把 `VOGO_PG_INTEGRATION_DSN` 换成该账号连接，按下述规则配置单独的清理连接和专用 `VOGO_REDIS_INTEGRATION_ADDR`，保持 `VOGO_PG_INTEGRATION_RESET=0`。脚本只接受一次性库，拒绝常驻性能库。
 - 进程恢复和身份同步容量测试用受行级安全限制的 `vogo_app` 连接。父进程通过 `VOGO_PG_PARTITION_CLEANUP_DSN` 单独连接同一个一次性库，使用分区所有者账号清理带租户标记的测试分区。两条连接的主机、端口和库名必须相同，连接选项都只允许单个 `sslmode`。业务操作和子进程仍用受限连接。容量测试从本轮租户号的公共前缀开始首批扫描，候选峰值只统计本轮身份源，避免已有租户影响溢出演练。
-- 每个数据库调用点（真正把 SQL 发给数据库的那次调用）都要被连库测试执行过：没执行过的 SQL 没有测试保护，也进不了 SQL 性能测试。[完整验证](full-verification.md)的连库测试收集覆盖率，随后由「数据库调用点检查」（`hack/tools/sqlperf` 的 `callsites -strict`）列出没执行过的调用点并失败。只有确实测不了的写进 `hack/tools/sqlperf/callsites-allow.yaml`（「路径 函数 方法」加理由）；补上测试或删掉代码后，名单里对应的条目也要删。要外部服务的路径用测试里的假服务或注入点测，不算测不了。本地查：`scripts/perf/sqlperf.sh record` 生成 `callsites.json`。
+- 每个数据库调用点（真正把 SQL 发给数据库的那次调用）都要被连库测试执行过：没执行过的 SQL 没有测试保护，也进不了 SQL 性能测试。[完整验证](full-verification.md)的连库测试收集覆盖率，随后由「数据库调用点检查」（`hack/tools/sqlperf` 的 `callsites -strict`）列出没执行过的调用点并失败。只有确实测不了的写进 `hack/tools/sqlperf/callsites-allow.yaml`（「路径 函数 方法」加理由）；补上测试或删掉代码后，名单里对应的条目也要删。要外部服务的路径用测试里的假服务或注入点测，不算测不了。本地查：`scripts/vogo/perf/sqlperf.sh record` 生成 `callsites.json`。
 
 ### 15.3 仓库规则检查
 

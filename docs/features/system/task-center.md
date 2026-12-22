@@ -137,7 +137,7 @@ Server 只能验证上传链本身、私钥匹配和 `serverAuth` 用途，无�
 首次自建 PKI 时，可以在仓库根目录执行：
 
 ```bash
-./scripts/generate-agent-pki.sh \
+./scripts/vogo/generate-agent-pki.sh \
   --server-name scheduler.example.com \
   --dns agent-gateway.example.com \
   --ip 10.0.0.10
@@ -235,7 +235,7 @@ Task Agent 与 Server 分别编译、分别发布；Server 不嵌入或启动 Ag
 4. 执行 `vogo-agent-task -health-check`，再启动常驻进程。首次运行会在本地数据目录生成稳定机器/Agent ID、客户端私钥/证书和节点 Token。
 5. 滚动发布前在 UI 排空节点，等待运行中任务结束后再停止进程。
 
-也可从仓库根目录使用 `scripts/vogo.sh`。直接执行或使用 `run` 时，脚本会重新编译前端并通过 GoFrame 将它嵌入编译后的 Server，同时编译当前平台的全部可执行 Agent；每个本地 Agent 会追加 `tenantId=default`、`environment=default` 且无一次性票据的 footer。构建先写入 `.dev/.build.*` 临时目录并验证，全部成功后自动按 Agent → Server 停止托管旧进程、替换本地产物，再按 Server → 健康检查 → Agent 启动，无需手动先执行 `stop`。编译失败保留旧服务与旧程序；停止失败则退出，不继续替换和启动。资源打包使用新临时文件，不会要求确认覆盖。`status/stop` 通过 `.dev/runtime` 管理进程，重启复用已有 Agent 身份和数据。本地默认生成并使用隔离的 `.dev/pki` localhost 证书；首次仍需在 Agent 配置 UI 导入并绑定客户端签发 CA。CA 尚未就绪时 Agent 会保持运行并退避重试；无票据接入成功后节点保持 `pending`，需要人工批准后才可用。`build/package` 仍执行生产构建并输出到 `dist/vogo`；生产构建应显式提供 Agent 基础配置、CA 和目标平台，发布包不包含 Server 配置、Bearer Token、CA 私钥或客户端私钥。
+也可从仓库根目录使用 `scripts/vogo/vogo.sh`。直接执行或使用 `run` 时，脚本会重新编译前端并通过 GoFrame 将它嵌入编译后的 Server，同时编译当前平台的全部可执行 Agent；每个本地 Agent 会追加 `tenantId=default`、`environment=default` 且无一次性票据的 footer。构建先写入 `.dev/.build.*` 临时目录并验证，全部成功后自动按 Agent → Server 停止托管旧进程、替换本地产物，再按 Server → 健康检查 → Agent 启动，无需手动先执行 `stop`。编译失败保留旧服务与旧程序；停止失败则退出，不继续替换和启动。资源打包使用新临时文件，不会要求确认覆盖。`status/stop` 通过 `.dev/runtime` 管理进程，重启复用已有 Agent 身份和数据。本地默认生成并使用隔离的 `.dev/pki` localhost 证书；首次仍需在 Agent 配置 UI 导入并绑定客户端签发 CA。CA 尚未就绪时 Agent 会保持运行并退避重试；无票据接入成功后节点保持 `pending`，需要人工批准后才可用。`build/package` 仍执行生产构建并输出到 `dist/vogo`；生产构建应显式提供 Agent 基础配置、CA 和目标平台，发布包不包含 Server 配置、Bearer Token、CA 私钥或客户端私钥。
 
 ### 多节点部署
 
@@ -288,8 +288,8 @@ pnpm -F @vben/web-antd-vogo run typecheck
 pnpm -F @vben/web-antd-vogo run build
 
 cd ..
-bash scripts/tests/vogo_test.sh
-bash scripts/tests/generate_agent_pki_test.sh
+bash scripts/vogo/tests/vogo_test.sh
+bash scripts/vogo/tests/generate_agent_pki_test.sh
 ```
 
 发布前还应在预发布环境分别完成两条真实闭环：一次性票据接入后节点直接可用；无票据接入后节点保持 `pending`，批准后才建立六条 WSS。随后验证创建并触发任务、滚动日志和结果、取消/重试、排空/恢复及性能诊断。同一测试机器再部署第二种 Agent，确认共享 `machineId`、独立 `agentId`；同类型多实例应使用相互隔离的安装目录。性能诊断表格使用服务端分页，趋势分析窗口最多读取最近 2000 条样本，节点对比最多同时选择 5 台，超过范围时 UI 会明确提示截断。云 KMS、SMTP、Webhook 和目标业务网络是外部依赖，单元测试不能替代真实账号与网络连通性验证。

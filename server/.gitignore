@@ -17,8 +17,9 @@ temp/
 temp.yaml
 bin
 
-# 生产配置只在运行时挂载，仓库只保留无密模板。
+# 生产配置只在运行时挂载，仓库只保留开发配置和无密模板。
 /config.yaml
-/deploy/*.yaml
-/deploy/*.yml
-!/deploy/config.example.yaml
+/manifest/config/*.yaml
+/manifest/config/*.yml
+!/manifest/config/config.yaml
+!/manifest/config/config.example.yaml

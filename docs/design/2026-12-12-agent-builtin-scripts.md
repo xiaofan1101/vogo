@@ -33,7 +33,7 @@ Server 只下发「运行哪个脚本、用什么参数」，Agent 只运行程�
 | 脚本的环境变量 | 不继承 Agent 进程的环境，只给固定几项 | 我拟的，用户同意 |
 | Agent 数据目录 | 发布构建固定为 `/data/vogo/agent`（Windows `C:\ProgramData\vogo\agent`），开发和测试为运行目录下的 `vogo/agent` | 我拟的，用户同意 |
 | 租户自带 KMS | 任务的加密参数只用平台主密钥（信封加密），不支持租户自己的云 KMS | 我拟的，用户同意 |
-| 本地运行 | `scripts/vogo.sh` 默认打包并一起运行 Server 和 Agent | 用户定 |
+| 本地运行 | `scripts/vogo/vogo.sh` 默认打包并一起运行 Server 和 Agent | 用户定 |
 | 测试数据 | 全系统所有模块的测试数据一份 SQL，另一份 SQL 一次删掉测试数据 | 用户定 |
 | HTTP 任务的加密参数 | 请求头也能逐个勾选加密，规则同脚本参数 | 我补的：节点配置的敏感配置删掉后，HTTP 任务的认证头需要同样的存法 |
 | 脚本说明和参数校验 | 放在独立模块 `agent/scriptspec`（`vogo-agent-scriptspec`），Agent 和 Server 共用同一套规则 | 我补的：两边各写一套会走样 |
@@ -107,7 +107,7 @@ Server 只下发「运行哪个脚本、用什么参数」，Agent 只运行程�
     └── state/<类型>/<脚本名>/    需要跨次保留数据的脚本自己管理（Python、Go 可以同名，所以按类型分开）
 ```
 
-数据根目录不能配置，内置基础配置里写了这些路径时 Agent 不启动。发布构建由 `scripts/vogo.sh` 用
+数据根目录不能配置，内置基础配置里写了这些路径时 Agent 不启动。发布构建由 `scripts/vogo/vogo.sh` 用
 `-ldflags "-X vogo-task-agent/internal/config.buildMode=release"` 标记；`vogo.sh` 默认的本地运行（`run`）不加这个标记，
 数据在 `.dev/agents/vogo/agent`。
 

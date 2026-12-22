@@ -13,7 +13,7 @@ die() {
   exit 1
 }
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 [[ -f "$WEB_DIR/pnpm-workspace.yaml" ]] || die "当前分支还没有 $WEB_DIR/ 目录布局，不能用这个脚本合并。"
 branch="$(git symbolic-ref --quiet --short HEAD)" || die '当前不在任何分支上，请先切到开发分支。'
 [[ "$branch" != main ]] || die 'main 只用来同步上游，请先切到开发分支。'

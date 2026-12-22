@@ -55,6 +55,6 @@ go test -race ./bundle/... ./client/... ./task/...
 go vet ./bundle/... ./client/... ./task/...
 ```
 
-Use `scripts/vogo.sh build` to create resource-packed Agent templates. The Server exposes those templates through the authenticated Agent Center download flow; a raw `go build ./task` output deliberately cannot start because it contains neither trusted resources nor a tenant footer.
+Use `scripts/vogo/vogo.sh build` to create resource-packed Agent templates. The Server exposes those templates through the authenticated Agent Center download flow; a raw `go build ./task` output deliberately cannot start because it contains neither trusted resources nor a tenant footer.
 
 See `task/README.md` for Task Agent execution, durable delivery, diagnostics and runtime isolation details.

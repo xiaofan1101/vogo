@@ -18,7 +18,7 @@ import (
 //   - 进行中的大文件分片上传（attachmentChunkUploadTables）：指向存储里还没合并的分片；
 //   - 管理员登录安全表（adminSecurityRestoreTables）：会话版本、一次性的登录票据；
 //   - 发送记录（sendStateRestoreTables）：日志外发进度和站内信，2026-12-21 维护人定；
-//   - 从日志算出来的按天计数（logDerivedRestoreTables）：日志不回滚，计数跟着保持现状才对得上。
+//   - 跟着日志累加或算出来的按天计数（logDerivedRestoreTables）：日志不回滚，计数跟着保持现状才对得上。
 func restoreKeptTable(table string) bool {
 	return slices.Contains(consts.MemberTables, table) || slices.Contains(consts.LogTables, table) ||
 		slices.Contains(attachmentChunkUploadTables, table) || slices.Contains(adminSecurityRestoreTables, table) ||
@@ -35,8 +35,10 @@ func restoreKeptTable(table string) bool {
 // 另外按恢复前的值改回（restore_send_state.go）。
 var sendStateRestoreTables = []string{"log_forward_cursor", "admin_notice", "admin_notice_recipient"}
 
-// logDerivedRestoreTables 是从日志表算出来的汇总：后台登录日志按天计数（工作台的活跃趋势）。
-var logDerivedRestoreTables = []string{"sys_login_daily"}
+// logDerivedRestoreTables 是和日志表对应的按天计数：
+//   - sys_login_daily：后台登录日志按天计数（工作台的活跃趋势）；
+//   - open_api_usage_daily：开放接口每日用量，和调用日志同一个事务写入，保留得比调用日志久，回滚后算不回来。
+var logDerivedRestoreTables = []string{"sys_login_daily", "open_api_usage_daily"}
 
 // attachmentChunkUploadTables 是进行中的大文件分片上传（续传记录和已收到的分片），恢复时保留租户当前的记录。
 var attachmentChunkUploadTables = []string{"sys_attachment_chunk_upload", "sys_attachment_chunk_part"}

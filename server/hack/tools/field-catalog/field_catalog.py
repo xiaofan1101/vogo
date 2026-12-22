@@ -1,6 +1,6 @@
 """Build reviewed field contracts from the API artifact and explicit resource ownership.
 
-No database connection; the generated catalog is committed and checked in CI.
+No database connection; the generated catalog is committed and checked with --check.
 Runtime never scans database tables or discovers authorizable routes dynamically.
 """
 import argparse

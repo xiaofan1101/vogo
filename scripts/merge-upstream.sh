@@ -5,8 +5,8 @@
 set -euo pipefail
 
 WEB_DIR=web
-# 这些工具只认仓库根，我们放在根目录，不在 web/ 下。
-ROOT_ONLY_PATHS=(.github lefthook.yml)
+# lefthook 只认仓库根，我们放在根目录，不在 web/ 下。
+ROOT_ONLY_PATHS=(lefthook.yml)
 
 die() {
   printf '%s\n' "$*" >&2
@@ -34,6 +34,11 @@ fi
 root_only_changes="$(git diff --name-only "HEAD...$upstream" -- "${ROOT_ONLY_PATHS[@]}")"
 status=0
 git merge --no-commit --no-ff -X "subtree=$WEB_DIR" "$upstream" || status=$?
+if git rev-parse --verify --quiet MERGE_HEAD >/dev/null; then
+  # 我们不用 GitHub Actions，丢掉上游对 .github 的改动；只有这里冲突时，合并就算成功。
+  git rm -rqf --ignore-unmatch -- "$WEB_DIR/.github"
+  [[ -n "$(git ls-files --unmerged)" ]] || status=0
+fi
 
 if [[ -n "$root_only_changes" ]]; then
   printf '\n上游改了下面这些只放在仓库根的文件，需要的内容请手工改到根目录；%s/ 下多出来的同名文件用 git rm 删掉：\n%s\n' \

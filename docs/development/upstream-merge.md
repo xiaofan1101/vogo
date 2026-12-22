@@ -8,7 +8,8 @@
 | --- | --- |
 | `web/` | 上游的全部目录和根配置。没有必要就不改上游文件，改得越少，合并冲突越少 |
 | 仓库根的 `server`、`agent`、`docker`、`docs`、`scripts` | 我们自己的内容，上游没有 |
-| 仓库根的 `.github`、`lefthook.yml` | GitHub 和 lefthook 只读仓库根的配置，所以不在 `web/` 下。`web/.github`、`web/lefthook.yml` 不保留 |
+| 仓库根的 `lefthook.yml` | lefthook 只读仓库根的配置，所以不在 `web/` 下，`web/lefthook.yml` 不保留 |
+| 不保留 | 上游的 `.github`。我们不用 GitHub Actions，合并脚本会丢掉上游对它的改动 |
 | 仓库根的 `.gitignore`、`.gitattributes`、`.editorconfig`、`oxfmt.config.ts`、`LICENSE`、`README*.md` | 管 `web/` 以外的内容。`web/` 下的同名文件是上游的，其中只有 `web/oxfmt.config.ts` 登记了我们的应用，其余保持上游原样 |
 
 前端的安装、开发、检查和构建命令都在 `web/` 运行。
@@ -28,7 +29,7 @@
 合并停下后：
 
 1. 有冲突就逐个解决，再 `git add`。放弃用 `git merge --abort`。
-2. 脚本列出上游改过的 `.github`、`lefthook.yml` 时，看一遍内容，需要的手工改到仓库根，`web/` 下多出来的同名文件用 `git rm` 删掉。
+2. 脚本提示上游改过 `lefthook.yml` 时，看一遍内容，需要的手工改到仓库根，`web/lefthook.yml` 用 `git rm` 删掉。
 3. 上游改了 `web/apps/web-antd` 时，看要不要同样改到 `web/apps/web-antd-vogo`。后者是从前者复制出来的，合并不会带过去。
 4. 在 `web/` 运行 `pnpm install`、`pnpm check:type`、`pnpm test:unit` 和 `pnpm build:antd-vogo`，通过后提交。
 

@@ -184,7 +184,7 @@ pnpm exec lefthook install
 | `post-merge` | 执行 `pnpm install` 同步依赖 |
 | `commit-msg` | 执行 `pnpm exec commitlint --edit $1` 检查提交信息 |
 
-`checkType` 执行 `pnpm check:type`。只有暂存内容全部属于 Markdown（`.md`、`.MD`）、`.agents/` 技能资料或 `skills-lock.json` 时才跳过；代码删除、代码与文档混合提交、依赖或配置变化仍保留全量类型检查。该排除仅作用于 `checkType`，不跳过其他 hook，也不改变 CI 的必需检查。
+`checkType` 执行 `pnpm check:type`。只有暂存内容全部属于 Markdown（`.md`、`.MD`）、`.agents/` 技能资料或 `skills-lock.json` 时才跳过；代码删除、代码与文档混合提交、依赖或配置变化仍保留全量类型检查。该排除仅作用于 `checkType`，不跳过其他 hook。
 
 Markdown 不由当前格式化 hook 自动处理，文档改动需自行检查引用和格式。`oxfmt` 排除两份生成的 OpenAPI JSON，准确路径见配置。
 

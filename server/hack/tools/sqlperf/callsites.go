@@ -78,7 +78,7 @@ func runCallsites(opt options, args []string) error {
 	fs := flag.NewFlagSet("callsites", flag.ContinueOnError)
 	profiles := fs.String("coverprofile", "", "连库测试的覆盖率文件，多个用逗号分隔（go test -coverpkg=vogo/internal/... -coverprofile）")
 	allowPath := fs.String("allow", "hack/tools/sqlperf/callsites-allow.yaml", "确实测不了的调用点名单（每条写理由）")
-	strict := fs.Bool("strict", false, "名单外有没执行过的调用点、或名单里有已经执行过或已删除的条目时失败（CI 用）")
+	strict := fs.Bool("strict", false, "名单外有没执行过的调用点、或名单里有已经执行过或已删除的条目时失败")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}

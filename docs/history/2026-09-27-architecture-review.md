@@ -14,7 +14,7 @@
 | F09 | 已提交 `8dc8222a1` | 认证、凭据状态、应用配置及健康检查响应由 API 自行定义，控制器显式映射；JSON 字段范围、字符串 ID、可选凭据和错误返回回归覆盖；OpenAPI 同步 |
 | F10 | 已提交 `12c47d972`、`a21850080` | 租户级请求标识、唯一约束和事务锁；返回原流水与余额；前端保留未知结果请求；真实 PG 并发与隔离验证，见 [积分幂等契约](../features/member/member-points.md) |
 | F11 | 已提交 `e0c185dd9` | 通过通知域投递到管理员收件箱；按到期时间及接收人持久去重；分页、快照复核与失败汇总，见 [到期提醒](../features/tenant/tenant-expiry-reminders.md) |
-| F12 | 已提交 `2ae2705bc` | 后台/门户类型与生产构建、全量前端共享包测试、全部 PG 包及角色安全断言；专用测试库顺序执行，见 [产品 CI](../development/product-ci.md) |
+| F12 | 已提交 `2ae2705bc` | 后台/门户类型与生产构建、全量前端共享包测试、全部 PG 包及角色安全断言；专用测试库顺序执行，现行检查见[完整验证](../development/full-verification.md) |
 | F13 | 已提交 `3bae0b63a` | 后台和门户统一内嵌 Server，真实资源打包及双入口验证进入 CI，见 [统一构建](../../scripts/README.md) |
 | F14 | 已提交 `8906f3dcb` | 删除纯字符串会员会话及专用匹配函数；只接受当前 JSON 契约，覆盖三种登录方式、版本、身份、会话标识和无效格式；不迁移 Redis 数据，无额外主动逻辑 |
 | 目录：公开门户 | 已提交 `9e26ce893` | 公开内容/会员 API 与 Controller 归位，响应类型自行持有；七个接口展开契约一致，全量 Go 通过，见 [公开门户归属](../features/member/public-portal.md) |
@@ -239,11 +239,11 @@ XFF="198.51.100.8, 192.0.2.10" -> 198.51.100.8
 
 ### F12 · P2 · CI 未覆盖所有关键数据库包和实际前端产品
 
-**依据：**[ci.yml](../../.github/workflows/ci.yml#L36) 前端只检查主应用类型与四个指定测试文件；后端先执行普通 `go test ./...`，数据库步骤只列出部分包，[数据库命令](../../.github/workflows/ci.yml#L75) 未包含 `flowcenter`。
+**依据：**`.github/workflows/ci.yml`（2026-12-22 已删除）前端只检查主应用类型与四个指定测试文件；后端先执行普通 `go test ./...`，数据库步骤只列出部分包，其中的数据库命令未包含 `flowcenter`。
 
 - [flowcenter/postgres_test.go](../../server/internal/service/flowcenter/postgres_test.go#L41) 在未开启数据库开关时跳过，现有 CI 中没有重新执行这些用例，涉及投票、权限变化、并发与 RLS。
 - [database_security_pg_test.go](../../server/internal/cmd/database_security_pg_test.go#L15) 需要另外的角色安全断言开关，CI 未开启。
-- 门户类型检查、构建及其他前端关键测试未纳入当前 CI；`.github/workflows/build.yml`（已删除，产品构建改由[产品 CI](../development/product-ci.md)执行）的构建任务只对上游 `vbenjs/vue-vben-admin` 执行，不能当作 Vogo 的构建保障。
+- 门户类型检查、构建及其他前端关键测试未纳入当前 CI；`.github/workflows/build.yml`（已删除，现行检查见[完整验证](../development/full-verification.md)）的构建任务只对上游 `vbenjs/vue-vben-admin` 执行，不能当作 Vogo 的构建保障。
 
 **建议：**以实际产品清单定义 CI：后台、门户、共享包受影响行为、Server、Agent，以及专用空测试库中的全部关键 PostgreSQL 测试。权限与字段矩阵检查应保留。源码结构测试适合约束 import/目录，不应代替事务、并发、恢复的行为测试。
 

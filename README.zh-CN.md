@@ -18,7 +18,7 @@ Vogo 是一个多租户业务系统，由 GoFrame Server、Vue/Vben 管理后台
 | [docker](docker/) | 中间件环境定义 | 本地核心依赖为 PostgreSQL、Redis |
 | [scripts](scripts/README.md) | 产品构建、打包和本地进程管理 | 发布产物在 `dist/vogo`，本地运行目录为 `.dev` |
 
-`web-antd`、`web-antdv-next`、`web-ele`、`web-naive`、`web-tdesign`（在 `web/apps`）和 `web/playground` 保留为 Vben 参考应用；`web/docs` 为上游 UI 文档站。它们与 Vogo 产品发布范围分开：产品 CI 构建主后台和会员门户，共享包及工作区检查仍可能覆盖参考应用。
+`web-antd`、`web-antdv-next`、`web-ele`、`web-naive`、`web-tdesign`（在 `web/apps`）和 `web/playground` 保留为 Vben 参考应用；`web/docs` 为上游 UI 文档站。它们与 Vogo 产品发布范围分开：产品发布只构建主后台和会员门户，共享包及工作区检查仍可能覆盖参考应用。
 
 ## 本地开发
 
@@ -78,7 +78,7 @@ pnpm build:portal
 (cd ../server && VOGO_RUN_DB_TESTS=0 VOGO_PG_INTEGRATION_DSN= VOGO_PG_INTEGRATION_RESET=0 VOGO_PG_SECURITY_ASSERT_INITIALIZED=0 go test ./...)
 ```
 
-上述 Go 命令跳过数据库集成测试。[产品 CI](docs/development/product-ci.md) 说明完整验证范围、专用可销毁 PostgreSQL 测试库、角色与隔离断言、前端内嵌验证，以及 Agent 和脚本检查。数据库测试跳过不代表通过。
+上述 Go 命令跳过数据库集成测试。[完整验证](docs/development/full-verification.md) 说明完整验证范围、专用可销毁 PostgreSQL 测试库、角色与隔离断言、前端内嵌验证，以及 Agent 和脚本检查。数据库测试跳过不代表通过。
 
 项目按全新系统开发，只维护当前的一套契约，直接更新调用方并删除废弃实现，不保留历史兼容分支。开发遵循 [AGENTS.md](AGENTS.md) 和 [后端](docs/development/backend.md)、[前端](docs/development/frontend.md)、[数据库](docs/development/database.md) 开发规范。[架构审查及整改进度](docs/history/2026-09-27-architecture-review.md) 区分基线问题、已完成修改和待处理事项。
 

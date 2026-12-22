@@ -18,7 +18,7 @@ import (
 )
 
 // 在独立租户里同时到期两批任务。分批提交后再经 AgentPoll 领取，避免同一事务的 NOW() 固定在开始时刻。
-// 只校验调度与分配是否丢失或重复，时延用于本机对照，不给不同性能的 CI 主机设硬阈值。
+// 只校验调度与分配是否丢失或重复，时延用于本机对照，不给不同性能的主机设硬阈值。
 func TestSchedulerBurstPostgres(t *testing.T) {
 	const jobs = 100
 	ct := bizfixture.NewCommittedTenant(t)

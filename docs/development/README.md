@@ -17,7 +17,7 @@
 ## 工程与维护
 
 - [web 目录与上游合并](upstream-merge.md)：`web/` 和仓库根各放什么，怎么合并上游 Vben
-- [产品 CI](product-ci.md)：CI 查什么、数据库测试怎么跑、本地怎么复验
+- [完整验证](full-verification.md)：全量检查有哪些、数据库测试怎么跑
 - [代理规则与工作流维护](agent-instructions.md)：AGENTS.md、技能和工作流的分工，改规则后怎么复核
 
 功能怎么运作看 [features](../features)，例如 [业务列表筛选](../features/system/list-filters.md) 的条件和查询语义。

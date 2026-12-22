@@ -758,7 +758,7 @@ go test ./...
 VOGO_PG_INTEGRATION_RESET=1 bash scripts/ci/test-postgres.sh
 ```
 
-（指向一次性测试库和测试 Redis，见 `docs/development/product-ci.md`。）
+（指向一次性测试库和测试 Redis，见 `docs/development/full-verification.md`。）
 
 ```bash
 go run ./hack/permission-regression test ./internal/service/system/... ./internal/service/configcenter ./internal/service/jobcenter -run '^TestManagedAPI|^TestRoleWorkspace|^TestConfigClientEnforcesFresh|^TestTriggerRechecksRole' -count=1 -v

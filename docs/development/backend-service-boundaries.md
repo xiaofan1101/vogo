@@ -62,6 +62,6 @@
 
 结构测试检查整个 Service 目录：禁止根包、反向导入根 Service、Service 引用 API DTO 或 HTTP 请求上下文；原 ORM 与显式租户事务检查仍覆盖全部模块。新增通用结果校验测试覆盖零行、多行、数据库错误传播和错误码；上下文测试覆盖可信租户、用户及默认租户行为。
 
-数据库回归显式使用专用 PostgreSQL 与 Redis。需要会话缓存的 Service 测试通过 `pgtest.Main` 配置测试环境，不再依赖其他测试文件偶然注册 Redis 驱动。CI 提供 Redis 服务；本地需要设置 `VOGO_REDIS_INTEGRATION_ADDR`，缺失地址时在初始化数据库前失败。详见 [产品 CI](product-ci.md)。
+数据库回归显式使用专用 PostgreSQL 与 Redis。需要会话缓存的 Service 测试通过 `pgtest.Main` 配置测试环境，不再依赖其他测试文件偶然注册 Redis 驱动。需要设置 `VOGO_REDIS_INTEGRATION_ADDR`，缺失地址时在初始化数据库前失败。详见 [完整验证](full-verification.md)。
 
 2026-09-28 拆分 service 包时的本地验收见 [服务包拆分验收记录](../history/2026-09-28-service-package-acceptance.md)。

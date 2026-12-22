@@ -18,7 +18,7 @@ Vogo is a multi-tenant application with a GoFrame Server, a Vue/Vben administrat
 | [docker](docker/) | Middleware environment definitions | PostgreSQL and Redis are the core local dependencies |
 | [scripts](scripts/README.md) | Product build, package and local process management | `dist/vogo` releases; `.dev` local runtime |
 
-The `web-antd`, `web-antdv-next`, `web-ele`, `web-naive`, `web-tdesign` (in `web/apps`), and `web/playground` apps remain Vben reference applications. `web/docs` contains the upstream UI documentation site. They are separate from Vogo's product release; product CI builds `web-antd-vogo` and `portal`. Shared-library and workspace checks can also cover these reference apps.
+The `web-antd`, `web-antdv-next`, `web-ele`, `web-naive`, `web-tdesign` (in `web/apps`), and `web/playground` apps remain Vben reference applications. `web/docs` contains the upstream UI documentation site. They are separate from Vogo's product release; product releases build only `web-antd-vogo` and `portal`. Shared-library and workspace checks can also cover these reference apps.
 
 ## Local development
 
@@ -79,7 +79,7 @@ pnpm build:portal
 (cd ../server && VOGO_RUN_DB_TESTS=0 VOGO_PG_INTEGRATION_DSN= VOGO_PG_INTEGRATION_RESET=0 VOGO_PG_SECURITY_ASSERT_INITIALIZED=0 go test ./...)
 ```
 
-The Go command above skips database integration tests. [Product CI](docs/development/product-ci.md) documents the full suite, dedicated disposable PostgreSQL database, role/isolation assertions, embedded frontend validation, and Agent/script checks. Skipped database tests do not establish database correctness.
+The Go command above skips database integration tests. [Full verification](docs/development/full-verification.md) documents the full suite, dedicated disposable PostgreSQL database, role/isolation assertions, embedded frontend validation, and Agent/script checks. Skipped database tests do not establish database correctness.
 
 This project is developed as a new system: maintain one current contract, update callers directly, and remove obsolete implementations instead of keeping compatibility branches. Follow [AGENTS.md](AGENTS.md) and the [backend](docs/development/backend.md), [frontend](docs/development/frontend.md), and [database](docs/development/database.md) development standards. The [architecture review and remediation tracker](docs/history/2026-09-27-architecture-review.md) distinguishes original findings from completed changes and remaining work.
 

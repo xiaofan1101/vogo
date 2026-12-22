@@ -211,9 +211,9 @@ Input、Output 放 `internal/model`，按指针传入。
 | 操作日志 | `operlog.json` 的 `operlog.modules.<路由第一段>`、`operlog.actions.<动作>`；要记录「查看」时加进 `service/system/config/list_settings.go` 的 `OperationLogModules` 和 `service/system/config/definitions.go` 里 `sys.log.module` 的默认值 | — |
 | 回收站 | `internal/library/recyclecatalog/deleted_data_catalog.go`；`shared.sql` 的回收站资源行；`permission.go` 的 deleted-data 权限码；`menu.seed.<前缀>_deleted_<动作>` 文案 | `TestSeededRecycleBinButtonsMatchTheCatalog` 等 |
 | 数据引用 | `internal/library/relations` 的 `tenantSoftDeleteTables`、`tenantHistoricalReferences`、`TenantReferenceColumns`、`referenceTableNames`（代码生成的模块由生成的代码登记，见下文）；删除前做引用检查（第 3.5 节） | `TestOrphanSoftDeleteMetadataMatchesSharedSchema` 等 |
-| 字段权限 | 重新生成 `internal/library/fieldpolicy/catalog.json`（第 14 节）；有行级范围的资源注册 `fieldpolicy.RegisterRecordAccess`，没有的在 `repocheck/field_record_scope_test.go` 写明理由 | CI `field_catalog.py --check` |
+| 字段权限 | 重新生成 `internal/library/fieldpolicy/catalog.json`（第 14 节）；有行级范围的资源注册 `fieldpolicy.RegisterRecordAccess`，没有的在 `repocheck/field_record_scope_test.go` 写明理由 | `field_catalog.py --check` |
 | 列表筛选 | `internal/library/listfilter/catalog.json` 加资源（前端共用） | — |
-| 生成文档 | `go run ./hack/tools/gen-api-contract`（第 14 节） | CI 的 `TestGeneratedFilesAreCurrent` 比对 |
+| 生成文档 | `go run ./hack/tools/gen-api-contract`（第 14 节） | `TestGeneratedFilesAreCurrent` 比对 |
 | 前端 | API、类型、页面、语言包，见[前端开发规范](frontend.md) | — |
 
 普通 CRUD 不用在代码里调用 `operlog`，中间件会按路由自动记录；只有平台级、关键操作才先 `operlog.Require(ctx)` 再 `operlog.Record(...)`，对象类型登记 `operlog.targets.<类型>` 文案。
@@ -243,7 +243,7 @@ Input、Output 放 `internal/model`，按指针传入。
 
 `GET /admin/reference/options` 按 `pid` 逐层返回直接下级，每次最多 50 项。续取传同一父级和最后一项的 `afterId`，按 ID 升序读取。游标不能与按 ID 回填、路径回填或关键词查询混用。
 
-执行生成后还要更新接口契约和字段权限目录（生成的控制器开头也写着），漏了 CI 的 `TestGeneratedFilesAreCurrent` 和 `field_catalog.py --check` 会失败：
+执行生成后还要更新接口契约和字段权限目录（生成的控制器开头也写着），漏了 `TestGeneratedFilesAreCurrent` 和 `field_catalog.py --check` 会失败：
 
 1. 在 `server` 运行 `go run ./hack/tools/gen-api-contract`。
 2. 运行 `python3 hack/tools/field-catalog/field_catalog.py`，再在仓库根目录运行 `web/node_modules/.bin/oxfmt server/internal/library/fieldpolicy/catalog.json`。
@@ -525,10 +525,10 @@ Input、Output 放 `internal/model`，按指针传入。
 - 连库测试只连 `VOGO_PG_INTEGRATION_DSN` 指定的测试库：没开 `VOGO_RUN_DB_TESTS` 时 `pgtest.Main` 把配置里的数据库换成连不上的地址。需要 Redis 的设置 `VOGO_REDIS_INTEGRATION_ADDR`。
 - Go 直接运行和脚本使用同一套测试库限制。连接 URL 只允许显式账号、主机、端口和单个可选的 `sslmode`。库名为 `vogo_deleted_test_<用途>`，只用 ASCII 字母、数字和下划线，总长不超过 63 字节，常驻库 `vogo_deleted_test_sqlperf` 永远排除。连接后还要核对实际库名和登录账号。进程演练用专门的环境变量传递受限格式的进程标记。
 - 初始化会变更实例级角色，角色探测也会临时授予成员资格，两者都要求独立一次性 PostgreSQL 实例。实例内除了 `postgres`、`template0`、`template1` 和目标测试库外不得有其他数据库。租户隔离测试直接使用初始化生成的 `vogo_app`，无需另外创建和销毁测试角色。
-- 测试库按顺序用 `manifest/sql/public.sql`、`tenant_partitions.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建一次性库，不连开发库。没有租户行和分区的租户号写不进任何租户业务表：`pgtest.NewTenant` 已经建好分区；测试里直接插入 `public.tenant` 的租户插入后调 `pgtest.UseTenantPartitions`，临时起名的租户号用 `pgtest.UseTenant`（已提交）或 `pgtest.CreateTenantTx`（在测试事务里，跟着回滚）。`pgtest.Main` 在每个测试包跑完后删掉租户行已被删掉的分区。常规连库测试使用超级用户，不受行级安全限制，但不写 schema 的表名仍按 `search_path` 落到当前租户的分区：一个事务里先后进入几个租户的数据范围时，之后的查询落在最后进入的那个租户上。CI 的重置测试库配置只用于专用测试库，不能套用到开发或生产数据。
-- 常规连库测试初始化一次性库后，CI 再用 [受限账号回归脚本](../../scripts/ci/test-postgres-role.sh) 运行租户隔离、授权和导出测试。先验证实际连接是受限的 `vogo_app`，再逐包核对列出的测试都运行且通过。测试改名、缺失或任一子测试跳过都视为失败。直接运行脚本时把 `VOGO_PG_INTEGRATION_DSN` 换成该账号连接，按下述规则配置单独的清理连接和专用 `VOGO_REDIS_INTEGRATION_ADDR`，保持 `VOGO_PG_INTEGRATION_RESET=0`。脚本只接受一次性库，拒绝常驻性能库。
+- 测试库按顺序用 `manifest/sql/public.sql`、`tenant_partitions.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建一次性库，不连开发库。没有租户行和分区的租户号写不进任何租户业务表：`pgtest.NewTenant` 已经建好分区；测试里直接插入 `public.tenant` 的租户插入后调 `pgtest.UseTenantPartitions`，临时起名的租户号用 `pgtest.UseTenant`（已提交）或 `pgtest.CreateTenantTx`（在测试事务里，跟着回滚）。`pgtest.Main` 在每个测试包跑完后删掉租户行已被删掉的分区。常规连库测试使用超级用户，不受行级安全限制，但不写 schema 的表名仍按 `search_path` 落到当前租户的分区：一个事务里先后进入几个租户的数据范围时，之后的查询落在最后进入的那个租户上。`VOGO_PG_INTEGRATION_RESET=1` 只用于专用测试库，不能套用到开发或生产数据。
+- 常规连库测试初始化一次性库后，再用 [受限账号回归脚本](../../scripts/ci/test-postgres-role.sh) 运行租户隔离、授权和导出测试。先验证实际连接是受限的 `vogo_app`，再逐包核对列出的测试都运行且通过。测试改名、缺失或任一子测试跳过都视为失败。直接运行脚本时把 `VOGO_PG_INTEGRATION_DSN` 换成该账号连接，按下述规则配置单独的清理连接和专用 `VOGO_REDIS_INTEGRATION_ADDR`，保持 `VOGO_PG_INTEGRATION_RESET=0`。脚本只接受一次性库，拒绝常驻性能库。
 - 进程恢复和身份同步容量测试用受行级安全限制的 `vogo_app` 连接。父进程通过 `VOGO_PG_PARTITION_CLEANUP_DSN` 单独连接同一个一次性库，使用分区所有者账号清理带租户标记的测试分区。两条连接的主机、端口和库名必须相同，连接选项都只允许单个 `sslmode`。业务操作和子进程仍用受限连接。容量测试从本轮租户号的公共前缀开始首批扫描，候选峰值只统计本轮身份源，避免已有租户影响溢出演练。
-- 每个数据库调用点（真正把 SQL 发给数据库的那次调用）都要被连库测试执行过：没执行过的 SQL 没有测试保护，也进不了 SQL 性能测试。CI 的连库测试收集覆盖率，随后由「数据库调用点检查」（`hack/tools/sqlperf` 的 `callsites -strict`）列出没执行过的调用点并失败。只有确实测不了的写进 `hack/tools/sqlperf/callsites-allow.yaml`（「路径 函数 方法」加理由）；补上测试或删掉代码后，名单里对应的条目也要删。要外部服务的路径用测试里的假服务或注入点测，不算测不了。本地查：`scripts/perf/sqlperf.sh record` 生成 `callsites.json`。
+- 每个数据库调用点（真正把 SQL 发给数据库的那次调用）都要被连库测试执行过：没执行过的 SQL 没有测试保护，也进不了 SQL 性能测试。[完整验证](full-verification.md)的连库测试收集覆盖率，随后由「数据库调用点检查」（`hack/tools/sqlperf` 的 `callsites -strict`）列出没执行过的调用点并失败。只有确实测不了的写进 `hack/tools/sqlperf/callsites-allow.yaml`（「路径 函数 方法」加理由）；补上测试或删掉代码后，名单里对应的条目也要删。要外部服务的路径用测试里的假服务或注入点测，不算测不了。本地查：`scripts/perf/sqlperf.sh record` 生成 `callsites.json`。
 
 ### 15.3 仓库规则检查
 
@@ -539,8 +539,8 @@ Input、Output 放 `internal/model`，按指针传入。
 命令在 `server/` 下执行。开发启动用 `gf run main.go`。
 
 - 局部改动先运行受影响包的 `go test`；按回归范围选择包路径或 `-run`，不要把示例占位符当作命令执行。
-- 跨模块、公共基础设施、认证授权、租户隔离、依赖或构建配置改动运行 `go test ./...`；无法确定影响范围时也运行全量测试。CI 保留后端全量检查。
-- 静态检查：CI 跑 `go vet ./...` 和 staticcheck（版本固定在 `.github/workflows/ci.yml`），本地用 `go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...`。确实要保留的写法用 `//lint:ignore <检查项> <原因>` 单独放行，不关掉整类检查。
+- 跨模块、公共基础设施、认证授权、租户隔离、依赖或构建配置改动运行 `go test ./...`；无法确定影响范围时也运行全量测试，命令见[完整验证](full-verification.md)。
+- 静态检查：跑 `go vet ./...` 和 `go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...`（版本固定，升级时先跑一遍再改这里和[完整验证](full-verification.md)）。确实要保留的写法用 `//lint:ignore <检查项> <原因>` 单独放行，不关掉整类检查。
 - 数据库隔离、并发或结构变化还需按数据库规范运行真实 PostgreSQL 集成测试；环境缺失时说明未验证项。
 - 根据影响覆盖参数校验、租户隔离、权限、事务失败、唯一约束及关键 SQL/ORM 行为。
 

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// CI 的数据库调用点检查：名单外没执行过的调用点、名单里没写理由的条目、名单里已经执行过或已删除的条目都要报出来；
+// 数据库调用点检查（callsites -strict）：名单外没执行过的调用点、名单里没写理由的条目、名单里已经执行过或已删除的条目都要报出来；
 // 名单按「路径 函数 方法」匹配，不看行号。
 func TestCheckAllowedCallsitesReportsUntestedAndStaleEntries(t *testing.T) {
 	missing := map[string][]callsite{"service/x": {

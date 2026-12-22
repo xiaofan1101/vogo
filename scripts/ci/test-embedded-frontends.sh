@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exercise the release packager in a disposable source tree using the two frontends built by CI.
+# Exercise the release packager in a disposable source tree using the two frontends that are already built.
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 stage="$(mktemp -d)"

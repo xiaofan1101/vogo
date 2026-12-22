@@ -4,7 +4,7 @@
 
 | 文件 | 内容 | 谁检查 |
 | --- | --- | --- |
-| [admin-api-contract.md](admin-api-contract.md) | 全部接口的方法、路径、请求和响应类型、权限码和说明，按路径排序 | CI 的 Go 测试 `TestGeneratedFilesAreCurrent`：和重新生成的结果比对 |
+| [admin-api-contract.md](admin-api-contract.md) | 全部接口的方法、路径、请求和响应类型、权限码和说明，按路径排序 | Go 测试 `TestGeneratedFilesAreCurrent`：和重新生成的结果比对 |
 
 Permission 列的取值：
 

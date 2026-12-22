@@ -21,7 +21,7 @@ Vogo は GoFrame Server、Vue/Vben 管理画面、会員ポータル、および
 
 - [統合ビルド・配備](scripts/README.md)
 - [Agent の接続・証明書](agent/README.md)
-- [製品 CI](docs/development/product-ci.md)
+- [全体検証](docs/development/full-verification.md)
 - [開発ルール](AGENTS.md)
 - [アーキテクチャ審査と対応状況](docs/history/2026-09-27-architecture-review.md)
 

@@ -43,7 +43,7 @@ PY
 cd "$REPO_ROOT/server"
 export VOGO_RUN_DB_TESTS=1
 # Optional: VOGO_TEST_COVER_DIR=<dir> records statement coverage of every
-# internal package. CI sets it and then fails on database calls that no test
+# internal package. Full verification sets it and then fails on database calls that no test
 # executed (sqlperf callsites -strict); the SQL performance test uses it too.
 cover=()
 set_cover() {

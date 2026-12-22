@@ -18,6 +18,8 @@ type JobAlertRule struct {
 	EventTypes      *gjson.Json `json:"event_types"      orm:"event_types"      description:""`
 	Channel         string      `json:"channel"          orm:"channel"          description:""`
 	Receivers       *gjson.Json `json:"receivers"        orm:"receivers"        description:""`
+	BotIds          *gjson.Json `json:"bot_ids"          orm:"bot_ids"          description:"渠道为机器人时选的告警机器人（alert_bot）编号，都发"`
+	BotUserIds      *gjson.Json `json:"bot_user_ids"     orm:"bot_user_ids"     description:"渠道为机器人时另外私信的后台账号编号，发送时账号已停用的不发"`
 	CooldownSeconds int         `json:"cooldown_seconds" orm:"cooldown_seconds" description:""`
 	Status          string      `json:"status"           orm:"status"           description:""`
 	CreatedBy       int64       `json:"created_by"       orm:"created_by"       description:""`

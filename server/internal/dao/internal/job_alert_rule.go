@@ -28,6 +28,8 @@ type JobAlertRuleColumns struct {
 	EventTypes      string //
 	Channel         string //
 	Receivers       string //
+	BotIds          string // 渠道为机器人时选的告警机器人（alert_bot）编号，都发
+	BotUserIds      string // 渠道为机器人时另外私信的后台账号编号，发送时账号已停用的不发
 	CooldownSeconds string //
 	Status          string //
 	CreatedBy       string //
@@ -47,6 +49,8 @@ var jobAlertRuleColumns = JobAlertRuleColumns{
 	EventTypes:      "event_types",
 	Channel:         "channel",
 	Receivers:       "receivers",
+	BotIds:          "bot_ids",
+	BotUserIds:      "bot_user_ids",
 	CooldownSeconds: "cooldown_seconds",
 	Status:          "status",
 	CreatedBy:       "created_by",

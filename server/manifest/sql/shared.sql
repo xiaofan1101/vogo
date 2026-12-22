@@ -805,6 +805,8 @@ CREATE TABLE shared.monitor_alert_rule (
     cooldown_seconds integer DEFAULT 1800 NOT NULL,
     channels jsonb DEFAULT '["inbox"]'::jsonb NOT NULL,
     receivers jsonb DEFAULT '[]'::jsonb NOT NULL,
+    bot_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
+    bot_user_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
     silenced_until timestamp with time zone,
 	current_hits integer DEFAULT 0 NOT NULL,
 	last_evaluated_at timestamp with time zone,
@@ -822,7 +824,8 @@ CREATE TABLE shared.monitor_alert_rule (
     CONSTRAINT chk_monitor_alert_rule_comparator CHECK (comparator IN ('>', '>=', '<', '<=', '=', '!=')),
     CONSTRAINT chk_monitor_alert_rule_limits CHECK (window_minutes > 0 AND consecutive_hits > 0 AND cooldown_seconds >= 60 AND current_hits >= 0),
     CONSTRAINT chk_monitor_alert_rule_status CHECK (status IN (1, 2)),
-    CONSTRAINT chk_monitor_alert_rule_json CHECK (jsonb_typeof(channels) = 'array' AND jsonb_typeof(receivers) IN ('array', 'object'))
+    CONSTRAINT chk_monitor_alert_rule_json CHECK (jsonb_typeof(channels) = 'array' AND jsonb_typeof(receivers) IN ('array', 'object')),
+    CONSTRAINT chk_monitor_alert_rule_bots CHECK (jsonb_typeof(bot_ids) = 'array' AND jsonb_typeof(bot_user_ids) = 'array')
 ) PARTITION BY LIST (tenant_id);
 -- shared.monitor_alert_incident
 CREATE TABLE shared.monitor_alert_incident (
@@ -868,7 +871,7 @@ CREATE TABLE shared.monitor_alert_delivery (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT monitor_alert_delivery_pkey PRIMARY KEY (tenant_id, id),
-    CONSTRAINT chk_monitor_alert_delivery_channel CHECK (channel IN ('inbox', 'email', 'webhook')),
+    CONSTRAINT chk_monitor_alert_delivery_channel CHECK (channel IN ('inbox', 'email', 'webhook', 'bot')),
     CONSTRAINT chk_monitor_alert_delivery_status CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'cancelled')),
     CONSTRAINT chk_monitor_alert_delivery_retry CHECK (retry_count >= 0)
 ) PARTITION BY LIST (tenant_id);
@@ -1595,6 +1598,8 @@ CREATE TABLE shared.job_alert_rule (
     event_types jsonb DEFAULT '[]'::jsonb NOT NULL,
     channel character varying(16) NOT NULL,
     receivers jsonb DEFAULT '[]'::jsonb NOT NULL,
+    bot_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
+    bot_user_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
     cooldown_seconds integer DEFAULT 300 NOT NULL,
     status character varying(16) DEFAULT 'enabled'::character varying NOT NULL,
     created_by bigint,
@@ -1605,9 +1610,10 @@ CREATE TABLE shared.job_alert_rule (
     deleted_at timestamp with time zone,
     CONSTRAINT job_alert_rule_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_job_alert_rule_status CHECK (status IN ('disabled', 'enabled')),
-    CONSTRAINT chk_job_alert_rule_channel CHECK (channel IN ('inbox', 'email', 'webhook')),
+    CONSTRAINT chk_job_alert_rule_channel CHECK (channel IN ('inbox', 'email', 'webhook', 'bot')),
     CONSTRAINT chk_job_alert_rule_cooldown CHECK (cooldown_seconds >= 60),
-    CONSTRAINT chk_job_alert_rule_json CHECK (jsonb_typeof(event_types) = 'array' AND jsonb_typeof(receivers) = 'array')
+    CONSTRAINT chk_job_alert_rule_json CHECK (jsonb_typeof(event_types) = 'array' AND jsonb_typeof(receivers) = 'array'),
+    CONSTRAINT chk_job_alert_rule_bots CHECK (jsonb_typeof(bot_ids) = 'array' AND jsonb_typeof(bot_user_ids) = 'array')
 ) PARTITION BY LIST (tenant_id);
 -- shared.job_alert_event
 CREATE TABLE shared.job_alert_event (
@@ -2190,6 +2196,8 @@ COMMENT ON COLUMN shared.job_execution_attempt.script_digest IS '分配这次尝
 COMMENT ON COLUMN shared.job_execution_attempt.log_bytes IS '已写入日志的累计计费字节（内容字节加每块固定开销），达到上限后不再写入';
 COMMENT ON TABLE shared.job_log_chunk IS '可增量拉取的执行日志块';
 COMMENT ON TABLE shared.job_alert_rule IS '任务失败等事件的告警规则';
+COMMENT ON COLUMN shared.job_alert_rule.bot_ids IS '渠道为机器人时选的告警机器人（alert_bot）编号，都发';
+COMMENT ON COLUMN shared.job_alert_rule.bot_user_ids IS '渠道为机器人时另外私信的后台账号编号，发送时账号已停用的不发';
 COMMENT ON COLUMN shared.job_alert_rule.job_id IS '关联任务 ID；0 表示全局规则，匹配本租户所有任务';
 COMMENT ON TABLE shared.job_alert_event IS '告警发送事件与幂等记录';
 COMMENT ON COLUMN shared.job_alert_event.text_params IS 'error_message 的参数：系统写的原因和失败原因存翻译编码，读出时按查看人的语言渲染';
@@ -2366,6 +2374,8 @@ COMMENT ON TABLE shared.monitor_alert_rule IS '系统监控告警规则';
 COMMENT ON TABLE shared.monitor_alert_incident IS '系统监控告警生命周期事件';
 COMMENT ON COLUMN shared.monitor_alert_incident.text_params IS 'summary 的参数：摘要存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON TABLE shared.monitor_alert_delivery IS '系统监控告警投递记录';
+COMMENT ON COLUMN shared.monitor_alert_rule.bot_ids IS '选了机器人渠道时的告警机器人（alert_bot）编号，都发';
+COMMENT ON COLUMN shared.monitor_alert_rule.bot_user_ids IS '选了机器人渠道时另外私信的后台账号编号，发送时账号已停用的不发';
 COMMENT ON COLUMN shared.monitor_alert_delivery.text_params IS 'error 的参数：系统写的原因和失败原因存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON TABLE shared.sys_export_task IS '租户异步导出任务及受保护附件引用';
 COMMENT ON COLUMN shared.sys_export_task.queued_at IS '开始排队的时间；人工重试时更新，用于计算积压时长';
@@ -3831,7 +3841,7 @@ CREATE INDEX idx_admin_notice_inbox ON shared.admin_notice USING btree (tenant_i
 CREATE TABLE shared.notification_channel (
     id bigint NOT NULL,
     tenant_id character varying(32) NOT NULL,
-    channel character varying(16) NOT NULL CHECK (channel IN ('email','sms','telegram','lark','wecom','dingtalk','webhook')),
+    channel character varying(16) NOT NULL CHECK (channel IN ('email','sms','telegram','feishu','lark','wecom','dingtalk','webhook')),
     status smallint DEFAULT 2 NOT NULL CHECK (status IN (1,2)),
     settings jsonb NOT NULL CHECK (jsonb_typeof(settings)='object'),
     created_by bigint,
@@ -3848,18 +3858,21 @@ CREATE TABLE shared.notification_delivery (
     user_id bigint NOT NULL,
     title character varying(128) NOT NULL,
     user_name character varying(100) DEFAULT '' NOT NULL,
-    channel character varying(16) NOT NULL CHECK (channel IN ('email','sms','telegram','lark','wecom','dingtalk','webhook')),
+    channel character varying(16) NOT NULL CHECK (channel IN ('email','sms','telegram','feishu','lark','wecom','dingtalk','webhook')),
     receiver_masked character varying(200) DEFAULT '' NOT NULL,
+    target_key character varying(64) DEFAULT '' NOT NULL,
     payload jsonb NOT NULL CHECK (jsonb_typeof(payload)='object'),
     status character varying(16) DEFAULT 'queued' NOT NULL CHECK (status IN ('queued','sending','sent','failed','unknown','cancelled')),
     attempts integer DEFAULT 0 NOT NULL CHECK (attempts>=0),
+    scheduled_at timestamp with time zone DEFAULT now() NOT NULL,
     lease_until timestamp with time zone,
     sent_at timestamp with time zone,
     error character varying(200) DEFAULT '' NOT NULL,
+    text_params jsonb DEFAULT '{}' NOT NULL,
     created_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT notification_delivery_once_key UNIQUE (tenant_id,notice_id,user_id,channel),
+    CONSTRAINT notification_delivery_once_key UNIQUE (tenant_id,notice_id,user_id,channel,target_key),
     PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
 CREATE INDEX notification_delivery_claim_idx ON shared.notification_delivery(tenant_id,status,id);
@@ -3873,9 +3886,12 @@ CREATE INDEX idx_notification_delivery_title_trgm ON shared.notification_deliver
 CREATE INDEX idx_notification_delivery_user_name_trgm ON shared.notification_delivery USING gin (user_name gin_trgm_ops, channel, status);
 COMMENT ON TABLE shared.notification_channel IS '租户通知渠道配置，配置整体加密；通过专用功能权限管理';
 COMMENT ON TABLE shared.notification_delivery IS '通知外部投递历史及持久化队列；终态默认保留90天，按租户分批清理';
-COMMENT ON COLUMN shared.notification_channel.settings IS '加密的SMTP、短信、机器人或Webhook配置；密钥和完整网关URL不回显';
+COMMENT ON COLUMN shared.notification_channel.settings IS '加密的SMTP、短信、机器人（群机器人地址、机器人应用两种，各自启停）或Webhook配置；密钥和完整网关URL不回显';
 COMMENT ON COLUMN shared.notification_delivery.notice_id IS '消息历史快照引用，可失联；发送前校验消息有效，删除消息取消排队';
-COMMENT ON COLUMN shared.notification_delivery.user_id IS '历史收件用户；共享机器人目标使用0，每条通知每个共享渠道只发送一次';
+COMMENT ON COLUMN shared.notification_delivery.user_id IS '历史收件用户；发到群或 Webhook 时为0，每条通知每个目的地只发送一次';
+COMMENT ON COLUMN shared.notification_delivery.target_key IS '机器人渠道的目的地标识（群机器人地址、群或私信的人），不含地址和密钥；发送时配置里已没有这个目的地就取消。其他渠道为空';
+COMMENT ON COLUMN shared.notification_delivery.scheduled_at IS '最早发送时间；机器人被限速时往后推，不计入发送次数';
+COMMENT ON COLUMN shared.notification_delivery.text_params IS 'error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON COLUMN shared.notification_delivery.payload IS '加密的接收地址、内容和短信模板变量快照；模板为可失联引用，发送时重新校验';
 COMMENT ON COLUMN shared.notification_delivery.receiver_masked IS '收件地址脱敏快照，真实地址仅存于加密载荷';
 COMMENT ON COLUMN shared.notification_delivery.status IS 'queued排队，sending发送中，sent已交供应商，failed明确失败，unknown结果待确认，cancelled取消';
@@ -3896,8 +3912,11 @@ INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,
 (19011,'default',1901,4,'0/1900/1907/1901/','NotificationSend','menu.seed.NotificationSend','','','',3,'notification:send',1,1),
 (19012,'default',1901,4,'0/1900/1907/1901/','NotificationRetry','menu.seed.NotificationRetry','','','',3,'notification:delivery:retry',1,2),
 (19020,'default',1902,3,'0/1900/1902/','NotificationChannelList','menu.seed.NotificationChannelList','','','',3,'notification:channel:list',1,0),
-(19021,'default',1902,3,'0/1900/1902/','NotificationChannelManage','menu.seed.NotificationChannelManage','','','',3,'notification:channel:manage',1,1);
-INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1900000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (1900,1901,1902,19010,19011,19012,19020,19021);
+(19021,'default',1902,3,'0/1900/1902/','NotificationChannelManage','menu.seed.NotificationChannelManage','','','',3,'notification:channel:manage',1,1),
+(1908,'default',1907,3,'0/1900/1907/','BotMessages','menu.seed.BotMessages','/notification-center/deliveries/bot','#/views/notification-center/bot-message.vue','lucide:bot',2,'bot:message:list',1,2),
+(19080,'default',1908,4,'0/1900/1907/1908/','BotMessageList','menu.seed.BotMessageList','','','',3,'bot:message:list',1,0),
+(19081,'default',1908,4,'0/1900/1907/1908/','BotMessageRetry','menu.seed.BotMessageRetry','','','',3,'bot:message:retry',1,1);
+INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1900000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (1900,1901,1902,1908,19010,19011,19012,19020,19021,19080,19081);
 
 -- Current tenant schema initialization. No startup DDL.
 CREATE TABLE shared.flow_definition (
@@ -4101,8 +4120,10 @@ INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,
 (20040,'default',2004,3,'0/2000/2004/','FlowDefinitionList','menu.seed.FlowDefinitionList','','','',3,'flow:definition:list',1,0),
 (20041,'default',2004,3,'0/2000/2004/','FlowDefinitionManage','menu.seed.FlowDefinitionManage','','','',3,'flow:definition:manage',1,1),
 (20042,'default',2004,3,'0/2000/2004/','FlowDefinitionPublish','menu.seed.FlowDefinitionPublish','','','',3,'flow:definition:publish',1,2),
-(20050,'default',2005,3,'0/2000/2005/','FlowHealthCheck','menu.seed.FlowHealthCheck','','','',3,'flow:health',1,0);
-INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 2000000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (2000,2001,2002,2003,2004,2005,20010,20011,20020,20030,20031,20040,20041,20042,20050);
+(20050,'default',2005,3,'0/2000/2005/','FlowHealthCheck','menu.seed.FlowHealthCheck','','','',3,'flow:health',1,0),
+(2006,'default',2000,2,'0/2000/','FlowBot','menu.seed.FlowBot','/flow-center/bot','#/views/flow-center/bot.vue','lucide:bot',2,'flow:bot:manage',1,6),
+(20060,'default',2006,3,'0/2000/2006/','FlowBotManage','menu.seed.FlowBotManage','','','',3,'flow:bot:manage',1,0);
+INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 2000000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (2000,2001,2002,2003,2004,2005,2006,20010,20011,20020,20030,20031,20040,20041,20042,20050,20060);
 
 CREATE TABLE shared.notification_message_template (
     id bigint NOT NULL,
@@ -4257,6 +4278,131 @@ INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at)
 SELECT 2044000+r.id*10+m.id,'default',r.id,m.id,NOW()
 FROM shared.admin_role r CROSS JOIN shared.admin_menu m
 WHERE r.tenant_id='default' AND r.id IN (1,2) AND m.tenant_id='default' AND m.id IN (2044,2045);
+-- 机器人消息：公共能力只存账号对应和发送队列，机器人配置由各模块存在自己的表里
+-- （通知中心 notification_channel、告警 alert_bot、流程 flow_bot）。
+CREATE TABLE shared.bot_user_link (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    platform character varying(16) NOT NULL,
+    scope character varying(128) NOT NULL,
+    user_id bigint NOT NULL,
+    platform_user_id character varying(128) DEFAULT ''::character varying NOT NULL,
+    contact_hash character varying(64) DEFAULT ''::character varying NOT NULL,
+    miss_count integer DEFAULT 0 NOT NULL,
+    checked_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT bot_user_link_pkey PRIMARY KEY (tenant_id, id),
+    CONSTRAINT chk_bot_user_link_platform CHECK (platform IN ('feishu', 'lark', 'wecom', 'dingtalk')),
+    CONSTRAINT chk_bot_user_link_miss_count CHECK (miss_count >= 0)
+) PARTITION BY LIST (tenant_id);
+CREATE UNIQUE INDEX uk_bot_user_link_user ON shared.bot_user_link USING btree (tenant_id, platform, scope, user_id);
+CREATE INDEX idx_bot_user_link_checked ON shared.bot_user_link USING btree (tenant_id, platform, scope, checked_at);
+COMMENT ON TABLE shared.bot_user_link IS '按手机号、邮箱查到的后台账号在企业聊天平台里的用户编号；没查到的也记下来，避免反复查';
+COMMENT ON COLUMN shared.bot_user_link.scope IS '平台用户编号的适用范围：飞书、Lark 是 App ID，企业微信、钉钉是企业编号（没填时是应用标识）';
+COMMENT ON COLUMN shared.bot_user_link.user_id IS '后台账号弱引用，账号永久删除后可失联，90天后清理';
+COMMENT ON COLUMN shared.bot_user_link.platform_user_id IS '平台用户编号；空串表示查过、没找到';
+COMMENT ON COLUMN shared.bot_user_link.contact_hash IS '查找时手机号和邮箱的哈希；账号改了手机号或邮箱后重新查';
+COMMENT ON COLUMN shared.bot_user_link.miss_count IS '这次查找平台回答查无此人的次数；企业微信出错太多会停用查找接口，按范围和时间累计';
+ALTER TABLE shared.bot_user_link ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_bot_user_link ON shared.bot_user_link USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+ALTER TABLE shared.bot_user_link FORCE ROW LEVEL SECURITY;
+
+CREATE TABLE shared.bot_message (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    source_kind character varying(32) NOT NULL,
+    source_key character varying(128) NOT NULL,
+    config_owner character varying(32) NOT NULL,
+    config_id bigint NOT NULL,
+    platform character varying(16) NOT NULL,
+    target_kind character varying(16) NOT NULL,
+    target_key character varying(64) NOT NULL,
+    receiver_name character varying(200) DEFAULT ''::character varying NOT NULL,
+    title character varying(200) NOT NULL,
+    payload jsonb NOT NULL,
+    status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    scheduled_at timestamp with time zone DEFAULT now() NOT NULL,
+    lease_until timestamp with time zone,
+    sent_at timestamp with time zone,
+    error character varying(200) DEFAULT ''::character varying NOT NULL,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT bot_message_pkey PRIMARY KEY (tenant_id, id),
+    CONSTRAINT chk_bot_message_target_kind CHECK (target_kind IN ('webhook', 'group', 'user')),
+    CONSTRAINT chk_bot_message_status CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'cancelled')),
+    CONSTRAINT chk_bot_message_attempts CHECK (attempts >= 0),
+    CONSTRAINT chk_bot_message_json CHECK (jsonb_typeof(payload) = 'object' AND jsonb_typeof(text_params) = 'object')
+) PARTITION BY LIST (tenant_id);
+CREATE UNIQUE INDEX uk_bot_message_event ON shared.bot_message USING btree (tenant_id, source_kind, source_key, target_key);
+CREATE INDEX idx_bot_message_claim ON shared.bot_message USING btree (tenant_id, scheduled_at, id) WHERE (status = 'queued');
+CREATE INDEX idx_bot_message_lease ON shared.bot_message USING btree (tenant_id, lease_until, id) WHERE (status = 'sending');
+CREATE INDEX idx_bot_message_created ON shared.bot_message USING btree (tenant_id, created_at, id);
+COMMENT ON TABLE shared.bot_message IS '机器人发送队列和记录，给自己没有投递队列的模块用；终态保留90天，按租户分批清理';
+COMMENT ON COLUMN shared.bot_message.source_kind IS '来源模块，如 flow';
+COMMENT ON COLUMN shared.bot_message.source_key IS '来源模块里这次事件的标识；同一事件对同一目的地只入队一次';
+COMMENT ON COLUMN shared.bot_message.config_owner IS '机器人配置归哪个模块，发送时按它和 config_id 读配置';
+COMMENT ON COLUMN shared.bot_message.target_key IS '目的地标识，不含地址和密钥；发送时配置里已没有这个目的地就取消，不会改发到别处';
+COMMENT ON COLUMN shared.bot_message.receiver_name IS '入队时的群名或收信人姓名，只用于显示';
+COMMENT ON COLUMN shared.bot_message.payload IS '加密的消息内容和收信人编号，不含机器人密钥';
+COMMENT ON COLUMN shared.bot_message.status IS 'queued排队，sending发送中，sent平台已接收，failed失败，cancelled取消';
+COMMENT ON COLUMN shared.bot_message.scheduled_at IS '最早发送时间；被限速时往后推，不计入发送次数';
+COMMENT ON COLUMN shared.bot_message.text_params IS 'error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染';
+ALTER TABLE shared.bot_message ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_bot_message ON shared.bot_message USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+ALTER TABLE shared.bot_message FORCE ROW LEVEL SECURITY;
+
+-- 告警机器人：系统监控告警和任务中心告警共用，与通知中心的渠道配置无关。
+CREATE TABLE shared.alert_bot (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    name character varying(100) NOT NULL,
+    platform character varying(16) NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    settings jsonb NOT NULL,
+    remark text DEFAULT ''::text NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT alert_bot_pkey PRIMARY KEY (tenant_id, id),
+    CONSTRAINT chk_alert_bot_platform CHECK (platform IN ('feishu', 'lark', 'wecom', 'dingtalk', 'telegram')),
+    CONSTRAINT chk_alert_bot_status CHECK (status IN (1, 2)),
+    CONSTRAINT chk_alert_bot_settings CHECK (jsonb_typeof(settings) = 'object')
+) PARTITION BY LIST (tenant_id);
+CREATE UNIQUE INDEX uk_alert_bot_name ON shared.alert_bot USING btree (tenant_id, name);
+COMMENT ON TABLE shared.alert_bot IS '告警机器人：两种告警规则共用的机器人配置，每条属于一个平台';
+COMMENT ON COLUMN shared.alert_bot.settings IS '加密的机器人配置（群机器人地址、机器人应用两种，各自启停）；密钥和完整地址不回显';
+ALTER TABLE shared.alert_bot ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_alert_bot ON shared.alert_bot USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+ALTER TABLE shared.alert_bot FORCE ROW LEVEL SECURITY;
+
+-- 流程机器人：每个租户一条，流程站内信同时私信给同一个人。
+CREATE TABLE shared.flow_bot (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    platform character varying(16) NOT NULL,
+    status smallint DEFAULT 2 NOT NULL,
+    settings jsonb NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT flow_bot_pkey PRIMARY KEY (tenant_id, id),
+    CONSTRAINT chk_flow_bot_platform CHECK (platform IN ('feishu', 'lark', 'wecom', 'dingtalk')),
+    CONSTRAINT chk_flow_bot_status CHECK (status IN (1, 2)),
+    CONSTRAINT chk_flow_bot_settings CHECK (jsonb_typeof(settings) = 'object')
+) PARTITION BY LIST (tenant_id);
+CREATE UNIQUE INDEX uk_flow_bot_tenant ON shared.flow_bot USING btree (tenant_id);
+COMMENT ON TABLE shared.flow_bot IS '流程机器人：流程提醒私信用的机器人应用，每个租户一条';
+COMMENT ON COLUMN shared.flow_bot.settings IS '加密的机器人应用配置；密钥不回显';
+ALTER TABLE shared.flow_bot ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_flow_bot ON shared.flow_bot USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+ALTER TABLE shared.flow_bot FORCE ROW LEVEL SECURITY;
+
 -- 上面新建的表也给平台租户 default 建分区，再写人员种子。
 SELECT public.vogo_create_tenant_partitions('default');
 -- 唯一默认账号为 admin，归属总部；本地账号的所属部门即人员主部门。

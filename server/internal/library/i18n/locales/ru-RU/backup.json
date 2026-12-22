@@ -47,6 +47,8 @@
   "backup.export_stripped_agent_enrollment_token_hash": "Хеш токена регистрации узла Agent",
   "backup.export_stripped_agent_node_credential_hash": "Хеш учётных данных узла Agent",
   "backup.export_stripped_alert_receivers": "Зашифрованные получатели оповещений",
+  "backup.export_stripped_bot_message_payload": "Зашифрованное содержимое сообщений бота",
+  "backup.export_stripped_bot_settings": "Конфигурации ботов, включая секреты приложений и адреса ботов групп",
   "backup.export_stripped_external_identity_snapshot": "Исходный снимок профиля внешнего удостоверения",
   "backup.export_stripped_identity_source_settings": "Параметры подключения источника удостоверений, включая секреты клиента и сертификаты",
   "backup.export_stripped_identity_sync_snapshot": "Исходный снимок синхронизации источника удостоверений",

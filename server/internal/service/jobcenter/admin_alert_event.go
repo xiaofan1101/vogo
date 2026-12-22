@@ -68,6 +68,7 @@ func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventL
 		SentAt       *gtime.Time `json:"sent_at"`
 		ErrorMessage string      `json:"error_message"`
 		TextParams   string      `json:"text_params"`
+		ReceiverName string      `json:"receiver_name"`
 		CreatedAt    *gtime.Time `json:"created_at"`
 	}
 	err = dao.JobAlertEvent.Ctx(ctx).As("event").
@@ -76,7 +77,7 @@ func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventL
 		Where("event.tenant_id", tenantId).WhereIn("event.id", ids).
 		Fields(`event.id,event.rule_id,COALESCE(rule.name,'') AS rule_name,event.job_id,e.job_code,e.job_name,
 		event.execution_id,event.event_type,event.channel,event.receiver,event.status,event.retry_count,event.scheduled_at,
-		event.sent_at,event.error_message,event.text_params,event.created_at`).
+		event.sent_at,event.error_message,event.text_params,event.created_at,COALESCE(event.payload->>'receiverName','') AS receiver_name`).
 		Order(alertEventListOrder).Scan(&rows)
 	if err != nil {
 		return nil, err
@@ -85,6 +86,9 @@ func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventL
 		receiver, decryptErr := displayAlertEventReceiver(ctx, tenantId, row.Id, row.Channel, row.Receiver)
 		if decryptErr != nil {
 			return nil, decryptErr
+		}
+		if row.Channel == alertChannelBot && row.ReceiverName != "" {
+			receiver = row.ReceiverName
 		}
 		items = append(items, jobmodel.AlertEventItem{
 			Id: row.Id, RuleId: row.RuleId, RuleName: row.RuleName, JobId: row.JobId, JobCode: row.JobCode, JobName: row.JobName,

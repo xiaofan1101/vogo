@@ -514,5 +514,10 @@
   "menu.seed.APIAppList": "Lihat aplikasi",
   "menu.seed.APIAppManage": "Kelola aplikasi",
   "menu.seed.APIAppReview": "Tinjau aplikasi",
-  "menu.seed.APICallLogList": "Lihat log panggilan"
+  "menu.seed.APICallLogList": "Lihat log panggilan",
+  "menu.seed.BotMessageList": "Lihat pesan bot",
+  "menu.seed.BotMessageRetry": "Kirim ulang pesan bot",
+  "menu.seed.BotMessages": "Pesan Bot",
+  "menu.seed.FlowBot": "Bot Alur Kerja",
+  "menu.seed.FlowBotManage": "Kelola bot alur kerja"
 }

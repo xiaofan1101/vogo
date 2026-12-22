@@ -82,6 +82,7 @@ export function alertChannelOptions(): { label: string; value: AlertChannel }[] 
     { label: $t('notification-center.inbox'), value: 'inbox' },
     { label: 'Email', value: 'email' },
     { label: 'Webhook', value: 'webhook' },
+    { label: $t('bot.channel'), value: 'bot' },
   ];
 }
 

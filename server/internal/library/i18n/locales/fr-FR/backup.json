@@ -47,6 +47,8 @@
   "backup.export_stripped_agent_enrollment_token_hash": "Hachage du jeton d'inscription des nœuds Agent",
   "backup.export_stripped_agent_node_credential_hash": "Hachage des informations d'identification des nœuds Agent",
   "backup.export_stripped_alert_receivers": "Destinataires d'alerte chiffrés",
+  "backup.export_stripped_bot_message_payload": "Contenu chiffré des messages de bot",
+  "backup.export_stripped_bot_settings": "Configurations de bot, y compris les secrets d'application et les adresses de bot de groupe",
   "backup.export_stripped_external_identity_snapshot": "Instantané brut du profil d'identité externe",
   "backup.export_stripped_identity_source_settings": "Paramètres de connexion des sources d'identité, y compris les secrets client et les certificats",
   "backup.export_stripped_identity_sync_snapshot": "Instantané brut de synchronisation des sources d'identité",

@@ -22,6 +22,8 @@ type MonitorAlertRule struct {
 	CooldownSeconds int         `json:"cooldown_seconds"  orm:"cooldown_seconds"  description:""`
 	Channels        *gjson.Json `json:"channels"          orm:"channels"          description:""`
 	Receivers       *gjson.Json `json:"receivers"         orm:"receivers"         description:""`
+	BotIds          *gjson.Json `json:"bot_ids"           orm:"bot_ids"           description:"选了机器人渠道时的告警机器人（alert_bot）编号，都发"`
+	BotUserIds      *gjson.Json `json:"bot_user_ids"      orm:"bot_user_ids"      description:"选了机器人渠道时另外私信的后台账号编号，发送时账号已停用的不发"`
 	SilencedUntil   *gtime.Time `json:"silenced_until"    orm:"silenced_until"    description:""`
 	CurrentHits     int         `json:"current_hits"      orm:"current_hits"      description:""`
 	LastEvaluatedAt *gtime.Time `json:"last_evaluated_at" orm:"last_evaluated_at" description:""`

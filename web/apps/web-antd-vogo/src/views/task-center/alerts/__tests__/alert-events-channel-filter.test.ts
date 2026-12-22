@@ -68,6 +68,7 @@ describe('task alert delivery channel filter', () => {
       'notification-center.inbox',
       'Email',
       'Webhook',
+      'bot.channel',
     ]);
     options[0]!.click();
     await flush();

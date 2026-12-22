@@ -183,8 +183,10 @@
   "operlog.actions.verify": "Anmeldung mit Zwei-Faktor-Authentifizierung",
   "operlog.actions.workspace": "Berechtigungsarbeitsbereich",
   "operlog.modules.agent-manager": "Agent-Verwaltung",
+  "operlog.modules.alert": "Alarm-Bots",
   "operlog.modules.attachment": "Dateiverwaltung",
   "operlog.modules.auth": "Anmeldung und Authentifizierung",
+  "operlog.modules.bot": "Bots",
   "operlog.modules.cms": "Inhaltsverwaltung",
   "operlog.modules.config": "Systemeinstellungen",
   "operlog.modules.cron": "Geplante Aufgaben",
@@ -278,6 +280,15 @@
   "operlog.actions.security-assist-password": "Passworteinrichtung anfordern",
   "operlog.actions.security-assist-unbind": "Entfernung der Anmeldemethode anfordern",
   "operlog.actions.app-tokens": "App-Tokens",
+  "operlog.actions.bind-group": "Gruppe zuordnen",
+  "operlog.actions.bind-status": "Gruppenbindung prüfen",
+  "operlog.actions.bot": "Bot",
   "operlog.actions.call-logs": "Aufrufprotokolle",
-  "operlog.actions.doc": "API-Dokument"
+  "operlog.actions.cancel-bind": "Gruppenzuordnung aufheben",
+  "operlog.actions.check": "Verbindung testen",
+  "operlog.actions.create-group": "Gruppe erstellen",
+  "operlog.actions.doc": "API-Dokument",
+  "operlog.actions.groups": "Gruppen laden",
+  "operlog.actions.reset-lookups": "Personen erneut suchen",
+  "operlog.actions.update-bot": "Bot-Kanal speichern"
 }

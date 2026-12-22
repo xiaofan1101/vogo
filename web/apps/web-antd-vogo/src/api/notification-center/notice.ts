@@ -14,6 +14,7 @@ export namespace NoticeApi {
     channels: (
       | 'dingtalk'
       | 'email'
+      | 'feishu'
       | 'inbox'
       | 'lark'
       | 'sms'

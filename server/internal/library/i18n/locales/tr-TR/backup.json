@@ -47,6 +47,8 @@
   "backup.export_stripped_agent_enrollment_token_hash": "Agent düğümü kayıt belirteci hash değeri",
   "backup.export_stripped_agent_node_credential_hash": "Agent düğümü kimlik bilgisi hash değeri",
   "backup.export_stripped_alert_receivers": "Alarm alıcılarının şifreli değeri",
+  "backup.export_stripped_bot_message_payload": "Şifrelenmiş bot mesajı içeriği",
+  "backup.export_stripped_bot_settings": "Uygulama gizli anahtarları ve grup bot adresleri dahil bot yapılandırmaları",
   "backup.export_stripped_external_identity_snapshot": "Harici kimliğin ham profil anlık görüntüsü",
   "backup.export_stripped_identity_source_settings": "İstemci gizli anahtarları ve sertifikalar dahil kimlik kaynağı bağlantı ayarları",
   "backup.export_stripped_identity_sync_snapshot": "Kimlik kaynağı eşitlemesinin ham anlık görüntüsü",

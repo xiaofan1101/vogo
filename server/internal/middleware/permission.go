@@ -16,6 +16,10 @@ type permissionRule struct {
 	codes []string
 }
 
+// botConfigCodes 是能管理某个模块机器人配置的权限码：有任意一个就能进到配置表单的公共接口，接口再按表单所属的模块
+// 用它登记的 Authorize 核对（service/bot 的 RegisterOwner）。新模块登记机器人配置时把自己的管理权限码加进来。
+var botConfigCodes = []string{"notification:channel:manage", "monitor:alert-rule:manage", "job-center:alert:manage", "flow:bot:manage"}
+
 var permissionRules = map[string]permissionRule{
 	"GET /admin/member/oauth/health":        {codes: []string{"member:oauth-provider:list"}},
 	"POST /admin/member/oauth/revoke/retry": {codes: []string{"member:oauth-provider:manage"}},
@@ -102,7 +106,26 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/user/mfa/reset":              {codes: []string{"system:user:resetMfa"}},
 	"POST /admin/user/import":                 {codes: []string{"system:user:import"}},
 
-	"POST /admin/role/scope-preview":            {codes: []string{"system:role:list", "system:role:edit", "system:role:add"}},
+	"POST /admin/role/scope-preview":       {codes: []string{"system:role:list", "system:role:edit", "system:role:add"}},
+	"POST /admin/bot/config/check":         {codes: botConfigCodes},
+	"POST /admin/bot/config/groups":        {codes: botConfigCodes},
+	"POST /admin/bot/config/create-group":  {codes: botConfigCodes},
+	"POST /admin/bot/config/test":          {codes: botConfigCodes},
+	"POST /admin/bot/config/reset-lookups": {codes: botConfigCodes},
+	"POST /admin/bot/config/bind-group":    {codes: botConfigCodes},
+	"GET /admin/bot/config/bind-status":    {codes: botConfigCodes},
+	"POST /admin/bot/config/cancel-bind":   {codes: botConfigCodes},
+	"GET /admin/alert/bot/list":            {codes: []string{"monitor:alert-rule:manage", "job-center:alert:manage"}},
+	"GET /admin/alert/bot/options":         {codes: []string{"monitor:alert-rule:list", "monitor:alert-rule:manage", "job-center:alert:list", "job-center:alert:manage"}},
+	"POST /admin/alert/bot/create":         {codes: []string{"monitor:alert-rule:manage", "job-center:alert:manage"}},
+	"POST /admin/alert/bot/update":         {codes: []string{"monitor:alert-rule:manage", "job-center:alert:manage"}},
+	"POST /admin/alert/bot/status":         {codes: []string{"monitor:alert-rule:manage", "job-center:alert:manage"}},
+	"POST /admin/alert/bot/delete":         {codes: []string{"monitor:alert-rule:manage", "job-center:alert:manage"}},
+	"GET /admin/bot/message/list":          {codes: []string{"bot:message:list"}},
+	"POST /admin/bot/message/retry":        {codes: []string{"bot:message:retry"}},
+
+	"GET /admin/flow-center/bot":                {codes: []string{"flow:bot:manage"}},
+	"POST /admin/flow-center/bot/update":        {codes: []string{"flow:bot:manage"}},
 	"GET /admin/flow-center/definitions":        {codes: []string{"flow:definition:list", "flow:start"}},
 	"GET /admin/flow-center/definitions/detail": {codes: []string{"flow:definition:list", "flow:start"}},
 
@@ -128,13 +151,14 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/notification-center/channel-options":    {codes: []string{"notification:send"}},
 	"GET /admin/notification-center/channels":           {codes: []string{"notification:channel:list"}},
 
-	"POST /admin/notification-center/channels/update":  {codes: []string{"notification:channel:manage"}},
-	"GET /admin/notification-center/deliveries":        {codes: []string{"notification:delivery:list"}},
-	"POST /admin/notification-center/deliveries/retry": {codes: []string{"notification:delivery:retry"}},
-	"GET /admin/notification-center/sms-templates":     {codes: []string{"notification:send"}},
-	"GET /admin/identity-source/list":                  {codes: []string{"system:identity-source:list"}},
-	"GET /admin/identity-source/metadata":              {codes: []string{"system:identity-source:list"}},
-	"GET /admin/identity-source/detail":                {codes: []string{"system:identity-source:list"}},
+	"POST /admin/notification-center/channels/update-bot": {codes: []string{"notification:channel:manage"}},
+	"POST /admin/notification-center/channels/update":     {codes: []string{"notification:channel:manage"}},
+	"GET /admin/notification-center/deliveries":           {codes: []string{"notification:delivery:list"}},
+	"POST /admin/notification-center/deliveries/retry":    {codes: []string{"notification:delivery:retry"}},
+	"GET /admin/notification-center/sms-templates":        {codes: []string{"notification:send"}},
+	"GET /admin/identity-source/list":                     {codes: []string{"system:identity-source:list"}},
+	"GET /admin/identity-source/metadata":                 {codes: []string{"system:identity-source:list"}},
+	"GET /admin/identity-source/detail":                   {codes: []string{"system:identity-source:list"}},
 
 	"POST /admin/identity-source/create":            {codes: []string{"system:identity-source:manage"}},
 	"POST /admin/identity-source/update":            {codes: []string{"system:identity-source:manage"}},

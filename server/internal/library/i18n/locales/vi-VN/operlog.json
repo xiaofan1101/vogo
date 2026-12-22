@@ -183,8 +183,10 @@
   "operlog.actions.verify": "Đăng nhập bằng xác thực hai yếu tố",
   "operlog.actions.workspace": "Không gian làm việc phân quyền",
   "operlog.modules.agent-manager": "Quản lý Agent",
+  "operlog.modules.alert": "Bot cảnh báo",
   "operlog.modules.attachment": "Quản lý tệp",
   "operlog.modules.auth": "Xác thực đăng nhập",
+  "operlog.modules.bot": "Bot",
   "operlog.modules.cms": "Quản lý nội dung",
   "operlog.modules.config": "Cấu hình hệ thống",
   "operlog.modules.cron": "Tác vụ định kỳ",
@@ -278,6 +280,15 @@
   "operlog.actions.security-assist-password": "Yêu cầu đặt mật khẩu",
   "operlog.actions.security-assist-unbind": "Yêu cầu hủy liên kết",
   "operlog.actions.app-tokens": "Token ứng dụng",
+  "operlog.actions.bind-group": "Liên kết nhóm",
+  "operlog.actions.bind-status": "Kiểm tra tiến độ liên kết nhóm",
+  "operlog.actions.bot": "Bot",
   "operlog.actions.call-logs": "Nhật ký gọi",
-  "operlog.actions.doc": "Tài liệu API"
+  "operlog.actions.cancel-bind": "Hủy liên kết nhóm",
+  "operlog.actions.check": "Kiểm tra kết nối",
+  "operlog.actions.create-group": "Tạo nhóm",
+  "operlog.actions.doc": "Tài liệu API",
+  "operlog.actions.groups": "Tải danh sách nhóm",
+  "operlog.actions.reset-lookups": "Tìm lại người",
+  "operlog.actions.update-bot": "Lưu kênh bot"
 }

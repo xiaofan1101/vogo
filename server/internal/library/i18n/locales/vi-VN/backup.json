@@ -47,6 +47,8 @@
   "backup.export_stripped_agent_enrollment_token_hash": "Hash token đăng ký của node thực thi",
   "backup.export_stripped_agent_node_credential_hash": "Hash thông tin xác thực của node thực thi",
   "backup.export_stripped_alert_receivers": "Bản mã người nhận cảnh báo",
+  "backup.export_stripped_bot_message_payload": "Nội dung tin nhắn bot đã mã hóa",
+  "backup.export_stripped_bot_settings": "Cấu hình bot, bao gồm khóa bí mật ứng dụng và địa chỉ bot nhóm",
   "backup.export_stripped_external_identity_snapshot": "Bản chụp dữ liệu gốc của danh tính bên ngoài",
   "backup.export_stripped_identity_source_settings": "Cấu hình kết nối nguồn danh tính, gồm cả khóa bí mật client và chứng chỉ",
   "backup.export_stripped_identity_sync_snapshot": "Bản chụp gốc khi đồng bộ nguồn danh tính",

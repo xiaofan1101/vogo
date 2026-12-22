@@ -21,7 +21,7 @@ import (
 // restoreStagedTables 是先写进暂存表的表。
 var restoreStagedTables = []string{
 	"admin_user", "admin_employee", "admin_external_identity", "admin_role", "admin_identity_source",
-	"notification_channel", "flow_definition", "flow_version", "flow_definition_role", "flow_delegation",
+	"notification_channel", "alert_bot", "flow_bot", "flow_definition", "flow_version", "flow_definition_role", "flow_delegation",
 }
 
 // restoreStage 是一张表的暂存表名（在 pg_temp 里）。
@@ -137,7 +137,7 @@ func checkStagedFlowTx(tx gdb.TX) error {
 
 // rewriteStagedTablesTx 改写暂存表：
 //   - 流程定义停用；授权只留角色还在备份里的（可撤销的授权可能比身份活得久，不恢复无效的授权）；委托只留双方都还在的，并停用；
-//   - 企业身份源停用、版本加一，企业登录绑定作废（重新同步后再生效）；通知渠道停用：恢复回来的配置要管理员确认后再启用。
+//   - 企业身份源停用、版本加一，企业登录绑定作废（重新同步后再生效）；通知渠道、告警机器人、流程机器人停用：恢复回来的配置要管理员确认后再启用。
 func rewriteStagedTablesTx(ctx context.Context, tx gdb.TX) error {
 	statements := []string{
 		fmt.Sprintf("UPDATE %s SET enabled = false", restoreStage("flow_definition")),
@@ -148,6 +148,8 @@ func rewriteStagedTablesTx(ctx context.Context, tx gdb.TX) error {
 		fmt.Sprintf("UPDATE %s SET status = 2, version = COALESCE(version, 0) + 1", restoreStage("admin_identity_source")),
 		fmt.Sprintf("UPDATE %s SET source_version = 0, valid_until = '1970-01-01T00:00:00Z'", restoreStage("admin_external_identity")),
 		fmt.Sprintf("UPDATE %s SET status = 2", restoreStage("notification_channel")),
+		fmt.Sprintf("UPDATE %s SET status = 2", restoreStage("alert_bot")),
+		fmt.Sprintf("UPDATE %s SET status = 2", restoreStage("flow_bot")),
 	}
 	for _, statement := range statements {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {

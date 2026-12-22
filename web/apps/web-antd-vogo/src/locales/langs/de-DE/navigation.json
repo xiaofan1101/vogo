@@ -95,5 +95,7 @@
   "NetworkSecurity": "Netzwerksicherheit",
   "ServerEncryption": "Verschlüsselungs-Hauptschlüssel",
   "APIApps": "Apps",
-  "APICallLogs": "Aufrufprotokolle"
+  "APICallLogs": "Aufrufprotokolle",
+  "BotMessages": "Bot-Nachrichten",
+  "FlowBot": "Workflow-Bot"
 }

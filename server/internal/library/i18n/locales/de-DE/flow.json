@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "Sie können höchstens 100 Bearbeiter auswählen.",
   "flow.blocked_no_assignee": "{step} hat keine gültigen Bearbeiter.",
   "flow.blocked_no_matching_step": "Das Formular trifft auf keinen Genehmigungsknoten zu.",
+  "flow.bot_platform_unsupported": "Der Workflow-Bot unterstützt nur Feishu, Lark, WeCom und DingTalk",
   "flow.business_key_in_progress": "Für diesen Geschäftsschlüssel läuft bereits ein Workflow.",
   "flow.business_key_too_long": "Der Geschäftsschlüssel darf höchstens 128 Zeichen lang sein.",
   "flow.category_too_long": "Die Workflow-Kategorie darf höchstens 80 Zeichen lang sein.",

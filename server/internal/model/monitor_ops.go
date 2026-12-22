@@ -175,6 +175,8 @@ type MonitorAlertRuleCreateInput struct {
 	CooldownSeconds int
 	Channels        []string
 	Receivers       []string
+	BotIds          []int64
+	BotUserIds      []int64
 	SilencedUntil   string
 	Status          int
 	Remark          string
@@ -199,6 +201,8 @@ type MonitorAlertRuleItem struct {
 	CooldownSeconds int
 	Channels        []string
 	Receivers       []string
+	BotIds          []int64
+	BotUserIds      []int64
 	SilencedUntil   string
 	Status          int
 	Remark          string

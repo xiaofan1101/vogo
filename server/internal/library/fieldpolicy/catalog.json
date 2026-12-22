@@ -4,6 +4,8 @@
     "GET /admin/agent-manager/profiling/download": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/agent-manager/profiling/list": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/agent-manager/profiling/targets": "dedicated infrastructure or aggregate endpoint",
+    "GET /admin/alert/bot/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/alert/bot/options": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/attachment/chunk/progress": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/attachment/references": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/attachment/usage": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -11,6 +13,8 @@
     "GET /admin/auth/field-access": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/auth/forgot-password/options": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/auth/identity/providers": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/bot/config/bind-status": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/bot/message/list": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/cms/site": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/config/changes": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/config/security/changes": "dedicated infrastructure or aggregate endpoint",
@@ -23,6 +27,7 @@
     "GET /admin/deleted-data/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/dept/members": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/dict-data/options": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/flow-center/bot": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/flow-center/definitions": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/flow-center/definitions/detail": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/flow-center/delegation": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -94,6 +99,10 @@
     "GET /admin/user/profile": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/agent-manager/profiling/collect": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/agent-manager/profiling/delete": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/alert/bot/create": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/alert/bot/delete": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/alert/bot/status": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/alert/bot/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/attachment/chunk/begin": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/attachment/chunk/cancel": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/attachment/chunk/merge": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -108,6 +117,14 @@
     "POST /admin/auth/logout": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/auth/mfa/verify": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/auth/unlock": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/bot/config/bind-group": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/bot/config/cancel-bind": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/bot/config/check": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/bot/config/create-group": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/bot/config/groups": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/bot/config/reset-lookups": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/bot/config/test": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/bot/message/retry": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/cms/site/appearance": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/cms/site/section": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/cms/site/seo": "dedicated infrastructure or aggregate endpoint",
@@ -120,6 +137,7 @@
     "POST /admin/deleted-data/restore": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/dept/member-associate": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/dept/member-primary": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/flow-center/bot/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/flow-center/definitions/create": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/flow-center/definitions/publish": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/flow-center/definitions/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -152,6 +170,7 @@
     "POST /admin/monitor/alert-rules/test-channel": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/channels/simulate": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/channels/update": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/notification-center/channels/update-bot": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/deliveries/retry": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/templates/create": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/templates/preview": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -791,9 +810,74 @@
     },
     {
       "classification": "internal",
+      "columns": [
+        "id",
+        "tenant_id",
+        "name",
+        "platform",
+        "status",
+        "settings",
+        "remark",
+        "created_by",
+        "updated_by",
+        "created_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "alert_bot"
+    },
+    {
+      "classification": "internal",
       "columns": ["tenant_id", "principal_type", "principal_id", "version", "updated_at"],
       "owner": "",
       "table": "auth_session_version"
+    },
+    {
+      "classification": "internal",
+      "columns": [
+        "id",
+        "tenant_id",
+        "source_kind",
+        "source_key",
+        "config_owner",
+        "config_id",
+        "platform",
+        "target_kind",
+        "target_key",
+        "receiver_name",
+        "title",
+        "payload",
+        "status",
+        "attempts",
+        "scheduled_at",
+        "lease_until",
+        "sent_at",
+        "error",
+        "text_params",
+        "created_by",
+        "created_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "bot_message"
+    },
+    {
+      "classification": "internal",
+      "columns": [
+        "id",
+        "tenant_id",
+        "platform",
+        "scope",
+        "user_id",
+        "platform_user_id",
+        "contact_hash",
+        "miss_count",
+        "checked_at",
+        "created_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "bot_user_link"
     },
     {
       "classification": "resource",
@@ -880,6 +964,22 @@
       "columns": ["tenant_id", "capture_id", "seq", "data", "created_at"],
       "owner": "",
       "table": "diagnostic_capture_chunk"
+    },
+    {
+      "classification": "internal",
+      "columns": [
+        "id",
+        "tenant_id",
+        "platform",
+        "status",
+        "settings",
+        "created_by",
+        "updated_by",
+        "created_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "flow_bot"
     },
     {
       "classification": "internal",
@@ -1076,6 +1176,8 @@
         "event_types",
         "channel",
         "receivers",
+        "bot_ids",
+        "bot_user_ids",
         "cooldown_seconds",
         "status",
         "created_by",
@@ -1358,6 +1460,8 @@
         "cooldown_seconds",
         "channels",
         "receivers",
+        "bot_ids",
+        "bot_user_ids",
         "silenced_until",
         "status",
         "remark",
@@ -1468,12 +1572,15 @@
         "user_name",
         "channel",
         "receiver_masked",
+        "target_key",
         "payload",
         "status",
         "attempts",
+        "scheduled_at",
         "lease_until",
         "sent_at",
         "error",
+        "text_params",
         "created_by",
         "created_at",
         "updated_at"
@@ -18727,6 +18834,36 @@
       "fields": [
         {
           "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "botIds",
+          "column": "bot_ids",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "告警机器人",
+          "nameEn": "Bot ids",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "botUserIds",
+          "column": "bot_user_ids",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "机器人私信人员",
+          "nameEn": "Bot user ids",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly", "editable"],
           "code": "channel",
           "column": "channel",
           "columnPath": [],
@@ -21445,6 +21582,36 @@
     {
       "code": "monitor:alert-rule",
       "fields": [
+        {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "botIds",
+          "column": "bot_ids",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "告警机器人",
+          "nameEn": "Bot ids",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "botUserIds",
+          "column": "bot_user_ids",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "机器人私信人员",
+          "nameEn": "Bot user ids",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": true
+        },
         {
           "allowedModes": ["hidden", "readonly", "editable"],
           "code": "channels",
@@ -27964,6 +28131,8 @@
       "inputs": {},
       "operation": "jobcenter.alertrule.GetList",
       "outputs": {
+        "items[].botIds": "job-center:alert.botIds",
+        "items[].botUserIds": "job-center:alert.botUserIds",
         "items[].channel": "job-center:alert.channel",
         "items[].cooldownSeconds": "job-center:alert.cooldownSeconds",
         "items[].createdAt": "job-center:alert.createdAt",
@@ -28792,6 +28961,8 @@
       "inputs": {},
       "operation": "monitor.alertrule.GetList",
       "outputs": {
+        "items[].botIds": "monitor:alert-rule.botIds",
+        "items[].botUserIds": "monitor:alert-rule.botUserIds",
         "items[].channels": "monitor:alert-rule.channels",
         "items[].comparator": "monitor:alert-rule.comparator",
         "items[].consecutiveHits": "monitor:alert-rule.consecutiveHits",
@@ -30580,6 +30751,8 @@
     },
     "POST /admin/job-center/alert-rules/create": {
       "inputs": {
+        "botIds": "job-center:alert.botIds",
+        "botUserIds": "job-center:alert.botUserIds",
         "channel": "job-center:alert.channel",
         "cooldownSeconds": "job-center:alert.cooldownSeconds",
         "enabled": "job-center:alert.enabled",
@@ -30614,6 +30787,8 @@
     },
     "POST /admin/job-center/alert-rules/update": {
       "inputs": {
+        "botIds": "job-center:alert.botIds",
+        "botUserIds": "job-center:alert.botUserIds",
         "channel": "job-center:alert.channel",
         "cooldownSeconds": "job-center:alert.cooldownSeconds",
         "enabled": "job-center:alert.enabled",
@@ -31209,6 +31384,8 @@
     },
     "POST /admin/monitor/alert-rules/create": {
       "inputs": {
+        "botIds": "monitor:alert-rule.botIds",
+        "botUserIds": "monitor:alert-rule.botUserIds",
         "channels": "monitor:alert-rule.channels",
         "comparator": "monitor:alert-rule.comparator",
         "consecutiveHits": "monitor:alert-rule.consecutiveHits",
@@ -31258,6 +31435,8 @@
     },
     "POST /admin/monitor/alert-rules/update": {
       "inputs": {
+        "botIds": "monitor:alert-rule.botIds",
+        "botUserIds": "monitor:alert-rule.botUserIds",
         "channels": "monitor:alert-rule.channels",
         "comparator": "monitor:alert-rule.comparator",
         "consecutiveHits": "monitor:alert-rule.consecutiveHits",

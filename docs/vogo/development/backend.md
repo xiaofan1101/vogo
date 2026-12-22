@@ -457,7 +457,8 @@ Input、Output 放 `internal/model`，按指针传入。
 | `library/token` | JWT 与各类签名密钥 |
 | `library/outboundhttp` | 出站 HTTP 客户端（防 SSRF） |
 | `library/objectstore`、`kms`、`sms` | 对象存储、云 KMS、短信服务商（按能力分包，一家一个文件） |
-| `library/notification`、`logforward`、`observability`、`diagnostics` | 机器人通知、日志外发、指标与链路追踪、pprof 采集 |
+| `library/botplatform` | 飞书、Lark、企业微信、钉钉、Telegram 机器人协议；业务模块用 `service/bot` |
+| `library/notification`、`logforward`、`observability`、`diagnostics` | 邮件与 Webhook 发送、日志外发、指标与链路追踪、pprof 采集 |
 | `library/captcha`、`ratelimit`、`ipallowlist`、`clientip`、`requestorigin` | 验证码、限流、IP 黑白名单、可信客户端 IP、可信 Origin |
 | `library/accountmfa`、`memberoauth`、`directory` | 二次验证算法、会员身份协议、企业目录适配 |
 | `library/antivirus`、`iplocation`、`datadir`、`buildinfo` | 病毒扫描、IP 归属地、数据目录、版本信息 |

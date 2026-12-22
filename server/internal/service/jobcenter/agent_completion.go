@@ -289,11 +289,12 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, executio
 		if !jsonArrayContains(rule.EventTypes, eventType) {
 			continue
 		}
-		receivers, receiversErr := alertRuleReceiversTx(ctx, tx, tenantID, rule, executionID)
-		if receiversErr != nil {
-			return receiversErr
+		targets, targetsErr := alertRuleTargetsTx(ctx, tx, tenantID, rule, executionID)
+		if targetsErr != nil {
+			return targetsErr
 		}
-		for _, receiver := range receivers {
+		for _, target := range targets {
+			receiver := target.Receiver
 			if remaining <= 0 {
 				g.Log().Warningf(ctx, "任务中心待投递告警事件已达租户上限 %d，不再生成新事件 tenant=%s job=%d execution=%d",
 					maxTenantPendingAlertEvents, tenantID, jobID, executionID)
@@ -311,7 +312,7 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, executio
 			dedupeKey := fmt.Sprintf("execution:%d:%s:rule:%d:receiver:%s", executionID, eventType, rule.Id, receiverFingerprint)
 			payload := gjson.New(map[string]any{
 				"executionId": strconv.FormatInt(executionID, 10), "jobName": execution.JobName, "status": eventType,
-				"occurredAt": occurredAt.UTC().Format(time.RFC3339), "receiverFingerprint": receiverFingerprint,
+				"occurredAt": occurredAt.UTC().Format(time.RFC3339), "receiverFingerprint": receiverFingerprint, "receiverName": target.Name,
 			}).MustToJson()
 			result, err := tx.ExecContext(ctx, `
 					INSERT INTO job_alert_event

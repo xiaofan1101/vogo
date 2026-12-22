@@ -1,0 +1,16 @@
+{
+  "alert_bot.in_use": "Diese Alarmregeln verwenden ihn noch. Ändern Sie zuerst die Regeln: {rules}",
+  "alert_bot.name_exists": "Ein Alarm-Bot mit diesem Namen existiert bereits",
+  "alert_bot.name_invalid": "Geben Sie einen Namen mit höchstens 100 Zeichen ein",
+  "alert_bot.not_found": "Der Alarm-Bot existiert nicht oder wurde gelöscht",
+  "alert_bot.permission_denied": "Sie haben keine Berechtigung, Alarm-Bots zu verwalten",
+  "alert_bot.private_requires_app": "Private Nachrichten erfordern mindestens einen Alarm-Bot mit aktivierter Bot-App",
+  "alert_bot.rate_limit_expired": "Die Gruppe hat 20 Nachrichten pro Minute überschritten, und diese Nachricht hat über {minutes} Minuten gewartet. Abgebrochen",
+  "alert_bot.receiver_invalid": "Ungültiger Empfänger des Alarm-Bots",
+  "alert_bot.remark_too_long": "Bemerkungen dürfen höchstens 500 Zeichen lang sein",
+  "alert_bot.required": "Wählen Sie einen Alarm-Bot aus",
+  "alert_bot.selection_too_many": "Wählen Sie insgesamt höchstens 20 Alarm-Bots und Personen aus",
+  "alert_bot.too_many": "Jeder Mandant kann höchstens {max} Alarm-Bots haben",
+  "alert_bot.user_unavailable": "Eine ausgewählte Person existiert nicht oder ist deaktiviert",
+  "alert_bot.webhook_is_group_bot": "Dies ist eine Gruppen-Bot-Adresse, die das Format des Webhook-Kanals nicht akzeptiert. Verwenden Sie stattdessen den Kanal „Bot“"
+}

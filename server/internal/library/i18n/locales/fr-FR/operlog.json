@@ -183,8 +183,10 @@
   "operlog.actions.verify": "Connexion avec authentification à deux facteurs",
   "operlog.actions.workspace": "Espace de travail des autorisations",
   "operlog.modules.agent-manager": "Gestion des Agents",
+  "operlog.modules.alert": "Bots d'alerte",
   "operlog.modules.attachment": "Gestion des fichiers",
   "operlog.modules.auth": "Authentification de connexion",
+  "operlog.modules.bot": "Bots",
   "operlog.modules.cms": "Gestion du contenu",
   "operlog.modules.config": "Paramètres système",
   "operlog.modules.cron": "Tâches planifiées",
@@ -278,6 +280,15 @@
   "operlog.actions.security-assist-password": "Demander de créer un mot de passe",
   "operlog.actions.security-assist-unbind": "Demander de retirer un mode de connexion",
   "operlog.actions.app-tokens": "Jetons d'application",
+  "operlog.actions.bind-group": "Lier un groupe",
+  "operlog.actions.bind-status": "Suivi de l'association du groupe",
+  "operlog.actions.bot": "Bot",
   "operlog.actions.call-logs": "Journaux d'appels",
-  "operlog.actions.doc": "Documentation d'API"
+  "operlog.actions.cancel-bind": "Annuler la liaison de groupe",
+  "operlog.actions.check": "Tester la connexion",
+  "operlog.actions.create-group": "Créer un groupe",
+  "operlog.actions.doc": "Documentation d'API",
+  "operlog.actions.groups": "Charger les groupes",
+  "operlog.actions.reset-lookups": "Rechercher à nouveau les personnes",
+  "operlog.actions.update-bot": "Enregistrer le canal Bot"
 }

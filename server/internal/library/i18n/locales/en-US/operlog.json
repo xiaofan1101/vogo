@@ -183,8 +183,10 @@
   "operlog.actions.verify": "MFA sign-in",
   "operlog.actions.workspace": "Permission workspace",
   "operlog.modules.agent-manager": "Agent manager",
+  "operlog.modules.alert": "Alert bots",
   "operlog.modules.attachment": "Files",
   "operlog.modules.auth": "Sign-in",
+  "operlog.modules.bot": "Bots",
   "operlog.modules.cms": "Content",
   "operlog.modules.config": "System settings",
   "operlog.modules.cron": "Scheduled tasks",
@@ -278,6 +280,15 @@
   "operlog.actions.security-assist-password": "Request password setup",
   "operlog.actions.security-assist-unbind": "Request sign-in method removal",
   "operlog.actions.app-tokens": "App tokens",
+  "operlog.actions.bind-group": "Bind group",
+  "operlog.actions.bind-status": "Check group binding",
+  "operlog.actions.bot": "Bot",
   "operlog.actions.call-logs": "Call logs",
-  "operlog.actions.doc": "API document"
+  "operlog.actions.cancel-bind": "Cancel group binding",
+  "operlog.actions.check": "Test connection",
+  "operlog.actions.create-group": "Create group",
+  "operlog.actions.doc": "API document",
+  "operlog.actions.groups": "Load groups",
+  "operlog.actions.reset-lookups": "Look up people again",
+  "operlog.actions.update-bot": "Save bot channel"
 }

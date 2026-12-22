@@ -27,7 +27,7 @@ var OperationLogModules = []string{
 	"export-task", "data-export", "queue", "cron", "identity-source", "subscription",
 	"monitor", "online", "login-log", "oper-log",
 	"platform", "job-center", "member", "agent-manager", "server-center", "cms",
-	"open-api", "notice", "sms", "flow-center", "log-forward", "profiling",
+	"open-api", "notice", "bot", "alert", "sms", "flow-center", "log-forward", "profiling",
 }
 
 // AlwaysAuditedOperationLogModules 是所有操作（含查看）都记操作日志、不受模块配置影响的模块：

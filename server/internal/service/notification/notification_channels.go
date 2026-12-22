@@ -11,6 +11,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/botplatform"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/inputerror"
@@ -46,6 +47,21 @@ func (s *NotificationCenterService) Channels(ctx context.Context) ([]model.Notif
 	result := []model.NotificationChannelItem{{Channel: "inbox", Status: 1}}
 	err := tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		for _, channel := range externalNotificationChannels {
+			if isBotChannel(channel) {
+				row, config, err := botChannelTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), channel)
+				if err != nil {
+					return err
+				}
+				item := model.NotificationChannelItem{Id: row.Id, Channel: channel, Status: consts.StatusDisabled}
+				if row.Id != 0 {
+					item.Status = row.Status
+				}
+				config.Platform = channel
+				view := botplatform.Public(config)
+				item.Bot = &view
+				result = append(result, item)
+				continue
+			}
 			row, config, err := notificationchannel.NotificationChannelTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), channel)
 			if err != nil {
 				return err
@@ -61,7 +77,6 @@ func (s *NotificationCenterService) Channels(ctx context.Context) ([]model.Notif
 				// Bot URLs contain credentials. All gateway URLs are write-only, too.
 				item.HasEndpoint = config.Endpoint != ""
 				item.TargetName = config.TargetName
-				item.ChatID = config.ChatID
 				item.HasSigningSecret = config.Secret != ""
 				item.HasSecret = config.Password != "" || config.Token != "" || config.AccessKeySecret != ""
 				item.Provider = config.Provider
@@ -115,16 +130,21 @@ func (s *NotificationCenterService) UpdateChannel(ctx context.Context, input mod
 		if err != nil {
 			return err
 		}
-		data := do.NotificationChannel{TenantId: tenant, Channel: input.Channel, Status: input.Status, Settings: gjson.New(encrypted), UpdatedBy: bizctx.UserID(ctx)}
-		if row.Id != 0 {
-			_, err = dao.NotificationChannel.Ctx(ctx).TX(tx).Where(do.NotificationChannel{TenantId: tenant, Id: id}).Data(data).Update()
-		} else {
-			data.Id = id
-			data.CreatedBy = bizctx.UserID(ctx)
-			_, err = dao.NotificationChannel.Ctx(ctx).TX(tx).Data(data).Insert()
-		}
-		return err
+		return saveChannelTx(ctx, tx, row.Id == 0, do.NotificationChannel{Id: id, TenantId: tenant, Channel: input.Channel, Status: input.Status, Settings: gjson.New(encrypted)})
 	})
+}
+
+// saveChannelTx 新增或更新一个渠道的配置，调用方已锁住租户行。
+func saveChannelTx(ctx context.Context, tx gdb.TX, create bool, data do.NotificationChannel) error {
+	data.UpdatedBy = bizctx.UserID(ctx)
+	if create {
+		data.CreatedBy = data.UpdatedBy
+		_, err := dao.NotificationChannel.Ctx(ctx).TX(tx).Data(data).Insert()
+		return err
+	}
+	id := data.Id
+	data.Id = nil
+	return pgmodel.RequireOne(dao.NotificationChannel.Ctx(ctx).TX(tx).Where(do.NotificationChannel{TenantId: data.TenantId, Id: id}).Data(data).Update())
 }
 
 func (s *NotificationCenterService) Templates(ctx context.Context, keyword string) ([]model.NotificationTemplateItem, error) {
@@ -152,6 +172,14 @@ func (s *NotificationCenterService) ChannelOptions(ctx context.Context) ([]model
 	result := []model.NotificationChannelOption{{Channel: "inbox", Status: 1}}
 	err := tenancy.WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		for _, channel := range externalNotificationChannels {
+			if isBotChannel(channel) {
+				option, err := botChannelOptionTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), channel)
+				if err != nil {
+					return err
+				}
+				result = append(result, option)
+				continue
+			}
 			row, config, err := notificationchannel.NotificationChannelTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), channel)
 			if err != nil {
 				return err

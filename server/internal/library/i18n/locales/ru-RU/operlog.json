@@ -183,8 +183,10 @@
   "operlog.actions.verify": "Вход с двухфакторной аутентификацией",
   "operlog.actions.workspace": "Рабочая область разрешений",
   "operlog.modules.agent-manager": "Управление Agent",
+  "operlog.modules.alert": "Боты оповещений",
   "operlog.modules.attachment": "Файлы",
   "operlog.modules.auth": "Вход и аутентификация",
+  "operlog.modules.bot": "Боты",
   "operlog.modules.cms": "Управление контентом",
   "operlog.modules.config": "Системные настройки",
   "operlog.modules.cron": "Плановые задачи",
@@ -278,6 +280,15 @@
   "operlog.actions.security-assist-password": "Запросить создание пароля",
   "operlog.actions.security-assist-unbind": "Запросить отвязку",
   "operlog.actions.app-tokens": "Токены приложения",
+  "operlog.actions.bind-group": "Привязать группу",
+  "operlog.actions.bind-status": "Проверка привязки группы",
+  "operlog.actions.bot": "Бот",
   "operlog.actions.call-logs": "Журнал вызовов",
-  "operlog.actions.doc": "Документация API"
+  "operlog.actions.cancel-bind": "Отменить привязку группы",
+  "operlog.actions.check": "Проверить подключение",
+  "operlog.actions.create-group": "Создать группу",
+  "operlog.actions.doc": "Документация API",
+  "operlog.actions.groups": "Загрузить группы",
+  "operlog.actions.reset-lookups": "Повторно найти сотрудников",
+  "operlog.actions.update-bot": "Сохранить канал бота"
 }

@@ -95,5 +95,7 @@
   "NetworkSecurity": "网络安全",
   "ServerEncryption": "加密主密钥",
   "APIApps": "应用",
-  "APICallLogs": "调用日志"
+  "APICallLogs": "调用日志",
+  "BotMessages": "机器人消息",
+  "FlowBot": "流程机器人"
 }

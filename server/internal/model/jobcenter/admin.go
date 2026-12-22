@@ -327,8 +327,15 @@ type AlertRuleListInput struct {
 	Status  string
 }
 
+// AlertRuleBots 是机器人渠道选的告警机器人和另外私信的后台账号。
+type AlertRuleBots struct {
+	BotIds     []int64
+	BotUserIds []int64
+}
+
 type AlertRuleItem struct {
 	model.AuditInfo
+	AlertRuleBots
 	Id              int64
 	Name            string
 	JobId           int64
@@ -346,6 +353,7 @@ type AlertRuleListOutput struct {
 }
 
 type AlertRuleCreateInput struct {
+	AlertRuleBots
 	Name            string
 	JobId           int64
 	EventTypes      []string

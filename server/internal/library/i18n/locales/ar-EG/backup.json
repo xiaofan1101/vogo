@@ -47,6 +47,8 @@
   "backup.export_stripped_agent_enrollment_token_hash": "تجزئة الرمز المميز لتسجيل عقدة Agent",
   "backup.export_stripped_agent_node_credential_hash": "تجزئة بيانات اعتماد عقدة Agent",
   "backup.export_stripped_alert_receivers": "النص المشفّر لمستلمي التنبيه",
+  "backup.export_stripped_bot_message_payload": "محتوى رسائل البوت المشفّر",
+  "backup.export_stripped_bot_settings": "إعدادات البوت، بما في ذلك المفاتيح السرية للتطبيقات وعناوين بوتات المجموعات",
   "backup.export_stripped_external_identity_snapshot": "لقطة البيانات الأصلية للهوية الخارجية",
   "backup.export_stripped_identity_source_settings": "إعدادات اتصال مصدر الهوية، بما فيها مفاتيح العميل والشهادات",
   "backup.export_stripped_identity_sync_snapshot": "اللقطة الأصلية لمزامنة مصدر الهوية",

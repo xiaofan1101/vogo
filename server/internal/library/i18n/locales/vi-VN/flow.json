@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "Chỉ được chọn tối đa 100 người xử lý.",
   "flow.blocked_no_assignee": "{step} không có người xử lý hợp lệ.",
   "flow.blocked_no_matching_step": "Biểu mẫu không khớp với bước phê duyệt nào.",
+  "flow.bot_platform_unsupported": "Bot quy trình chỉ hỗ trợ Feishu, Lark, WeCom và DingTalk",
   "flow.business_key_in_progress": "Mã nghiệp vụ này đã có quy trình đang xử lý.",
   "flow.business_key_too_long": "Mã nghiệp vụ không được vượt quá 128 ký tự.",
   "flow.category_too_long": "Danh mục quy trình không được vượt quá 80 ký tự.",

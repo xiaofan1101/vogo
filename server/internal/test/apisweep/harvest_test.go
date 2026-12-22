@@ -61,7 +61,8 @@ func (h *harvest) walk(prefix string, v any, depth int) {
 	}
 	switch t := v.(type) {
 	case map[string]any:
-		if id, ok := t["id"]; ok && isScalar(id) {
+		// 编号为 0 或空表示还没有这条记录（空白角色、没配置的渠道），不能拿去当参数。
+		if id, ok := t["id"]; ok && isScalar(id) && !isZero(id) {
 			h.ids[prefix] = appendLimited(h.ids[prefix], id)
 			if len(h.rows[prefix]) < maxHarvested {
 				h.rows[prefix] = append(h.rows[prefix], t)

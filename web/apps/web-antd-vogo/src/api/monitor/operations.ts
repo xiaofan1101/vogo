@@ -81,6 +81,9 @@ export namespace MonitorOperationsApi {
     cooldownSeconds: number;
     channels: string[];
     receivers: string[];
+    /** 渠道含机器人时选的告警机器人和另外私信的后台账号。 */
+    botIds: string[];
+    botUserIds: string[];
     silencedUntil: string;
     status: number;
     remark: string;

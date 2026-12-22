@@ -23,6 +23,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
+	"vogo/internal/service/alertbot"
 	"vogo/internal/service/alertmail"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
@@ -60,6 +61,8 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 		EventTypes      *gjson.Json `json:"event_types"`
 		Channel         string      `json:"channel"`
 		Receivers       *gjson.Json `json:"receivers"`
+		BotIds          *gjson.Json `json:"bot_ids"`
+		BotUserIds      *gjson.Json `json:"bot_user_ids"`
 		CooldownSeconds int         `json:"cooldown_seconds"`
 		Status          string      `json:"status"`
 		CreatedBy       int64       `json:"created_by"`
@@ -67,7 +70,7 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 		CreatedAt       *gtime.Time `json:"created_at"`
 		UpdatedAt       *gtime.Time `json:"updated_at"`
 	}
-	err = model.Fields("r.id,r.name,r.job_id,COALESCE(j.name,'') AS job_name,r.event_types,r.channel,r.receivers,r.cooldown_seconds,r.status,r.created_by,r.updated_by,r.created_at,r.updated_at").
+	err = model.Fields("r.id,r.name,r.job_id,COALESCE(j.name,'') AS job_name,r.event_types,r.channel,r.receivers,r.bot_ids,r.bot_user_ids,r.cooldown_seconds,r.status,r.created_by,r.updated_by,r.created_at,r.updated_at").
 		Order("r.created_at DESC,r.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows)
 	if err != nil {
 		return nil, err
@@ -82,6 +85,7 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 			AuditInfo: coreModel.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt},
 			Id:        row.Id, Name: row.Name, JobId: row.JobId, JobName: row.JobName, Channel: row.Channel,
 			CooldownSeconds: row.CooldownSeconds, Status: row.Status,
+			AlertRuleBots: jobmodel.AlertRuleBots{BotIds: alertbot.ParseIDs(row.BotIds), BotUserIds: alertbot.ParseIDs(row.BotUserIds)},
 		}
 		if row.EventTypes != nil {
 			_ = row.EventTypes.Scan(&item.EventTypes)
@@ -220,8 +224,45 @@ func ensureAlertRuleWritableTx(ctx context.Context, tx gdb.TX, tenantID string, 
 	return ensureTenantAlertRuleCapacityTx(ctx, tx, tenantID)
 }
 
+// setJobRuleBotsTx 校验规则选的告警机器人和私信人员；渠道不是机器人时清空。
+func setJobRuleBotsTx(ctx context.Context, tx gdb.TX, tenantID, channel string, bots jobmodel.AlertRuleBots, data *do.JobAlertRule) (alertbot.Selection, error) {
+	var selection alertbot.Selection
+	if channel == alertChannelBot {
+		var err error
+		if selection, err = alertbot.ValidateSelectionTx(ctx, tx, tenantID, alertbot.Selection{BotIDs: bots.BotIds, UserIDs: bots.BotUserIds}); err != nil {
+			return selection, err
+		}
+	}
+	data.BotIds, data.BotUserIds = alertbot.IDsJSON(selection.BotIDs), alertbot.IDsJSON(selection.UserIDs)
+	return selection, nil
+}
+
+// alertTarget 是一条告警要发给的一个接收人。Name 只有机器人渠道有，写进事件给人看。
+type alertTarget struct{ Receiver, Name string }
+
+// alertRuleTargetsTx 返回规则触发时要发给的接收人；机器人渠道展开成每个群和每个私信人员各一个。
+func alertRuleTargetsTx(ctx context.Context, tx gdb.TX, tenantID string, rule entity.JobAlertRule, executionID int64) ([]alertTarget, error) {
+	if rule.Channel == alertChannelBot {
+		planned, err := alertbot.PlanTx(ctx, tx, tenantID, alertbot.Selection{BotIDs: alertbot.ParseIDs(rule.BotIds), UserIDs: alertbot.ParseIDs(rule.BotUserIds)})
+		if err != nil {
+			return nil, err
+		}
+		targets := make([]alertTarget, 0, len(planned))
+		for _, target := range planned {
+			targets = append(targets, alertTarget(target))
+		}
+		return targets, nil
+	}
+	receivers, err := alertRuleReceiversTx(ctx, tx, tenantID, rule, executionID)
+	targets := make([]alertTarget, 0, len(receivers))
+	for _, receiver := range receivers {
+		targets = append(targets, alertTarget{Receiver: receiver})
+	}
+	return targets, err
+}
+
 func (s *Service) AlertRuleCreate(ctx context.Context, input jobmodel.AlertRuleCreateInput) (int64, error) {
-	if strings.TrimSpace(input.Name) == "" || len(input.EventTypes) == 0 || strings.TrimSpace(input.Channel) == "" || len(input.Receivers) == 0 {
+	if strings.TrimSpace(input.Name) == "" || len(input.EventTypes) == 0 || strings.TrimSpace(input.Channel) == "" || (len(input.Receivers) == 0 && input.Channel != alertChannelBot) {
 		return 0, inputError("job.alert_rule_incomplete")
 	}
 	if input.CooldownSeconds < minAlertCooldownSeconds {
@@ -275,6 +316,9 @@ func (s *Service) AlertRuleCreate(ctx context.Context, input jobmodel.AlertRuleC
 				return err
 			}
 		}
+		if _, err := setJobRuleBotsTx(ctx, tx, tenantId, channel, input.AlertRuleBots, &data); err != nil {
+			return err
+		}
 		if err := ensureAlertRuleWritableTx(ctx, tx, tenantId, input.JobId, true); err != nil {
 			return err
 		}
@@ -289,7 +333,7 @@ func (s *Service) AlertRuleUpdate(ctx context.Context, input jobmodel.AlertRuleU
 	if input.Id <= 0 {
 		return 0, inputerror.Invalid("common.id_required")
 	}
-	if strings.TrimSpace(input.Name) == "" || len(input.EventTypes) == 0 || strings.TrimSpace(input.Channel) == "" || len(input.Receivers) == 0 {
+	if strings.TrimSpace(input.Name) == "" || len(input.EventTypes) == 0 || strings.TrimSpace(input.Channel) == "" || (len(input.Receivers) == 0 && input.Channel != alertChannelBot) {
 		return 0, inputError("job.alert_rule_incomplete")
 	}
 	if input.CooldownSeconds < minAlertCooldownSeconds {
@@ -353,6 +397,10 @@ func (s *Service) AlertRuleUpdate(ctx context.Context, input jobmodel.AlertRuleU
 				return err
 			}
 		}
+		selection, err := setJobRuleBotsTx(ctx, tx, tenantId, channel, input.AlertRuleBots, &data)
+		if err != nil {
+			return err
+		}
 		if err := ensureAlertRuleWritableTx(ctx, tx, tenantId, input.JobId, false); err != nil {
 			return err
 		}
@@ -369,6 +417,15 @@ func (s *Service) AlertRuleUpdate(ctx context.Context, input jobmodel.AlertRuleU
 		}
 		if !input.Enabled {
 			return cancelAlertRuleEventsTx(ctx, tx, tenantId, []int64{input.Id}, nil, alertReasonRuleDisabled)
+		}
+		if channel == alertChannelBot {
+			planned, err := alertbot.PlanTx(ctx, tx, tenantId, selection)
+			if err != nil {
+				return err
+			}
+			for _, target := range planned {
+				receivers = append(receivers, target.Receiver)
+			}
 		}
 		keep := &alertEventTargets{Channel: channel, Fingerprints: make([]string, 0, len(receivers))}
 		for _, receiver := range receivers {

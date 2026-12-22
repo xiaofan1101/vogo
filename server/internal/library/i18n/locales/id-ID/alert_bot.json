@@ -1,0 +1,16 @@
+{
+  "alert_bot.in_use": "Aturan peringatan ini masih menggunakannya. Ubah aturan tersebut terlebih dahulu: {rules}",
+  "alert_bot.name_exists": "Bot peringatan dengan nama ini sudah ada",
+  "alert_bot.name_invalid": "Masukkan nama hingga 100 karakter",
+  "alert_bot.not_found": "Bot peringatan tidak ada atau sudah dihapus",
+  "alert_bot.permission_denied": "Anda tidak memiliki izin untuk mengelola bot peringatan",
+  "alert_bot.private_requires_app": "Pesan pribadi memerlukan setidaknya satu bot peringatan dengan aplikasi bot yang aktif",
+  "alert_bot.rate_limit_expired": "Grup melebihi 20 pesan per menit dan pesan ini menunggu lebih dari {minutes} menit. Dibatalkan",
+  "alert_bot.receiver_invalid": "Penerima bot peringatan tidak valid",
+  "alert_bot.remark_too_long": "Catatan tidak boleh lebih dari 500 karakter",
+  "alert_bot.required": "Pilih bot peringatan",
+  "alert_bot.selection_too_many": "Pilih paling banyak 20 bot peringatan dan orang secara total",
+  "alert_bot.too_many": "Setiap tenant dapat memiliki paling banyak {max} bot peringatan",
+  "alert_bot.user_unavailable": "Salah satu orang yang dipilih tidak ada atau dinonaktifkan",
+  "alert_bot.webhook_is_group_bot": "Ini adalah alamat bot grup, yang tidak menerima format saluran Webhook. Gunakan saluran Bot sebagai gantinya"
+}

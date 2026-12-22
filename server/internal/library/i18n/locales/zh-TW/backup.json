@@ -47,6 +47,8 @@
   "backup.export_stripped_agent_enrollment_token_hash": "執行節點註冊權杖雜湊",
   "backup.export_stripped_agent_node_credential_hash": "執行節點憑證雜湊",
   "backup.export_stripped_alert_receivers": "告警接收人密文",
+  "backup.export_stripped_bot_message_payload": "機器人訊息內容密文",
+  "backup.export_stripped_bot_settings": "機器人設定，含應用程式金鑰和群組機器人網址",
   "backup.export_stripped_external_identity_snapshot": "外部身分原始資料快照",
   "backup.export_stripped_identity_source_settings": "身分來源連線設定，含用戶端金鑰和憑證",
   "backup.export_stripped_identity_sync_snapshot": "身分來源同步原始快照",

@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "เลือกผู้ดำเนินการได้สูงสุด 100 คน",
   "flow.blocked_no_assignee": "{step} ไม่มีผู้ดำเนินการที่ใช้งานได้",
   "flow.blocked_no_matching_step": "แบบฟอร์มไม่ตรงกับโหนดการอนุมัติใดเลย",
+  "flow.bot_platform_unsupported": "บอทกระบวนการรองรับเฉพาะ Feishu, Lark, WeCom และ DingTalk",
   "flow.business_key_in_progress": "รหัสธุรกิจนี้มีเวิร์กโฟลว์ที่กำลังดำเนินการอยู่แล้ว",
   "flow.business_key_too_long": "รหัสธุรกิจต้องไม่เกิน 128 อักขระ",
   "flow.category_too_long": "หมวดหมู่เวิร์กโฟลว์ต้องไม่เกิน 80 อักขระ",

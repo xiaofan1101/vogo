@@ -24,6 +24,8 @@ type MonitorAlertRule struct {
 	CooldownSeconds any         //
 	Channels        *gjson.Json //
 	Receivers       *gjson.Json //
+	BotIds          *gjson.Json // 选了机器人渠道时的告警机器人（alert_bot）编号，都发
+	BotUserIds      *gjson.Json // 选了机器人渠道时另外私信的后台账号编号，发送时账号已停用的不发
 	SilencedUntil   *gtime.Time //
 	CurrentHits     any         //
 	LastEvaluatedAt *gtime.Time //

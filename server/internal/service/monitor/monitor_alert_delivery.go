@@ -23,7 +23,9 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/service/alertbot"
 	"vogo/internal/service/alertmail"
+	"vogo/internal/service/bot"
 	notificationservice "vogo/internal/service/notification"
 	"vogo/internal/service/notification/inbox"
 	notificationreceiver "vogo/internal/service/notification/receiver"
@@ -73,6 +75,12 @@ func createMonitorAlertDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.
 	}
 	channels := jsonStrings(rule.Channels)
 	for _, channel := range channels {
+		if channel == alertbot.Channel {
+			if err := createMonitorBotDeliveriesTx(ctx, tx, rule, incident); err != nil {
+				return err
+			}
+			continue
+		}
 		for _, receiver := range receivers {
 			if notificationreceiver.MonitorReceiverChannel(receiver) != channel {
 				continue
@@ -87,6 +95,26 @@ func createMonitorAlertDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.
 				Status: "queued", ScheduledAt: gtime.Now()}).Insert(); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// createMonitorBotDeliveriesTx 给规则选的告警机器人要发到的每一处各写一条投递。
+func createMonitorBotDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule, incident entity.MonitorAlertIncident) error {
+	planned, err := alertbot.PlanTx(ctx, tx, rule.TenantId, alertbot.Selection{BotIDs: alertbot.ParseIDs(rule.BotIds), UserIDs: alertbot.ParseIDs(rule.BotUserIds)})
+	if err != nil {
+		return err
+	}
+	for _, target := range planned {
+		id := snowflake.GenID()
+		ciphertext, err := envelope.EncryptText(ctx, rule.TenantId, id, PurposeMonitorAlertDeliveryReceiver, target.Receiver)
+		if err != nil {
+			return err
+		}
+		if _, err = dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Data(do.MonitorAlertDelivery{Id: id, TenantId: rule.TenantId, IncidentId: incident.Id,
+			Channel: alertbot.Channel, ReceiverCiphertext: ciphertext, ReceiverMasked: target.Name, Status: "queued", ScheduledAt: gtime.Now()}).Insert(); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -287,6 +315,10 @@ func deliverMonitorAlert(ctx context.Context, delivery entity.MonitorAlertDelive
 			"currentValue": incident.CurrentValue, "threshold": incident.ThresholdValue,
 			"summary": i18n.Text(i18n.Default, incident.Summary, storedParams(incident.TextParams)),
 		})
+	case alertbot.Channel:
+		title, content := outboundMonitorText(text)
+		return alertbot.Deliver(ctx, delivery.TenantId, receiver, bot.Message{Title: title, Content: content, OccurredAt: delivery.CreatedAt.Time},
+			bot.SendKey("monitor", delivery.Id), delivery.CreatedAt.Time)
 	default:
 		return inputerror.Internal("monitor.channel_unsupported")
 	}
@@ -328,7 +360,12 @@ func createMonitorInboxNotice(ctx context.Context, tenantId string, userId int64
 func updateMonitorAlertDelivery(ctx context.Context, tenantId string, delivery entity.MonitorAlertDelivery, deliveryErr error) error {
 	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		data := do.MonitorAlertDelivery{Status: "sent", SentAt: gtime.Now(), Error: "", TextParams: i18n.ParamsJSON(nil)}
-		if deliveryErr != nil {
+		if postponed, cancelled := alertbot.Outcome(deliveryErr); postponed != nil {
+			// 机器人被限速：放回排队，不占重试次数。
+			data = do.MonitorAlertDelivery{Status: "queued", ScheduledAt: gtime.New(postponed.At), Error: "", TextParams: i18n.ParamsJSON(nil)}
+		} else if cancelled != nil {
+			data = do.MonitorAlertDelivery{Status: "cancelled", Error: cancelled.Reason.Key, TextParams: i18n.ParamsJSON(cancelled.Reason.Params)}
+		} else if deliveryErr != nil {
 			retryCount := delivery.RetryCount + 1
 			reason := monitorDeliveryError(deliveryErr)
 			data.Status = "failed"

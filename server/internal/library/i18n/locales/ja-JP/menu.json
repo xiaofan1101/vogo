@@ -514,5 +514,10 @@
   "menu.seed.APIAppList": "アプリの参照",
   "menu.seed.APIAppManage": "アプリの管理",
   "menu.seed.APIAppReview": "アプリの審査",
-  "menu.seed.APICallLogList": "呼び出しログの参照"
+  "menu.seed.APICallLogList": "呼び出しログの参照",
+  "menu.seed.BotMessageList": "ボットメッセージを表示",
+  "menu.seed.BotMessageRetry": "ボットメッセージを再送信",
+  "menu.seed.BotMessages": "ボットメッセージ",
+  "menu.seed.FlowBot": "フローボット",
+  "menu.seed.FlowBotManage": "フローボットを管理"
 }

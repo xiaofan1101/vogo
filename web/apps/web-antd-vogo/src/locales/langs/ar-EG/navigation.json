@@ -95,5 +95,7 @@
   "NetworkSecurity": "أمان الشبكة",
   "ServerEncryption": "المفتاح الرئيسي للتشفير",
   "APIApps": "التطبيقات",
-  "APICallLogs": "سجلات الاستدعاء"
+  "APICallLogs": "سجلات الاستدعاء",
+  "BotMessages": "رسائل البوت",
+  "FlowBot": "بوت سير العمل"
 }

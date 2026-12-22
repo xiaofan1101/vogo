@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   changed: vi.fn(),
   channels: vi.fn(),
   save: vi.fn(),
+  saveBot: vi.fn(),
   simulate: vi.fn(),
   templates: vi.fn(),
   preview: vi.fn(),
@@ -72,13 +73,22 @@ vi.mock('#/api/notification-center', () => ({
     'inbox',
     'email',
     'sms',
-    'telegram',
+    'feishu',
     'lark',
     'wecom',
     'dingtalk',
+    'telegram',
     'webhook',
   ],
   smsProviders: ['http', 'aliyun', 'tencent'],
+}));
+vi.mock('#/api/bot', () => ({
+  botPlatforms: ['feishu', 'lark', 'wecom', 'dingtalk', 'telegram'],
+  updateNotificationBotChannelApi: api.saveBot,
+}));
+vi.mock('#/components/user-select.vue', () => ({ default: { render: () => null } }));
+vi.mock('#/api/system/identity-source', () => ({
+  getIdentitySourcesApi: vi.fn(async () => ({ items: [], total: 0 })),
 }));
 vi.mock('#/api/system/dict-data', () => ({
   getDictOptionsApi: vi.fn(async () => ({ items: {} })),
@@ -145,6 +155,59 @@ beforeEach(() => {
 afterEach(() => {
   cleanup.splice(0).forEach((close) => close());
   document.body.innerHTML = '';
+});
+
+const botChannels = ['feishu', 'lark', 'wecom', 'dingtalk', 'telegram'];
+function botView(platform: string, saved = false) {
+  return {
+    app: {
+      agentId: '',
+      appId: saved ? 'cli_saved' : '',
+      corpId: '',
+      enabled: saved,
+      groups: saved ? [{ id: 'oc_1', name: '运维群' }] : [],
+      hasSecret: saved,
+      identitySourceId: '0',
+      privateMessage: false,
+      robotCode: '',
+    },
+    platform,
+    webhook: { enabled: saved, hasSecret: false, hasUrl: saved },
+  };
+}
+
+it('edits both ways of a chat platform together and keeps saved credentials when left blank', async () => {
+  api.channels.mockResolvedValue({
+    items: [{ bot: botView('feishu', true), channel: 'feishu', id: '9007199254740997', status: 1 }],
+  });
+  api.saveBot.mockResolvedValue({});
+  const host = await mount(Channels);
+  expect(host.textContent).toContain('bot.webhookTitle');
+  expect(host.textContent).toContain('bot.appTitle');
+  button(host, '配置渠道').click();
+  await flush();
+  const drawer = document.querySelector<HTMLElement>('.ant-drawer')!;
+  expect(drawer.textContent).toContain('bot.bothHint');
+  expect(drawer.textContent).toContain('bot.privateMessage');
+  for (const input of drawer.querySelectorAll<HTMLInputElement>('input[type="password"]')) {
+    expect(input.value).toBe('');
+  }
+  document.querySelector<HTMLButtonElement>('.ant-drawer-footer .ant-btn-primary')!.click();
+  await flush();
+  expect(api.save).not.toHaveBeenCalled();
+  expect(api.saveBot).toHaveBeenCalledWith({
+    config: expect.objectContaining({
+      app: expect.objectContaining({
+        appId: 'cli_saved',
+        enabled: true,
+        groups: [{ id: 'oc_1', name: '运维群' }],
+        secret: '',
+      }),
+      platform: 'feishu',
+      webhook: { enabled: true, secret: '', webhookUrl: '' },
+    }),
+    status: 1,
+  });
 });
 
 describe('notification center interactions', () => {
@@ -220,11 +283,14 @@ describe('notification center interactions', () => {
   });
 });
 
-it('shows all eight channels and runs a clearly identified simulation without saving configuration', async () => {
+it('shows every channel and runs a clearly identified simulation without saving configuration', async () => {
   api.channels.mockResolvedValue({
-    items: ['inbox', 'email', 'sms', 'telegram', 'lark', 'wecom', 'dingtalk', 'webhook'].map(
-      (channel) => ({ channel, status: channel === 'inbox' ? 1 : 2 }),
-    ),
+    items: ['inbox', 'email', 'sms', ...botChannels, 'webhook'].map((channel) => ({
+      bot: botChannels.includes(channel) ? botView(channel) : null,
+      channel,
+      id: '0',
+      status: channel === 'inbox' ? 1 : 2,
+    })),
   });
   api.simulate.mockResolvedValue({
     mode: 'simulation',
@@ -232,17 +298,20 @@ it('shows all eight channels and runs a clearly identified simulation without sa
     request: '{"event":"notification.published"}',
   });
   const host = await mount(Channels);
-  expect(host.querySelectorAll('article')).toHaveLength(8);
+  expect(host.querySelectorAll('article')).toHaveLength(9);
   const card = [...host.querySelectorAll('article')].find((node) =>
     node.textContent?.includes('Telegram'),
   )!;
-  button(card, '模拟测试').click();
+  // 企业聊天软件在配置里发真实的测试消息，不做模拟。
+  expect(card.textContent).not.toContain('模拟测试');
+  const webhook = [...host.querySelectorAll('article')].at(-1)!;
+  button(webhook, '模拟测试').click();
   await flush();
   expect(document.querySelector('.ant-modal-body')?.textContent).toContain('不发送真实通知');
   button(document, '运行模拟').click();
   await flush();
   expect(api.simulate).toHaveBeenCalledWith(
-    expect.objectContaining({ channel: 'telegram', outcome: 'accepted' }),
+    expect.objectContaining({ channel: 'webhook', outcome: 'accepted' }),
   );
   expect(document.querySelector('.ant-modal-body')?.textContent).toContain('结果待确认');
   expect(api.save).not.toHaveBeenCalled();

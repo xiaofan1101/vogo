@@ -47,6 +47,8 @@
   "backup.export_stripped_agent_enrollment_token_hash": "실행 노드 등록 토큰 해시",
   "backup.export_stripped_agent_node_credential_hash": "실행 노드 자격 증명 해시",
   "backup.export_stripped_alert_receivers": "경보 수신자 암호문",
+  "backup.export_stripped_bot_message_payload": "암호화된 봇 메시지 내용",
+  "backup.export_stripped_bot_settings": "앱 시크릿과 그룹 봇 주소를 포함한 봇 설정",
   "backup.export_stripped_external_identity_snapshot": "외부 ID 원본 프로필 스냅샷",
   "backup.export_stripped_identity_source_settings": "ID 소스 연결 설정(클라이언트 시크릿과 인증서 포함)",
   "backup.export_stripped_identity_sync_snapshot": "ID 소스 동기화 원본 스냅샷",

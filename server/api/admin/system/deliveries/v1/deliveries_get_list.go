@@ -11,7 +11,7 @@ type GetListReq struct {
 	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
 	PageSize      int    `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
 	Keyword       string `json:"keyword" v:"max-length:128#notification.keyword_too_long"`
-	Channel       string `json:"channel" v:"in:email,sms,telegram,lark,wecom,dingtalk,webhook#notification.channel_unsupported"`
+	Channel       string `json:"channel" v:"in:email,sms,feishu,lark,wecom,dingtalk,telegram,webhook#notification.channel_unsupported"`
 	Status        string `json:"status" v:"in:queued,sending,sent,failed,unknown,cancelled#notification.delivery_status_invalid"`
 	CreatedFrom   string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
 	CreatedTo     string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`

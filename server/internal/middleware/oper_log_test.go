@@ -373,3 +373,14 @@ func TestLoginAlertExportAuditHidesReasonFilter(t *testing.T) {
 		}
 	}
 }
+
+// 机器人配置表单里的群机器人地址、应用密钥都是凭据，操作日志只留平台、群这类内容。
+func TestBotConfigurationAuditRedactsCredentials(t *testing.T) {
+	body := `{"owner":"alert","config":{"platform":"feishu","webhook":{"enabled":true,"webhookUrl":"https://open.feishu.cn/open-apis/bot/v2/hook/hook-credential","secret":"sign-credential"},"app":{"appId":"cli_visible","secret":"app-credential"}}}`
+	for _, path := range []string{"/api/v1/admin/bot/config/test", "/api/v1/admin/alert/bot/update", "/api/v1/admin/flow-center/bot/update", "/api/v1/admin/notification-center/channels/update-bot"} {
+		got := sanitizeOperationBody(path, body)
+		if strings.Contains(got, "credential") || !strings.Contains(got, "cli_visible") {
+			t.Fatalf("%s: %s", path, got)
+		}
+	}
+}

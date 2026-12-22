@@ -47,6 +47,8 @@
   "backup.export_stripped_agent_enrollment_token_hash": "Hash del token de registro de nodos Agent",
   "backup.export_stripped_agent_node_credential_hash": "Hash de la credencial de nodos Agent",
   "backup.export_stripped_alert_receivers": "Destinatarios de alertas cifrados",
+  "backup.export_stripped_bot_message_payload": "Contenido cifrado de los mensajes de bot",
+  "backup.export_stripped_bot_settings": "Configuraciones de bot, incluidos los secretos de aplicación y las direcciones de bot de grupo",
   "backup.export_stripped_external_identity_snapshot": "Instantánea de los datos originales de identidades externas",
   "backup.export_stripped_identity_source_settings": "Configuración de conexión de fuentes de identidad, incluidos los secretos de cliente y los certificados",
   "backup.export_stripped_identity_sync_snapshot": "Instantánea original de la sincronización de fuentes de identidad",

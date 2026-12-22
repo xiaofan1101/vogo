@@ -183,8 +183,10 @@
   "operlog.actions.verify": "Masuk dengan autentikasi dua faktor",
   "operlog.actions.workspace": "Ruang kerja izin",
   "operlog.modules.agent-manager": "Manajemen Agent",
+  "operlog.modules.alert": "Bot peringatan",
   "operlog.modules.attachment": "File",
   "operlog.modules.auth": "Masuk",
+  "operlog.modules.bot": "Bot",
   "operlog.modules.cms": "Konten",
   "operlog.modules.config": "Pengaturan sistem",
   "operlog.modules.cron": "Tugas terjadwal",
@@ -278,6 +280,15 @@
   "operlog.actions.security-assist-password": "Minta pembuatan sandi",
   "operlog.actions.security-assist-unbind": "Minta putuskan tautan",
   "operlog.actions.app-tokens": "Token aplikasi",
+  "operlog.actions.bind-group": "Ikat grup",
+  "operlog.actions.bind-status": "Periksa penautan grup",
+  "operlog.actions.bot": "Bot",
   "operlog.actions.call-logs": "Log panggilan",
-  "operlog.actions.doc": "Dokumentasi API"
+  "operlog.actions.cancel-bind": "Batalkan pengikatan grup",
+  "operlog.actions.check": "Uji koneksi",
+  "operlog.actions.create-group": "Buat grup",
+  "operlog.actions.doc": "Dokumentasi API",
+  "operlog.actions.groups": "Muat grup",
+  "operlog.actions.reset-lookups": "Cari orang lagi",
+  "operlog.actions.update-bot": "Simpan saluran bot"
 }

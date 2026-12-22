@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "Vous pouvez sélectionner au maximum 100 responsables.",
   "flow.blocked_no_assignee": "{step} n'a aucun responsable valide.",
   "flow.blocked_no_matching_step": "Le formulaire ne correspond à aucune étape d'approbation.",
+  "flow.bot_platform_unsupported": "Le bot de workflow ne prend en charge que Feishu, Lark, WeCom et DingTalk",
   "flow.business_key_in_progress": "Un workflow est déjà en cours pour cette clé métier.",
   "flow.business_key_too_long": "La clé métier ne peut pas dépasser 128 caractères.",
   "flow.category_too_long": "La catégorie du workflow ne peut pas dépasser 80 caractères.",

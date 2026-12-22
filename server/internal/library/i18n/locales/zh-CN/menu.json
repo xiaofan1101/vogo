@@ -514,5 +514,10 @@
   "menu.seed.APIAppList": "查询应用",
   "menu.seed.APIAppManage": "管理应用",
   "menu.seed.APIAppReview": "审批应用",
-  "menu.seed.APICallLogList": "查询调用日志"
+  "menu.seed.APICallLogList": "查询调用日志",
+  "menu.seed.BotMessageList": "查看机器人消息",
+  "menu.seed.BotMessageRetry": "重发机器人消息",
+  "menu.seed.BotMessages": "机器人消息",
+  "menu.seed.FlowBot": "流程机器人",
+  "menu.seed.FlowBotManage": "管理流程机器人"
 }

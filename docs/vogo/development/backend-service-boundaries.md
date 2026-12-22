@@ -27,6 +27,8 @@
 | `service/tenant` | 租户管理、套餐授权和生命周期编排 |
 | `service/tenant/runtime`、`backup`、`renewal` | 配额与公开租户查询、备份恢复、续期计算 |
 | `service/notification`、`service/sms` | 通知任务与投递、短信模板与发送；通知不再调用短信私有结果校验；短信服务商的签名和调用在 `library/sms` |
+| `service/bot` | 机器人消息的公共能力：配置归属登记、展开目的地、账号对应、限速、发送和发送队列；不存任何模块的机器人配置，见[机器人消息](../features/system/bot-messaging.md) |
+| `service/alertbot` | 系统监控告警和任务中心告警共用的告警机器人 |
 | `service/notification/channel`、`inbox`、`receiver` | 多个调用域共享的通知通道、收件人写入和收件地址校验 |
 | `service/monitor`、`cron` | 观测与告警、定时任务编排 |
 | `service/dashboard`、`service/devtool` | 业务概览、开发工具与代码生成 |

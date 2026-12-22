@@ -39,5 +39,6 @@
 - [主机监控采样与告警](system/service-monitor.md)：每台 Server 各自采集主机样本，告警和监控大盘按节点工作
 - [流程中心](system/flow-center.md)：审批流程的定义、发起、办理和权限
 - [日志外发](system/log-forwarding.md)：把日志推送到 Kafka、Elasticsearch / OpenSearch、Splunk 或 HTTP
-- [通知中心](system/notification-center.md)：站内通知、公告和八种外发渠道、短信网关
+- [通知中心](system/notification-center.md)：站内通知、公告和外发渠道、短信网关
+- [机器人消息](system/bot-messaging.md)：飞书、Lark、企业微信、钉钉、Telegram 的配置，告警机器人和流程机器人，新模块怎么接
 - [任务中心与 Agent中心](system/task-center.md)：Task Agent 的任务调度、运行环境、mTLS 和 Agent 协议

@@ -183,8 +183,10 @@
   "operlog.actions.verify": "เข้าสู่ระบบด้วยการยืนยันตัวตนสองขั้นตอน",
   "operlog.actions.workspace": "พื้นที่ทำงานสิทธิ์",
   "operlog.modules.agent-manager": "การจัดการ Agent",
+  "operlog.modules.alert": "บอทแจ้งเตือน",
   "operlog.modules.attachment": "การจัดการไฟล์",
   "operlog.modules.auth": "การเข้าสู่ระบบและยืนยันตัวตน",
+  "operlog.modules.bot": "บอท",
   "operlog.modules.cms": "การจัดการเนื้อหา",
   "operlog.modules.config": "การตั้งค่าระบบ",
   "operlog.modules.cron": "งานตามกำหนดเวลา",
@@ -278,6 +280,15 @@
   "operlog.actions.security-assist-password": "ขอตั้งรหัสผ่าน",
   "operlog.actions.security-assist-unbind": "ขอยกเลิกการเชื่อมโยง",
   "operlog.actions.app-tokens": "Token ของแอป",
+  "operlog.actions.bind-group": "ผูกกลุ่ม",
+  "operlog.actions.bind-status": "ตรวจสอบสถานะการผูกกลุ่ม",
+  "operlog.actions.bot": "บอต",
   "operlog.actions.call-logs": "บันทึกการเรียกใช้",
-  "operlog.actions.doc": "เอกสาร API"
+  "operlog.actions.cancel-bind": "ยกเลิกการผูกกลุ่ม",
+  "operlog.actions.check": "ทดสอบการเชื่อมต่อ",
+  "operlog.actions.create-group": "สร้างกลุ่ม",
+  "operlog.actions.doc": "เอกสาร API",
+  "operlog.actions.groups": "โหลดรายการกลุ่ม",
+  "operlog.actions.reset-lookups": "ค้นหาบุคคลใหม่",
+  "operlog.actions.update-bot": "บันทึกช่องทางบอท"
 }

@@ -183,8 +183,10 @@
   "operlog.actions.verify": "Login com autenticação de dois fatores",
   "operlog.actions.workspace": "Área de trabalho de permissões",
   "operlog.modules.agent-manager": "Gerenciamento de Agent",
+  "operlog.modules.alert": "Bots de alerta",
   "operlog.modules.attachment": "Arquivos",
   "operlog.modules.auth": "Login e autenticação",
+  "operlog.modules.bot": "Bots",
   "operlog.modules.cms": "Gerenciamento de conteúdo",
   "operlog.modules.config": "Configurações do sistema",
   "operlog.modules.cron": "Tarefas agendadas",
@@ -278,6 +280,15 @@
   "operlog.actions.security-assist-password": "Solicitar criação de senha",
   "operlog.actions.security-assist-unbind": "Solicitar desvinculação",
   "operlog.actions.app-tokens": "Tokens do aplicativo",
+  "operlog.actions.bind-group": "Vincular grupo",
+  "operlog.actions.bind-status": "Consultar vinculação do grupo",
+  "operlog.actions.bot": "Bot",
   "operlog.actions.call-logs": "Logs de chamadas",
-  "operlog.actions.doc": "Documentação da API"
+  "operlog.actions.cancel-bind": "Cancelar vinculação de grupo",
+  "operlog.actions.check": "Testar conexão",
+  "operlog.actions.create-group": "Criar grupo",
+  "operlog.actions.doc": "Documentação da API",
+  "operlog.actions.groups": "Carregar grupos",
+  "operlog.actions.reset-lookups": "Buscar pessoas novamente",
+  "operlog.actions.update-bot": "Salvar canal de bot"
 }

@@ -49,8 +49,8 @@ const (
 )
 
 // deliveryErrorText 按查看人的语言渲染投递记录的原因。
-func deliveryErrorText(ctx context.Context, stored string) string {
-	return i18n.T(ctx, stored, nil)
+func deliveryErrorText(ctx context.Context, stored string, params *gjson.Json) string {
+	return i18n.Stored(ctx, stored, params.String())
 }
 
 func lockNotificationTenantTx(ctx context.Context, tx gdb.TX, tenant string) error {
@@ -110,7 +110,7 @@ func validateNoticeExternalSettingsTx(ctx context.Context, tx gdb.TX, tenant str
 		if channel == "inbox" {
 			continue
 		}
-		row, _, err := notificationchannel.NotificationChannelTx(ctx, tx, tenant, channel)
+		row, err := channelRowTx(ctx, tx, tenant, channel)
 		if err != nil {
 			return err
 		}
@@ -133,6 +133,16 @@ func validateNoticeExternalSettingsTx(ctx context.Context, tx gdb.TX, tenant str
 	return nil
 }
 
+// channelRowTx 读渠道的编号和状态，不解密配置。
+func channelRowTx(ctx context.Context, tx gdb.TX, tenant, channel string) (entity.NotificationChannel, error) {
+	var row entity.NotificationChannel
+	err := dao.NotificationChannel.Ctx(ctx).TX(tx).Where(do.NotificationChannel{TenantId: tenant, Channel: channel}).Fields("id,channel,status").Scan(&row)
+	if pgmodel.IsNoRows(err) {
+		err = nil
+	}
+	return row, err
+}
+
 // Called before published_at is set, inside the notice/recipient transaction.
 func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, noticeID int64, users []int64) error {
 	var notice entity.AdminNotice
@@ -153,20 +163,26 @@ func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, no
 		return err
 	}
 	for _, channel := range settings.Channels {
-		if !notification.IsSharedChannel(channel) {
+		if isBotChannel(channel) {
+			if err := enqueueBotDeliveriesTx(ctx, tx, tenant, channel, notice, users); err != nil {
+				return err
+			}
+			continue
+		}
+		if channel != "webhook" {
 			continue
 		}
 		_, config, err := notificationchannel.NotificationChannelTx(ctx, tx, tenant, channel)
 		if err != nil {
 			return err
 		}
-		if err := notification.ValidateBotContent(channel, notice.Title, notice.Content); err != nil {
+		if err := notification.ValidateEventContent(notice.Title, notice.Content); err != nil {
 			return err
 		}
 		id := snowflake.GenID()
 		// Pin the destination and credentials to the publication; later configuration
 		// changes must never redirect an already queued confidential notification.
-		payload := map[string]any{"content": notice.Content, "botConfig": gconv.Map(config)}
+		payload := map[string]any{"content": notice.Content, "webhook": gconv.Map(config)}
 		encrypted, err := envelope.EncryptJSONObject(ctx, tenant, id, notificationchannel.NotificationPayloadPurpose, payload)
 		if err != nil {
 			return err
@@ -185,7 +201,7 @@ func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, no
 			return inputerror.Invalid("notification.recipient_inactive")
 		}
 		for _, channel := range settings.Channels {
-			if channel == "inbox" || notification.IsSharedChannel(channel) {
+			if channel != "email" && channel != "sms" {
 				continue
 			}
 			receiver := strings.TrimSpace(user.Email)
@@ -277,13 +293,13 @@ func (s *NotificationCenterService) Deliveries(ctx context.Context, input model.
 		return deliveryPageModel(ctx, tx, q, total, totalCapped).Order(listfilter.Order(ctx, "delivery", "", "created_at DESC, id DESC")).Page(input.Page, input.PageSize).Scan(&result)
 	})
 	for index := range result {
-		result[index].Error = deliveryErrorText(ctx, result[index].Error)
+		result[index].Error = deliveryErrorText(ctx, result[index].Error, result[index].TextParams)
 	}
 	return result, total, totalCapped, err
 }
 
 // deliveryListFields 是投递记录列表返回的列。
-const deliveryListFields = "id,notice_id,title,user_name,receiver_masked,channel,status,attempts,error,created_at,sent_at"
+const deliveryListFields = "id,notice_id,title,user_name,receiver_masked,channel,status,attempts,error,text_params,created_at,sent_at"
 
 // deliveryPageModel 返回取一页投递记录的查询（调用方再加排序和分页）。总数没到上限时（命中不到 pgmodel.ListTotalCap 条），
 // 先按筛选条件取出全部命中行，再按时间排序取这一页：子查询带 LIMIT，数据库不会把它并进外层，只能按条件取数。
@@ -316,8 +332,8 @@ func (s *NotificationCenterService) Retry(ctx context.Context, id int64) error {
 		if err := validateNotificationDeliveryParentTx(ctx, tx, row); err != nil {
 			return err
 		}
-		if notification.IsSharedChannel(row.Channel) {
-			result, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: id, Status: "failed"}).Data(do.NotificationDelivery{Status: "queued", Error: ""}).Update()
+		if row.Channel == "webhook" || isBotChannel(row.Channel) {
+			result, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: id, Status: "failed"}).Data(do.NotificationDelivery{Status: "queued", Error: "", TextParams: i18n.ParamsJSON(nil), ScheduledAt: gtime.Now()}).Update()
 			if err != nil {
 				return err
 			}
@@ -351,7 +367,7 @@ func (s *NotificationCenterService) Retry(ctx context.Context, id int64) error {
 		if row.Channel == "sms" {
 			masked = smsservice.MaskSMSPhone(gconv.String(plain["receiver"]))
 		}
-		result, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: id, Status: "failed"}).Data(do.NotificationDelivery{Status: "queued", Error: "", Payload: gjson.New(encrypted), ReceiverMasked: masked}).Update()
+		result, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: id, Status: "failed"}).Data(do.NotificationDelivery{Status: "queued", Error: "", TextParams: i18n.ParamsJSON(nil), ScheduledAt: gtime.Now(), Payload: gjson.New(encrypted), ReceiverMasked: masked}).Update()
 		if err != nil {
 			return err
 		}
@@ -366,11 +382,8 @@ func validateNotificationDeliveryParentTx(ctx context.Context, tx gdb.TX, row en
 		return err
 	}
 	parents := []*gdb.Model{dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: row.TenantId, Id: row.NoticeId, Status: 1})}
-	if notification.IsSharedChannel(row.Channel) {
-		if row.UserId != 0 {
-			return inputerror.Invalid("notification.shared_target_invalid")
-		}
-	} else {
+	// 发到群或 Webhook 的投递没有收件账号，只看公告；发给个人的（邮件、短信、机器人私信）还要账号有效并且仍是接收人。
+	if row.UserId != 0 {
 		parents = append(parents, dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: row.TenantId, Id: row.UserId, Status: 1}), dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: row.TenantId, NoticeId: row.NoticeId, UserId: row.UserId}))
 	}
 	for _, q := range parents {
@@ -382,7 +395,7 @@ func validateNotificationDeliveryParentTx(ctx context.Context, tx gdb.TX, row en
 			return inputerror.Invalid("notification.message_or_recipient_inactive")
 		}
 	}
-	channel, _, err := notificationchannel.NotificationChannelTx(ctx, tx, row.TenantId, row.Channel)
+	channel, err := channelRowTx(ctx, tx, row.TenantId, row.Channel)
 	if err != nil {
 		return err
 	}

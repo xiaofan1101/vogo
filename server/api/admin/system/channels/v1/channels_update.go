@@ -7,10 +7,9 @@ import (
 type UpdateReq struct {
 	Secret      string `json:"secret" v:"max-length:4000#notification.secret_too_long" dc:"加签密钥，留空保留"`
 	ClearSecret bool   `json:"clearSecret" dc:"明确清除可选加签密钥"`
-	ChatID      string `json:"chatId" v:"max-length:100#notification.chat_id_too_long"`
 	TargetName  string `json:"targetName" v:"max-length:100#notification.target_name_too_long" dc:"共享目标的可读名称"`
 	g.Meta      `path:"/channels/update" method:"post" tags:"通知中心" summary:"加密修改通知渠道配置"`
-	Channel     string `json:"channel" v:"required|in:email,sms,telegram,lark,wecom,dingtalk,webhook#notification.channel_required|notification.channel_unsupported"`
+	Channel     string `json:"channel" v:"required|in:email,sms,webhook#notification.channel_required|notification.channel_unsupported"`
 	Status      int    `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
 	Host        string `json:"host" v:"max-length:255#notification.host_too_long"`
 	Port        int    `json:"port" v:"between:0,65535#notification.port_invalid"`

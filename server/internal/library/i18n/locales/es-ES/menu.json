@@ -514,5 +514,10 @@
   "menu.seed.APIAppList": "Ver aplicaciones",
   "menu.seed.APIAppManage": "Gestionar aplicaciones",
   "menu.seed.APIAppReview": "Revisar aplicaciones",
-  "menu.seed.APICallLogList": "Ver registros de llamadas"
+  "menu.seed.APICallLogList": "Ver registros de llamadas",
+  "menu.seed.BotMessageList": "Ver mensajes del bot",
+  "menu.seed.BotMessageRetry": "Reenviar mensajes del bot",
+  "menu.seed.BotMessages": "Mensajes del bot",
+  "menu.seed.FlowBot": "Bot de flujo",
+  "menu.seed.FlowBotManage": "Gestionar bot de flujo"
 }

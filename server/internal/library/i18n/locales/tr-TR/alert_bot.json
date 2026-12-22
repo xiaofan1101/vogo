@@ -1,0 +1,16 @@
+{
+  "alert_bot.in_use": "Bu uyarı kuralları hâlâ bunu kullanıyor. Önce kuralları değiştirin: {rules}",
+  "alert_bot.name_exists": "Bu adla bir uyarı botu zaten var",
+  "alert_bot.name_invalid": "En fazla 100 karakterlik bir ad girin",
+  "alert_bot.not_found": "Uyarı botu yok veya silinmiş",
+  "alert_bot.permission_denied": "Uyarı botlarını yönetme izniniz yok",
+  "alert_bot.private_requires_app": "Özel mesajlar için bot uygulaması etkin en az bir uyarı botu gerekir",
+  "alert_bot.rate_limit_expired": "Grup dakikada 20 mesajı aştı ve bu mesaj {minutes} dakikadan uzun süre bekledi. İptal edildi",
+  "alert_bot.receiver_invalid": "Uyarı botu alıcısı geçersiz",
+  "alert_bot.remark_too_long": "Notlar 500 karakteri geçemez",
+  "alert_bot.required": "Bir uyarı botu seçin",
+  "alert_bot.selection_too_many": "Toplam en fazla 20 uyarı botu ve kişi seçin",
+  "alert_bot.too_many": "Her kiracı en fazla {max} uyarı botuna sahip olabilir",
+  "alert_bot.user_unavailable": "Seçilen kişilerden biri yok veya devre dışı",
+  "alert_bot.webhook_is_group_bot": "Bu bir grup bot adresi; Webhook kanalının biçimini kabul etmez. Bunun yerine Bot kanalını kullanın"
+}

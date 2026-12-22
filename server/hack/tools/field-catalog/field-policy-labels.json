@@ -535,5 +535,7 @@
   "task_running": "有进行中的备份、归档或恢复",
   "platform_maintenance": "平台整体维护中",
   "platform_maintenance_started_at": "平台整体维护开始时间",
-  "platform_maintenance_started_by_name": "设平台整体维护的人"
+  "platform_maintenance_started_by_name": "设平台整体维护的人",
+  "bot_ids": "告警机器人",
+  "bot_user_ids": "机器人私信人员"
 }

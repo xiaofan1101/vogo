@@ -29,6 +29,7 @@ func Bind(group *ghttp.RouterGroup) {
 			group.Middleware(middleware.FieldPermission)
 
 			flowCenterRoutes(group)
+			botRoutes(group)
 			systemRoutes(group)
 			commonRoutes(group)
 			agentManagerRoutes(group)

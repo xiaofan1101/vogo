@@ -17,6 +17,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/envelope"
+	"vogo/internal/library/i18n"
 	"vogo/internal/library/notification"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
@@ -24,6 +25,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/service/bot"
 	notificationchannel "vogo/internal/service/notification/channel"
 	smsservice "vogo/internal/service/sms"
 	"vogo/utility/tenantdispatch"
@@ -39,7 +41,10 @@ const (
 	// notificationTenantBatch：一个租户一次最多投递 20 条，剩余的留到下一轮（时间预算见 notificationTenantBudget）。
 	notificationTenantBatch = 20
 	// notificationDeliveryTimeout 是单条投递（领取、发送、收尾）的上限。
-	notificationDeliveryTimeout = 30 * time.Second
+	// 机器人私信可能要依次取令牌、按手机号和邮箱查人、发送，每步最多 10 秒。
+	notificationDeliveryTimeout = 50 * time.Second
+	// notificationSendingLease 要比单条投递的上限长，过期说明进程中途退出。
+	notificationSendingLease = 2 * time.Minute
 )
 
 // notificationTenantBudget 是一个租户一次投递的时间预算：超过后不再开始新的投递，剩余的留到下一轮，
@@ -154,7 +159,7 @@ func claimNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) 
 		return row, nil
 	}
 	row.Attempts++
-	result, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: row.Id, Status: "queued"}).Data(do.NotificationDelivery{Status: "sending", Attempts: row.Attempts, LeaseUntil: gtime.New(time.Now().Add(time.Minute))}).Update()
+	result, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: row.Id, Status: "queued"}).Data(do.NotificationDelivery{Status: "sending", Attempts: row.Attempts, LeaseUntil: gtime.New(time.Now().Add(notificationSendingLease))}).Update()
 	if err != nil {
 		return row, err
 	}
@@ -165,6 +170,7 @@ func (s *NotificationCenterService) processOne(ctx context.Context, tenant strin
 		return false, gerror.New("notification delivery cannot run inside a transaction")
 	}
 	var row entity.NotificationDelivery
+	var channel entity.NotificationChannel
 	var config model.NotificationChannelInput
 	var payload map[string]any
 	var unreadable error
@@ -174,7 +180,12 @@ func (s *NotificationCenterService) processOne(ctx context.Context, tenant strin
 		if err != nil || row.Id == 0 || row.Status == "cancelled" {
 			return err
 		}
-		_, config, err = notificationchannel.NotificationChannelTx(ctx, tx, tenant, row.Channel)
+		// 机器人渠道的配置由公共发送能力在发送时读，这里只取渠道编号。
+		if isBotChannel(row.Channel) {
+			channel, err = channelRowTx(ctx, tx, tenant, row.Channel)
+		} else {
+			_, config, err = notificationchannel.NotificationChannelTx(ctx, tx, tenant, row.Channel)
+		}
 		if err == nil {
 			payload, err = decryptDeliveryPayload(ctx, tenant, row.Id, notificationchannel.NotificationPayloadPurpose, row.Payload.Map())
 		}
@@ -203,27 +214,17 @@ func (s *NotificationCenterService) processOne(ctx context.Context, tenant strin
 		return true, nil
 	}
 	// Transaction has committed. No external transport call runs under a row lock.
+	if isBotChannel(row.Channel) {
+		config.Channel, payload["channelId"] = row.Channel, channel.Id
+	}
 	status, sendErr := sender(ctx, row, config, payload)
-	if status != "sent" && status != "failed" && status != "unknown" {
-		status = "unknown"
-	}
-	publicError := ""
-	if status == "failed" {
-		publicError = deliveryReasonChannelFailed
-	}
-	if status == "unknown" {
-		publicError = deliveryReasonUnconfirmed
-	}
+	data := deliveryOutcome(row, status, sendErr)
 	if sendErr != nil {
 		g.Log().Warningf(ctx, "通知渠道投递失败 id=%d channel=%s status=%s", row.Id, row.Channel, status)
 	}
 	finishCtx, cancel := context.WithTimeout(bizctx.WithValues(context.WithoutCancel(ctx), bizctx.Values{TenantID: tenant}), 10*time.Second)
 	defer cancel()
 	err = tenancy.WithTenantContext(finishCtx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		data := do.NotificationDelivery{Status: status, Error: publicError}
-		if status == "sent" {
-			data.SentAt = gtime.Now()
-		}
 		result, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: row.Id, Status: "sending", Attempts: row.Attempts}).Data(data).Update()
 		if err != nil {
 			return err
@@ -232,13 +233,39 @@ func (s *NotificationCenterService) processOne(ctx context.Context, tenant strin
 	})
 	return true, err
 }
+
+// deliveryOutcome 把发送结果转成要写回投递记录的内容。机器人被限速时放回排队，不计入发送次数。
+func deliveryOutcome(row entity.NotificationDelivery, status string, sendErr error) do.NotificationDelivery {
+	data := do.NotificationDelivery{Status: status, Error: "", TextParams: i18n.ParamsJSON(nil)}
+	var botErr *botDeliveryError
+	if errors.As(sendErr, &botErr) {
+		data.Error, data.TextParams = botErr.result.Reason.Key, i18n.ParamsJSON(botErr.result.Reason.Params)
+		if status == bot.StatusRetry {
+			data.Status, data.Attempts, data.ScheduledAt = "queued", row.Attempts-1, gtime.New(time.Now().Add(botErr.result.RetryAfter))
+		}
+		return data
+	}
+	switch status {
+	case "sent":
+		data.SentAt = gtime.Now()
+	case "failed":
+		data.Error = deliveryReasonChannelFailed
+	default:
+		data.Status, data.Error = "unknown", deliveryReasonUnconfirmed
+	}
+	return data
+}
+
 func sendNotificationDelivery(ctx context.Context, row entity.NotificationDelivery, config model.NotificationChannelInput, payload map[string]any) (string, error) {
-	if notification.IsSharedChannel(row.Channel) {
+	if isBotChannel(row.Channel) {
+		return sendBotDelivery(ctx, row, gconv.Int64(payload["channelId"]), payload)
+	}
+	if row.Channel == "webhook" {
 		var snapshot model.NotificationChannelInput
-		if err := gconv.Scan(payload["botConfig"], &snapshot); err != nil || snapshot.Channel != row.Channel {
+		if err := gconv.Scan(payload["webhook"], &snapshot); err != nil || snapshot.Channel != row.Channel {
 			return "failed", gerror.New("通知渠道快照无效")
 		}
-		return notification.SendBot(ctx, notificationchannel.NotificationBotConfig(snapshot), fmt.Sprintf("notification-%d-%d", row.Id, row.Attempts), row.Title, gconv.String(payload["content"]))
+		return notification.SendEvent(ctx, notificationchannel.EventWebhook(snapshot), fmt.Sprintf("notification-%d-%d", row.Id, row.Attempts), row.Title, gconv.String(payload["content"]))
 	}
 	receiver := gconv.String(payload["receiver"])
 	if row.Channel == "email" {
@@ -268,7 +295,8 @@ func sendNotificationDelivery(ctx context.Context, row entity.NotificationDelive
 
 func nextNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) (entity.NotificationDelivery, error) {
 	var row entity.NotificationDelivery
-	err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Status: "queued"}).Fields("id,tenant_id,notice_id,user_id,title,channel,payload,status,attempts").Order("id").Limit(1).LockUpdateSkipLocked().Scan(&row)
+	err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Status: "queued"}).WhereLTE("scheduled_at", gtime.Now()).
+		Fields("id,tenant_id,notice_id,user_id,user_name,title,channel,target_key,payload,status,attempts").Order("id").Limit(1).LockUpdateSkipLocked().Scan(&row)
 	if pgmodel.IsNoRows(err) {
 		err = nil
 	}

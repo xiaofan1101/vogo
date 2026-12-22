@@ -1,0 +1,16 @@
+{
+  "alert_bot.in_use": "Queste regole di avviso lo usano ancora. Modificarle prima: {rules}",
+  "alert_bot.name_exists": "Esiste già un bot di avvisi con questo nome",
+  "alert_bot.name_invalid": "Inserire un nome di massimo 100 caratteri",
+  "alert_bot.not_found": "Il bot di avvisi non esiste o è stato eliminato",
+  "alert_bot.permission_denied": "Non si dispone dell'autorizzazione per gestire i bot di avvisi",
+  "alert_bot.private_requires_app": "I messaggi privati richiedono almeno un bot di avvisi con un'app bot attiva",
+  "alert_bot.rate_limit_expired": "Il gruppo ha superato i 20 messaggi al minuto e questo messaggio ha atteso più di {minutes} minuti. Annullato",
+  "alert_bot.receiver_invalid": "Destinatario del bot di avvisi non valido",
+  "alert_bot.remark_too_long": "Le note non possono superare i 500 caratteri",
+  "alert_bot.required": "Selezionare un bot di avvisi",
+  "alert_bot.selection_too_many": "Selezionare al massimo 20 bot di avvisi e persone in totale",
+  "alert_bot.too_many": "Ogni tenant può avere al massimo {max} bot di avvisi",
+  "alert_bot.user_unavailable": "Una delle persone selezionate non esiste o è disattivata",
+  "alert_bot.webhook_is_group_bot": "Questo è un indirizzo bot di gruppo, che non accetta il formato del canale Webhook. Usare invece il canale Bot"
+}

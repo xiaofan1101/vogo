@@ -514,5 +514,10 @@
   "menu.seed.APIAppList": "Apps anzeigen",
   "menu.seed.APIAppManage": "Apps verwalten",
   "menu.seed.APIAppReview": "Apps prüfen",
-  "menu.seed.APICallLogList": "Aufrufprotokolle anzeigen"
+  "menu.seed.APICallLogList": "Aufrufprotokolle anzeigen",
+  "menu.seed.BotMessageList": "Bot-Nachrichten anzeigen",
+  "menu.seed.BotMessageRetry": "Bot-Nachrichten erneut senden",
+  "menu.seed.BotMessages": "Bot-Nachrichten",
+  "menu.seed.FlowBot": "Workflow-Bot",
+  "menu.seed.FlowBotManage": "Workflow-Bot verwalten"
 }

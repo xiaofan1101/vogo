@@ -27,7 +27,7 @@ type DeliverySettings struct {
 }
 
 type DeliverySettingsInput struct {
-	Channels      []string          `json:"channels" v:"max-length:8|foreach|max-length:16#notice.channels_invalid||notice.channels_invalid" dc:"可选 inbox、email、sms、telegram、lark、wecom、dingtalk、webhook，服务层拒绝无效或重复渠道，最多8项"`
+	Channels      []string          `json:"channels" v:"max-length:9|foreach|max-length:16#notice.channels_invalid||notice.channels_invalid" dc:"可选 inbox、email、sms、feishu、lark、wecom、dingtalk、telegram、webhook，服务层拒绝无效或重复渠道，最多9项"`
 	SMSTemplateId int64             `json:"smsTemplateId" v:"min:0#notice.sms_template_invalid" dc:"仅选择 sms 渠道时保存"`
 	SMSVariables  map[string]string `json:"smsVariables" v:"max-length:20#notice.sms_variables_too_many" dc:"仅选择 sms 渠道时保存；服务层限制最多20个变量，变量名最长64个字符，变量值最长512个字符"`
 }

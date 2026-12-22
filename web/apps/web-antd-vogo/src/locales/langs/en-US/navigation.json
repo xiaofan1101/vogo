@@ -95,5 +95,7 @@
   "NetworkSecurity": "Network security",
   "ServerEncryption": "Encryption Master Key",
   "APIApps": "Apps",
-  "APICallLogs": "Call logs"
+  "APICallLogs": "Call logs",
+  "BotMessages": "Bot Messages",
+  "FlowBot": "Workflow Bot"
 }

@@ -20,6 +20,8 @@ type JobAlertRule struct {
 	EventTypes      *gjson.Json //
 	Channel         any         //
 	Receivers       *gjson.Json //
+	BotIds          *gjson.Json // 渠道为机器人时选的告警机器人（alert_bot）编号，都发
+	BotUserIds      *gjson.Json // 渠道为机器人时另外私信的后台账号编号，发送时账号已停用的不发
 	CooldownSeconds any         //
 	Status          any         //
 	CreatedBy       any         //

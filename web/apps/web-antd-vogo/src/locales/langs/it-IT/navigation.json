@@ -95,5 +95,7 @@
   "NetworkSecurity": "Sicurezza di rete",
   "ServerEncryption": "Chiave master di cifratura",
   "APIApps": "App",
-  "APICallLogs": "Log delle chiamate"
+  "APICallLogs": "Log delle chiamate",
+  "BotMessages": "Messaggi del bot",
+  "FlowBot": "Bot di flusso"
 }

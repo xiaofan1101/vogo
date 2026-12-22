@@ -24,6 +24,7 @@ import FormSection from '#/components/form-section.vue';
 import { referenceOptionsResolver } from '#/composables/use-reference-labels';
 import { useRemoteOptions } from '#/composables/use-remote-options';
 import { $t } from '#/locales';
+import { joinList } from '#/utils/list-text';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 import { searchNoticeUsers } from '#/views/notification-center/notice-users';
 import TemplatePreview from '#/views/notification-center/template-preview.vue';
@@ -65,6 +66,25 @@ function applyTemplate(value: {
     formState.value.deliverySettings.channels = [...value.channels];
 }
 const channelOptions = ref<NotificationChannelOption[]>([]);
+// 勾选的企业聊天软件渠道会发到的群、地址和私信。
+const botDestinations = computed(() =>
+  channelOptions.value
+    .filter(
+      (item) =>
+        formState.value.deliverySettings?.channels.includes(item.channel) &&
+        ((item.targets?.length ?? 0) > 0 || item.privateMessage),
+    )
+    .map((item) => ({
+      channel: item.channel,
+      text: $t('notification-center.willSendTo', {
+        channel: $t(`notification-center.${item.channel}`),
+        targets: joinList([
+          ...(item.targets ?? []),
+          ...(item.privateMessage ? [$t('notification-center.privateToRecipients')] : []),
+        ]),
+      }),
+    })),
+);
 const templates = ref<NotificationTemplate[]>([]);
 const templateFields = computed(
   () =>
@@ -243,6 +263,15 @@ async function handleOk() {
             />
             <p class="mt-2 text-xs text-muted-foreground">
               {{ $t('notification-center.deliverySettingsHint') }}
+            </p>
+            <!-- 企业聊天软件按渠道配置全部发出，发布前写明会发到哪些地方。 -->
+            <p
+              v-for="item in botDestinations"
+              :key="item.channel"
+              class="mb-0 mt-1 text-xs text-muted-foreground"
+              data-test="bot-destinations"
+            >
+              {{ item.text }}
             </p>
           </a-form-item>
           <template v-if="formState.deliverySettings.channels.includes('sms')">

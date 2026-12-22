@@ -544,7 +544,12 @@ func notifyTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, user int64,
 	if e != nil || count == 0 {
 		return e
 	}
-	return noticeSvc.RecordSystemInbox(ctx, i.TenantId, "system", "flow:"+strconv.FormatInt(i.Id, 10)+":"+fingerprint(key)+":"+strconv.FormatInt(user, 10), user, text)
+	sourceKey := "flow:" + strconv.FormatInt(i.Id, 10) + ":" + fingerprint(key) + ":" + strconv.FormatInt(user, 10)
+	if e = noticeSvc.RecordSystemInbox(ctx, i.TenantId, "system", sourceKey, user, text); e != nil {
+		return e
+	}
+	remindByBotTx(ctx, tx, i, user, sourceKey, text)
+	return nil
 }
 func instanceOutput(r entity.FlowInstance) fm.Instance {
 	return fm.Instance{ID: r.Id, DefinitionID: r.DefinitionId, Version: r.Version, FlowName: r.FlowName, Number: r.Number, Title: r.Title, InitiatorID: r.InitiatorId, InitiatorName: r.InitiatorName, DeptID: r.DeptId, BusinessKey: r.BusinessKey, Priority: r.Priority, Status: r.Status, StepIndex: r.StepIndex, Round: r.Round, Revision: r.Revision, CreatedAt: viewtime.Format(r.CreatedAt), EndedAt: viewtime.Format(r.EndedAt)}

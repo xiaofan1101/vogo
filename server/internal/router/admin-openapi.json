@@ -1901,6 +1901,802 @@
         "properties": {},
         "type": "object"
       },
+      "vogo.api.admin.alert.bot.v1.CreateReq": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.ConfigForm"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "remark": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.alert.bot.v1.CreateRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.alert.bot.v1.DeleteReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.alert.bot.v1.DeleteRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.admin.alert.bot.v1.GetListReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.admin.alert.bot.v1.GetListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.alert.bot.v1.Item"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.alert.bot.v1.Item": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.ConfigView"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.alert.bot.v1.Option": {
+        "properties": {
+          "hasApp": {
+            "description": "启用了机器人应用，可以私信",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.alert.bot.v1.OptionsReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.admin.alert.bot.v1.OptionsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.alert.bot.v1.Option"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.alert.bot.v1.StatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.alert.bot.v1.StatusRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.admin.alert.bot.v1.UpdateReq": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.ConfigForm"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "remark": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.alert.bot.v1.UpdateRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.admin.bot.AppForm": {
+        "properties": {
+          "agentId": {
+            "description": "企业微信的 Agent ID",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "appId": {
+            "description": "飞书、Lark 的 App ID，钉钉的 App Key",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "corpId": {
+            "description": "企业微信的 Corp ID；钉钉关联身份源时填",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "groups": {
+            "description": "应用要发往的群",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.bot.Group"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "identitySourceId": {
+            "description": "关联的身份源，0 表示不关联",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "privateMessage": {
+            "description": "同时私信给收件人，只有通知渠道用",
+            "type": "boolean"
+          },
+          "robotCode": {
+            "description": "钉钉的 Robot Code",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "secret": {
+            "description": "应用密钥；Telegram 是 Bot Token。留空沿用",
+            "maxLength": 512,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.bot.AppView": {
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "appId": {
+            "type": "string"
+          },
+          "corpId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.bot.Group"
+            },
+            "type": "array"
+          },
+          "hasSecret": {
+            "type": "boolean"
+          },
+          "identitySourceId": {
+            "type": "string"
+          },
+          "privateMessage": {
+            "type": "boolean"
+          },
+          "robotCode": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.bot.ConfigForm": {
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.AppForm"
+          },
+          "platform": {
+            "enum": [
+              "feishu",
+              "lark",
+              "wecom",
+              "dingtalk",
+              "telegram"
+            ],
+            "type": "string"
+          },
+          "webhook": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.WebhookForm"
+          }
+        },
+        "required": [
+          "platform"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.bot.ConfigView": {
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.AppView"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "webhook": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.WebhookView"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.bot.Group": {
+        "properties": {
+          "id": {
+            "description": "平台的群编号",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.bot.WebhookForm": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "secret": {
+            "description": "加签密钥，留空沿用；企业微信没有加签",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "webhookUrl": {
+            "description": "平台官方的群机器人地址，留空沿用",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.bot.WebhookView": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "hasSecret": {
+            "type": "boolean"
+          },
+          "hasUrl": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.BindStatusReq": {
+        "properties": {
+          "id": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.BindStatusRes": {
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.Group"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "sender": {
+            "description": "在群里发数字的人",
+            "type": "string"
+          },
+          "status": {
+            "description": "connecting 连接中，waiting 等群里发数字，found 已找到群，failed 连接失败，expired 已过期或取消",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.CancelBindReq": {
+        "properties": {
+          "id": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.CancelBindRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.CheckReq": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.ConfigForm",
+            "description": "表单当前填写的内容"
+          },
+          "configId": {
+            "description": "正在编辑的配置编号，新增时为 0",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "description": "配置归属的模块，如 notification、alert、flow",
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.CheckRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.CreateGroupReq": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.ConfigForm",
+            "description": "表单当前填写的内容"
+          },
+          "configId": {
+            "description": "正在编辑的配置编号，新增时为 0",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 50,
+            "type": "string"
+          },
+          "owner": {
+            "description": "配置归属的模块，如 notification、alert、flow",
+            "maxLength": 32,
+            "type": "string"
+          },
+          "userIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "owner",
+          "userIds"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.CreateGroupRes": {
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.Group"
+          },
+          "skipped": {
+            "description": "在企业微信里找不到、没有加入的人数",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.GroupsReq": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.ConfigForm",
+            "description": "表单当前填写的内容"
+          },
+          "configId": {
+            "description": "正在编辑的配置编号，新增时为 0",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "description": "配置归属的模块，如 notification、alert、flow",
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.GroupsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.bot.Group"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.ResetLookupsReq": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.ConfigForm",
+            "description": "表单当前填写的内容"
+          },
+          "configId": {
+            "description": "正在编辑的配置编号，新增时为 0",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "description": "配置归属的模块，如 notification、alert、flow",
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.ResetLookupsRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.StartBindReq": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.ConfigForm",
+            "description": "表单当前填写的内容"
+          },
+          "configId": {
+            "description": "正在编辑的配置编号，新增时为 0",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "description": "配置归属的模块，如 notification、alert、flow",
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.StartBindRes": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.TestSendItem": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "description": "sent 平台已接收，failed 失败，retry 太频繁，unknown 没有收到确认",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.TestSendReq": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.ConfigForm",
+            "description": "表单当前填写的内容"
+          },
+          "configId": {
+            "description": "正在编辑的配置编号，新增时为 0",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "description": "配置归属的模块，如 notification、alert、flow",
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.bot.config.v1.TestSendRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.TestSendItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.bot.message.v1.GetListReq": {
+        "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "exactTotal": {
+            "description": "为 true 时总数数全（最多 10 秒）",
+            "type": "boolean"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "platform": {
+            "enum": [
+              "feishu",
+              "lark",
+              "wecom",
+              "dingtalk",
+              "telegram"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "sending",
+              "sent",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.bot.message.v1.GetListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.bot.message.v1.Item"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.bot.message.v1.Item": {
+        "properties": {
+          "attempts": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "receiverName": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": "string"
+          },
+          "sentAt": {
+            "type": "string"
+          },
+          "sourceKind": {
+            "description": "来源模块",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "targetKind": {
+            "description": "webhook 群机器人地址，group 应用所在的群，user 私信",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.bot.message.v1.RetryReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.bot.message.v1.RetryRes": {
+        "properties": {},
+        "type": "object"
+      },
       "vogo.api.admin.commerce.callback.v1.AlipayCallbackReq": {
         "properties": {},
         "type": "object"
@@ -6168,6 +6964,56 @@
         },
         "type": "object"
       },
+      "vogo.api.admin.flowcenter.bot.v1.GetOneReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "vogo.api.admin.flowcenter.bot.v1.GetOneRes": {
+        "properties": {
+          "config": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/vogo.api.admin.bot.ConfigView"
+              }
+            ],
+            "description": "还没配置时为空",
+            "nullable": true
+          },
+          "id": {
+            "description": "还没配置时为 0",
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.flowcenter.bot.v1.UpdateReq": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.ConfigForm",
+            "description": "只用机器人应用，不发群"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.flowcenter.bot.v1.UpdateRes": {
+        "properties": {},
+        "type": "object"
+      },
       "vogo.api.admin.flowcenter.definitions.v1.CreateReq": {
         "properties": {
           "category": {
@@ -7352,11 +8198,30 @@
       },
       "vogo.api.admin.jobcenter.alertrule.v1.CreateReq": {
         "properties": {
+          "botIds": {
+            "description": "机器人渠道选的告警机器人，都发",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "botUserIds": {
+            "description": "机器人渠道另外私信的后台账号",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
           "channel": {
             "enum": [
               "inbox",
               "email",
-              "webhook"
+              "webhook",
+              "bot"
             ],
             "type": "string"
           },
@@ -7388,7 +8253,7 @@
             "type": "string"
           },
           "receivers": {
-            "description": "最多 20 个，每个不超过 2048 个字符；邮件接收人必须是本租户启用用户的邮箱",
+            "description": "机器人渠道不填，其他渠道必填；最多 20 个，每个不超过 2048 个字符；邮件接收人必须是本租户启用用户的邮箱",
             "items": {
               "maxLength": 2048,
               "minLength": 0,
@@ -7401,8 +8266,7 @@
         "required": [
           "channel",
           "eventTypes",
-          "name",
-          "receivers"
+          "name"
         ],
         "type": "object"
       },
@@ -7471,6 +8335,20 @@
       },
       "vogo.api.admin.jobcenter.alertrule.v1.Item": {
         "properties": {
+          "botIds": {
+            "description": "选的告警机器人编号",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "botUserIds": {
+            "description": "另外私信的后台账号编号",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "channel": {
             "type": "string"
           },
@@ -7547,11 +8425,30 @@
       },
       "vogo.api.admin.jobcenter.alertrule.v1.UpdateReq": {
         "properties": {
+          "botIds": {
+            "description": "机器人渠道选的告警机器人，都发",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "botUserIds": {
+            "description": "机器人渠道另外私信的后台账号",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
           "channel": {
             "enum": [
               "inbox",
               "email",
-              "webhook"
+              "webhook",
+              "bot"
             ],
             "type": "string"
           },
@@ -7587,7 +8484,7 @@
             "type": "string"
           },
           "receivers": {
-            "description": "最多 20 个，每个不超过 2048 个字符；邮件接收人必须是本租户启用用户的邮箱",
+            "description": "机器人渠道不填，其他渠道必填；最多 20 个，每个不超过 2048 个字符；邮件接收人必须是本租户启用用户的邮箱",
             "items": {
               "maxLength": 2048,
               "minLength": 0,
@@ -7601,8 +8498,7 @@
           "channel",
           "eventTypes",
           "id",
-          "name",
-          "receivers"
+          "name"
         ],
         "type": "object"
       },
@@ -12666,13 +13562,31 @@
       },
       "vogo.api.admin.monitor.alertrule.v1.CreateReq": {
         "properties": {
+          "botIds": {
+            "description": "渠道含机器人时选的告警机器人，都发",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "botUserIds": {
+            "description": "渠道含机器人时另外私信的后台账号",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
           "channels": {
             "items": {
               "maxLength": 16,
               "minLength": 0,
               "type": "string"
             },
-            "maxItems": 3,
+            "maxItems": 4,
             "type": "array"
           },
           "comparator": {
@@ -12818,6 +13732,20 @@
       },
       "vogo.api.admin.monitor.alertrule.v1.MonitorAlertRuleItem": {
         "properties": {
+          "botIds": {
+            "description": "选的告警机器人编号",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "botUserIds": {
+            "description": "另外私信的后台账号编号",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "channels": {
             "items": {
               "type": "string"
@@ -12972,13 +13900,31 @@
       },
       "vogo.api.admin.monitor.alertrule.v1.UpdateReq": {
         "properties": {
+          "botIds": {
+            "description": "渠道含机器人时选的告警机器人，都发",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "botUserIds": {
+            "description": "渠道含机器人时另外私信的后台账号",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
           "channels": {
             "items": {
               "maxLength": 16,
               "minLength": 0,
               "type": "string"
             },
-            "maxItems": 3,
+            "maxItems": 4,
             "type": "array"
           },
           "comparator": {
@@ -17580,10 +18526,16 @@
             "description": "阿里云短信接入地址",
             "type": "string"
           },
-          "channel": {
-            "type": "string"
+          "bot": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/vogo.api.admin.bot.ConfigView"
+              }
+            ],
+            "description": "企业聊天软件渠道的机器人配置，其他渠道为空",
+            "nullable": true
           },
-          "chatId": {
+          "channel": {
             "type": "string"
           },
           "endpoint": {
@@ -17602,6 +18554,10 @@
             "type": "boolean"
           },
           "host": {
+            "type": "string"
+          },
+          "id": {
+            "description": "渠道编号，还没配置时为 0",
             "type": "string"
           },
           "port": {
@@ -17641,12 +18597,23 @@
           "channel": {
             "type": "string"
           },
+          "privateMessage": {
+            "description": "是否还会私信给公告的接收人",
+            "type": "boolean"
+          },
           "status": {
             "format": "int32",
             "type": "integer"
           },
           "targetName": {
             "type": "string"
+          },
+          "targets": {
+            "description": "企业聊天软件渠道会发到的地方",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -17673,10 +18640,6 @@
               "inbox",
               "email",
               "sms",
-              "telegram",
-              "lark",
-              "wecom",
-              "dingtalk",
               "webhook"
             ],
             "type": "string"
@@ -17720,6 +18683,29 @@
         },
         "type": "object"
       },
+      "vogo.api.admin.system.channels.v1.UpdateBotReq": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/vogo.api.admin.bot.ConfigForm"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.system.channels.v1.UpdateBotRes": {
+        "properties": {},
+        "type": "object"
+      },
       "vogo.api.admin.system.channels.v1.UpdateReq": {
         "properties": {
           "accessKeyId": {
@@ -17741,16 +18727,8 @@
             "enum": [
               "email",
               "sms",
-              "telegram",
-              "lark",
-              "wecom",
-              "dingtalk",
               "webhook"
             ],
-            "type": "string"
-          },
-          "chatId": {
-            "maxLength": 100,
             "type": "string"
           },
           "clearSecret": {
@@ -18296,10 +19274,11 @@
             "enum": [
               "email",
               "sms",
-              "telegram",
+              "feishu",
               "lark",
               "wecom",
               "dingtalk",
+              "telegram",
               "webhook"
             ],
             "type": "string"
@@ -22157,12 +23136,12 @@
       "vogo.api.admin.system.notice.v1.DeliverySettingsInput": {
         "properties": {
           "channels": {
-            "description": "可选 inbox、email、sms、telegram、lark、wecom、dingtalk、webhook，服务层拒绝无效或重复渠道，最多8项",
+            "description": "可选 inbox、email、sms、feishu、lark、wecom、dingtalk、telegram、webhook，服务层拒绝无效或重复渠道，最多9项",
             "items": {
               "maxLength": 16,
               "type": "string"
             },
-            "maxItems": 8,
+            "maxItems": 9,
             "type": "array"
           },
           "smsTemplateId": {
@@ -35112,6 +36091,576 @@
         "x-response-type": "ProfilingTargetsRes"
       }
     },
+    "/api/v1/admin/alert/bot/create": {
+      "post": {
+        "operationId": "alert.bot.Create",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.alert.bot.v1.CreateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.alert.bot.v1.CreateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "新增告警机器人",
+        "tags": [
+          "告警机器人"
+        ],
+        "x-permission": "monitor:alert-rule:manage,job-center:alert:manage",
+        "x-request-type": "CreateReq",
+        "x-response-type": "CreateRes"
+      }
+    },
+    "/api/v1/admin/alert/bot/delete": {
+      "post": {
+        "operationId": "alert.bot.Delete",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.alert.bot.v1.DeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.alert.bot.v1.DeleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "删除告警机器人；还有告警规则在用时拒绝",
+        "tags": [
+          "告警机器人"
+        ],
+        "x-permission": "monitor:alert-rule:manage,job-center:alert:manage",
+        "x-request-type": "DeleteReq",
+        "x-response-type": "DeleteRes"
+      }
+    },
+    "/api/v1/admin/alert/bot/list": {
+      "get": {
+        "operationId": "alert.bot.GetList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.alert.bot.v1.GetListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "查询本租户的告警机器人，不返回密钥；最多 50 条，不分页",
+        "tags": [
+          "告警机器人"
+        ],
+        "x-permission": "monitor:alert-rule:manage,job-center:alert:manage",
+        "x-request-type": "GetListReq",
+        "x-response-type": "GetListRes"
+      }
+    },
+    "/api/v1/admin/alert/bot/options": {
+      "get": {
+        "operationId": "alert.bot.Options",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.alert.bot.v1.OptionsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "查询告警规则可选的告警机器人",
+        "tags": [
+          "告警机器人"
+        ],
+        "x-permission": "monitor:alert-rule:list,monitor:alert-rule:manage,job-center:alert:list,job-center:alert:manage",
+        "x-request-type": "OptionsReq",
+        "x-response-type": "OptionsRes"
+      }
+    },
+    "/api/v1/admin/alert/bot/status": {
+      "post": {
+        "operationId": "alert.bot.Status",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.alert.bot.v1.StatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.alert.bot.v1.StatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "启用或停用告警机器人",
+        "tags": [
+          "告警机器人"
+        ],
+        "x-permission": "monitor:alert-rule:manage,job-center:alert:manage",
+        "x-request-type": "StatusReq",
+        "x-response-type": "StatusRes"
+      }
+    },
+    "/api/v1/admin/alert/bot/update": {
+      "post": {
+        "operationId": "alert.bot.Update",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.alert.bot.v1.UpdateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.alert.bot.v1.UpdateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "修改告警机器人，留空的密钥沿用",
+        "tags": [
+          "告警机器人"
+        ],
+        "x-permission": "monitor:alert-rule:manage,job-center:alert:manage",
+        "x-request-type": "UpdateReq",
+        "x-response-type": "UpdateRes"
+      }
+    },
     "/api/v1/admin/attachment/chunk/begin": {
       "post": {
         "operationId": "common.attachment.ChunkBegin",
@@ -37624,6 +39173,1077 @@
         "x-permission": "exempt",
         "x-request-type": "UnlockScreenReq",
         "x-response-type": "UnlockScreenRes"
+      }
+    },
+    "/api/v1/admin/bot/config/bind-group": {
+      "post": {
+        "operationId": "bot.config.StartBind",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.StartBindReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.StartBindRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "开始绑定钉钉群，返回要在群里发的 6 位数字",
+        "tags": [
+          "机器人"
+        ],
+        "x-permission": "notification:channel:manage,monitor:alert-rule:manage,job-center:alert:manage,flow:bot:manage",
+        "x-request-type": "StartBindReq",
+        "x-response-type": "StartBindRes"
+      }
+    },
+    "/api/v1/admin/bot/config/bind-status": {
+      "get": {
+        "operationId": "bot.config.BindStatus",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.BindStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "查询自己发起的绑定的进度",
+        "tags": [
+          "机器人"
+        ],
+        "x-permission": "notification:channel:manage,monitor:alert-rule:manage,job-center:alert:manage,flow:bot:manage",
+        "x-request-type": "BindStatusReq",
+        "x-response-type": "BindStatusRes"
+      }
+    },
+    "/api/v1/admin/bot/config/cancel-bind": {
+      "post": {
+        "operationId": "bot.config.CancelBind",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.CancelBindReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.CancelBindRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "取消自己发起的绑定",
+        "tags": [
+          "机器人"
+        ],
+        "x-permission": "notification:channel:manage,monitor:alert-rule:manage,job-center:alert:manage,flow:bot:manage",
+        "x-request-type": "CancelBindReq",
+        "x-response-type": "CancelBindRes"
+      }
+    },
+    "/api/v1/admin/bot/config/check": {
+      "post": {
+        "operationId": "bot.config.Check",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.CheckReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.CheckRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "用表单里的凭据连接平台，测试机器人应用",
+        "tags": [
+          "机器人"
+        ],
+        "x-permission": "notification:channel:manage,monitor:alert-rule:manage,job-center:alert:manage,flow:bot:manage",
+        "x-request-type": "CheckReq",
+        "x-response-type": "CheckRes"
+      }
+    },
+    "/api/v1/admin/bot/config/create-group": {
+      "post": {
+        "operationId": "bot.config.CreateGroup",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.CreateGroupReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.CreateGroupRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "用企业微信应用新建一个群",
+        "tags": [
+          "机器人"
+        ],
+        "x-permission": "notification:channel:manage,monitor:alert-rule:manage,job-center:alert:manage,flow:bot:manage",
+        "x-request-type": "CreateGroupReq",
+        "x-response-type": "CreateGroupRes"
+      }
+    },
+    "/api/v1/admin/bot/config/groups": {
+      "post": {
+        "operationId": "bot.config.Groups",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.GroupsReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.GroupsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "列出飞书、Lark 机器人应用所在的群",
+        "tags": [
+          "机器人"
+        ],
+        "x-permission": "notification:channel:manage,monitor:alert-rule:manage,job-center:alert:manage,flow:bot:manage",
+        "x-request-type": "GroupsReq",
+        "x-response-type": "GroupsRes"
+      }
+    },
+    "/api/v1/admin/bot/config/reset-lookups": {
+      "post": {
+        "operationId": "bot.config.ResetLookups",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.ResetLookupsReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.ResetLookupsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "让没找到的账号下次重新查找",
+        "tags": [
+          "机器人"
+        ],
+        "x-permission": "notification:channel:manage,monitor:alert-rule:manage,job-center:alert:manage,flow:bot:manage",
+        "x-request-type": "ResetLookupsReq",
+        "x-response-type": "ResetLookupsRes"
+      }
+    },
+    "/api/v1/admin/bot/config/test": {
+      "post": {
+        "operationId": "bot.config.TestSend",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.TestSendReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.bot.config.v1.TestSendRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "向表单里启用的地址和群各发一条测试消息",
+        "tags": [
+          "机器人"
+        ],
+        "x-permission": "notification:channel:manage,monitor:alert-rule:manage,job-center:alert:manage,flow:bot:manage",
+        "x-request-type": "TestSendReq",
+        "x-response-type": "TestSendRes"
+      }
+    },
+    "/api/v1/admin/bot/message/list": {
+      "get": {
+        "operationId": "bot.message.GetList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "enum": [
+                "feishu",
+                "lark",
+                "wecom",
+                "dingtalk",
+                "telegram"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "queued",
+                "sending",
+                "sent",
+                "failed",
+                "cancelled"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 10 秒）",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.bot.message.v1.GetListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "分页查询机器人发送队列记录",
+        "tags": [
+          "机器人"
+        ],
+        "x-permission": "bot:message:list",
+        "x-request-type": "GetListReq",
+        "x-response-type": "GetListRes"
+      }
+    },
+    "/api/v1/admin/bot/message/retry": {
+      "post": {
+        "operationId": "bot.message.Retry",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.bot.message.v1.RetryReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.bot.message.v1.RetryRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "重新发送失败的机器人消息",
+        "tags": [
+          "机器人"
+        ],
+        "x-permission": "bot:message:retry",
+        "x-request-type": "RetryReq",
+        "x-response-type": "RetryRes"
       }
     },
     "/api/v1/admin/cms/article/create": {
@@ -45794,6 +48414,189 @@
         "x-permission": "system:export:retry",
         "x-request-type": "RetryReq",
         "x-response-type": "RetryRes"
+      }
+    },
+    "/api/v1/admin/flow-center/bot": {
+      "get": {
+        "operationId": "flowcenter.bot.GetOne",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.flowcenter.bot.v1.GetOneRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "查询流程机器人，不返回密钥",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:bot:manage",
+        "x-request-type": "GetOneReq",
+        "x-response-type": "GetOneRes"
+      }
+    },
+    "/api/v1/admin/flow-center/bot/update": {
+      "post": {
+        "operationId": "flowcenter.bot.Update",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.flowcenter.bot.v1.UpdateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.flowcenter.bot.v1.UpdateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "保存流程机器人；启用后流程提醒同时私信给同一个人",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:bot:manage",
+        "x-request-type": "UpdateReq",
+        "x-response-type": "UpdateRes"
       }
     },
     "/api/v1/admin/flow-center/definitions": {
@@ -64898,6 +67701,108 @@
         "x-response-type": "UpdateRes"
       }
     },
+    "/api/v1/admin/notification-center/channels/update-bot": {
+      "post": {
+        "operationId": "system.channels.UpdateBot",
+        "parameters": [
+          {
+            "description": "仅限同源请求，浏览器自动发送 Origin。填写 __Host-vogo-admin-csrf Cookie 的值，未登录时填写 anonymous。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vogo.api.admin.system.channels.v1.UpdateBotReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.channels.v1.UpdateBotRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "来源或 CSRF 校验失败，或权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "保存企业聊天软件渠道；群机器人地址和机器人应用都启用就都发",
+        "tags": [
+          "通知中心"
+        ],
+        "x-permission": "notification:channel:manage",
+        "x-request-type": "UpdateBotReq",
+        "x-response-type": "UpdateBotRes"
+      }
+    },
     "/api/v1/admin/notification-center/deliveries": {
       "get": {
         "operationId": "system.deliveries.GetList",
@@ -64960,10 +67865,11 @@
               "enum": [
                 "email",
                 "sms",
-                "telegram",
+                "feishu",
                 "lark",
                 "wecom",
                 "dingtalk",
+                "telegram",
                 "webhook"
               ],
               "type": "string"

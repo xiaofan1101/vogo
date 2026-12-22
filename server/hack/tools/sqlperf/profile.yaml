@@ -18,6 +18,8 @@ tables:
   sys_login_log: {class: hot}
   tenant_member_login_log: {class: hot}
   notification_delivery: {class: hot}
+  bot_message: {class: log}
+  bot_user_link: {class: log}
   tenant_member_points_log:
     class: hot
     columns:
@@ -169,6 +171,8 @@ tables:
   job_alert_rule: {class: conf}
   monitor_alert_rule: {class: conf}
   notification_channel: {class: conf}
+  alert_bot: {class: conf}
+  flow_bot: {class: conf}
   notification_message_template: {class: conf}
   sms_template: {class: conf}
   flow_definition: {class: conf}

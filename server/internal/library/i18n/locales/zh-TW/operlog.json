@@ -183,8 +183,10 @@
   "operlog.actions.verify": "兩步驟驗證登入",
   "operlog.actions.workspace": "權限工作區",
   "operlog.modules.agent-manager": "Agent 管理",
+  "operlog.modules.alert": "警示機器人",
   "operlog.modules.attachment": "檔案管理",
   "operlog.modules.auth": "登入認證",
+  "operlog.modules.bot": "機器人",
   "operlog.modules.cms": "內容管理",
   "operlog.modules.config": "系統設定",
   "operlog.modules.cron": "排程任務",
@@ -278,6 +280,15 @@
   "operlog.actions.security-assist-password": "提醒設定密碼",
   "operlog.actions.security-assist-unbind": "提醒解除登入方式",
   "operlog.actions.app-tokens": "應用 Token",
+  "operlog.actions.bind-group": "綁定群組",
+  "operlog.actions.bind-status": "查詢綁定群組進度",
+  "operlog.actions.bot": "機器人",
   "operlog.actions.call-logs": "調用日誌",
-  "operlog.actions.doc": "介面文件"
+  "operlog.actions.cancel-bind": "取消群組綁定",
+  "operlog.actions.check": "測試連線",
+  "operlog.actions.create-group": "建立群組",
+  "operlog.actions.doc": "介面文件",
+  "operlog.actions.groups": "讀取群組清單",
+  "operlog.actions.reset-lookups": "重新查找人員",
+  "operlog.actions.update-bot": "儲存機器人管道"
 }

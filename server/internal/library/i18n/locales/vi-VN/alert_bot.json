@@ -1,0 +1,16 @@
+{
+  "alert_bot.in_use": "Các quy tắc cảnh báo này vẫn đang dùng bot. Vui lòng sửa quy tắc trước: {rules}",
+  "alert_bot.name_exists": "Đã có bot cảnh báo với tên này",
+  "alert_bot.name_invalid": "Vui lòng nhập tên tối đa 100 ký tự",
+  "alert_bot.not_found": "Bot cảnh báo không tồn tại hoặc đã bị xóa",
+  "alert_bot.permission_denied": "Bạn không có quyền quản lý bot cảnh báo",
+  "alert_bot.private_requires_app": "Tin nhắn riêng cần ít nhất một bot cảnh báo đã bật ứng dụng bot",
+  "alert_bot.rate_limit_expired": "Nhóm đã vượt quá 20 tin nhắn mỗi phút và tin nhắn này đã chờ hơn {minutes} phút. Đã hủy",
+  "alert_bot.receiver_invalid": "Người nhận của bot cảnh báo không hợp lệ",
+  "alert_bot.remark_too_long": "Ghi chú không được vượt quá 500 ký tự",
+  "alert_bot.required": "Vui lòng chọn bot cảnh báo",
+  "alert_bot.selection_too_many": "Tổng cộng chỉ được chọn tối đa 20 bot cảnh báo và người nhận tin nhắn riêng",
+  "alert_bot.too_many": "Mỗi tenant chỉ được có tối đa {max} bot cảnh báo",
+  "alert_bot.user_unavailable": "Có người được chọn không tồn tại hoặc đã bị vô hiệu hóa",
+  "alert_bot.webhook_is_group_bot": "Đây là địa chỉ bot nhóm, không chấp nhận định dạng của kênh Webhook. Vui lòng dùng kênh Bot thay thế"
+}

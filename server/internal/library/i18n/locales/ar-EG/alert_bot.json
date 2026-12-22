@@ -1,0 +1,16 @@
+{
+  "alert_bot.in_use": "ما زالت قواعد التنبيه هذه تستخدمه. غيّر القواعد أولًا: {rules}",
+  "alert_bot.name_exists": "يوجد بالفعل بوت تنبيهات بهذا الاسم",
+  "alert_bot.name_invalid": "أدخل اسمًا لا يتجاوز 100 حرف",
+  "alert_bot.not_found": "بوت التنبيهات غير موجود أو تم حذفه",
+  "alert_bot.permission_denied": "ليست لديك صلاحية لإدارة بوتات التنبيهات",
+  "alert_bot.private_requires_app": "الرسائل الخاصة تتطلب بوت تنبيهات واحدًا على الأقل مع تفعيل تطبيق البوت",
+  "alert_bot.rate_limit_expired": "تجاوزت المجموعة 20 رسالة في الدقيقة، وانتظرت هذه الرسالة أكثر من {minutes} دقيقة. تم الإلغاء",
+  "alert_bot.receiver_invalid": "مستلم بوت التنبيهات غير صالح",
+  "alert_bot.remark_too_long": "لا يجوز أن تتجاوز الملاحظات 500 حرف",
+  "alert_bot.required": "اختر بوت تنبيهات",
+  "alert_bot.selection_too_many": "اختر 20 بوت تنبيهات وأشخاصًا كحد أقصى في المجموع",
+  "alert_bot.too_many": "يمكن لكل مستأجر إنشاء {max} بوتات تنبيهات كحد أقصى",
+  "alert_bot.user_unavailable": "أحد الأشخاص المختارين غير موجود أو معطّل",
+  "alert_bot.webhook_is_group_bot": "هذا عنوان بوت مجموعة، ولا يقبل صيغة قناة Webhook. استخدم قناة «البوت» بدلًا من ذلك"
+}

@@ -95,5 +95,7 @@
   "NetworkSecurity": "ความปลอดภัยเครือข่าย",
   "ServerEncryption": "คีย์หลักสำหรับการเข้ารหัส",
   "APIApps": "แอป",
-  "APICallLogs": "บันทึกการเรียกใช้"
+  "APICallLogs": "บันทึกการเรียกใช้",
+  "BotMessages": "ข้อความบอท",
+  "FlowBot": "บอทกระบวนการ"
 }

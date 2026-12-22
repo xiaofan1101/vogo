@@ -12,6 +12,8 @@ import {
   setAlertRuleStatusApi,
   updateAlertRuleApi,
 } from '#/api/job-center';
+import AlertBotManager from '#/components/alert-bot/alert-bot-manager.vue';
+import AlertBotSelect from '#/components/alert-bot/alert-bot-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
 import ListCreateButton from '#/components/list-create-button.vue';
@@ -46,12 +48,15 @@ const saving = ref(false);
 const errorMessage = ref('');
 const rules = ref<JobCenterApi.AlertRule[]>([]);
 const editorOpen = ref(false);
+const botManagerOpen = ref(false);
 const current = ref<JobCenterApi.AlertRule>();
 const formRef = ref();
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 
 function defaultForm(): JobCenterApi.AlertRuleSaveParams {
   return {
+    botIds: [],
+    botUserIds: [],
     channel: 'email',
     cooldownSeconds: 300,
     enabled: true,
@@ -170,6 +175,8 @@ function edit(record?: JobCenterApi.AlertRule) {
   current.value = record;
   formState.value = record
     ? {
+        botIds: [...(record.botIds ?? [])],
+        botUserIds: [...(record.botUserIds ?? [])],
         channel: record.channel,
         cooldownSeconds: record.cooldownSeconds,
         enabled: record.status === 'enabled',
@@ -250,6 +257,9 @@ useFieldAccess('job-center:alert');
         />
       </template>
       <template #actions>
+        <a-button v-access:code="'job-center:alert:manage'" @click="botManagerOpen = true">
+          {{ $t('bot.alertBots') }}
+        </a-button>
         <ListRefreshButton :loading="loading" @click="refresh" />
         <ListCreateButton v-access:code="'job-center:alert:manage'" @click="edit()">
           {{ $t('task-center.alertRules.add') }}
@@ -369,6 +379,19 @@ useFieldAccess('job-center:alert');
             <a-select v-model:value="selectedChannel" :options="alertChannelOptions()" />
           </a-form-item>
           <a-form-item
+            v-if="selectedChannel === 'bot'"
+            class="field-wide"
+            :label="$t('bot.alertBots')"
+            name="botIds"
+            :rules="[{ required: true, message: $t('bot.selectAlertBots') }]"
+          >
+            <AlertBotSelect
+              v-model:bot-ids="formState.botIds"
+              v-model:user-ids="formState.botUserIds"
+            />
+          </a-form-item>
+          <a-form-item
+            v-else
             class="field-wide"
             :extra="
               selectedChannel === 'webhook'
@@ -409,5 +432,6 @@ useFieldAccess('job-center:alert');
         </FormSection>
       </a-form>
     </FormDrawer>
+    <AlertBotManager v-model:open="botManagerOpen" />
   </section>
 </template>

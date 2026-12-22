@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "Anda dapat memilih paling banyak 100 penerima tugas.",
   "flow.blocked_no_assignee": "{step} tidak memiliki penerima tugas yang valid.",
   "flow.blocked_no_matching_step": "Formulir tidak cocok dengan langkah persetujuan mana pun.",
+  "flow.bot_platform_unsupported": "Bot alur kerja hanya mendukung Feishu, Lark, WeCom, dan DingTalk",
   "flow.business_key_in_progress": "Alur kerja untuk kunci bisnis ini sudah berjalan.",
   "flow.business_key_too_long": "Kunci bisnis tidak boleh lebih dari 128 karakter.",
   "flow.category_too_long": "Kategori alur kerja tidak boleh lebih dari 80 karakter.",

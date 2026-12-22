@@ -514,5 +514,10 @@
   "menu.seed.APIAppList": "Uygulamaları görüntüle",
   "menu.seed.APIAppManage": "Uygulamaları yönet",
   "menu.seed.APIAppReview": "Uygulamaları incele",
-  "menu.seed.APICallLogList": "Çağrı günlüklerini görüntüle"
+  "menu.seed.APICallLogList": "Çağrı günlüklerini görüntüle",
+  "menu.seed.BotMessageList": "Bot mesajlarını görüntüle",
+  "menu.seed.BotMessageRetry": "Bot mesajlarını yeniden gönder",
+  "menu.seed.BotMessages": "Bot Mesajları",
+  "menu.seed.FlowBot": "İş Akışı Botu",
+  "menu.seed.FlowBotManage": "İş akışı botunu yönet"
 }

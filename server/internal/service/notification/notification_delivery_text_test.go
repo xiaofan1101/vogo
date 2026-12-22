@@ -19,17 +19,17 @@ func TestDeliveryReasonsRenderInEachLanguage(t *testing.T) {
 			t.Errorf("delivery reason %q is not registered", key)
 			continue
 		}
-		if deliveryErrorText(context.Background(), key) == deliveryErrorText(english, key) {
+		if deliveryErrorText(context.Background(), key, nil) == deliveryErrorText(english, key, nil) {
 			t.Errorf("delivery reason %q renders the same text in both languages", key)
 		}
 	}
-	if got := deliveryErrorText(context.Background(), deliveryReasonUnconfirmed); got != "发送结果待确认，请勿重复发送" {
+	if got := deliveryErrorText(context.Background(), deliveryReasonUnconfirmed, nil); got != "发送结果待确认，请勿重复发送" {
 		t.Fatalf("zh reason = %q", got)
 	}
-	if got := deliveryErrorText(english, deliveryReasonUnconfirmed); got != "The result is unconfirmed. Do not send it again." {
+	if got := deliveryErrorText(english, deliveryReasonUnconfirmed, nil); got != "The result is unconfirmed. Do not send it again." {
 		t.Fatalf("en reason = %q", got)
 	}
-	if got := deliveryErrorText(english, "provider says no"); got != "provider says no" {
+	if got := deliveryErrorText(english, "provider says no", nil); got != "provider says no" {
 		t.Fatalf("unregistered text was changed: %q", got)
 	}
 }

@@ -18,9 +18,11 @@ import (
 	"time"
 	"unicode"
 
+	"vogo/internal/library/botplatform"
 	"vogo/internal/library/i18n"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
+	"vogo/internal/service/alertbot"
 	notificationinbox "vogo/internal/service/notification/inbox"
 	systemconfig "vogo/internal/service/system/config"
 )
@@ -29,6 +31,7 @@ const (
 	alertChannelInbox   = "inbox"
 	alertChannelEmail   = "email"
 	alertChannelWebhook = "webhook"
+	alertChannelBot     = alertbot.Channel
 
 	// maxAlertReceiversPerRule 是单条告警规则的接收人上限。每个接收人一条投递事件，
 	// 上限连同冷却下限一起约束一次执行失败最多产生的外发量。
@@ -64,8 +67,12 @@ func normalizeAlertEventTypes(values []string) ([]string, error) {
 
 func normalizeAlertTargets(channel string, receivers []string) (string, []string, error) {
 	channel = strings.ToLower(strings.TrimSpace(channel))
-	if channel != alertChannelEmail && channel != alertChannelWebhook && channel != alertChannelInbox {
+	if channel != alertChannelEmail && channel != alertChannelWebhook && channel != alertChannelInbox && channel != alertChannelBot {
 		return "", nil, inputError("job.alert_channel_unsupported")
+	}
+	if channel == alertChannelBot {
+		// 机器人渠道的接收方另外选（bot_ids、bot_user_ids），不用这份接收人。
+		return channel, []string{}, nil
 	}
 	if len(receivers) == 0 {
 		return "", nil, inputError("job.alert_receivers_required")
@@ -96,6 +103,9 @@ func normalizeAlertTargets(channel string, receivers []string) (string, []string
 			parsed, parseErr := parseWebhookURL(receiver)
 			if parseErr != nil {
 				return "", nil, parseErr
+			}
+			if botplatform.IsGroupBotURL(receiver) {
+				return "", nil, inputError("alert_bot.webhook_is_group_bot")
 			}
 			receiver = parsed.String()
 		}
@@ -136,6 +146,9 @@ func normalizeAllowedAlertValues(values []string, allowed map[string]struct{}) (
 }
 
 func alertReceiverMatchesChannel(channel, receiver string) bool {
+	if channel == alertChannelBot {
+		return alertbot.IsReceiver(receiver)
+	}
 	_, _, err := normalizeAlertTargets(channel, []string{receiver})
 	return err == nil
 }

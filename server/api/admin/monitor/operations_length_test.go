@@ -24,7 +24,7 @@ func repeatedReceivers(value string, count int) []string {
 func TestAlertRuleRequestsBoundTargetsAndFilters(t *testing.T) {
 	ctx := context.Background()
 	webhook := "https://example.com/" + strings.Repeat("p", 2048-len("https://example.com/"))
-	valid := alertrulev1.CreateReq{Fields: alertrulev1.Fields{Name: "规则", Metric: "host.cpu_percent", Comparator: ">=", WindowMinutes: 5, ConsecutiveHits: 1, CooldownSeconds: 60, Channels: []string{"inbox", "email", "webhook"}, Receivers: repeatedReceivers(webhook, 20), Status: 1}}
+	valid := alertrulev1.CreateReq{Fields: alertrulev1.Fields{Name: "规则", Metric: "host.cpu_percent", Comparator: ">=", WindowMinutes: 5, ConsecutiveHits: 1, CooldownSeconds: 60, Channels: []string{"inbox", "email", "webhook", "bot"}, Receivers: repeatedReceivers(webhook, 20), Status: 1}}
 	if err := gvalid.New().Data(valid).Run(ctx); err != nil {
 		t.Fatalf("alert rule at every limit rejected: %v", err)
 	}
@@ -32,7 +32,7 @@ func TestAlertRuleRequestsBoundTargetsAndFilters(t *testing.T) {
 		t.Fatalf("a receiver that can be saved must also be testable: %v", err)
 	}
 	for name, mutate := range map[string]func(*alertrulev1.CreateReq){
-		"channel count":   func(req *alertrulev1.CreateReq) { req.Channels = []string{"inbox", "email", "webhook", "inbox"} },
+		"channel count":   func(req *alertrulev1.CreateReq) { req.Channels = []string{"inbox", "email", "webhook", "bot", "inbox"} },
 		"cooldown":        func(req *alertrulev1.CreateReq) { req.CooldownSeconds = 59 },
 		"channel length":  func(req *alertrulev1.CreateReq) { req.Channels = []string{strings.Repeat("c", 17)} },
 		"receiver count":  func(req *alertrulev1.CreateReq) { req.Receivers = repeatedReceivers("1", 21) },

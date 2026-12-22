@@ -1,0 +1,16 @@
+{
+  "alert_bot.in_use": "这些告警规则还在使用它，请先修改规则：{rules}",
+  "alert_bot.name_exists": "告警机器人名称已存在",
+  "alert_bot.name_invalid": "请填写名称，最多100个字符",
+  "alert_bot.not_found": "告警机器人不存在或已删除",
+  "alert_bot.permission_denied": "没有告警机器人管理权限",
+  "alert_bot.private_requires_app": "私信需要至少一条启用了机器人应用的告警机器人",
+  "alert_bot.rate_limit_expired": "群消息超过每分钟 20 条，排队超过 {minutes} 分钟，已取消",
+  "alert_bot.receiver_invalid": "告警机器人的接收方无效",
+  "alert_bot.remark_too_long": "备注不能超过500个字符",
+  "alert_bot.required": "请选择告警机器人",
+  "alert_bot.selection_too_many": "告警机器人和私信人员合计最多 20 个",
+  "alert_bot.too_many": "每个租户最多 {max} 条告警机器人",
+  "alert_bot.user_unavailable": "私信人员不存在或已停用",
+  "alert_bot.webhook_is_group_bot": "这是群机器人地址，Webhook 渠道的格式它不认，请改用「机器人」渠道"
+}

@@ -95,5 +95,7 @@
   "NetworkSecurity": "ネットワークセキュリティ",
   "ServerEncryption": "暗号化マスターキー",
   "APIApps": "アプリ",
-  "APICallLogs": "呼び出しログ"
+  "APICallLogs": "呼び出しログ",
+  "BotMessages": "ボットメッセージ",
+  "FlowBot": "フローボット"
 }

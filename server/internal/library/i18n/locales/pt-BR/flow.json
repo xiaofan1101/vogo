@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "Você pode selecionar no máximo 100 responsáveis.",
   "flow.blocked_no_assignee": "{step} não tem responsáveis válidos.",
   "flow.blocked_no_matching_step": "O formulário não corresponde a nenhuma etapa de aprovação.",
+  "flow.bot_platform_unsupported": "O bot de fluxo oferece suporte apenas a Feishu, Lark, WeCom e DingTalk",
   "flow.business_key_in_progress": "Já existe um fluxo em andamento para esta chave de negócio.",
   "flow.business_key_too_long": "A chave de negócio não pode exceder 128 caracteres.",
   "flow.category_too_long": "A categoria do fluxo não pode exceder 80 caracteres.",

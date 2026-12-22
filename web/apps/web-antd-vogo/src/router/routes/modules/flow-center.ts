@@ -35,6 +35,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('#/views/flow-center/health.vue'),
         meta: { title: 'navigation.FlowHealth', icon: 'lucide:heart-pulse' },
       },
+      {
+        name: 'FlowBot',
+        path: '/flow-center/bot',
+        component: () => import('#/views/flow-center/bot.vue'),
+        meta: { title: 'navigation.FlowBot', icon: 'lucide:bot' },
+      },
     ],
   },
 ];

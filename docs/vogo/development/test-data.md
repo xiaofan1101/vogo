@@ -201,7 +201,7 @@ shared 下的租户表（父表）都开启了 `ENABLE` 和 `FORCE ROW LEVEL SEC
 这些列用平台主密钥做信封加密，并绑定租户和记录。SQL 造不出合法密文，而页面或接口读取时会解密，假数据会让整个列表报错。下面这些都要在后台手工建来测：
 
 - 身份源：`admin_identity_source.settings`。依附身份源的外部身份、组织映射、同步记录、任职关系也一起没造。
-- 通知渠道 `notification_channel.settings`，通知投递 `notification_delivery.payload`。
+- 通知渠道 `notification_channel.settings`，通知投递 `notification_delivery.payload`，告警机器人 `alert_bot.settings`，流程机器人 `flow_bot.settings`，机器人消息 `bot_message.payload`。
 - 第三方登录配置 `tenant_member_oauth_provider`，以及依附它的第三方身份。
 - 手机号身份、短信验证码挑战、授权流程：`phone_cipher`、`private_cipher`。
 - 平台托管会员应用 `platform_member_oauth_app`：列表逐行解密，造一条假数据整页就报错。

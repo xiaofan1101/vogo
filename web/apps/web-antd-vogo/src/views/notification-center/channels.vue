@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { BotConfigForm as BotForm } from '#/api/bot';
 import type {
   ChannelConfiguration,
   NotificationChannel,
@@ -12,12 +13,15 @@ import { IconifyIcon } from '@vben/icons';
 
 import { message } from 'ant-design-vue';
 
+import { botPlatforms, updateNotificationBotChannelApi } from '#/api/bot';
 import {
   getNotificationChannelsApi,
   simulateNotificationApi,
   smsProviders,
   updateNotificationChannelApi,
 } from '#/api/notification-center';
+import BotConfigForm from '#/components/bot-config/bot-config-form.vue';
+import { botFormFrom, missingBotField } from '#/components/bot-config/form';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
@@ -27,6 +31,8 @@ import ListSearchActions from '#/components/list-search-actions.vue';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { useListQuery } from '#/composables/use-list-query';
 import { $t } from '#/locales';
+import { joinList } from '#/utils/list-text';
+
 defineOptions({ name: 'NotificationChannels' });
 const t = (key: string) => $t(`notification-center.${key}`);
 const statusOptions = useDictOptions(() => 'sys_common_status');
@@ -75,7 +81,19 @@ const smsHintKeys: Record<SmsProvider, string> = {
 const sameSmsProvider = computed(
   () => !!form.value && !!saved.value && form.value.provider === saved.value.provider,
 );
+// 企业聊天软件渠道：群机器人地址和机器人应用两种配置，启用了哪种就发哪种，都启用就都发。
+const botForm = ref<BotForm>();
+function isBot(channel: string): channel is BotForm['platform'] {
+  return (botPlatforms as readonly string[]).includes(channel);
+}
 function channelSummary(item: ChannelConfiguration) {
+  if (item.bot) {
+    const ways = [
+      item.bot.webhook.enabled ? $t('bot.webhookTitle') : '',
+      item.bot.app.enabled ? $t('bot.appTitle') : '',
+    ].filter(Boolean);
+    return ways.length > 0 ? joinList(ways) : t('notConfigured');
+  }
   if (item.channel === 'inbox') return t('inboxReady');
   if (item.channel === 'sms' && item.provider) return t(smsProviderLabels[item.provider]);
   return item.targetName || item.from || (item.hasEndpoint ? t('configured') : t('notConfigured'));
@@ -85,15 +103,13 @@ const icons: Record<NotificationChannel, string> = {
   email: 'lucide:mail',
   sms: 'lucide:message-square',
   telegram: 'lucide:send',
+  feishu: 'lucide:bird',
   lark: 'lucide:bird',
   wecom: 'lucide:messages-square',
   dingtalk: 'lucide:bell-ring',
   webhook: 'lucide:webhook',
 };
 const shared = (channel: string) => !['email', 'inbox', 'sms'].includes(channel);
-const signed = computed(
-  () => form.value && ['dingtalk', 'lark', 'webhook'].includes(form.value.channel),
-);
 const simulation = ref<{
   channel: NotificationChannel;
   content: string;
@@ -123,6 +139,7 @@ function reset() {
 }
 function edit(item: ChannelConfiguration) {
   saved.value = item;
+  botForm.value = isBot(item.channel) ? botFormFrom(item.channel, item.bot) : undefined;
   form.value = {
     ...item,
     provider: item.channel === 'sms' ? item.provider || 'http' : '',
@@ -152,9 +169,18 @@ function changeSmsProvider(provider: SmsProvider) {
 }
 async function save() {
   if (!form.value) return;
+  if (botForm.value) {
+    const missing = missingBotField(botForm.value, saved.value?.bot);
+    if (missing) {
+      message.warning($t(missing));
+      return;
+    }
+  }
   saving.value = true;
   try {
-    await updateNotificationChannelApi(form.value);
+    await (botForm.value
+      ? updateNotificationBotChannelApi({ config: botForm.value, status: form.value.status })
+      : updateNotificationChannelApi(form.value));
     message.success(t('saved'));
     open.value = false;
     form.value = undefined;
@@ -187,6 +213,7 @@ async function runSimulation() {
 onDeactivated(() => {
   open.value = false;
   form.value = undefined;
+  botForm.value = undefined;
   simOpen.value = false;
   simulation.value = undefined;
 });
@@ -262,7 +289,9 @@ onMounted(load);
             <a-button v-if="item.channel !== 'inbox'" @click="edit(item)">
               {{ t('configure') }}
             </a-button>
-            <a-button @click="simulate(item.channel)">{{ t('simulate') }}</a-button>
+            <a-button v-if="!isBot(item.channel)" @click="simulate(item.channel)">
+              {{ t('simulate') }}
+            </a-button>
           </a-space>
         </article>
       </div>
@@ -276,6 +305,7 @@ onMounted(load);
       @after-close="
         form = undefined;
         saved = undefined;
+        botForm = undefined;
       "
       icon="lucide:radio-tower"
     >
@@ -289,7 +319,15 @@ onMounted(load);
             </a-radio-group>
           </a-form-item>
         </FormSection>
-        <FormSection :title="$t('formLayout.connection')" icon="lucide:cable">
+        <BotConfigForm
+          v-if="botForm"
+          v-model:value="botForm"
+          :config-id="saved?.id"
+          owner="notification"
+          private-switch
+          :saved="saved?.bot"
+        />
+        <FormSection v-else :title="$t('formLayout.connection')" icon="lucide:cable">
           <template v-if="form.channel === 'email'">
             <a-form-item :label="t('smtpHost')" required>
               <a-input v-model:value="form.host" autocomplete="off" />
@@ -401,35 +439,28 @@ onMounted(load);
             />
           </template>
           <template v-else>
-            <a-form-item v-if="shared(form.channel)" :label="t('targetName')" required>
+            <a-form-item :label="t('targetName')" required>
               <a-input
                 v-model:value="form.targetName"
                 :maxlength="100"
                 :placeholder="t('targetNamePlaceholder')"
               />
             </a-form-item>
-            <a-form-item v-if="form.channel === 'telegram'" label="Chat ID" required>
-              <a-input v-model:value="form.chatId" placeholder="-100… / @channel" />
-            </a-form-item>
-            <a-form-item v-else :label="t('webhookEndpoint')" required>
+            <a-form-item :label="t('webhookEndpoint')" required>
               <a-input-password
                 v-model:value="form.endpoint"
                 autocomplete="new-password"
                 :placeholder="form.hasEndpoint ? t('keepEndpoint') : 'https://'"
               />
             </a-form-item>
-            <a-form-item
-              v-if="['telegram', 'webhook'].includes(form.channel)"
-              :label="form.channel === 'telegram' ? 'Bot Token' : t('gatewayToken')"
-              :required="form.channel !== 'webhook'"
-            >
+            <a-form-item :label="t('gatewayToken')">
               <a-input-password
                 v-model:value="form.token"
                 autocomplete="new-password"
                 :placeholder="form.hasSecret ? t('keepSecret') : t('enterSecret')"
               />
             </a-form-item>
-            <a-form-item v-if="signed" :label="t('signingSecret')">
+            <a-form-item :label="t('signingSecret')">
               <a-input-password
                 v-model:value="form.secret"
                 :disabled="form.clearSecret"
@@ -443,7 +474,7 @@ onMounted(load);
                 {{ t('clearSigningSecret') }}
               </a-checkbox>
             </a-form-item>
-            <a-alert type="info" :message="t(`${form.channel}ConfigHint`)" show-icon />
+            <a-alert type="info" :message="t('webhookConfigHint')" show-icon />
           </template>
         </FormSection>
       </a-form>

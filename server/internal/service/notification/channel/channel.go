@@ -36,11 +36,11 @@ func ValidateNotificationChannel(in model.NotificationChannelInput) error {
 		if err := validateSMSChannel(in); err != nil {
 			return err
 		}
-	case "telegram", "lark", "wecom", "dingtalk", "webhook":
+	case "webhook":
 		if strings.TrimSpace(in.TargetName) == "" {
 			return inputerror.Invalid("notification.target_name_required")
 		}
-		if err := notification.ValidateBotConfig(NotificationBotConfig(in)); err != nil {
+		if err := notification.ValidateEventWebhook(EventWebhook(in)); err != nil {
 			return err
 		}
 	default:
@@ -49,8 +49,9 @@ func ValidateNotificationChannel(in model.NotificationChannelInput) error {
 	return nil
 }
 
-func NotificationBotConfig(in model.NotificationChannelInput) notification.BotConfig {
-	return notification.BotConfig{Channel: in.Channel, Endpoint: in.Endpoint, Token: in.Token, Secret: in.Secret, ChatID: in.ChatID}
+// EventWebhook 取出通用 Webhook 渠道的发送参数。
+func EventWebhook(in model.NotificationChannelInput) notification.EventWebhook {
+	return notification.EventWebhook{Endpoint: in.Endpoint, Token: in.Token, Secret: in.Secret}
 }
 
 // NotificationChannelPurpose 是通知渠道配置密文（notification_channel.settings）绑定的用途，对象编号是渠道编号。

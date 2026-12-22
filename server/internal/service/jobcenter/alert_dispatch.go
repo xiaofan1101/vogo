@@ -17,7 +17,9 @@ import (
 	"vogo/internal/library/safelog"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/service/alertbot"
 	"vogo/internal/service/alertmail"
+	"vogo/internal/service/bot"
 	notificationservice "vogo/internal/service/notification"
 	"vogo/utility/tenantdispatch"
 )
@@ -102,6 +104,12 @@ func alertSendingStaleAfter(config alertRuntimeConfig) time.Duration {
 func nextAlertDeliveryState(currentRetryCount int, deliveryErr error, now time.Time, config alertRuntimeConfig) alertDeliveryState {
 	if deliveryErr == nil {
 		return alertDeliveryState{Status: alertStatusSent, RetryCount: currentRetryCount, ScheduledAt: now, SentAt: &now}
+	}
+	if postponed, cancelled := alertbot.Outcome(deliveryErr); postponed != nil {
+		// 机器人被限速：放回排队，不占重试次数。
+		return alertDeliveryState{Status: alertStatusQueued, RetryCount: currentRetryCount, ScheduledAt: postponed.At}
+	} else if cancelled != nil {
+		return alertDeliveryState{Status: alertStatusCancelled, RetryCount: currentRetryCount, ScheduledAt: now, ErrorMessage: cancelled.Reason, Terminal: true}
 	}
 	retryCount := currentRetryCount + 1
 	return alertDeliveryState{
@@ -247,9 +255,18 @@ func deliverAlertEvent(ctx context.Context, event entity.JobAlertEvent, config a
 		return sendSMTPAlert(ctx, event, config)
 	case alertChannelWebhook:
 		return sendWebhookAlert(ctx, event, config)
+	case alertChannelBot:
+		return sendBotAlert(ctx, event)
 	default:
 		return internalError("job.alert_channel_unsupported")
 	}
+}
+
+// sendBotAlert 经告警机器人发送。收件人的语言无从得知，与邮件一样按默认语言渲染。
+func sendBotAlert(ctx context.Context, event entity.JobAlertEvent) error {
+	text := alertMessageFromEvent(event).inboxText()
+	message := bot.Message{Title: i18n.Text(i18n.Default, text.TitleKey, text.Params), Content: i18n.Text(i18n.Default, text.ContentKey, text.Params), OccurredAt: event.CreatedAt.Time}
+	return alertbot.Deliver(ctx, event.TenantId, event.Receiver, message, bot.SendKey("job", event.Id), event.CreatedAt.Time)
 }
 
 func (s *Service) updateAlertDeliveryState(ctx context.Context, tenantID string, event entity.JobAlertEvent, state alertDeliveryState) error {

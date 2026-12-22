@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "En fazla 100 atanan kişi seçilebilir.",
   "flow.blocked_no_assignee": "{step} adımında geçerli atanan kişi yok.",
   "flow.blocked_no_matching_step": "Form hiçbir onay adımıyla eşleşmedi.",
+  "flow.bot_platform_unsupported": "İş akışı botu yalnızca Feishu, Lark, WeCom ve DingTalk'ı destekler",
   "flow.business_key_in_progress": "Bu iş anahtarı için devam eden bir iş akışı zaten var.",
   "flow.business_key_too_long": "İş anahtarı en fazla 128 karakter olabilir.",
   "flow.category_too_long": "İş akışı kategorisi en fazla 80 karakter olabilir.",

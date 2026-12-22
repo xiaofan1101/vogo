@@ -6,7 +6,7 @@ import type { ListRequestOptions } from '#/api/request';
 import { requestClient } from '#/api/request';
 import { readSessionEvents } from '#/api/session-stream';
 
-export type AlertChannel = 'email' | 'inbox' | 'webhook';
+export type AlertChannel = 'bot' | 'email' | 'inbox' | 'webhook';
 export type AlertDeliveryStatus = 'cancelled' | 'failed' | 'queued' | 'sending' | 'sent';
 export type BlockStrategy = 'cover_early' | 'discard_later' | 'inherit' | 'serial';
 export type ExecutionStatus =
@@ -342,6 +342,9 @@ export namespace JobCenterApi {
     jobName: string;
     name: string;
     receivers: string[];
+    /** 机器人渠道选的告警机器人和另外私信的后台账号。 */
+    botIds: string[];
+    botUserIds: string[];
     status: JobStatus;
   }
 
@@ -354,6 +357,8 @@ export namespace JobCenterApi {
     jobId?: string;
     name: string;
     receivers: string[];
+    botIds: string[];
+    botUserIds: string[];
   }
 
   export interface AlertEvent {

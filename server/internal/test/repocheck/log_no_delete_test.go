@@ -64,7 +64,7 @@ func TestLogTablesAreNotInTheRecycleBin(t *testing.T) {
 	for _, table := range []string{
 		"sys_log", "sys_login_log", "tenant_member_login_log", "sys_cron_log", "sms_send_log", "job_log_chunk",
 		"job_execution", "job_execution_shard", "job_execution_attempt", "job_alert_event", "monitor_alert_delivery",
-		"notification_delivery", "flow_event", "sys_config_change", "tenant_member_identity_event", "admin_identity_sync_run",
+		"notification_delivery", "bot_message", "flow_event", "sys_config_change", "tenant_member_identity_event", "admin_identity_sync_run",
 		"admin_identity_sync_item", "monitor_alert_incident", "tenant_member_points_log", "tenant_member_balance_log",
 		"tenant_member_checkin",
 	} {

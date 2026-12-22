@@ -514,5 +514,10 @@
   "menu.seed.APIAppList": "查詢應用",
   "menu.seed.APIAppManage": "管理應用",
   "menu.seed.APIAppReview": "審批應用",
-  "menu.seed.APICallLogList": "查詢調用日誌"
+  "menu.seed.APICallLogList": "查詢調用日誌",
+  "menu.seed.BotMessageList": "查看機器人訊息",
+  "menu.seed.BotMessageRetry": "重新傳送機器人訊息",
+  "menu.seed.BotMessages": "機器人訊息",
+  "menu.seed.FlowBot": "流程機器人",
+  "menu.seed.FlowBotManage": "管理流程機器人"
 }

@@ -514,5 +514,10 @@
   "menu.seed.APIAppList": "عرض التطبيقات",
   "menu.seed.APIAppManage": "إدارة التطبيقات",
   "menu.seed.APIAppReview": "مراجعة التطبيقات",
-  "menu.seed.APICallLogList": "عرض سجلات الاستدعاء"
+  "menu.seed.APICallLogList": "عرض سجلات الاستدعاء",
+  "menu.seed.BotMessageList": "عرض رسائل البوت",
+  "menu.seed.BotMessageRetry": "إعادة إرسال رسائل البوت",
+  "menu.seed.BotMessages": "رسائل البوت",
+  "menu.seed.FlowBot": "بوت سير العمل",
+  "menu.seed.FlowBotManage": "إدارة بوت سير العمل"
 }

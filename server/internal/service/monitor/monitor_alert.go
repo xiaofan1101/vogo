@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/botplatform"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
@@ -28,6 +30,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/service/alertbot"
 	"vogo/internal/service/alertmail"
 	"vogo/internal/service/audituser"
 	notificationreceiver "vogo/internal/service/notification/receiver"
@@ -67,7 +70,7 @@ func init() {
 }
 
 var monitorAlertComparators = map[string]struct{}{">": {}, ">=": {}, "<": {}, "<=": {}, "=": {}, "!=": {}}
-var monitorAlertChannels = map[string]struct{}{"inbox": {}, "email": {}, "webhook": {}}
+var monitorAlertChannels = map[string]struct{}{"inbox": {}, "email": {}, "webhook": {}, alertbot.Channel: {}}
 
 // 告警事件摘要存编码和参数（指标、比较符、阈值、当前值），读出时按查看人的语言渲染。
 const (
@@ -105,7 +108,9 @@ func normalizeMonitorAlertTargets(channels, receivers []string) ([]string, []str
 	if len(normalizedChannels) == 0 {
 		return nil, nil, monitorAlertInputError("monitor.channel_required")
 	}
-	if len(receivers) == 0 {
+	// 机器人渠道的接收方另外选（bot_ids、bot_user_ids），不在这份接收人里。
+	_, usesBot := channelSeen[alertbot.Channel]
+	if len(receivers) == 0 && (!usesBot || len(normalizedChannels) > 1) {
 		return nil, nil, monitorAlertInputError("monitor.receiver_required")
 	}
 
@@ -124,6 +129,9 @@ func normalizeMonitorAlertTargets(channels, receivers []string) ([]string, []str
 		if err := notification.ValidateReceiver(channel, receiver); err != nil {
 			return nil, nil, err
 		}
+		if channel == "webhook" && botplatform.IsGroupBotURL(receiver) {
+			return nil, nil, monitorAlertInputError("alert_bot.webhook_is_group_bot")
+		}
 		key := channel + "\x00" + strings.ToLower(receiver)
 		if _, ok := receiverSeen[key]; ok {
 			continue
@@ -133,7 +141,7 @@ func normalizeMonitorAlertTargets(channels, receivers []string) ([]string, []str
 		normalizedReceivers = append(normalizedReceivers, receiver)
 	}
 	for _, channel := range normalizedChannels {
-		if !matched[channel] {
+		if channel != alertbot.Channel && !matched[channel] {
 			return nil, nil, monitorAlertInputError("monitor.channel_receiver_missing")
 		}
 	}
@@ -237,6 +245,19 @@ func prepareMonitorAlertRule(ctx context.Context, tenantId string, ruleId int64,
 	return data, receivers, nil
 }
 
+// setMonitorRuleBotsTx 校验规则选的告警机器人和私信人员；没选机器人渠道时清空。
+func setMonitorRuleBotsTx(ctx context.Context, tx gdb.TX, tenantId string, input *model.MonitorAlertRuleCreateInput, data *do.MonitorAlertRule) error {
+	var selection alertbot.Selection
+	if slices.Contains(jsonStrings(data.Channels), alertbot.Channel) {
+		var err error
+		if selection, err = alertbot.ValidateSelectionTx(ctx, tx, tenantId, alertbot.Selection{BotIDs: input.BotIds, UserIDs: input.BotUserIds}); err != nil {
+			return err
+		}
+	}
+	data.BotIds, data.BotUserIds = alertbot.IDsJSON(selection.BotIDs), alertbot.IDsJSON(selection.UserIDs)
+	return nil
+}
+
 func (s *MonitorService) AlertRuleCreate(ctx context.Context, input *model.MonitorAlertRuleCreateInput) (int64, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	ruleId := snowflake.GenID()
@@ -246,6 +267,9 @@ func (s *MonitorService) AlertRuleCreate(ctx context.Context, input *model.Monit
 	}
 	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := ensureMonitorAlertReceiversTx(ctx, tx, tenantId, receivers); err != nil {
+			return err
+		}
+		if err := setMonitorRuleBotsTx(ctx, tx, tenantId, input, &data); err != nil {
 			return err
 		}
 
@@ -281,6 +305,9 @@ func (s *MonitorService) AlertRuleUpdate(ctx context.Context, input *model.Monit
 	}
 	err = tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := ensureMonitorAlertReceiversTx(ctx, tx, tenantId, receivers); err != nil {
+			return err
+		}
+		if err := setMonitorRuleBotsTx(ctx, tx, tenantId, &fields, &data); err != nil {
 			return err
 		}
 
@@ -516,6 +543,7 @@ func monitorAlertRuleItem(ctx context.Context, row entity.MonitorAlertRule) (mod
 	}, Id: row.Id, Name: row.Name, Metric: row.Metric, Comparator: row.Comparator,
 		Threshold: row.Threshold, WindowMinutes: row.WindowMinutes, ConsecutiveHits: row.ConsecutiveHits,
 		CooldownSeconds: row.CooldownSeconds, Channels: jsonStrings(row.Channels), Receivers: masked,
+		BotIds: alertbot.ParseIDs(row.BotIds), BotUserIds: alertbot.ParseIDs(row.BotUserIds),
 		SilencedUntil: viewtime.Format(row.SilencedUntil), Status: row.Status, Remark: row.Remark}, nil
 }
 

@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "処理者は最大100人まで選択できます",
   "flow.blocked_no_assignee": "{step}に有効な処理者がいません",
   "flow.blocked_no_matching_step": "フォームがどの承認ノードにも一致しませんでした",
+  "flow.bot_platform_unsupported": "フローボットは Feishu、Lark、WeCom、DingTalk のみサポートしています",
   "flow.business_key_in_progress": "この業務番号には既に進行中のフローがあります",
   "flow.business_key_too_long": "業務番号は128文字以内で入力してください",
   "flow.category_too_long": "フローカテゴリは80文字以内で入力してください",

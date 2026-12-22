@@ -1,0 +1,16 @@
+{
+  "alert_bot.in_use": "Estas reglas de alerta todavía lo usan. Modifíquelas primero: {rules}",
+  "alert_bot.name_exists": "Ya existe un bot de alertas con este nombre",
+  "alert_bot.name_invalid": "Introduzca un nombre de hasta 100 caracteres",
+  "alert_bot.not_found": "El bot de alertas no existe o se ha eliminado",
+  "alert_bot.permission_denied": "No tiene permiso para gestionar los bots de alertas",
+  "alert_bot.private_requires_app": "Los mensajes privados requieren al menos un bot de alertas con una aplicación bot activada",
+  "alert_bot.rate_limit_expired": "El grupo superó los 20 mensajes por minuto y este mensaje esperó más de {minutes} minutos. Cancelado",
+  "alert_bot.receiver_invalid": "Destinatario del bot de alertas no válido",
+  "alert_bot.remark_too_long": "Las observaciones no pueden superar los 500 caracteres",
+  "alert_bot.required": "Seleccione un bot de alertas",
+  "alert_bot.selection_too_many": "Seleccione como máximo 20 bots de alertas y personas en total",
+  "alert_bot.too_many": "Cada inquilino puede tener como máximo {max} bots de alertas",
+  "alert_bot.user_unavailable": "Una de las personas seleccionadas no existe o está desactivada",
+  "alert_bot.webhook_is_group_bot": "Esta es una dirección de bot de grupo, que no acepta el formato del canal Webhook. Use el canal Bot en su lugar"
+}

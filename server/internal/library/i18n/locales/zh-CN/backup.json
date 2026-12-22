@@ -47,6 +47,8 @@
   "backup.export_stripped_agent_enrollment_token_hash": "执行节点注册令牌哈希",
   "backup.export_stripped_agent_node_credential_hash": "执行节点凭据哈希",
   "backup.export_stripped_alert_receivers": "告警接收人密文",
+  "backup.export_stripped_bot_message_payload": "机器人消息内容密文",
+  "backup.export_stripped_bot_settings": "机器人配置，含应用密钥和群机器人地址",
   "backup.export_stripped_external_identity_snapshot": "外部身份原始资料快照",
   "backup.export_stripped_identity_source_settings": "身份源连接配置，含客户端密钥和证书",
   "backup.export_stripped_identity_sync_snapshot": "身份源同步原始快照",

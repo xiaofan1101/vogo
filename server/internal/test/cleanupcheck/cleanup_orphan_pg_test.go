@@ -21,6 +21,7 @@ import (
 	// 登记清理的包：引入后它们在 init 里登记进 cleanupcatalog。新增登记的包要加在这里（TestEveryRegisteringPackageIsImported）。
 	_ "vogo/internal/library/diagnostics"
 	_ "vogo/internal/service/agentmanager"
+	_ "vogo/internal/service/bot"
 	_ "vogo/internal/service/flowcenter"
 	_ "vogo/internal/service/jobcenter"
 	_ "vogo/internal/service/member"
@@ -54,6 +55,7 @@ var cleanupScenarios = map[string]cleanupScenario{
 	"identity:history":             {seed: seedIdentityHistory, verify: verifyIdentityHistory},
 	"job-center:history":           {seed: seedJobHistory, verify: verifyJobHistory},
 	"member:auth-history":          {seed: seedMemberAuthHistory, verify: verifyMemberAuthHistory},
+	"bot:messages":                 {seed: seedBotMessages, verify: verifyBotMessages},
 	"notification:deliveries":      {seed: seedNotificationDeliveries, verify: verifyNotificationDeliveries},
 }
 
@@ -572,6 +574,22 @@ func seedNotificationDeliveries(f *orphanFixture) {
 		id := f.id(delivery.name)
 		f.exec(`INSERT INTO shared.notification_delivery (id,tenant_id,notice_id,user_id,title,channel,payload,status,created_at)
 			VALUES($1,$2,$1,$3,'orphan check','email','{}','sent',NOW()-$4::interval)`, id, f.tenant, f.user, delivery.ago)
+	}
+}
+
+// 机器人消息和账号对应都是弱引用：过期的删掉，没过期的留着。
+func seedBotMessages(f *orphanFixture) {
+	for _, message := range []struct{ name, ago string }{{"bot.expired", "100 days"}, {"bot.fresh", freshAgo}} {
+		id := f.id(message.name)
+		f.exec(`INSERT INTO shared.bot_message (id,tenant_id,source_kind,source_key,config_owner,config_id,platform,target_kind,target_key,title,payload,status,created_at)
+			VALUES($1,$2,'flow',$1::bigint::text,'flow',1,'feishu','user','user:x','orphan check','{}','sent',NOW()-$3::interval)`, id, f.tenant, message.ago)
+		f.exec(`INSERT INTO shared.bot_user_link (id,tenant_id,platform,scope,user_id,checked_at) VALUES($1,$2,'feishu','cli',$1,NOW()-$3::interval)`, id, f.tenant, message.ago)
+	}
+}
+
+func verifyBotMessages(f *orphanFixture) {
+	for _, table := range []string{"bot_message", "bot_user_link"} {
+		f.expectKept("bot:messages", table, map[string]bool{"bot.expired": false, "bot.fresh": true})
 	}
 }
 

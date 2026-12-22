@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "Puede seleccionar como máximo 100 encargados.",
   "flow.blocked_no_assignee": "{step} no tiene encargados válidos.",
   "flow.blocked_no_matching_step": "El formulario no coincide con ningún nodo de aprobación.",
+  "flow.bot_platform_unsupported": "El bot de flujo solo admite Feishu, Lark, WeCom y DingTalk",
   "flow.business_key_in_progress": "Ya hay un flujo en curso para esta clave de negocio.",
   "flow.business_key_too_long": "La clave de negocio no puede superar los 128 caracteres.",
   "flow.category_too_long": "La categoría del flujo no puede superar los 80 caracteres.",

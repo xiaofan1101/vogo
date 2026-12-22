@@ -95,5 +95,7 @@
   "NetworkSecurity": "Keamanan jaringan",
   "ServerEncryption": "Kunci master enkripsi",
   "APIApps": "Aplikasi",
-  "APICallLogs": "Log panggilan"
+  "APICallLogs": "Log panggilan",
+  "BotMessages": "Pesan Bot",
+  "FlowBot": "Bot Alur Kerja"
 }

@@ -95,5 +95,7 @@
   "NetworkSecurity": "Bảo mật mạng",
   "ServerEncryption": "Khóa chính mã hóa",
   "APIApps": "Ứng dụng",
-  "APICallLogs": "Nhật ký gọi"
+  "APICallLogs": "Nhật ký gọi",
+  "BotMessages": "Tin nhắn bot",
+  "FlowBot": "Bot quy trình"
 }

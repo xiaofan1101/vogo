@@ -673,6 +673,7 @@ SELECT 9000000000109000000 + (u.id - 9000000000106000000), 'default', u.id, u.de
 --        SQL 造不出合法密文；其余表都以身份源为父记录（没有父记录会被孤儿巡检报出），所以整个模块不造，
 --        需要在后台手工新建身份源测试。
 --      通知渠道（notification_channel）：settings 整体信封加密，造不出。
+--      告警机器人（alert_bot）、流程机器人（flow_bot）：同样整体信封加密，造不出；依附它们的机器人消息（bot_message）、账号对应（bot_user_link）也不造。
 --      通知投递记录（notification_delivery）：payload 是加密的接收地址和内容快照，造不出；投递记录要在后台配好渠道后
 --        发布通知产生。
 --      分片上传续传记录（sys_attachment_chunk_upload、sys_attachment_chunk_part）：后台没有列表页，只在重新选中同一个文件

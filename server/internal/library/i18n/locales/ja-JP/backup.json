@@ -47,6 +47,8 @@
   "backup.export_stripped_agent_enrollment_token_hash": "実行ノードの登録トークンのハッシュ",
   "backup.export_stripped_agent_node_credential_hash": "実行ノードの資格情報のハッシュ",
   "backup.export_stripped_alert_receivers": "アラート受信者の暗号文",
+  "backup.export_stripped_bot_message_payload": "暗号化されたボットメッセージ内容",
+  "backup.export_stripped_bot_settings": "アプリシークレットとグループボットのアドレスを含むボット設定",
   "backup.export_stripped_external_identity_snapshot": "外部 ID の元データのスナップショット",
   "backup.export_stripped_identity_source_settings": "ID ソースの接続設定（クライアントシークレットと証明書を含む）",
   "backup.export_stripped_identity_sync_snapshot": "ID ソース同期の元スナップショット",

@@ -514,5 +514,10 @@
   "menu.seed.APIAppList": "Xem ứng dụng",
   "menu.seed.APIAppManage": "Quản lý ứng dụng",
   "menu.seed.APIAppReview": "Duyệt ứng dụng",
-  "menu.seed.APICallLogList": "Xem nhật ký gọi"
+  "menu.seed.APICallLogList": "Xem nhật ký gọi",
+  "menu.seed.BotMessageList": "Xem tin nhắn bot",
+  "menu.seed.BotMessageRetry": "Gửi lại tin nhắn bot",
+  "menu.seed.BotMessages": "Tin nhắn bot",
+  "menu.seed.FlowBot": "Bot quy trình",
+  "menu.seed.FlowBotManage": "Quản lý bot quy trình"
 }

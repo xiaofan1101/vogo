@@ -514,5 +514,10 @@
   "menu.seed.APIAppList": "ดูแอป",
   "menu.seed.APIAppManage": "จัดการแอป",
   "menu.seed.APIAppReview": "อนุมัติแอป",
-  "menu.seed.APICallLogList": "ดูบันทึกการเรียกใช้"
+  "menu.seed.APICallLogList": "ดูบันทึกการเรียกใช้",
+  "menu.seed.BotMessageList": "ดูข้อความบอท",
+  "menu.seed.BotMessageRetry": "ส่งข้อความบอทซ้ำ",
+  "menu.seed.BotMessages": "ข้อความบอท",
+  "menu.seed.FlowBot": "บอทกระบวนการ",
+  "menu.seed.FlowBotManage": "จัดการบอทกระบวนการ"
 }

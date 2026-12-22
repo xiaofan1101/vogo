@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "You can choose at most 100 assignees.",
   "flow.blocked_no_assignee": "{step} has no valid assignees.",
   "flow.blocked_no_matching_step": "The form did not match any approval step.",
+  "flow.bot_platform_unsupported": "The workflow bot supports only Feishu, Lark, WeCom and DingTalk",
   "flow.business_key_in_progress": "A flow for this business key is already in progress.",
   "flow.business_key_too_long": "The business key cannot exceed 128 characters.",
   "flow.category_too_long": "The flow category cannot exceed 80 characters.",

@@ -47,6 +47,8 @@
   "backup.export_stripped_agent_enrollment_token_hash": "Hash token pendaftaran node Agent",
   "backup.export_stripped_agent_node_credential_hash": "Hash kredensial node Agent",
   "backup.export_stripped_alert_receivers": "Penerima peringatan terenkripsi",
+  "backup.export_stripped_bot_message_payload": "Isi pesan bot terenkripsi",
+  "backup.export_stripped_bot_settings": "Konfigurasi bot, termasuk secret aplikasi dan alamat bot grup",
   "backup.export_stripped_external_identity_snapshot": "Snapshot profil identitas eksternal mentah",
   "backup.export_stripped_identity_source_settings": "Pengaturan koneksi sumber identitas, termasuk secret klien dan sertifikat",
   "backup.export_stripped_identity_sync_snapshot": "Snapshot sinkronisasi sumber identitas mentah",

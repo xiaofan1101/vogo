@@ -514,5 +514,10 @@
   "menu.seed.APIAppList": "Просмотр приложений",
   "menu.seed.APIAppManage": "Управление приложениями",
   "menu.seed.APIAppReview": "Проверка приложений",
-  "menu.seed.APICallLogList": "Просмотр журнала вызовов"
+  "menu.seed.APICallLogList": "Просмотр журнала вызовов",
+  "menu.seed.BotMessageList": "Просмотр сообщений бота",
+  "menu.seed.BotMessageRetry": "Повторная отправка сообщений бота",
+  "menu.seed.BotMessages": "Сообщения бота",
+  "menu.seed.FlowBot": "Бот процессов",
+  "menu.seed.FlowBotManage": "Управление ботом процессов"
 }

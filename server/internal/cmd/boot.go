@@ -17,6 +17,7 @@ import (
 	"vogo/internal/middleware"
 	"vogo/internal/router"
 	agentmanagerService "vogo/internal/service/agentmanager"
+	botservice "vogo/internal/service/bot"
 	commerceservice "vogo/internal/service/commerce"
 	encryptionservice "vogo/internal/service/encryption"
 	flowService "vogo/internal/service/flowcenter"
@@ -116,6 +117,7 @@ func startBackgroundServices(ctx context.Context) error {
 	monitorservice.Default().StartHostSampling(ctx)
 	identitySourceSvc.Start(ctx)
 	notificationCenterSvc.Start(ctx)
+	botservice.Default().Start(ctx)
 	memberAuthSvc.StartWorker(ctx)
 	commerceSvc.StartRefundReconciler(ctx)
 	tenantbackup.Default().Start(ctx)

@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "處理人最多選擇100個",
   "flow.blocked_no_assignee": "{step}沒有有效處理人",
   "flow.blocked_no_matching_step": "表單沒有命中任何簽核節點",
+  "flow.bot_platform_unsupported": "流程機器人只支援飛書、Lark、企業微信和釘釘",
   "flow.business_key_in_progress": "該業務編號已有進行中的流程",
   "flow.business_key_too_long": "業務編號不能超過128個字元",
   "flow.category_too_long": "流程分類不能超過80個字元",

@@ -183,8 +183,10 @@
   "operlog.actions.verify": "İki faktörlü kimlik doğrulamayla giriş",
   "operlog.actions.workspace": "Yetki çalışma alanı",
   "operlog.modules.agent-manager": "Agent yönetimi",
+  "operlog.modules.alert": "Uyarı botları",
   "operlog.modules.attachment": "Dosyalar",
   "operlog.modules.auth": "Giriş ve kimlik doğrulama",
+  "operlog.modules.bot": "Botlar",
   "operlog.modules.cms": "İçerik yönetimi",
   "operlog.modules.config": "Sistem ayarları",
   "operlog.modules.cron": "Zamanlanmış görevler",
@@ -278,6 +280,15 @@
   "operlog.actions.security-assist-password": "Parola oluşturulmasını iste",
   "operlog.actions.security-assist-unbind": "Bağlantı kaldırma iste",
   "operlog.actions.app-tokens": "Uygulama belirteçleri",
+  "operlog.actions.bind-group": "Grubu bağla",
+  "operlog.actions.bind-status": "Grup bağlama durumunu sorgula",
+  "operlog.actions.bot": "Bot",
   "operlog.actions.call-logs": "Çağrı günlükleri",
-  "operlog.actions.doc": "API belgesi"
+  "operlog.actions.cancel-bind": "Grup bağlantısını iptal et",
+  "operlog.actions.check": "Bağlantıyı test et",
+  "operlog.actions.create-group": "Grup oluştur",
+  "operlog.actions.doc": "API belgesi",
+  "operlog.actions.groups": "Grupları yükle",
+  "operlog.actions.reset-lookups": "Kişileri yeniden ara",
+  "operlog.actions.update-bot": "Bot kanalını kaydet"
 }

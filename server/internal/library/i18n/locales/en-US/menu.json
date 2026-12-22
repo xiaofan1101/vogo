@@ -514,5 +514,10 @@
   "menu.seed.APIAppList": "View apps",
   "menu.seed.APIAppManage": "Manage apps",
   "menu.seed.APIAppReview": "Review apps",
-  "menu.seed.APICallLogList": "View call logs"
+  "menu.seed.APICallLogList": "View call logs",
+  "menu.seed.BotMessageList": "View bot messages",
+  "menu.seed.BotMessageRetry": "Resend bot messages",
+  "menu.seed.BotMessages": "Bot Messages",
+  "menu.seed.FlowBot": "Workflow Bot",
+  "menu.seed.FlowBotManage": "Manage workflow bot"
 }

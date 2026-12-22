@@ -9,7 +9,7 @@ var LogTables = []string{
 	// 按日志对待的记录：任务执行记录及其分片和尝试、任务告警事件、监控告警投递、通知投递、流程事件、配置变更记录、
 	// 会员身份事件、身份源同步记录及明细、监控告警事件
 	"job_execution", "job_execution_shard", "job_execution_attempt", "job_alert_event", "monitor_alert_delivery",
-	"notification_delivery", "flow_event", "sys_config_change", "tenant_member_identity_event", "admin_identity_sync_run",
+	"notification_delivery", "bot_message", "flow_event", "sys_config_change", "tenant_member_identity_event", "admin_identity_sync_run",
 	"admin_identity_sync_item", "monitor_alert_incident",
 	// 流水
 	"tenant_member_points_log", "tenant_member_balance_log", "tenant_member_checkin",

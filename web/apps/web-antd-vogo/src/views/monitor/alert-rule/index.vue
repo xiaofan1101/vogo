@@ -18,6 +18,8 @@ import {
   testAlertChannelApi,
   updateAlertRuleApi,
 } from '#/api/monitor/operations';
+import AlertBotManager from '#/components/alert-bot/alert-bot-manager.vue';
+import AlertBotSelect from '#/components/alert-bot/alert-bot-select.vue';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
@@ -50,6 +52,7 @@ const loading = ref(false);
 const saving = ref(false);
 const editOpen = ref(false);
 const testOpen = ref(false);
+const botManagerOpen = ref(false);
 const rows = ref<MonitorOperationsApi.AlertRuleItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const search = reactive({
@@ -58,6 +61,8 @@ const search = reactive({
   status: undefined as number | undefined,
 });
 const form = reactive({
+  botIds: [] as string[],
+  botUserIds: [] as string[],
   channels: [] as string[],
   comparator: '>' as string,
   consecutiveHits: 1,
@@ -129,6 +134,8 @@ const batchActions = computed(() =>
 
 function resetForm() {
   Object.assign(form, {
+    botIds: [],
+    botUserIds: [],
     channels: [],
     comparator: '>',
     consecutiveHits: 1,
@@ -172,6 +179,8 @@ function addRule() {
 function editRule(record: MonitorOperationsApi.AlertRuleItem) {
   resetForm();
   Object.assign(form, {
+    botIds: [...(record.botIds || [])],
+    botUserIds: [...(record.botUserIds || [])],
     channels: [...(record.channels || [])],
     comparator: record.comparator,
     consecutiveHits: record.consecutiveHits,
@@ -188,6 +197,9 @@ function editRule(record: MonitorOperationsApi.AlertRuleItem) {
   editOpen.value = true;
 }
 
+// 机器人渠道的接收方另外选；只选了机器人时不用填接收人。
+const needsReceivers = computed(() => form.channels.some((channel) => channel !== 'bot'));
+
 async function saveRule() {
   const receivers = form.receiverText
     .split(/[\n,]/)
@@ -198,7 +210,11 @@ async function saveRule() {
   if (
     (fieldAccess.canEdit('name') && !form.name.trim()) ||
     (fieldAccess.canEdit('channels') && form.channels.length === 0) ||
-    (fieldAccess.canEdit('receivers') && receivers.length === 0 && !keepReceivers)
+    (fieldAccess.canEdit('receivers') &&
+      needsReceivers.value &&
+      receivers.length === 0 &&
+      !keepReceivers) ||
+    (form.channels.includes('bot') && form.botIds.length === 0)
   ) {
     message.warning($t('operations.alert.completeRequired'));
     return;
@@ -320,6 +336,9 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
     </template>
     <template #extra>
       <div v-access:code="'monitor:alert-rule:list'" class="flex flex-wrap items-center gap-2">
+        <a-button v-access:code="'monitor:alert-rule:manage'" @click="botManagerOpen = true">
+          {{ $t('bot.alertBots') }}
+        </a-button>
         <a-button v-access:code="'monitor:alert-rule:manage'" @click="testOpen = true">
           {{ $t('operations.alert.testChannel') }}
         </a-button>
@@ -370,7 +389,13 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
             {{ record.comparator }} {{ record.threshold }}
           </template>
           <template v-else-if="column.dataIndex === 'channels'">
-            <TableCellTags :items="record.channels" />
+            <TableCellTags
+              :items="
+                (record.channels ?? []).map((channel: string) =>
+                  channel === 'bot' ? $t('bot.channel') : channel,
+                )
+              "
+            />
           </template>
           <template v-else-if="column.dataIndex === 'receivers'">
             {{ joinList(record.receivers ?? []) }}
@@ -497,10 +522,19 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
             >
               <a-checkbox-group
                 v-model:value="form.channels"
-                :options="['inbox', 'email', 'webhook']"
+                :options="['inbox', 'email', 'webhook', { label: $t('bot.channel'), value: 'bot' }]"
               />
             </a-form-item>
             <a-form-item
+              v-if="form.channels.includes('bot')"
+              class="field-wide"
+              :label="$t('bot.alertBots')"
+              required
+            >
+              <AlertBotSelect v-model:bot-ids="form.botIds" v-model:user-ids="form.botUserIds" />
+            </a-form-item>
+            <a-form-item
+              v-if="needsReceivers || form.channels.length === 0"
               class="field-wide"
               :label="$t('operations.alert.receivers')"
               required
@@ -544,6 +578,7 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
         </a-form>
       </FormDrawer>
 
+      <AlertBotManager v-model:open="botManagerOpen" />
       <a-modal
         centered
         v-model:open="testOpen"

@@ -1,3 +1,4 @@
+import type { BotConfigView } from '#/api/bot';
 import type { ListOrder } from '#/api/core/list';
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
@@ -8,10 +9,11 @@ export const notificationChannels = [
   'inbox',
   'email',
   'sms',
-  'telegram',
+  'feishu',
   'lark',
   'wecom',
   'dingtalk',
+  'telegram',
   'webhook',
 ] as const;
 export type NotificationChannel = (typeof notificationChannels)[number];
@@ -19,6 +21,10 @@ export type DeliveryStatus = 'cancelled' | 'failed' | 'queued' | 'sending' | 'se
 export const smsProviders = ['http', 'aliyun', 'tencent'] as const;
 export type SmsProvider = (typeof smsProviders)[number];
 export interface ChannelConfiguration {
+  /** 渠道编号，还没配置时为 "0"。 */
+  id: string;
+  /** 企业聊天软件渠道的机器人配置，其他渠道为空。 */
+  bot: BotConfigView | null;
   channel: NotificationChannel;
   status: number;
   host: string;
@@ -30,7 +36,6 @@ export interface ChannelConfiguration {
   hasSecret: boolean;
   hasEndpoint: boolean;
   hasSigningSecret: boolean;
-  chatId: string;
   targetName: string;
   /** 短信服务商；其他渠道为空字符串。 */
   provider: '' | SmsProvider;
@@ -68,7 +73,7 @@ export async function getNotificationChannelsApi() {
   );
 }
 export async function updateNotificationChannelApi(
-  data: Omit<ChannelConfiguration, 'hasSecret'> & {
+  data: Omit<ChannelConfiguration, 'bot' | 'hasSecret' | 'id'> & {
     accessKeySecret?: string;
     clearSecret?: boolean;
     password?: string;
@@ -171,6 +176,10 @@ export interface NotificationChannelOption {
   channel: NotificationChannel;
   status: number;
   targetName: string;
+  /** 企业聊天软件渠道会发到的地方。 */
+  targets?: string[];
+  /** 是否还会私信给公告的接收人。 */
+  privateMessage?: boolean;
 }
 export async function getNotificationChannelOptionsApi() {
   const data = await requestClient.get<{ items: NotificationChannelOption[] | null }>(

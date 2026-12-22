@@ -183,8 +183,10 @@
   "operlog.actions.verify": "2 段階認証でのログイン",
   "operlog.actions.workspace": "権限ワークスペース",
   "operlog.modules.agent-manager": "Agent 管理",
+  "operlog.modules.alert": "アラートボット",
   "operlog.modules.attachment": "ファイル管理",
   "operlog.modules.auth": "ログイン認証",
+  "operlog.modules.bot": "ボット",
   "operlog.modules.cms": "コンテンツ管理",
   "operlog.modules.config": "システム設定",
   "operlog.modules.cron": "定期タスク",
@@ -278,6 +280,15 @@
   "operlog.actions.security-assist-password": "パスワード設定を依頼",
   "operlog.actions.security-assist-unbind": "ログイン連携の解除を依頼",
   "operlog.actions.app-tokens": "アプリの Token",
+  "operlog.actions.bind-group": "グループを紐付け",
+  "operlog.actions.bind-status": "グループ連携状況の確認",
+  "operlog.actions.bot": "ボット",
   "operlog.actions.call-logs": "呼び出しログ",
-  "operlog.actions.doc": "API ドキュメント"
+  "operlog.actions.cancel-bind": "グループの紐付けを解除",
+  "operlog.actions.check": "接続テスト",
+  "operlog.actions.create-group": "グループを作成",
+  "operlog.actions.doc": "API ドキュメント",
+  "operlog.actions.groups": "グループ一覧を取得",
+  "operlog.actions.reset-lookups": "人員を再検索",
+  "operlog.actions.update-bot": "ボットチャネルを保存"
 }

@@ -514,5 +514,10 @@
   "menu.seed.APIAppList": "앱 조회",
   "menu.seed.APIAppManage": "앱 관리",
   "menu.seed.APIAppReview": "앱 심사",
-  "menu.seed.APICallLogList": "호출 로그 조회"
+  "menu.seed.APICallLogList": "호출 로그 조회",
+  "menu.seed.BotMessageList": "봇 메시지 보기",
+  "menu.seed.BotMessageRetry": "봇 메시지 재발송",
+  "menu.seed.BotMessages": "봇 메시지",
+  "menu.seed.FlowBot": "워크플로 봇",
+  "menu.seed.FlowBotManage": "워크플로 봇 관리"
 }

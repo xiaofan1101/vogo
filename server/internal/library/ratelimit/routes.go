@@ -109,6 +109,13 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/monitor/alert-rules/test-channel":        ClassAdminCostlyWrite,
 	// 测试日志外发目标会连外部的 Kafka、ES、Splunk 或 HTTP 地址。
 	"POST /api/v1/admin/log-forward/test":                ClassAdminCostlyWrite,
+	"POST /api/v1/admin/bot/config/check":                ClassAdminCostlyWrite,
+	"POST /api/v1/admin/bot/config/groups":               ClassAdminCostlyWrite,
+	"POST /api/v1/admin/bot/config/create-group":         ClassAdminCostlyWrite,
+	"POST /api/v1/admin/bot/config/test":                 ClassAdminCostlyWrite,
+	"POST /api/v1/admin/bot/config/bind-group":           ClassAdminCostlyWrite,
+	"POST /api/v1/admin/bot/message/retry":               ClassAdminCostlyWrite,
+	"POST /api/v1/admin/bot/config/reset-lookups":        ClassAdminWrite,
 	"POST /api/v1/admin/storage-config/test":             ClassAdminCostlyWrite,
 	"POST /api/v1/admin/server-center/encryption/update": ClassAdminCostlyWrite,
 	"POST /api/v1/admin/server-center/encryption/rewrap": ClassAdminCostlyWrite,

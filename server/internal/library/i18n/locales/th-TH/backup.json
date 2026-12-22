@@ -47,6 +47,8 @@
   "backup.export_stripped_agent_enrollment_token_hash": "แฮชของโทเค็นการลงทะเบียนโหนด Agent",
   "backup.export_stripped_agent_node_credential_hash": "แฮชของข้อมูลรับรองโหนด Agent",
   "backup.export_stripped_alert_receivers": "ผู้รับการแจ้งเตือนภัยที่เข้ารหัส",
+  "backup.export_stripped_bot_message_payload": "เนื้อหาข้อความบอทที่เข้ารหัสแล้ว",
+  "backup.export_stripped_bot_settings": "การตั้งค่าบอท รวมถึงรหัสลับของแอปและที่อยู่บอทกลุ่ม",
   "backup.export_stripped_external_identity_snapshot": "สแนปช็อตข้อมูลดิบของข้อมูลประจำตัวภายนอก",
   "backup.export_stripped_identity_source_settings": "การตั้งค่าการเชื่อมต่อแหล่งข้อมูลประจำตัว รวมถึงคีย์ลับของไคลเอนต์และใบรับรอง",
   "backup.export_stripped_identity_sync_snapshot": "สแนปช็อตข้อมูลดิบของการซิงค์แหล่งข้อมูลประจำตัว",

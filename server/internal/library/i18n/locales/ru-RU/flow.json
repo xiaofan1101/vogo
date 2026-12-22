@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "Можно выбрать не более 100 исполнителей.",
   "flow.blocked_no_assignee": "У шага «{step}» нет действующих исполнителей.",
   "flow.blocked_no_matching_step": "Форма не соответствует ни одному шагу согласования.",
+  "flow.bot_platform_unsupported": "Бот процессов поддерживает только Feishu, Lark, WeCom и DingTalk",
   "flow.business_key_in_progress": "Процесс по этому бизнес-ключу уже выполняется.",
   "flow.business_key_too_long": "Бизнес-ключ не может быть длиннее 128 символов.",
   "flow.category_too_long": "Категория процесса не может быть длиннее 80 символов.",

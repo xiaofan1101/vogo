@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "يمكن اختيار 100 مكلَّف كحد أقصى",
   "flow.blocked_no_assignee": "لا يوجد مكلَّف صالح في {step}",
   "flow.blocked_no_matching_step": "لم يطابق النموذج أي خطوة موافقة",
+  "flow.bot_platform_unsupported": "بوت سير العمل يدعم Feishu وLark وWeCom وDingTalk فقط",
   "flow.business_key_in_progress": "يوجد بالفعل سير عمل قيد التنفيذ لمفتاح العمل هذا",
   "flow.business_key_too_long": "لا يمكن أن يتجاوز مفتاح العمل 128 حرفًا",
   "flow.category_too_long": "لا يمكن أن يتجاوز تصنيف سير العمل 80 حرفًا",

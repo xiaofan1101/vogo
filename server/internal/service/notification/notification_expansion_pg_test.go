@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/util/gconv"
@@ -13,40 +14,64 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/botplatform"
 	"vogo/internal/library/envelope"
+	"vogo/internal/library/i18n"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/service/bot"
 	notificationchannel "vogo/internal/service/notification/channel"
 	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
 )
 
-func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {
+// feishuBothWays 同时配了群机器人地址和机器人应用（两个群、私信给接收人）。
+func feishuBothWays() botplatform.Config {
+	return botplatform.Config{Platform: botplatform.Feishu,
+		Webhook: botplatform.WebhookConfig{Enabled: true, URL: "https://open.feishu.cn/open-apis/bot/v2/hook/fixture-key", Secret: "signing-secret"},
+		App: botplatform.AppConfig{Enabled: true, AppID: "cli_fixture", Secret: "app-fixture-secret", PrivateMessage: true,
+			Groups: []botplatform.Group{{ID: "oc_1", Name: "运维群"}, {ID: "oc_2", Name: "值班群"}}}}
+}
+
+func noticeFor(title string, channels []string, users ...int64) *model.NoticeCreateInput {
+	return &model.NoticeCreateInput{Title: title, Content: "通知正文", Type: 1, Status: 1, TargetType: "users", TargetIds: users,
+		DeliverySettings: &model.NoticeDeliverySettings{Channels: channels}}
+}
+
+// 两种都配了就都发，只配一种就发那一种；每个目的地一条，重新保存公告不重复，停用公告取消未发的。
+func TestBotChannelsSendToEverythingConfiguredPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		for _, channel := range []string{"telegram", "lark", "wecom", "dingtalk", "webhook"} {
-			config := model.NotificationChannelInput{Channel: channel, Status: 1, TargetName: "运维组", Token: "123456:fixture_token", ChatID: "-100123", Secret: "signing-secret"}
-			config.Endpoint = map[string]string{"lark": "https://open.feishu.cn/open-apis/bot/v2/hook/fixture-key", "wecom": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=fixture-key", "dingtalk": "https://oapi.dingtalk.com/robot/send?access_token=fixture-key", "webhook": "https://example.invalid/fixture-key"}[channel]
-			if err := NewNotificationCenterService().UpdateChannel(ctx, config); err != nil {
-				return err
-			}
+		svc := NewNotificationCenterService()
+		if err := svc.UpdateBotChannel(ctx, 1, feishuBothWays()); err != nil {
+			return err
 		}
-		items, err := NewNotificationCenterService().Channels(ctx)
+		if err := svc.UpdateBotChannel(ctx, 1, botplatform.Config{Platform: botplatform.WeCom,
+			Webhook: botplatform.WebhookConfig{Enabled: true, URL: "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=fixture-key"}}); err != nil {
+			return err
+		}
+		items, err := svc.Channels(ctx)
 		if err != nil {
 			return err
 		}
-		if len(items) != 8 {
-			return fmt.Errorf("expected eight channels, got %d", len(items))
-		}
 		raw, _ := json.Marshal(items)
-		for _, secret := range []string{"fixture_token", "fixture-key", "signing-secret"} {
+		for _, secret := range []string{"fixture-key", "signing-secret", "app-fixture-secret"} {
 			if strings.Contains(string(raw), secret) {
 				return fmt.Errorf("channel list disclosed a secret")
 			}
 		}
-		title := fmt.Sprintf("shared-destination-%d", f.User)
-		in := &model.NoticeCreateInput{Title: title, Content: "通知正文", Type: 1, Status: 1, TargetType: "users", TargetIds: []int64{f.Actor, f.User}, DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"inbox", "telegram", "lark", "wecom", "dingtalk", "webhook"}}}
+		options, err := svc.ChannelOptions(ctx)
+		if err != nil {
+			return err
+		}
+		for _, option := range options {
+			if option.Channel == botplatform.Feishu && (len(option.Targets) != 3 || !option.PrivateMessage || option.Status != 1) {
+				return fmt.Errorf("publisher sees %+v", option)
+			}
+		}
+		title := fmt.Sprintf("bot-destinations-%d", f.User)
+		in := noticeFor(title, []string{"inbox", "feishu", "wecom"}, f.Actor, f.User)
 		if err := NewNoticeService().Create(ctx, in); err != nil {
 			return err
 		}
@@ -54,60 +79,66 @@ func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		updated := &model.NoticeUpdateInput{Id: id.Int64(), NoticeCreateInput: *in}
+		q := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, NoticeId: id.Int64()})
 		var rows []entity.NotificationDelivery
-		q := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, NoticeId: updated.Id})
-		if err := q.Scan(&rows); err != nil {
+		if err := q.Clone().Scan(&rows); err != nil {
 			return err
 		}
-		if len(rows) != 5 {
-			return fmt.Errorf("group destinations duplicated per user: %d", len(rows))
-		}
+		kinds := map[string]int{}
 		for _, row := range rows {
-			if row.UserId != 0 || row.Status != "queued" {
-				return fmt.Errorf("invalid shared destination row")
+			kind, _, _ := strings.Cut(row.TargetKey, ":")
+			kinds[row.Channel+" "+kind]++
+			if (kind == "user") != (row.UserId != 0) || row.Status != "queued" {
+				return fmt.Errorf("invalid delivery %+v", row)
 			}
 			if err := validateNotificationDeliveryParentTx(ctx, tx, row); err != nil {
 				return err
 			}
 		}
-		if err := NewNoticeService().Update(ctx, updated); err != nil {
+		if len(rows) != 6 || kinds["feishu webhook"] != 1 || kinds["feishu group"] != 2 || kinds["feishu user"] != 2 || kinds["wecom webhook"] != 1 {
+			return fmt.Errorf("destinations %v", kinds)
+		}
+		if err := NewNoticeService().Update(ctx, &model.NoticeUpdateInput{Id: id.Int64(), NoticeCreateInput: *in}); err != nil {
 			return err
 		}
-		n, err := q.Clone().Count()
-		if err != nil {
+		if n, err := q.Clone().Count(); err != nil || n != 6 {
+			return fmt.Errorf("editing sent the notice again: %d %v", n, err)
+		}
+		if err := NewNoticeService().SetStatus(ctx, []int64{id.Int64()}, 2); err != nil {
 			return err
 		}
-		if n != 5 {
-			return fmt.Errorf("edit republished group notification")
+		if n, err := q.Clone().Where("status", "cancelled").Count(); err != nil || n != 6 {
+			return fmt.Errorf("deliveries were not cancelled: %d %v", n, err)
 		}
-		// Changing configuration never redirects already queued payloads.
-		if err := NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "telegram", Status: 1, TargetName: "new group", ChatID: "-999"}); err != nil {
+		return nil
+	})
+}
+
+func TestBotChannelWithoutDestinationRejectsPublicationPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, _ gdb.TX, f bizfixture.Fixture) error {
+		config := feishuBothWays()
+		config.Webhook, config.App.Groups, config.App.PrivateMessage = botplatform.WebhookConfig{}, nil, false
+		if err := NewNotificationCenterService().UpdateBotChannel(ctx, 1, config); err != nil {
 			return err
 		}
-		for _, row := range rows {
-			if row.Channel != "telegram" {
-				continue
-			}
-			plain, err := envelope.DecryptJSONObject(ctx, row.TenantId, row.Id, notificationchannel.NotificationPayloadPurpose, row.Payload.Map())
-			if err != nil {
-				return err
-			}
-			var snapshot model.NotificationChannelInput
-			if err := gconv.Scan(plain["botConfig"], &snapshot); err != nil {
-				return err
-			}
-			if snapshot.ChatID != "-100123" {
-				return fmt.Errorf("destination snapshot changed")
-			}
-		}
+		err := NewNoticeService().Create(ctx, noticeFor(fmt.Sprintf("bot-nowhere-%d", f.User), []string{"inbox", "feishu"}, f.User))
+		return bizfixture.ExpectClientError(err, "notification.bot_target_required")
+	})
+}
+
+func TestSimulationCoversOnlyChannelsWithoutARealTestPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, _ gdb.TX, f bizfixture.Fixture) error {
+		svc := NewNotificationCenterService()
 		other := bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
-		if _, _, err := NewNotificationCenterService().Simulate(other, "telegram", "title", "body", "accepted"); err == nil {
+		if _, _, err := svc.Simulate(other, "webhook", "title", "body", "accepted"); err == nil {
 			return fmt.Errorf("unauthorized simulation allowed")
 		}
-		for _, channel := range []string{"inbox", "email", "sms", "telegram", "lark", "wecom", "dingtalk", "webhook"} {
+		if _, _, err := svc.Simulate(ctx, "feishu", "title", "body", "accepted"); err == nil {
+			return fmt.Errorf("bot channels must use a real test message")
+		}
+		for _, channel := range []string{"inbox", "email", "sms", "webhook"} {
 			for _, scenario := range []struct{ outcome, status string }{{"accepted", "sent"}, {"rejected", "failed"}, {"timeout", "unknown"}} {
-				status, request, err := NewNotificationCenterService().Simulate(ctx, channel, "测试", "内容", scenario.outcome)
+				status, request, err := svc.Simulate(ctx, channel, "测试", "内容", scenario.outcome)
 				if err != nil {
 					return err
 				}
@@ -116,18 +147,24 @@ func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {
 				}
 			}
 		}
-		if err := NewNoticeService().SetStatus(ctx, []int64{updated.Id}, 2); err != nil {
-			return err
-		}
-		n, err = q.Clone().Where("status", "cancelled").Count()
-		if err != nil {
-			return err
-		}
-		if n != 5 {
-			return fmt.Errorf("shared deliveries not cancelled")
-		}
 		return nil
 	})
+}
+
+// 机器人被限速时放回排队、不占发送次数；失败时把平台给的原因写进记录。
+func TestBotDeliveryOutcomes(t *testing.T) {
+	row := entity.NotificationDelivery{Attempts: 1}
+	limited := deliveryOutcome(row, bot.StatusRetry, &botDeliveryError{result: bot.Result{Status: bot.StatusRetry, Reason: i18n.M("bot.reason_rate_limited"), RetryAfter: time.Minute}})
+	if limited.Status != "queued" || limited.Attempts != 0 || time.Until(limited.ScheduledAt.Time) < 50*time.Second {
+		t.Fatalf("%+v", limited)
+	}
+	failed := deliveryOutcome(row, bot.StatusFailed, &botDeliveryError{result: bot.Result{Status: bot.StatusFailed, Reason: i18n.M("bot.reason_rejected", i18n.Params{"code": "230001"})}})
+	if failed.Status != "failed" || failed.Error != "bot.reason_rejected" || failed.Attempts != nil || failed.TextParams.Get("code").String() != "230001" {
+		t.Fatalf("%+v", failed)
+	}
+	if lost := deliveryOutcome(row, "", nil); lost.Status != "unknown" || lost.Error != deliveryReasonUnconfirmed {
+		t.Fatalf("%+v", lost)
+	}
 }
 
 func TestNotificationMessageTemplatePermissionsAndPersistencePostgres(t *testing.T) {
@@ -194,23 +231,23 @@ func TestNotificationMessageTemplatePermissionsAndPersistencePostgres(t *testing
 	})
 }
 
-// 群机器人渠道（共享渠道）的投递失败后，管理员重试：投递回到队列、清掉失败原因，并且仍发往发布时固定下来的群。
+// 通用 Webhook 的投递失败后，管理员重试：投递回到队列、清掉失败原因，并且仍发往发布时固定下来的地址。
 // 发布之后改了渠道配置也不能让重试改投到新地址，否则已经排队的保密通知会被改道。
-func TestRetryingAFailedSharedChannelDeliveryKeepsItsDestinationPostgres(t *testing.T) {
+func TestRetryingAFailedWebhookDeliveryKeepsItsDestinationPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "telegram", Status: 1, TargetName: "运维组", Token: "123456:fixture_token", ChatID: "-100123"}); err != nil {
+		if err := NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "webhook", Status: 1, TargetName: "运维系统", Endpoint: "https://example.com/a", Token: "fixture"}); err != nil {
 			return err
 		}
 		title := fmt.Sprintf("shared-retry-%d", f.User)
 		if err := NewNoticeService().Create(ctx, &model.NoticeCreateInput{Title: title, Content: "通知正文", Type: 1, Status: 1, TargetType: "users", TargetIds: []int64{f.User},
-			DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"inbox", "telegram"}}}); err != nil {
+			DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"inbox", "webhook"}}}); err != nil {
 			return err
 		}
 		var row entity.NotificationDelivery
-		if err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, Title: title, Channel: "telegram"}).Scan(&row); err != nil {
+		if err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, Title: title, Channel: "webhook"}).Scan(&row); err != nil {
 			return err
 		}
-		if err := NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "telegram", Status: 1, TargetName: "新群", Token: "123456:fixture_token", ChatID: "-999"}); err != nil {
+		if err := NewNotificationCenterService().UpdateChannel(ctx, model.NotificationChannelInput{Channel: "webhook", Status: 1, TargetName: "新系统", Endpoint: "https://example.com/b", Token: "fixture"}); err != nil {
 			return err
 		}
 		if _, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, Id: row.Id}).
@@ -234,11 +271,11 @@ func TestRetryingAFailedSharedChannelDeliveryKeepsItsDestinationPostgres(t *test
 			return err
 		}
 		var destination model.NotificationChannelInput
-		if err := gconv.Scan(plain["botConfig"], &destination); err != nil {
+		if err := gconv.Scan(plain["webhook"], &destination); err != nil {
 			return err
 		}
-		if destination.ChatID != "-100123" {
-			return fmt.Errorf("the retry redirected the delivery to chat %q, want the published chat -100123", destination.ChatID)
+		if destination.Endpoint != "https://example.com/a" {
+			return fmt.Errorf("the retry redirected the delivery to %q, want the published address", destination.Endpoint)
 		}
 		return nil
 	})

@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "È possibile selezionare al massimo 100 assegnatari.",
   "flow.blocked_no_assignee": "{step} non ha assegnatari validi.",
   "flow.blocked_no_matching_step": "Il modulo non corrisponde ad alcun nodo di approvazione.",
+  "flow.bot_platform_unsupported": "Il bot di flusso supporta solo Feishu, Lark, WeCom e DingTalk",
   "flow.business_key_in_progress": "Per questa chiave di business è già in corso un flusso.",
   "flow.business_key_too_long": "La chiave di business non può superare 128 caratteri.",
   "flow.category_too_long": "La categoria del flusso non può superare 80 caratteri.",

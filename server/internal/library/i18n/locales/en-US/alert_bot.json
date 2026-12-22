@@ -1,0 +1,16 @@
+{
+  "alert_bot.in_use": "These alert rules still use it. Change them first: {rules}",
+  "alert_bot.name_exists": "An alert bot with this name already exists",
+  "alert_bot.name_invalid": "Enter a name of up to 100 characters",
+  "alert_bot.not_found": "The alert bot does not exist or was deleted",
+  "alert_bot.permission_denied": "You do not have permission to manage alert bots",
+  "alert_bot.private_requires_app": "Private messages need at least one alert bot with a bot app enabled",
+  "alert_bot.rate_limit_expired": "The group exceeded 20 messages per minute and this one waited over {minutes} minutes. Cancelled",
+  "alert_bot.receiver_invalid": "Invalid alert bot recipient",
+  "alert_bot.remark_too_long": "Remarks cannot exceed 500 characters",
+  "alert_bot.required": "Select an alert bot",
+  "alert_bot.selection_too_many": "Select at most 20 alert bots and people in total",
+  "alert_bot.too_many": "Each tenant can have at most {max} alert bots",
+  "alert_bot.user_unavailable": "A selected person does not exist or is disabled",
+  "alert_bot.webhook_is_group_bot": "This is a group bot address, which does not accept the Webhook channel's format. Use the Bot channel instead"
+}

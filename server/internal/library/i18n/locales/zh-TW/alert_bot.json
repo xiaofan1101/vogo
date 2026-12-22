@@ -1,0 +1,16 @@
+{
+  "alert_bot.in_use": "這些警示規則仍在使用它，請先修改規則：{rules}",
+  "alert_bot.name_exists": "已有同名的警示機器人",
+  "alert_bot.name_invalid": "請填寫名稱，最多 100 個字元",
+  "alert_bot.not_found": "警示機器人不存在或已刪除",
+  "alert_bot.permission_denied": "您沒有管理警示機器人的權限",
+  "alert_bot.private_requires_app": "私訊需要至少一個已啟用機器人應用程式的警示機器人",
+  "alert_bot.rate_limit_expired": "群組訊息超過每分鐘 20 則，此則排隊已超過 {minutes} 分鐘，已取消",
+  "alert_bot.receiver_invalid": "警示機器人的接收方無效",
+  "alert_bot.remark_too_long": "備註不能超過 500 個字元",
+  "alert_bot.required": "請選擇警示機器人",
+  "alert_bot.selection_too_many": "警示機器人與私訊人員合計最多 20 個",
+  "alert_bot.too_many": "每個租戶最多可建立 {max} 個警示機器人",
+  "alert_bot.user_unavailable": "所選的私訊人員不存在或已停用",
+  "alert_bot.webhook_is_group_bot": "這是群組機器人網址，Webhook 管道的格式無法接受，請改用「機器人」管道"
+}

@@ -95,5 +95,7 @@
   "NetworkSecurity": "Сетевая безопасность",
   "ServerEncryption": "Мастер-ключ шифрования",
   "APIApps": "Приложения",
-  "APICallLogs": "Журнал вызовов"
+  "APICallLogs": "Журнал вызовов",
+  "BotMessages": "Сообщения бота",
+  "FlowBot": "Бот процессов"
 }

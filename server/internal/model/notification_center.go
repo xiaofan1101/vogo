@@ -1,6 +1,11 @@
 package model
 
-import "github.com/gogf/gf/v2/os/gtime"
+import (
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/library/botplatform"
+)
 
 type NoticeDeliverySettings struct {
 	Channels      []string          `json:"channels"`
@@ -20,7 +25,6 @@ type NotificationChannelInput struct {
 	Endpoint    string
 	Token       string
 	Secret      string
-	ChatID      string
 	TargetName  string
 	ClearSecret bool
 	// 以下仅短信渠道使用：Provider 选择服务商（http 通用 HTTP 网关、aliyun 阿里云、tencent 腾讯云）。
@@ -35,6 +39,9 @@ type NotificationChannelInput struct {
 }
 
 type NotificationChannelItem struct {
+	// Id 是渠道编号，还没配置时为 0；Bot 只有企业聊天软件渠道才有。
+	Id               int64
+	Bot              *botplatform.PublicConfig
 	Channel          string
 	Status           int
 	Host             string
@@ -46,7 +53,6 @@ type NotificationChannelItem struct {
 	HasSecret        bool
 	HasEndpoint      bool
 	HasSigningSecret bool
-	ChatID           string
 	TargetName       string
 	Provider         string
 	AccessKeyId      string
@@ -76,6 +82,7 @@ type NotificationDeliveryItem struct {
 	Status         string
 	Attempts       int
 	Error          string
+	TextParams     *gjson.Json
 	CreatedAt      *gtime.Time
 	SentAt         *gtime.Time
 }
@@ -121,4 +128,7 @@ type NotificationChannelOption struct {
 	Channel    string
 	Status     int
 	TargetName string
+	// Targets 是企业聊天软件渠道会发到的地方，PrivateMessage 表示还会私信给公告的接收人。
+	Targets        []string
+	PrivateMessage bool
 }

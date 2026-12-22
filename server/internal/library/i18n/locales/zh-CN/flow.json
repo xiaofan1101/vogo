@@ -13,6 +13,7 @@
   "flow.assignee_users_too_many": "处理人最多选择100个",
   "flow.blocked_no_assignee": "{step}没有有效处理人",
   "flow.blocked_no_matching_step": "表单没有命中任何审批节点",
+  "flow.bot_platform_unsupported": "流程机器人只支持飞书、Lark、企业微信和钉钉",
   "flow.business_key_in_progress": "该业务编号已有进行中的流程",
   "flow.business_key_too_long": "业务编号不能超过128个字符",
   "flow.category_too_long": "流程分类不能超过80个字符",

@@ -95,5 +95,7 @@
   "NetworkSecurity": "Ağ güvenliği",
   "ServerEncryption": "Şifreleme ana anahtarı",
   "APIApps": "Uygulamalar",
-  "APICallLogs": "Çağrı günlükleri"
+  "APICallLogs": "Çağrı günlükleri",
+  "BotMessages": "Bot Mesajları",
+  "FlowBot": "İş Akışı Botu"
 }

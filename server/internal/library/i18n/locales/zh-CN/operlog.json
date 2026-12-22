@@ -183,8 +183,10 @@
   "operlog.actions.verify": "二次验证登录",
   "operlog.actions.workspace": "权限工作区",
   "operlog.modules.agent-manager": "Agent 管理",
+  "operlog.modules.alert": "告警机器人",
   "operlog.modules.attachment": "文件管理",
   "operlog.modules.auth": "登录认证",
+  "operlog.modules.bot": "机器人",
   "operlog.modules.cms": "内容管理",
   "operlog.modules.config": "系统配置",
   "operlog.modules.cron": "定时任务",
@@ -278,6 +280,15 @@
   "operlog.actions.security-assist-password": "提醒设置密码",
   "operlog.actions.security-assist-unbind": "提醒解绑登录方式",
   "operlog.actions.app-tokens": "应用 Token",
+  "operlog.actions.bind-group": "绑定群",
+  "operlog.actions.bind-status": "查询绑定群进度",
+  "operlog.actions.bot": "机器人",
   "operlog.actions.call-logs": "调用日志",
-  "operlog.actions.doc": "接口文档"
+  "operlog.actions.cancel-bind": "取消绑定群",
+  "operlog.actions.check": "测试连接",
+  "operlog.actions.create-group": "新建群",
+  "operlog.actions.doc": "接口文档",
+  "operlog.actions.groups": "读取群列表",
+  "operlog.actions.reset-lookups": "重新查找人员",
+  "operlog.actions.update-bot": "保存机器人渠道"
 }

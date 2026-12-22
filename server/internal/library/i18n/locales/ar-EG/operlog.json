@@ -183,8 +183,10 @@
   "operlog.actions.verify": "تسجيل الدخول بالمصادقة الثنائية",
   "operlog.actions.workspace": "مساحة عمل الصلاحيات",
   "operlog.modules.agent-manager": "إدارة Agent",
+  "operlog.modules.alert": "بوتات التنبيهات",
   "operlog.modules.attachment": "إدارة الملفات",
   "operlog.modules.auth": "مصادقة تسجيل الدخول",
+  "operlog.modules.bot": "البوتات",
   "operlog.modules.cms": "إدارة المحتوى",
   "operlog.modules.config": "إعدادات النظام",
   "operlog.modules.cron": "المهام المجدولة",
@@ -278,6 +280,15 @@
   "operlog.actions.security-assist-password": "طلب تعيين كلمة مرور",
   "operlog.actions.security-assist-unbind": "طلب إلغاء الربط",
   "operlog.actions.app-tokens": "رموز التطبيق",
+  "operlog.actions.bind-group": "ربط مجموعة",
+  "operlog.actions.bind-status": "متابعة ربط المجموعة",
+  "operlog.actions.bot": "البوت",
   "operlog.actions.call-logs": "سجلات الاستدعاء",
-  "operlog.actions.doc": "مستند API"
+  "operlog.actions.cancel-bind": "إلغاء ربط المجموعة",
+  "operlog.actions.check": "اختبار الاتصال",
+  "operlog.actions.create-group": "إنشاء مجموعة",
+  "operlog.actions.doc": "مستند API",
+  "operlog.actions.groups": "تحميل المجموعات",
+  "operlog.actions.reset-lookups": "إعادة البحث عن الأشخاص",
+  "operlog.actions.update-bot": "حفظ قناة البوت"
 }

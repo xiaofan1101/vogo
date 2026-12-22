@@ -17,12 +17,24 @@ vi.mock('#/api/job-center', () => ({
   updateAlertRuleApi: api.save,
   setAlertRuleStatusApi: vi.fn(),
 }));
+vi.mock('#/components/alert-bot/alert-bot-manager.vue', () => ({
+  default: { render: () => null },
+}));
+vi.mock('#/components/alert-bot/alert-bot-select.vue', () => ({
+  default: {
+    emits: ['update:botIds', 'update:userIds'],
+    props: ['botIds', 'userIds'],
+    template: `<button type="button" @click="$emit('update:botIds', ['7'])">pick bot {{ botIds.join() }}</button>`,
+  },
+}));
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
 vi.mock('#/components/table-batch-actions.vue', () => ({ default: { render: () => null } }));
 vi.mock('#/components/table-status-switch.vue', () => ({ default: { render: () => null } }));
 
 function ruleOf(overrides: Partial<JobCenterApi.AlertRule>): JobCenterApi.AlertRule {
   return {
+    botIds: [],
+    botUserIds: [],
     channel: 'email',
     cooldownSeconds: 300,
     createdAt: '',
@@ -86,6 +98,7 @@ function formItem(label: string) {
 }
 
 const receiverLabels: Record<JobCenterApi.AlertRule['channel'], string> = {
+  bot: 'bot.alertBots',
   email: 'task-center.alertRules.emailReceivers',
   inbox: 'notification-center.inboxReceivers',
   webhook: 'task-center.alertRules.webhookReceivers',
@@ -184,6 +197,19 @@ describe('task alert rules', () => {
 
     expect(validationErrors()).toContain('task-center.validation.alertReceivers');
     expect(api.save).not.toHaveBeenCalled();
+  });
+
+  it('asks for alert bots instead of receivers on the bot channel', async () => {
+    await mountPanel([ruleOf({ botIds: ['7'], botUserIds: ['8'], channel: 'bot', receivers: [] })]);
+    await editFirstRule();
+    expect(formItem(receiverLabels.bot)).toBeDefined();
+    expect(formItem(receiverLabels.webhook)).toBeUndefined();
+
+    await submit();
+
+    expect(api.save).toHaveBeenCalledWith(
+      expect.objectContaining({ botIds: ['7'], botUserIds: ['8'], channel: 'bot', receivers: [] }),
+    );
   });
 
   it('saves a rule with one channel and receivers valid for that channel', async () => {

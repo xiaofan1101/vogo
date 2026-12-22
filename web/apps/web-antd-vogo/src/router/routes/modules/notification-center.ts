@@ -63,6 +63,12 @@ const routes: RouteRecordRaw[] = [
             component: () => import('#/views/notification-center/sms-log.vue'),
             meta: { title: 'navigation.SmsLog', icon: 'lucide:history' },
           },
+          {
+            name: 'BotMessages',
+            path: '/notification-center/deliveries/bot',
+            component: () => import('#/views/notification-center/bot-message.vue'),
+            meta: { title: 'navigation.BotMessages', icon: 'lucide:bot' },
+          },
         ],
       },
     ],

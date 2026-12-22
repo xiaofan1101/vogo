@@ -32,6 +32,8 @@ type MonitorAlertRuleColumns struct {
 	CooldownSeconds string //
 	Channels        string //
 	Receivers       string //
+	BotIds          string // 选了机器人渠道时的告警机器人（alert_bot）编号，都发
+	BotUserIds      string // 选了机器人渠道时另外私信的后台账号编号，发送时账号已停用的不发
 	SilencedUntil   string //
 	CurrentHits     string //
 	LastEvaluatedAt string //
@@ -59,6 +61,8 @@ var monitorAlertRuleColumns = MonitorAlertRuleColumns{
 	CooldownSeconds: "cooldown_seconds",
 	Channels:        "channels",
 	Receivers:       "receivers",
+	BotIds:          "bot_ids",
+	BotUserIds:      "bot_user_ids",
 	SilencedUntil:   "silenced_until",
 	CurrentHits:     "current_hits",
 	LastEvaluatedAt: "last_evaluated_at",

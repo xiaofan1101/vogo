@@ -1,0 +1,16 @@
+{
+  "alert_bot.in_use": "以下のアラートルールでまだ使用中です。先にルールを変更してください：{rules}",
+  "alert_bot.name_exists": "同じ名前のアラートボットが既に存在します",
+  "alert_bot.name_invalid": "100 文字以内で名前を入力してください",
+  "alert_bot.not_found": "アラートボットが存在しないか、削除されています",
+  "alert_bot.permission_denied": "アラートボットを管理する権限がありません",
+  "alert_bot.private_requires_app": "ダイレクトメッセージには、ボットアプリが有効なアラートボットが少なくとも 1 つ必要です",
+  "alert_bot.rate_limit_expired": "グループへのメッセージが毎分 20 件を超え、このメッセージは {minutes} 分以上待機したためキャンセルしました",
+  "alert_bot.receiver_invalid": "アラートボットの宛先が無効です",
+  "alert_bot.remark_too_long": "備考は 500 文字以内で入力してください",
+  "alert_bot.required": "アラートボットを選択してください",
+  "alert_bot.selection_too_many": "アラートボットとダイレクトメッセージの宛先は合計 20 件までです",
+  "alert_bot.too_many": "テナントごとのアラートボットは最大 {max} 件までです",
+  "alert_bot.user_unavailable": "選択したダイレクトメッセージの宛先が存在しないか、無効になっています",
+  "alert_bot.webhook_is_group_bot": "これはグループボットのアドレスのため、Webhook チャネルの形式を受け付けません。「ボット」チャネルを使用してください"
+}

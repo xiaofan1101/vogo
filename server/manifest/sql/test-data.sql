@@ -3214,7 +3214,7 @@ INSERT INTO shared.flow_event (id, tenant_id, instance_id, task_id, actor_id, ac
 VALUES
   (9000000000526000051, 'vogo_test', 9000000000524000005, 9000000000525000006, 9000000000106000002, '租户测试-研发负责人', 'return', '天数和日期对不上，请改后重新提交',
    '{}'::jsonb, 'vt-evt-0051', encode(sha256(convert_to('vt-evt-0051', 'UTF8')), 'hex'), now() - interval '2 days' + interval '4 hours'),
-  (9000000000526000061, 'vogo_test', 9000000000524000006, 0, 9000000000106000005, '租户测试-市场专员', 'blocked', 'flow.blocked_no_assignee',
+  (9000000000526000061, 'vogo_test', 9000000000524000006, 0, 0, '', 'blocked', 'flow.blocked_no_assignee',
    '{"step": "停用账号审批"}'::jsonb, 'sys:blocked:1:0', '', now() - interval '1 day'),
   (9000000000526000071, 'vogo_test', 9000000000524000007, 9000000000525000007, 9000000000106000002, '租户测试-研发负责人', 'approve', '同意',
    '{}'::jsonb, 'vt-evt-0071', encode(sha256(convert_to('vt-evt-0071', 'UTF8')), 'hex'), now() - interval '9 days' - interval '12 hours'),

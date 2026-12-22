@@ -47,6 +47,20 @@ func roleMemberQuery(ctx context.Context, tx gdb.TX, roles []string) *gdb.Model 
 		Where("ur.tenant_id", bizctx.TenantID(ctx)).WhereIn("ur.role_id", roles)
 }
 
+// crowdedTx 判断按角色指定的节点是不是超过了人数上限：审批只数能办理的成员，抄送数全部有效成员。发布和流程体检用，
+// 派待办时由 recipientsTx 去掉发起人再核对。
+func crowdedTx(ctx context.Context, tx gdb.TX, step fm.Step) (bool, error) {
+	if step.AssigneeType != "roles" {
+		return false, nil
+	}
+	members := userQuery(ctx, tx)
+	if step.Kind == "approval" {
+		members = withHandlePermission(ctx, tx, members)
+	}
+	ids, e := members.Where("id IN (?)", roleMemberQuery(ctx, tx, step.RoleIDs).Fields("ur.user_id")).Fields("id").Limit(maxStepRecipients + 1).Array()
+	return len(ids) > maxStepRecipients, e
+}
+
 // recipientsTx 返回这个节点派给哪些人；没有人可派时 people 为空，reason 是原因。
 //   - 审批节点只派给 approverQuery 里的人。按指定用户时，除发起人外缺一个就算没有有效处理人；按角色时取能办理的成员。
 //   - 抄送节点派给仍有效的人，不要求办理权限，指定的人里有失效的只跳过他。

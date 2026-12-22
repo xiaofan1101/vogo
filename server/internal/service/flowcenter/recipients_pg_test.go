@@ -235,12 +235,16 @@ func TestFlowRoleLimitCountsOnlyMembersWhoCanHandlePostgres(t *testing.T) {
 		if e := addRoleTx(ctx, tx, f.role, members...); e != nil {
 			return e
 		}
-		role, e := newRoleTx(ctx, tx, members...)
+		role, e := newRoleTx(ctx, tx, members[1:]...)
 		if e != nil {
 			return e
 		}
 		definition, e := publishSteps(ctx, f, nil, []fm.Step{named("初审", approvalBy("first", f.reviewer)), named("复审", approvalByRole("second", role))})
 		if e != nil {
+			return e
+		}
+		// 超过 100 人的角色发布时就会拦下；发布之后角色里又加了人。
+		if e = addRoleTx(ctx, tx, role, members[0]); e != nil {
 			return e
 		}
 		approveFirst := func() (int64, fm.Detail, error) {

@@ -4088,9 +4088,9 @@ ALTER TABLE shared.flow_delegation FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_delegation ON shared.flow_delegation USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 CREATE INDEX IF NOT EXISTS flow_definition_list_idx ON shared.flow_definition(tenant_id,updated_at DESC,id DESC);
 CREATE INDEX IF NOT EXISTS flow_instance_list_idx ON shared.flow_instance(tenant_id,created_at DESC,id DESC);
--- 流程体检在运行中、已阻塞的实例里数有问题的。带上状态、标题和数据范围用的两列，只读索引就能数完：逐行回表时 100 万行的
+-- 流程体检在没有结束的实例里数有问题的。带上状态、标题和数据范围用的两列，只读索引就能数完：逐行回表时 100 万行的
 -- 租户要读约 5.9 万个数据块。
-CREATE INDEX IF NOT EXISTS flow_instance_active_idx ON shared.flow_instance(tenant_id,id) INCLUDE (title,dept_id,initiator_id,status) WHERE status IN ('running','blocked');
+CREATE INDEX IF NOT EXISTS flow_instance_active_idx ON shared.flow_instance(tenant_id,id) INCLUDE (title,dept_id,initiator_id,status) WHERE status IN ('running','returned','blocked');
 CREATE INDEX IF NOT EXISTS flow_instance_creator_idx ON shared.flow_instance(tenant_id,initiator_id,status);
 CREATE UNIQUE INDEX IF NOT EXISTS flow_instance_business_active_idx ON shared.flow_instance(tenant_id,definition_id,business_key) WHERE business_key<>'' AND status IN ('running','returned','blocked');
 CREATE INDEX IF NOT EXISTS flow_instance_retention_idx ON shared.flow_instance(tenant_id,ended_at,id) WHERE ended_at IS NOT NULL;
@@ -4104,6 +4104,8 @@ CREATE INDEX IF NOT EXISTS flow_task_inbox_idx ON shared.flow_task(tenant_id,ass
 -- 超时提醒按截止时间取未办的审批待办；流程体检按实例汇总它们，带上实例和处理人两列，只读索引。
 CREATE INDEX IF NOT EXISTS flow_task_due_idx ON shared.flow_task(tenant_id,due_at,id) INCLUDE (instance_id,assignee_id) WHERE status='pending' AND kind='approval';
 CREATE INDEX IF NOT EXISTS flow_event_history_idx ON shared.flow_event(tenant_id,instance_id,created_at,id);
+-- 「已办」要列出本人转交出去的流程：转交后待办换成了接收人，只有操作记录里还有他。转交很少，只收这一种。
+CREATE INDEX IF NOT EXISTS flow_event_transfer_idx ON shared.flow_event(tenant_id,actor_id,instance_id) WHERE action='transfer';
 COMMENT ON COLUMN shared.flow_instance.config_snapshot IS '不可变流程版本快照，历史查询不依赖配置对象';
 COMMENT ON COLUMN shared.flow_instance.ended_at IS '终态默认保留180天，按租户每批最多100条联动清理任务和事件';
 COMMENT ON COLUMN shared.flow_definition.draft IS '结构可变的表单字段及审批节点配置，发布时严格校验';

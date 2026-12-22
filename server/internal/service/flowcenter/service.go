@@ -111,19 +111,23 @@ func requireHandlerTx(ctx context.Context, tx gdb.TX, userID int64) error {
 	return nil
 }
 
-func userTx(ctx context.Context, tx gdb.TX, id int64, lock bool) (entity.AdminUser, error) {
+// findUserTx 查有效的账号，没有时返回的 Id 为 0。
+func findUserTx(ctx context.Context, tx gdb.TX, id int64, lock bool) (entity.AdminUser, error) {
 	var u entity.AdminUser
 	q := userQuery(ctx, tx).Where("id", id).Fields("id,username,real_name,dept_id")
 	if lock {
 		q = q.Lock(gdb.LockForShare)
 	}
-	if err := optional(q.Scan(&u)); err != nil {
-		return u, err
+	return u, optional(q.Scan(&u))
+}
+
+// userTx 查当前操作人的账号，已失效时按无权操作处理。
+func userTx(ctx context.Context, tx gdb.TX, id int64, lock bool) (entity.AdminUser, error) {
+	u, err := findUserTx(ctx, tx, id, lock)
+	if err == nil && u.Id == 0 {
+		err = forbidden()
 	}
-	if u.Id == 0 {
-		return u, forbidden()
-	}
-	return u, nil
+	return u, err
 }
 func userName(u entity.AdminUser) string {
 	if u.RealName != "" {
@@ -175,14 +179,18 @@ func (s *Service) Definitions(ctx context.Context, q fm.Query) (items []fm.Defin
 	}
 	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		m := dao.FlowDefinition.Ctx(ctx).TX(tx).As("d").Where("d.tenant_id", bizctx.TenantID(ctx))
+		fields, name, category := "d."+strings.ReplaceAll(definitionListFields, ",", ",d."), "d.name", "d.category"
 		if q.View == "start" {
-			m = launchFilter(m.Where("d.enabled", true).WhereGT("d.published_version_id", 0), ctx)
+			// 发起目录按正在使用的发布版显示和搜索名称、分类：草稿改了名还没发布时，发起人不该看到。
+			m = launchFilter(m.InnerJoin(dao.FlowVersion.Table()+" v", "v.tenant_id=d.tenant_id AND v.id=d.published_version_id").Where("d.enabled", true), ctx)
+			fields = strings.NewReplacer(name, "v.name", category, "v.category").Replace(fields)
+			name, category = "v.name", "v.category"
 		}
 		if q.Keyword != "" {
-			m = m.Where("(d.name ILIKE ? OR d.code ILIKE ?)", pgmodel.LikeContains(q.Keyword), pgmodel.LikeContains(q.Keyword))
+			m = m.Where("("+name+" ILIKE ? OR d.code ILIKE ?)", pgmodel.LikeContains(q.Keyword), pgmodel.LikeContains(q.Keyword))
 		}
 		if q.Category != "" {
-			m = m.Where("d.category", q.Category)
+			m = m.Where(category, q.Category)
 		}
 		if q.Status == "enabled" {
 			m = m.Where("d.enabled", true)
@@ -196,7 +204,7 @@ func (s *Service) Definitions(ctx context.Context, q fm.Query) (items []fm.Defin
 		}
 		p, n := bounds(q)
 		var rows []entity.FlowDefinition
-		if e = m.Fields("d."+strings.ReplaceAll(definitionListFields, ",", ",d.")).Order(listfilter.Order(ctx, "flowDefinition", "d.", "d.updated_at DESC, d.id DESC")).Page(p, n).Scan(&rows); e != nil {
+		if e = m.Fields(fields).Order(listfilter.Order(ctx, "flowDefinition", "d.", "d.updated_at DESC, d.id DESC")).Page(p, n).Scan(&rows); e != nil {
 			return e
 		}
 		for _, r := range rows {
@@ -349,6 +357,20 @@ func requireApproversTx(ctx context.Context, tx gdb.TX, c fm.Config) error {
 	for _, step := range c.Steps {
 		if users, _ := stepTargets(step); step.Kind == "approval" && !containsAll(handlers, users) {
 			return invalid("flow.approver_cannot_handle", i18n.Params{"step": step.Name})
+		}
+	}
+	return nil
+}
+
+// requireStepSizesTx 发布时核对按角色指定的节点没有超过人数上限：超过时审批会停住，抄送一个人也发不出去。
+func requireStepSizesTx(ctx context.Context, tx gdb.TX, c fm.Config) error {
+	for _, step := range c.Steps {
+		crowded, e := crowdedTx(ctx, tx, step)
+		if e != nil {
+			return e
+		}
+		if crowded {
+			return invalid("flow.step_too_many_people", i18n.Params{"step": step.Name})
 		}
 	}
 	return nil
@@ -513,6 +535,9 @@ func (s *Service) Publish(ctx context.Context, id int64, revision int) error {
 		if e = requireApproversTx(ctx, tx, c); e != nil {
 			return e
 		}
+		if e = requireStepSizesTx(ctx, tx, c); e != nil {
+			return e
+		}
 		v, e := dao.FlowVersion.Ctx(ctx).TX(tx).Where(do.FlowVersion{TenantId: tenant, DefinitionId: id}).Fields("version").OrderDesc("version").Value()
 		if e != nil {
 			return e
@@ -619,22 +644,13 @@ func configTx(ctx context.Context, tx gdb.TX) (fm.Runtime, error) {
 	}, nil
 }
 
-// eventTx 写一条操作记录。params 非空时 comment 是系统写的编码（见 systemCommentActions），参数存 text_params；
-// 审批人填写的意见 params 传 nil。
-func eventTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, task int64, action, comment string, params i18n.Params, key, hash string) error {
-	name := bizctx.Username(ctx)
-	if bizctx.UserID(ctx) > 0 {
-		u, e := userTx(ctx, tx, bizctx.UserID(ctx), false)
-		if e != nil {
-			return e
-		}
-		name = userName(u)
+// eventTx 写一条当前用户的操作记录，comment 是他填写的意见；系统记录用 systemEventTx。
+func eventTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, task int64, action, comment, key, hash string) error {
+	u, e := userTx(ctx, tx, bizctx.UserID(ctx), false)
+	if e != nil {
+		return e
 	}
-	data := do.FlowEvent{Id: snowflake.GenID(), TenantId: i.TenantId, InstanceId: i.Id, TaskId: task, ActorId: bizctx.UserID(ctx), ActorName: name, Action: action, Comment: comment, RequestKey: key, RequestHash: hash}
-	if len(params) > 0 {
-		data.TextParams = i18n.ParamsJSON(params)
-	}
-	_, e := dao.FlowEvent.Ctx(ctx).TX(tx).Data(data).Insert()
+	_, e = dao.FlowEvent.Ctx(ctx).TX(tx).Data(do.FlowEvent{Id: snowflake.GenID(), TenantId: i.TenantId, InstanceId: i.Id, TaskId: task, ActorId: u.Id, ActorName: userName(u), Action: action, Comment: comment, RequestKey: key, RequestHash: hash}).Insert()
 	return e
 }
 

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import InstanceList from '../instance-list.vue';
 
 const api = vi.hoisted(() => ({ list: vi.fn() }));
+const detail = vi.hoisted(() => ({ handled: () => {} }));
 
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => false }) }));
@@ -20,7 +21,15 @@ vi.mock('#/components/business-data-view.vue', () => ({
 }));
 vi.mock('#/api/flow-center', () => ({ getFlowInstancesApi: api.list }));
 vi.mock('../delegation.vue', () => ({ default: { render: () => null } }));
-vi.mock('../instance-detail.vue', () => ({ default: { render: () => null } }));
+vi.mock('../instance-detail.vue', () => ({
+  default: {
+    emits: ['changed'],
+    setup(_: unknown, { emit }: { emit: (event: string) => void }) {
+      detail.handled = () => emit('changed');
+      return () => null;
+    },
+  },
+}));
 
 const cleanup: (() => void)[] = [];
 
@@ -116,5 +125,41 @@ describe('flow instance list tabs', () => {
 
     expect(host.querySelector('.ant-table-tbody')?.textContent).toContain('DONE-1');
     expect(host.querySelector('.ant-table-tbody')?.textContent).not.toContain('TODO-1');
+  });
+});
+
+describe('flow instance list paging', () => {
+  it('goes back to the last page after the last todo on it is handled', async () => {
+    const todos = Array.from({ length: 21 }, (_, index) => ({
+      id: String(index + 1),
+      title: `待办${index + 1}`,
+    }));
+    api.list.mockImplementation(({ page, pageSize }: { page: number; pageSize: number }) =>
+      Promise.resolve({
+        items: todos.slice((page - 1) * pageSize, page * pageSize),
+        total: todos.length,
+      }),
+    );
+    const host = document.createElement('div');
+    document.body.append(host);
+    const app = createApp({ render: () => h(InstanceList, { tasks: true }) });
+    app.use(Antd);
+    app.mount(host);
+    cleanup.push(() => {
+      app.unmount();
+      host.remove();
+    });
+    await flush();
+    host.querySelector<HTMLElement>('.ant-pagination-item-2')!.click();
+    await flush();
+    const rows = () => host.querySelectorAll('.ant-table-tbody .ant-table-row').length;
+    expect(rows()).toBe(1);
+
+    todos.pop();
+    detail.handled();
+    await flush();
+
+    expect(rows()).toBe(20);
+    expect(host.querySelector('.ant-pagination-item-active')?.textContent).toBe('1');
   });
 });

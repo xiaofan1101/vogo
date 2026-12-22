@@ -72,6 +72,13 @@ async function load() {
     };
     const d = await getFlowInstancesApi(listParams);
     if (!isCurrent()) return;
+    // 办完当前页最后几条后这一页已经空了，退回最后一页，不能显示成「暂无数据」。
+    const last = Math.ceil(d.total / pagination.pageSize);
+    if (d.items.length === 0 && last > 0 && pagination.current > last) {
+      pagination.current = last;
+      await load();
+      return;
+    }
     items.value = d.items;
     pagination.total = d.total;
     listTotal.update(d, (options) =>

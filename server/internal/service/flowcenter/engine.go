@@ -110,7 +110,7 @@ func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64
 			}
 			return e
 		}
-		if e = eventTx(ctx, tx, i, 0, "start", "", nil, in.RequestKey, hash); e != nil {
+		if e = eventTx(ctx, tx, i, 0, "start", "", in.RequestKey, hash); e != nil {
 			return e
 		}
 		return advanceTx(ctx, tx, &i, c, 0, runtime)
@@ -208,10 +208,13 @@ func blockTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, index int, 
 	return notifyTx(ctx, tx, *i, i.InitiatorId, blockedEventKey(*i), blockedNotice(*i, reason))
 }
 
-// systemEventTx 写一条系统记录（见 systemCommentActions）：同一轮同一个节点的同一种记录只有一条。
+// systemEventTx 写一条系统记录（见 systemCommentActions）：同一轮同一个节点的同一种记录只有一条。操作人留空，读出时显示为「系统」，
+// 不能记成触发它的审批人。
 func systemEventTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, action string, index int, reason i18n.Message) error {
 	key := fm.SystemEventKey(action, strconv.Itoa(i.Round), strconv.Itoa(index))
-	return eventTx(ctx, tx, i, 0, action, reason.Key, reason.Params, key, "")
+	_, e := dao.FlowEvent.Ctx(ctx).TX(tx).Data(do.FlowEvent{Id: snowflake.GenID(), TenantId: i.TenantId, InstanceId: i.Id, Action: action,
+		Comment: reason.Key, TextParams: i18n.ParamsJSON(reason.Params), RequestKey: key}).Insert()
+	return e
 }
 
 // blockedEventKey 是实例当前这次阻塞的记录的请求键：阻塞时实例停在这一轮的这个节点上。

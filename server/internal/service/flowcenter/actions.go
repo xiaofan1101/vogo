@@ -21,6 +21,10 @@ import (
 // maxActionCommentChars 是操作记录意见的上限，与 flow_event.comment 的列宽一致。
 const maxActionCommentChars = 2000
 
+// ownTaskActions 是对自己那条待办的操作。它们只看这条待办还有没有效（没办过、仍在当前轮次和节点上），不核对打开详情时的修订号：
+// 表单只在重新提交时才变，那时旧轮次的待办已经取消，不会批到没看过的内容；会签的人、抄送人、催办的发起人互不影响。
+var ownTaskActions = map[string]bool{"approve": true, "reject": true, "return": true, "transfer": true, "read": true}
+
 func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 	codes := []string{handleTaskCode}
 	switch in.Action {
@@ -84,8 +88,8 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 		if e != nil {
 			return e
 		}
-		// Serialize all votes on the instance. A stale view is rejected before writing.
-		if in.Revision != i.Revision {
+		// 实例已经锁住，同一实例的操作一个个来。其他操作针对整个流程，打开详情后流程有任何变化都要先刷新再决定。
+		if !ownTaskActions[in.Action] && in.Revision != i.Revision {
 			return conflict()
 		}
 		active := i.Status == "running" || i.Status == "returned" || i.Status == "blocked"
@@ -102,7 +106,7 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 		// 先记下这次操作再执行：执行中可能接着写系统记录（节点阻塞、抄送跳过），操作记录才会按先后排列。
 		// 转交、改派的意见要带上接收人姓名，核对完接收人再记。
 		record := func(comment string) error {
-			return eventTx(ctx, tx, i, in.TaskID, in.Action, comment, nil, in.RequestKey, hash)
+			return eventTx(ctx, tx, i, in.TaskID, in.Action, comment, in.RequestKey, hash)
 		}
 		if in.Action != "transfer" && in.Action != "reassign" {
 			if e = record(in.Comment); e != nil {
@@ -111,8 +115,11 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 		}
 		switch in.Action {
 		case "approve", "reject", "return", "transfer", "read":
-			if task.Id == 0 || task.Status != "pending" {
+			if task.Id == 0 {
 				return forbidden()
+			}
+			if task.Status != "pending" {
+				return conflict()
 			}
 			if in.Action == "read" {
 				if task.Kind != "cc" {
@@ -136,8 +143,7 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 				if x != nil {
 					return x
 				}
-				e = one(dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, Id: task.Id, Status: "pending"}).Data(do.FlowTask{AssigneeId: target.Id, AssigneeName: userName(target)}).Update())
-				if e != nil {
+				if e = handOverTx(ctx, tx, task.Id, target, nil); e != nil {
 					return e
 				}
 				if e = record(comment); e != nil {
@@ -216,6 +222,9 @@ func (s *Service) Act(ctx context.Context, in fm.ActionInput) error {
 		return e
 	})
 }
+
+// remindInstanceTx 给当前还没办的审批人发提醒，间隔内提醒过的不再发。overdue 为真是后台的超时提醒，只提醒超时的；否则是发起人催办，
+// 一个人也没提醒到要报错。处理人已经办不了的不提醒，催办时告诉发起人去找管理员改派。
 func remindInstanceTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, runtime fm.Runtime, overdue bool) error {
 	m := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: i.TenantId, InstanceId: i.Id, Kind: "approval", Status: "pending"})
 	if overdue {
@@ -225,22 +234,40 @@ func remindInstanceTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, run
 	if e := m.Fields("id,assignee_id,step_name,reminded_at").Order("assignee_id,id").Limit(100).Scan(&tasks); e != nil {
 		return e
 	}
-	sent := 0
+	assignees := make([]string, 0, len(tasks))
 	for _, t := range tasks {
+		assignees = append(assignees, strconv.FormatInt(t.AssigneeId, 10))
+	}
+	handlers, e := handlersTx(ctx, tx, assignees)
+	if e != nil {
+		return e
+	}
+	sent := 0
+	for index, t := range tasks {
 		if t.RemindedAt != nil && time.Since(t.RemindedAt.Time) < time.Duration(runtime.ReminderMinutes)*time.Minute {
 			continue
 		}
-		key := fmt.Sprintf("remind_%d_%d", t.Id, time.Now().Unix()/60)
-		if e := notifyTx(ctx, tx, i, t.AssigneeId, key, taskNotice("flow.inbox_remind_title", i, t.StepName)); e != nil {
-			return e
+		reachable := handlers[assignees[index]]
+		if !reachable && !overdue {
+			continue
 		}
+		if reachable {
+			key := fmt.Sprintf("remind_%d_%d", t.Id, time.Now().Unix()/60)
+			if e := notifyTx(ctx, tx, i, t.AssigneeId, key, taskNotice("flow.inbox_remind_title", i, t.StepName)); e != nil {
+				return e
+			}
+		}
+		// 后台提醒时办不了的人也记下时间：巡检每次只取最早超时的一批，不记的话他们会一直占着位置，后面的人收不到提醒。
 		if e := one(dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: i.TenantId, Id: t.Id, Status: "pending"}).Data(do.FlowTask{RemindedAt: gtime.Now()}).Update()); e != nil {
 			return e
 		}
 		sent++
 	}
-	if sent == 0 && !overdue {
-		return invalid("flow.remind_unavailable")
+	if sent > 0 || overdue {
+		return nil
 	}
-	return nil
+	if !containsAll(handlers, assignees) {
+		return invalid("flow.remind_assignee_unavailable")
+	}
+	return invalid("flow.remind_unavailable")
 }

@@ -24,6 +24,14 @@ var viewCodes = []string{"flow:task:list", "flow:instance:list", "flow:instance:
 func related(q *gdb.Model, ctx context.Context) *gdb.Model {
 	return q.Where(`(i.initiator_id=? OR EXISTS(SELECT 1 FROM flow_task ft WHERE ft.tenant_id=i.tenant_id AND ft.instance_id=i.id AND (ft.assignee_id=? OR ft.original_user_id=?)) OR EXISTS(SELECT 1 FROM flow_event fe WHERE fe.tenant_id=i.tenant_id AND fe.instance_id=i.id AND fe.actor_id=?))`, bizctx.UserID(ctx), bizctx.UserID(ctx), bizctx.UserID(ctx), bizctx.UserID(ctx))
 }
+
+// handledBy 只留下当前用户办过的实例：审批过的、标为已阅的抄送、转交出去的。转交后待办换成了接收人，只有操作记录里还有他
+// （flow_event_transfer_idx）。用 IN 子查询先按人找出实例，不逐个实例去查待办和操作记录。
+func handledBy(q *gdb.Model, ctx context.Context) *gdb.Model {
+	tenant, user := bizctx.TenantID(ctx), bizctx.UserID(ctx)
+	return q.Where(`i.id IN (SELECT ft.instance_id FROM flow_task ft WHERE ft.tenant_id=? AND ft.assignee_id=? AND (ft.kind='approval' AND ft.status IN ('approved','rejected','returned') OR ft.kind='cc' AND ft.status='read')
+ UNION ALL SELECT fe.instance_id FROM flow_event fe WHERE fe.tenant_id=? AND fe.actor_id=? AND fe.action='transfer')`, tenant, user, tenant, user)
+}
 func managementScope(ctx context.Context, m *gdb.Model) (*gdb.Model, error) {
 	scope, e := systemaccess.CurrentDataScope(ctx)
 	if e != nil {
@@ -89,15 +97,14 @@ func (s *Service) Instances(ctx context.Context, q fm.Query) (items []fm.Instanc
 			}
 		case "mine":
 			m = m.Where("i.initiator_id", bizctx.UserID(ctx))
-		case "todo", "done", "cc":
-			kind, status := "approval", "ft.status='pending'"
-			if q.View == "done" {
-				status = "ft.status IN ('approved','rejected','returned')"
-			}
+		case "todo", "cc":
+			kind := "approval"
 			if q.View == "cc" {
 				kind = "cc"
 			}
-			m = m.Where("EXISTS(SELECT 1 FROM flow_task ft WHERE ft.tenant_id=i.tenant_id AND ft.instance_id=i.id AND ft.assignee_id=? AND ft.kind=? AND "+status+")", bizctx.UserID(ctx), kind)
+			m = m.Where("EXISTS(SELECT 1 FROM flow_task ft WHERE ft.tenant_id=i.tenant_id AND ft.instance_id=i.id AND ft.assignee_id=? AND ft.kind=? AND ft.status='pending')", bizctx.UserID(ctx), kind)
+		case "done":
+			m = handledBy(m, ctx)
 		default:
 			m = related(m, ctx)
 		}
@@ -325,7 +332,7 @@ func (s *Service) UpdateDelegation(ctx context.Context, in fm.Delegation) error 
 		return invalid("flow.delegate_self")
 	}
 	return transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if _, e := userTx(ctx, tx, in.DelegateID, true); e != nil {
+		if _, e := receiverUserTx(ctx, tx, in.DelegateID); e != nil {
 			return e
 		}
 		if in.Enabled {

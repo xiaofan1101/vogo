@@ -13,6 +13,14 @@
     "lastRenewAt": "Son yenileme",
     "status": "Durum",
     "masterKeys": "Yerel ana anahtarlar",
+    "gateway": "Agent Gateway",
+    "gatewayAddress": "Dinleme adresi: {address}",
+    "gatewayStates": {
+      "running": "Çalışıyor, Agent: {count}",
+      "disabled": "Devre dışı",
+      "stopped": "Çalışmıyor",
+      "notReported": "Henüz bildirilmedi"
+    },
     "currentNode": "Bu düğüm",
     "online": "Çevrimiçi",
     "offline": "Çevrimdışı",

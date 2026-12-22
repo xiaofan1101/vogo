@@ -31,6 +31,9 @@ import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { LIST_WIDTH } from '#/utils/list-column-width';
+import { joinList } from '#/utils/list-text';
+
+import { summarizeConnections } from './connections';
 
 defineOptions({ name: 'AgentNodes' });
 
@@ -58,13 +61,7 @@ const environmentOptions = computed(() =>
     value: item.id,
   })),
 );
-const connectionMap = computed(() => {
-  const result = new Map<string, AgentManagerApi.AgentConnection>();
-  for (const item of connections.value) {
-    result.set(`${item.environmentId}:${item.machineId}:${item.agentType}:${item.agentId}`, item);
-  }
-  return result;
-});
+const connectionMap = computed(() => summarizeConnections(connections.value));
 const columns = computed(() => [
   {
     fixed: 'left' as const,
@@ -73,6 +70,7 @@ const columns = computed(() => [
     title: $t('agent-manager.nodes.name'),
     width: 230,
   },
+  { dataIndex: 'runStatus', title: $t('agent-manager.nodes.runStatus'), width: 130 },
   { dataIndex: 'agentType', title: $t('agent-manager.common.agentType'), width: 140 },
   {
     dataIndex: 'machineId',
@@ -106,7 +104,7 @@ const columns = computed(() => [
     title: $t('listColumns.totalSlots'),
     width: 120,
   },
-  { dataIndex: 'configRevision', title: $t('agent-manager.configuration.revision'), width: 190 },
+  { dataIndex: 'configRevision', title: $t('agent-manager.configuration.revision'), width: 230 },
   { dataIndex: 'connection', title: $t('agent-manager.nodes.connection'), width: 200 },
   {
     dataIndex: 'lastSeenAt',
@@ -120,6 +118,7 @@ const columns = computed(() => [
 const channelColumns = computed(() => [
   { dataIndex: 'channel', title: $t('agent-manager.nodes.channel'), width: 130 },
   { dataIndex: 'connected', title: $t('agent-manager.nodes.channelStatus'), width: 150 },
+  { dataIndex: 'serverNode', title: $t('agent-manager.nodes.serverNode'), width: 220 },
   {
     dataIndex: 'connectedAt',
     title: $t('agent-manager.nodes.connectedAt'),
@@ -147,9 +146,13 @@ const {
 });
 
 function connectionFor(node: AgentManagerApi.AgentNode) {
-  return connectionMap.value.get(
-    `${node.environmentId}:${node.machineId}:${node.agentType}:${node.agentId}`,
-  );
+  return connectionMap.value.get(node.id);
+}
+
+function connectionColor(node: AgentManagerApi.AgentNode) {
+  const connection = connectionFor(node);
+  if (!connection) return 'default';
+  return connection.connected === connection.total ? 'green' : 'orange';
 }
 
 function statusColor(status: AgentManagerApi.NodeStatus) {
@@ -163,6 +166,14 @@ function statusColor(status: AgentManagerApi.NodeStatus) {
   }[status];
 }
 
+/** 连着的 Agent 还没用上所属环境最新的配置。离线的重新连上时会拿到最新配置，不标。 */
+function isConfigBehind(node: AgentManagerApi.AgentNode) {
+  return (
+    ['draining', 'online'].includes(node.status) &&
+    Number(node.configRevision) < Number(node.currentConfigRevision)
+  );
+}
+
 async function loadOptions() {
   const result = await getRuntimeEnvironmentOptionsApi();
   environments.value = result.items;
@@ -173,25 +184,20 @@ async function loadData() {
   errorMessage.value = '';
   const sortRequest = sorting.start();
   try {
-    const requests: [
-      Promise<AgentManagerApi.PageResult<AgentManagerApi.AgentNode>>,
-      Promise<{ items: AgentManagerApi.AgentConnection[] }> | undefined,
-    ] = [
-      getAgentNodesApi({
-        agentType: applied.value.agentType,
-        environmentId: applied.value.environmentId,
-        keyword: applied.value.keyword || undefined,
-        ...sorting.params,
-        page: pagination.current,
-        pageSize: pagination.pageSize,
-        status: applied.value.status,
-      }),
-      canViewConnections.value ? getAgentConnectionsApi() : undefined,
-    ];
-    const [nodes, live] = await Promise.all([
-      requests[0],
-      requests[1] ?? Promise.resolve({ items: [] }),
-    ]);
+    const nodes = await getAgentNodesApi({
+      agentType: applied.value.agentType,
+      environmentId: applied.value.environmentId,
+      keyword: applied.value.keyword || undefined,
+      ...sorting.params,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+      status: applied.value.status,
+    });
+    const nodeIds = nodes.items.map((item) => item.id);
+    const live =
+      canViewConnections.value && nodeIds.length > 0
+        ? await getAgentConnectionsApi(nodeIds)
+        : { items: [] };
     if (!sortRequest.accept()) return;
     items.value = nodes.items;
     pagination.total = nodes.total;
@@ -326,7 +332,7 @@ useFieldAccess('agent-manager:node');
           />
         </a-form-item>
         <a-form-item
-          :label="$t('agent-manager.common.status')"
+          :label="$t('agent-manager.nodes.runStatus')"
           data-field="status"
           data-field-query
         >
@@ -419,19 +425,31 @@ useFieldAccess('agent-manager:node');
 
           <template v-else-if="column.dataIndex === 'connection'">
             <template v-if="canViewConnections">
-              <a-tag :color="connectionFor(record) ? 'green' : 'default'">
+              <a-tag :color="connectionColor(record)">
                 {{
                   connectionFor(record)
                     ? $t('agent-manager.nodes.channelsConnected', {
-                        connected: connectionFor(record)?.channels.filter((item) => item.connected)
-                          .length,
-                        total: connectionFor(record)?.channels.length ?? 0,
+                        connected: connectionFor(record)?.connected,
+                        total: connectionFor(record)?.total,
                       })
                     : $t('agent-manager.nodes.noConnection')
                 }}
               </a-tag>
             </template>
             <span v-else>-</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'runStatus'">
+            <a-tag :color="statusColor(record.status)">
+              {{ $t(`agent-manager.status.${record.status}`) }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'configRevision'">
+            {{ record.configRevision }}
+            <a-tag v-if="isConfigBehind(record)" class="ms-2" color="orange">
+              {{
+                $t('agent-manager.nodes.configBehind', { revision: record.currentConfigRevision })
+              }}
+            </a-tag>
           </template>
           <template v-else-if="column.dataIndex === 'status'">
             <TableStatusSwitch
@@ -440,9 +458,7 @@ useFieldAccess('agent-manager:node');
               :checked="record.status !== 'disabled'"
               :request="(checked: boolean) => changeStatus(record, checked)"
             />
-            <a-tag v-else :color="statusColor(record.status)">
-              {{ $t(`agent-manager.status.${record.status}`) }}
-            </a-tag>
+            <span v-else>-</span>
           </template>
           <template v-else-if="column.dataIndex === 'lastSeenAt'">
             {{ formatDateTime(record.lastSeenAt) || '-' }}
@@ -503,7 +519,7 @@ useFieldAccess('agent-manager:node');
                   {{ connectionFor(record)?.protocolVersion || '-' }}
                 </a-descriptions-item>
                 <a-descriptions-item :label="$t('agent-manager.nodes.serverNode')">
-                  {{ connectionFor(record)?.serverNode || '-' }}
+                  {{ joinList(connectionFor(record)?.serverNodes ?? []) || '-' }}
                 </a-descriptions-item>
                 <a-descriptions-item :label="$t('agent-manager.nodes.connectionFingerprint')">
                   <span class="break-all font-mono text-xs">
@@ -520,7 +536,7 @@ useFieldAccess('agent-manager:node');
                 :columns="channelColumns"
                 :data-source="connectionFor(record)?.channels ?? []"
                 :pagination="false"
-                row-key="channel"
+                row-key="key"
                 size="small"
               >
                 <template #bodyCell="{ column: channelColumn, record: channel }">

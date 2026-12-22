@@ -20,7 +20,6 @@
   "totalSlots": "総スロット数",
   "nodeId": "ノード ID",
   "sampleCount": "分析サンプル数",
-  "sampleTotal": "総サンプル数",
   "instanceNumber": "インスタンス番号",
   "commit": "コミットハッシュ",
   "builtAt": "ビルド日時",

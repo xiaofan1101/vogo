@@ -20,7 +20,6 @@
   "totalSlots": "总槽位",
   "nodeId": "节点 ID",
   "sampleCount": "分析样本数",
-  "sampleTotal": "样本总数",
   "instanceNumber": "实例编号",
   "commit": "提交哈希",
   "builtAt": "构建时间",

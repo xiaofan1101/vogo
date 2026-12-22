@@ -11,8 +11,8 @@ export type DiagnosticThresholdReason =
 export type DiagnosticThresholdStatus = 'critical' | 'healthy' | 'warning';
 export type TrendMetric = 'cpuPercent' | 'memoryBytes' | 'queueDepth' | 'websocketRttMs';
 
-export interface DiagnosticTrendPoint {
-  collectedAt: string;
+/** 趋势线上的一个点，x、y 是图里的百分比坐标。 */
+export interface TrendLinePoint {
   value: number;
   x: number;
   y: number;
@@ -28,39 +28,41 @@ function numberValue(value: null | number | string | undefined) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function chronological(samples: AgentManagerApi.DiagnosticSample[]) {
-  return samples.toSorted(
-    (left, right) => Date.parse(left.collectedAt) - Date.parse(right.collectedAt),
-  );
-}
-
+/**
+ * 把后端按时间段汇总的点换成折线坐标：横轴按时间摆，没有样本的时段留出空档的宽度。
+ * 没有查看采集时间的权限时拿不到时间，各点按先后等距摆放。
+ */
 export function buildDiagnosticTrend(
-  samples: AgentManagerApi.DiagnosticSample[],
+  analysis: AgentManagerApi.DiagnosticAnalysis | undefined,
   metric: TrendMetric,
-): DiagnosticTrendPoint[] {
-  const values = chronological(samples).flatMap((sample) => {
-    const rawValue = sample[metric];
+): TrendLinePoint[] {
+  const values = (analysis?.points ?? []).flatMap((point) => {
+    const rawValue = point[metric];
     return rawValue === null || rawValue === undefined
       ? []
-      : [{ collectedAt: sample.collectedAt, value: numberValue(rawValue) }];
+      : [{ at: Date.parse(point.at), value: numberValue(rawValue) }];
   });
-  if (values.length === 0) return [];
+  if (!analysis || values.length === 0) return [];
   const minimum = Math.min(...values.map((item) => item.value));
   const maximum = Math.max(...values.map((item) => item.value));
   const range = maximum - minimum;
-  const lastIndex = values.length - 1;
+  const start = Date.parse(analysis.from);
+  // 点落在每一段的开头，最后一段的开头对应最右边。
+  const span = Date.parse(analysis.to) - start - analysis.bucketSeconds * 1000;
+  const evenX = (index: number) => (values.length > 1 ? (index / (values.length - 1)) * 100 : 50);
   return values.map((item, index) => ({
-    ...item,
-    x: lastIndex ? (index / lastIndex) * 100 : 50,
+    value: item.value,
+    x: span > 0 ? Math.min(100, ((item.at - start) / span) * 100) : evenX(index),
     y: range ? 100 - ((item.value - minimum) / range) * 100 : 50,
   }));
 }
 
+/** 用最近几条样本（新的在前）和范围内第一条样本的重连次数，对照产品默认阈值给出状态。 */
 export function evaluateDiagnosticThresholds(
-  samples: AgentManagerApi.DiagnosticSample[],
+  analysis: Pick<AgentManagerApi.DiagnosticAnalysis, 'firstReconnectCount' | 'recent'> | undefined,
 ): DiagnosticThresholdResult {
-  const ordered = chronological(samples);
-  const latest = ordered.at(-1);
+  const recent = analysis?.recent ?? [];
+  const latest = recent[0];
   if (!latest) return { reasons: [], status: 'healthy' };
 
   const reasons: DiagnosticThresholdReason[] = [];
@@ -87,15 +89,11 @@ export function evaluateDiagnosticThresholds(
     if (status === 'healthy') status = 'warning';
   }
 
-  const recentQueue = ordered.slice(-3);
-  if (recentQueue.length === 3 && recentQueue.every((sample) => sample.queueDepth > 0)) {
+  if (recent.length === 3 && recent.every((sample) => sample.queueDepth > 0)) {
     reasons.push('queuePersisting');
     if (status === 'healthy') status = 'warning';
   }
-  if (
-    ordered.length > 1 &&
-    numberValue(latest.reconnectCount) > numberValue(ordered[0]?.reconnectCount)
-  ) {
+  if (numberValue(latest.reconnectCount) > numberValue(analysis?.firstReconnectCount)) {
     reasons.push('reconnectIncreasing');
     if (status === 'healthy') status = 'warning';
   }

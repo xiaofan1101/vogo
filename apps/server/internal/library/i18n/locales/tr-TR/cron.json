@@ -37,6 +37,8 @@
   "cron.run_cancelled_task_changed": "Görev devre dışı bırakıldı, silindi veya yapılandırması değişti.",
   "cron.run_interrupted": "Yürütme süreci kesildi veya kiralamanın süresi doldu. Sonuç bilinmiyor; elle doğrulayın.",
   "cron.run_pending": "Görevin bekleyen bir yürütmesi zaten var. Yürütme günlüğünü daha sonra kontrol edin.",
+  "cron.seed.agent_certificate_expiry_notify": "Agent sertifikası bitiş hatırlatması",
+  "cron.seed.agent_certificate_expiry_notify_remark": "Bir Agent istemci CA'sının veya Gateway sunucu sertifikasının süresi dolmadan 30 ve 7 gün önce birer site içi mesaj gönderir: CA'lar için kiracı yöneticilerine, Gateway sertifikası için platform yöneticilerine",
   "cron.seed.attachment_delete_queue": "Uzak ek dosya nesnelerinin ertelenmiş silinmesi",
   "cron.seed.cleanExpiredLogs": "Sistem günlüklerinin saklama süresine göre temizlenmesi",
   "cron.seed.cleanExpiredLogs_remark": "Yönetim paneli, üye ve SMS günlüklerini her kiracının ayarlarına göre toplu olarak temizler.",

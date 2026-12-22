@@ -18,6 +18,7 @@ import VerifyDialog from '../encryption/components/verify-dialog.vue';
 import { masterKeyRoleText } from '../encryption/options';
 import {
   formatTime,
+  gatewayStatus,
   NODE_KEY_STATE_COLORS,
   nodeKeyStateText,
   nodeKeyStatus,
@@ -29,6 +30,7 @@ import {
 /**
  * 「Server中心 → 节点管理」：列出 Server 节点，主密钥一列标出每台缺哪些本地主密钥，
  * 「同步」把这台缺的全部补上，「同步到所有缺少的节点」一次补齐每台在线节点。
+ * Agent 网关一列标出每台的网关在不在运行、连着几个 Agent。
  */
 defineOptions({ name: 'ServerNodes' });
 
@@ -52,6 +54,7 @@ const anyMissing = computed(() => nodes.value.some((node) => missingCount(node) 
 const columns = computed(() => [
   { dataIndex: 'nodeId', key: 'nodeId', title: t('nodeId'), width: 90 },
   { key: 'name', title: t('name'), width: LIST_WIDTH.name },
+  { key: 'gateway', title: t('gateway'), width: 190 },
   { dataIndex: 'ip', key: 'ip', title: t('ip'), width: LIST_WIDTH.ip },
   { key: 'version', dataIndex: 'version', title: t('version'), width: 150 },
   { dataIndex: 'commit', title: $t('listColumns.commit'), width: 165 },
@@ -167,6 +170,21 @@ onMounted(load);
           <a-tag :color="record.online ? 'green' : 'default'">
             {{ record.online ? t('online') : t('offline') }}
           </a-tag>
+        </template>
+        <template v-else-if="column.key === 'gateway'">
+          <span :data-test="`server-node-gateway-${record.nodeId}`">
+            <a-tooltip
+              v-if="gatewayStatus(record as ServerCenterApi.ServerNode).color"
+              :title="gatewayStatus(record as ServerCenterApi.ServerNode).hint"
+            >
+              <a-tag :color="gatewayStatus(record as ServerCenterApi.ServerNode).color">
+                {{ gatewayStatus(record as ServerCenterApi.ServerNode).text }}
+              </a-tag>
+            </a-tooltip>
+            <span v-else class="text-muted-foreground">
+              {{ gatewayStatus(record as ServerCenterApi.ServerNode).text }}
+            </span>
+          </span>
         </template>
         <template v-else-if="column.key === 'masterKeys'">
           <span :data-test="`server-node-keys-${record.nodeId}`">

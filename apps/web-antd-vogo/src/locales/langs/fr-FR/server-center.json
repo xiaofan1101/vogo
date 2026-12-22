@@ -13,6 +13,14 @@
     "lastRenewAt": "Dernier renouvellement",
     "status": "État",
     "masterKeys": "Clés maîtresses locales",
+    "gateway": "Gateway Agent",
+    "gatewayAddress": "Adresse d'écoute : {address}",
+    "gatewayStates": {
+      "running": "En service, Agents : {count}",
+      "disabled": "Désactivée",
+      "stopped": "Arrêtée",
+      "notReported": "Pas encore signalé"
+    },
     "currentNode": "Ce nœud",
     "online": "En ligne",
     "offline": "Hors ligne",

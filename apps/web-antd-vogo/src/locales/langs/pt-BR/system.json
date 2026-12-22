@@ -434,7 +434,11 @@
       "sms_send_recovery": "Recuperar envios de SMS",
       "tenant_archive_purge": "Eliminar locatários arquivados",
       "orphan_integrity_scan": "Verificar dados órfãos",
-      "storage_migration_process": "Processar migrações de armazenamento"
+      "storage_migration_process": "Processar migrações de armazenamento",
+      "member_deleted_release": "Liberar membros excluídos após o período de reflexão",
+      "open_api_token_expiry_notify": "Lembrete de expiração de tokens de API",
+      "stat_summary_refresh": "Atualizar resumos estatísticos",
+      "agent_certificate_expiry_notify": "Lembrete de expiração de certificados de Agent"
     },
     "cronGenerator": "Gerador",
     "apply": "Aplicar",

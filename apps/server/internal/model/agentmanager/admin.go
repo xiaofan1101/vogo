@@ -185,24 +185,26 @@ type NodeListInput struct {
 
 type NodeItem struct {
 	model.AuditInfo
-	Id                     int64
-	RuntimeEnvironmentId   int64
-	EnvironmentCode        string
-	EnvironmentName        string
-	AgentType              string
-	MachineId              string
-	AgentId                string
-	Name                   string
-	Hostname               string
-	Ip                     string
-	Version                string
-	Os                     string
-	Arch                   string
-	Labels                 map[string]string
-	Capabilities           []string
-	TotalSlots             int
-	AvailableSlots         int
+	Id                   int64
+	RuntimeEnvironmentId int64
+	EnvironmentCode      string
+	EnvironmentName      string
+	AgentType            string
+	MachineId            string
+	AgentId              string
+	Name                 string
+	Hostname             string
+	Ip                   string
+	Version              string
+	Os                   string
+	Arch                 string
+	Labels               map[string]string
+	Capabilities         []string
+	TotalSlots           int
+	AvailableSlots       int
+	// ConfigRevision 是 Agent 最近一次确认的配置版本，CurrentConfigRevision 是所属环境当前启用的配置版本（没有时为 0）。
 	ConfigRevision         int64
+	CurrentConfigRevision  int64
 	Status                 string
 	DrainRequested         bool
 	RegisteredAt           string
@@ -315,6 +317,33 @@ type DiagnosticListOutput struct {
 	Items       []DiagnosticItem
 	Total       int
 	TotalCapped bool
+}
+
+// DiagnosticAnalysisInput 是一个节点的诊断汇总条件；时间是 RFC3339，可以不填。
+type DiagnosticAnalysisInput struct {
+	NodeId        int64
+	CollectedFrom string
+	CollectedTo   string
+}
+
+// DiagnosticTrendPoint 是趋势线上的一个点：从 At 起的一段时间里各指标的最大值，采不到的指标为空。
+type DiagnosticTrendPoint struct {
+	At             string
+	CpuPercent     *float64
+	MemoryBytes    *int64
+	QueueDepth     int
+	WebsocketRttMs *int64
+}
+
+// DiagnosticAnalysisOutput 是一个节点的诊断汇总；范围内没有采样时 Recent 和 Points 都为空。
+type DiagnosticAnalysisOutput struct {
+	From                string
+	To                  string
+	BucketSeconds       int
+	SampleCount         int
+	FirstReconnectCount int64
+	Recent              []DiagnosticItem
+	Points              []DiagnosticTrendPoint
 }
 
 type DiagnosticReport struct {

@@ -42,32 +42,6 @@ describe('agent manager architecture contract', () => {
     expect(userTypes).toContain('tenantId: string');
   });
 
-  it('models isolated channels and renders every connection reported by the Server', () => {
-    const api = source('src/api/agent-manager/index.ts');
-    const page = source('src/views/agent-manager/nodes/index.vue');
-    for (const channel of ['config', 'control', 'diagnostic', 'log', 'report', 'task']) {
-      expect(api).toContain(`'${channel}'`);
-    }
-    expect(page).toContain('agent-manager:connection:list');
-    expect(page).toContain(
-      `\`\${item.environmentId}:\${item.machineId}:\${item.agentType}:\${item.agentId}\``,
-    );
-    expect(page).toContain('connectionFor(record)?.channels.length');
-    for (const field of [
-      'capabilities',
-      'certificateFingerprint',
-      'connectedAt',
-      'credentialExpiresAt',
-      'lastSeenAt',
-      'protocolVersion',
-      'registeredAt',
-      'remoteAddress',
-      'serverNode',
-    ]) {
-      expect(page).toContain(field);
-    }
-  });
-
   it('keeps CA private keys write-only and enrollment bootstrap data bounded to downloads', () => {
     const api = source('src/api/agent-manager/index.ts');
     const configuration = configurationSource();

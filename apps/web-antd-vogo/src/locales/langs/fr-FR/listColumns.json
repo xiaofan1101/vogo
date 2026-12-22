@@ -20,7 +20,6 @@
   "totalSlots": "Places au total",
   "nodeId": "ID du nœud",
   "sampleCount": "Échantillons analysés",
-  "sampleTotal": "Total des échantillons",
   "instanceNumber": "Nº d’instance",
   "commit": "Empreinte du commit",
   "builtAt": "Date de compilation",

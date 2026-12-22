@@ -87,13 +87,12 @@ type registryKey struct {
 }
 
 type Registry struct {
-	mu         sync.RWMutex
-	serverNode string
-	agents     map[registryKey]map[agentmodel.Channel]*connection
+	mu     sync.RWMutex
+	agents map[registryKey]map[agentmodel.Channel]*connection
 }
 
-func NewRegistry(serverNode string) *Registry {
-	return &Registry{serverNode: serverNode, agents: make(map[registryKey]map[agentmodel.Channel]*connection)}
+func NewRegistry() *Registry {
+	return &Registry{agents: make(map[registryKey]map[agentmodel.Channel]*connection)}
 }
 
 func keyFor(identity agentmodel.Identity) registryKey {
@@ -135,6 +134,13 @@ func (r *Registry) Remove(identity agentmodel.Identity, channel agentmodel.Chann
 // List 返回本节点上的连接，按 Agent 合并成管理页的行。
 func (r *Registry) List(tenantID string) []agentmodel.ConnectionSnapshot {
 	return snapshotsFromEntries(r.directoryEntries(), tenantID)
+}
+
+// AgentCount 是连在本节点上的 Agent 数；一个 Agent 有几条通道只算一个。
+func (r *Registry) AgentCount() int {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return len(r.agents)
 }
 
 func (r *Registry) Disconnect(tenantID string, environmentID int64, agentType, agentID string) {

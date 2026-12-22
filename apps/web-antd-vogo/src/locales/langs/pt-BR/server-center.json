@@ -13,6 +13,14 @@
     "lastRenewAt": "Última renovação",
     "status": "Status",
     "masterKeys": "Chaves mestras locais",
+    "gateway": "Gateway de Agent",
+    "gatewayAddress": "Endereço de escuta: {address}",
+    "gatewayStates": {
+      "running": "Em execução, Agents: {count}",
+      "disabled": "Desativado",
+      "stopped": "Parado",
+      "notReported": "Ainda não informado"
+    },
     "currentNode": "Este nó",
     "online": "Online",
     "offline": "Offline",

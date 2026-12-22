@@ -37,6 +37,8 @@
   "cron.run_cancelled_task_changed": "La tâche a été désactivée, supprimée ou reconfigurée.",
   "cron.run_interrupted": "L'exécution a été interrompue ou son bail a expiré. Le résultat est inconnu : vérifiez-le manuellement.",
   "cron.run_pending": "La tâche a déjà une exécution en attente. Consultez le journal d'exécution plus tard.",
+  "cron.seed.agent_certificate_expiry_notify": "Rappel d'expiration des certificats Agent",
+  "cron.seed.agent_certificate_expiry_notify_remark": "Envoie un message interne 30 et 7 jours avant l'expiration d'une CA cliente Agent ou du certificat serveur de la Gateway : aux administrateurs du locataire pour les CA, aux administrateurs de la plateforme pour le certificat de la Gateway",
   "cron.seed.attachment_delete_queue": "Suppression différée des objets distants des pièces jointes",
   "cron.seed.cleanExpiredLogs": "Nettoyage des journaux système selon la durée de conservation",
   "cron.seed.cleanExpiredLogs_remark": "Nettoie par lots les journaux de la console d'administration, des membres et des SMS selon les paramètres de chaque locataire.",

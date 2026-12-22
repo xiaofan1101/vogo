@@ -65,6 +65,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/agent-manager/certificate-authorities/status": {codes: []string{"agent-manager:ca:manage"}},
 	"POST /admin/agent-manager/certificate-authorities/delete": {codes: []string{"agent-manager:ca:manage"}},
 	"GET /admin/agent-manager/diagnostics":                     {codes: []string{"agent-manager:diagnostic:list"}},
+	"GET /admin/agent-manager/diagnostics/analysis":            {codes: []string{"agent-manager:diagnostic:list"}},
 	"GET /admin/agent-manager/profiling/targets":               {codes: []string{"agent-manager:profiling:collect"}},
 	"GET /admin/agent-manager/profiling/list":                  {codes: []string{"agent-manager:profiling:list"}},
 	"GET /admin/agent-manager/profiling/analysis":              {codes: []string{"agent-manager:profiling:list"}},

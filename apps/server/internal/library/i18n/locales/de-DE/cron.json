@@ -37,6 +37,8 @@
   "cron.run_cancelled_task_changed": "Die Aufgabe wurde deaktiviert, gelöscht oder neu konfiguriert.",
   "cron.run_interrupted": "Die Ausführung wurde unterbrochen oder ihre Lease ist abgelaufen. Das Ergebnis ist unbekannt. Bitte prüfen Sie es manuell.",
   "cron.run_pending": "Für die Aufgabe steht bereits eine Ausführung aus. Bitte sehen Sie später im Ausführungsprotokoll nach.",
+  "cron.seed.agent_certificate_expiry_notify": "Erinnerung an den Ablauf von Agent-Zertifikaten",
+  "cron.seed.agent_certificate_expiry_notify_remark": "Sendet 30 und 7 Tage vor Ablauf einer Agent-Client-CA oder des Gateway-Serverzertifikats eine interne Nachricht: bei CAs an die Administratoren des Mandanten, beim Gateway-Zertifikat an die Plattformadministratoren",
   "cron.seed.attachment_delete_queue": "Verzögertes Löschen entfernter Anhangsobjekte",
   "cron.seed.cleanExpiredLogs": "Bereinigung der Systemprotokolle nach Aufbewahrungsfrist",
   "cron.seed.cleanExpiredLogs_remark": "Bereinigt Admin-, Mitglieder- und SMS-Protokolle stapelweise gemäß den Einstellungen des jeweiligen Mandanten.",

@@ -13,6 +13,14 @@
     "lastRenewAt": "Gia hạn gần nhất",
     "status": "Trạng thái",
     "masterKeys": "Khóa chính cục bộ",
+    "gateway": "Agent Gateway",
+    "gatewayAddress": "Địa chỉ lắng nghe: {address}",
+    "gatewayStates": {
+      "running": "Đang chạy, {count} Agent",
+      "disabled": "Đã tắt",
+      "stopped": "Không chạy",
+      "notReported": "Chưa báo cáo"
+    },
     "currentNode": "Nút này",
     "online": "Trực tuyến",
     "offline": "Ngoại tuyến",

@@ -13,6 +13,14 @@
     "lastRenewAt": "Perpanjangan terakhir",
     "status": "Status",
     "masterKeys": "Kunci master lokal",
+    "gateway": "Agent Gateway",
+    "gatewayAddress": "Alamat mendengarkan: {address}",
+    "gatewayStates": {
+      "running": "Berjalan, {count} Agent",
+      "disabled": "Dinonaktifkan",
+      "stopped": "Tidak berjalan",
+      "notReported": "Belum dilaporkan"
+    },
     "currentNode": "Node ini",
     "online": "Online",
     "offline": "Offline",

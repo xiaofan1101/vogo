@@ -30,6 +30,9 @@ func (c *ControllerV1) GetList(ctx context.Context, _ *v1.GetListReq) (*v1.GetLi
 		if node.MasterKeysReportedAt != nil {
 			item.MasterKeysReportedAt = adminservercenterctrl.FormatTime(*node.MasterKeysReportedAt)
 		}
+		if gateway, reported := data.Gateways[node.NodeID]; reported {
+			item.Gateway = &v1.GatewayItem{Running: gateway.Running, Reason: gateway.Reason, Address: gateway.Address, Agents: gateway.Agents}
+		}
 		res.Items = append(res.Items, item)
 	}
 	for _, key := range data.MasterKeys {

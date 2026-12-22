@@ -434,7 +434,11 @@
       "sms_send_recovery": "กู้คืนการส่ง SMS",
       "tenant_archive_purge": "ล้างผู้เช่าที่เก็บถาวรแล้ว",
       "orphan_integrity_scan": "สแกนข้อมูลกำพร้า",
-      "storage_migration_process": "ประมวลผลการย้ายที่เก็บข้อมูล"
+      "storage_migration_process": "ประมวลผลการย้ายที่เก็บข้อมูล",
+      "member_deleted_release": "ปล่อยสมาชิกที่ถูกลบเมื่อพ้นช่วงทบทวน",
+      "open_api_token_expiry_notify": "แจ้งเตือน API Token ใกล้หมดอายุ",
+      "stat_summary_refresh": "รีเฟรชสรุปสถิติ",
+      "agent_certificate_expiry_notify": "แจ้งเตือนใบรับรอง Agent ใกล้หมดอายุ"
     },
     "cronGenerator": "สร้าง",
     "apply": "นำไปใช้",

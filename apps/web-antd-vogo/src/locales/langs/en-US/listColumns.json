@@ -20,7 +20,6 @@
   "totalSlots": "Total slots",
   "nodeId": "Node ID",
   "sampleCount": "Samples analyzed",
-  "sampleTotal": "Total samples",
   "instanceNumber": "Instance number",
   "commit": "Commit hash",
   "builtAt": "Build time",

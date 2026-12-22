@@ -42,9 +42,13 @@ func (fakeProvider) Authenticate(_ context.Context, bearer, claimedAgentID strin
 
 func (fakeProvider) Reauthenticate(_ context.Context, _ agentmodel.Identity) error { return nil }
 
-func (fakeProvider) Control(_ context.Context, _ agentmodel.Identity) ([]agentmodel.Outbound, error) {
-	return nil, nil
-}
+func (fakeProvider) OpenControl(agentmodel.Identity) ControlSource { return fixedControl(nil) }
+
+// fixedControl 是每个周期都返回同一批命令的命令来源。
+type fixedControl []agentmodel.Outbound
+
+func (c fixedControl) Pending(context.Context) ([]agentmodel.Outbound, error) { return c, nil }
+func (fixedControl) Close()                                                   {}
 
 func (fakeProvider) Handle(_ context.Context, _ agentmodel.Identity, message Message) (any, error) {
 	return map[string]any{"received": message.Type}, nil

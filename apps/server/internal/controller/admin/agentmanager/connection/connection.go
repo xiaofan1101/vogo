@@ -19,6 +19,7 @@ func toAPIConnection(snapshot agentmodel.ConnectionSnapshot) connectionv1.Item {
 		})
 	}
 	return connectionv1.Item{
+		NodeId:  snapshot.NodeId,
 		AgentId: snapshot.AgentId, MachineId: snapshot.MachineId, AgentType: snapshot.AgentType,
 		EnvironmentId: snapshot.RuntimeEnvironmentId, EnvironmentCode: snapshot.EnvironmentCode,
 		ProtocolVersion: snapshot.ProtocolVersion, ServerNode: snapshot.ServerNode,

@@ -20,7 +20,6 @@
   "totalSlots": "전체 슬롯",
   "nodeId": "노드 ID",
   "sampleCount": "분석한 샘플 수",
-  "sampleTotal": "총 샘플 수",
   "instanceNumber": "인스턴스 번호",
   "commit": "커밋 해시",
   "builtAt": "빌드 시간",

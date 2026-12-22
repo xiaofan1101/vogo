@@ -20,7 +20,6 @@
   "totalSlots": "Всего слотов",
   "nodeId": "ID узла",
   "sampleCount": "Проанализировано",
-  "sampleTotal": "Всего образцов",
   "instanceNumber": "Номер экземпляра",
   "commit": "Хеш коммита",
   "builtAt": "Время сборки",

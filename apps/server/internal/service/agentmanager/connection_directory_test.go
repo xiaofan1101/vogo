@@ -2,12 +2,14 @@ package agentmanager
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
 	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/library/servernode"
 	agentmodel "vogo/internal/model/agentmanager"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/test/pgtest"
@@ -55,7 +57,7 @@ func TestSnapshotsGroupAgentsPerServerNode(t *testing.T) {
 
 // 停止时在给定时间内分批断开：最后一条在接近期限时才断，ctx 结束时剩下的立即断开。
 func TestRegistryClosesConnectionsGradually(t *testing.T) {
-	registry := NewRegistry("server-a")
+	registry := NewRegistry()
 	var connections []*connection
 	for _, agentID := range []string{"agent-a", "agent-b", "agent-c", "agent-d"} {
 		current := newConnection(nil, agentmodel.Identity{TenantId: "tenant-a", AgentType: "task", AgentId: agentID},
@@ -124,16 +126,33 @@ func TestConnectionDirectoryRoundTripOnRedis(t *testing.T) {
 	nodeID := 2000 + snowflake.GenID()%1000
 	t.Cleanup(func() { _ = clearConnectionDirectory(context.Background(), nodeID) })
 	now := time.Now().UTC().Truncate(time.Millisecond)
-	entries := make([]directoryEntry, 0, connectionDirectoryWriteBatch+3)
-	for index := 0; index < connectionDirectoryWriteBatch+3; index++ {
-		entries = append(entries, directoryTestEntry("agent-a", agentmodel.ChannelControl, "conn-"+time.Duration(index).String(), "node-x", now))
+	const agents = connectionDirectoryWriteBatch + 3
+	entries := make([]directoryEntry, 0, 2*agents)
+	for index := range int64(agents) {
+		for _, channel := range []agentmodel.Channel{agentmodel.ChannelControl, agentmodel.ChannelTask} {
+			entry := directoryTestEntry(fmt.Sprintf("agent-%d", index), channel, fmt.Sprintf("conn-%d-%s", index, channel), "node-x", now)
+			entry.NodeId = index + 1
+			entries = append(entries, entry)
+		}
 	}
 	if err := writeConnectionDirectory(ctx, nodeID, entries); err != nil {
 		t.Fatal(err)
 	}
-	read, err := readConnectionDirectory(ctx, []int64{nodeID})
-	if err != nil || len(read) != len(entries) {
-		t.Fatalf("expected %d entries back, got %d err=%v", len(entries), len(read), err)
+	requested := []int64{1, agents, agents + 1}
+	read, err := readConnectionDirectory(ctx, []servernode.Node{{NodeID: nodeID, Hostname: "host-x"}}, "tenant-a", requested)
+	if err != nil || len(read) != 4 {
+		t.Fatalf("expected both channels of the two connected Agents, got %+v err=%v", read, err)
+	}
+	for _, entry := range read {
+		if entry.NodeId != 1 && entry.NodeId != agents {
+			t.Fatalf("only the requested Agents may be read, got %+v", entry)
+		}
+		if want := fmt.Sprintf("host-x #%d", nodeID); entry.ServerNode != want {
+			t.Fatalf("server node name = %q, want the name and number the Server center shows: %q", entry.ServerNode, want)
+		}
+	}
+	if other, err := readConnectionDirectory(ctx, []servernode.Node{{NodeID: nodeID, Hostname: "host-x"}}, "tenant-b", requested); err != nil || len(other) != 0 {
+		t.Fatalf("another tenant must not read these connections, got %+v err=%v", other, err)
 	}
 	ttl, err := g.Redis().PTTL(ctx, connectionDirectoryKey(nodeID))
 	if err != nil || ttl <= 0 || ttl > connectionDirectoryTTL.Milliseconds() {
@@ -142,14 +161,46 @@ func TestConnectionDirectoryRoundTripOnRedis(t *testing.T) {
 	if err = writeConnectionDirectory(ctx, nodeID, entries[:1]); err != nil {
 		t.Fatal(err)
 	}
-	if read, _ = readConnectionDirectory(ctx, []int64{nodeID}); len(read) != 1 {
+	if read, _ = readConnectionDirectory(ctx, []servernode.Node{{NodeID: nodeID, Hostname: "host-x"}}, "tenant-a", requested); len(read) != 1 {
 		t.Fatalf("a rewrite must replace the whole list, got %d entries", len(read))
 	}
 	if err = writeConnectionDirectory(ctx, nodeID, nil); err != nil {
 		t.Fatal(err)
 	}
-	if read, _ = readConnectionDirectory(ctx, []int64{nodeID}); len(read) != 0 {
+	if read, _ = readConnectionDirectory(ctx, []servernode.Node{{NodeID: nodeID, Hostname: "host-x"}}, "tenant-a", requested); len(read) != 0 {
 		t.Fatalf("an empty node must have no list, got %d entries", len(read))
+	}
+}
+
+// 网关没启动起来时也要上报：「Server中心 → 节点管理」按节点号读到没在运行和原因；没上报的节点不在结果里，停止后清掉。
+func TestGatewayReportShowsWhyAGatewayIsNotRunningOnRedis(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires the Redis integration service")
+	}
+	ctx := context.Background()
+	nodeID := 3000 + snowflake.GenID()%1000
+	t.Cleanup(func() { _ = clearGatewayReport(context.Background(), nodeID) })
+	service := New()
+	service.gatewayEnabled, service.gatewayInitialized = true, true
+	service.setGatewayStartFailure("certificate_missing")
+	service.registry.Put(newConnection(nil, agentmodel.Identity{TenantId: "tenant-a", AgentType: "task", AgentId: "agent-a"},
+		agentmodel.ChannelControl, "c1", "10.0.0.1:1", 8))
+
+	if err := writeGatewayReport(ctx, nodeID, service.gatewayReport()); err != nil {
+		t.Fatal(err)
+	}
+	reports, err := service.GatewayReports(ctx, []int64{nodeID, nodeID + 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (agentmodel.GatewayReport{Reason: "certificate_missing", Agents: 1}); len(reports) != 1 || reports[nodeID] != want {
+		t.Fatalf("reports = %+v, want only node %d with %+v", reports, nodeID, want)
+	}
+	if err = clearGatewayReport(ctx, nodeID); err != nil {
+		t.Fatal(err)
+	}
+	if reports, err = service.GatewayReports(ctx, []int64{nodeID}); err != nil || len(reports) != 0 {
+		t.Fatalf("a stopped gateway must leave no report, got %+v err=%v", reports, err)
 	}
 }
 

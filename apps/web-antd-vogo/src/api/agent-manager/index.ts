@@ -192,6 +192,8 @@ export namespace AgentManagerApi {
     certificateFingerprint: string;
     configRevision: string;
     credentialExpiresAt: string;
+    /** 所属环境当前启用的配置版本；没有启用的配置为 0。 */
+    currentConfigRevision: string;
     /** 管理员要求排空；Agent 停机时自己报的排空只体现在 status。 */
     drainRequested: boolean;
     environmentCode: string;
@@ -234,6 +236,7 @@ export namespace AgentManagerApi {
     environmentCode: string;
     environmentId: string;
     machineId: string;
+    nodeId: string;
     protocolVersion: string;
     serverNode: string;
   }
@@ -275,12 +278,35 @@ export namespace AgentManagerApi {
     exactTotal?: boolean;
   }
 
-  export interface DiagnosticAnalysisResult extends PageResult<DiagnosticSample> {
-    truncated: boolean;
+  export interface DiagnosticAnalysisParams {
+    collectedFrom?: string;
+    collectedTo?: string;
+    nodeId: string;
+  }
+
+  /** 趋势线上的一个点：从 at 起的一段时间里各指标的最大值，采不到的指标为空。 */
+  export interface DiagnosticTrendPoint {
+    at: string;
+    cpuPercent: null | number;
+    memoryBytes: null | string;
+    queueDepth: number;
+    websocketRttMs: null | string;
+  }
+
+  /** 一个节点的诊断汇总，由后端在库里算好；范围内没有样本时 recent 和 points 都为空。 */
+  export interface DiagnosticAnalysis {
+    /** 趋势线上一个点代表的秒数。 */
+    bucketSeconds: number;
+    /** 范围内第一条样本的重连次数。 */
+    firstReconnectCount: string;
+    from: string;
+    points: DiagnosticTrendPoint[];
+    /** 最近 3 条样本，新的在前。 */
+    recent: DiagnosticSample[];
+    sampleCount: number;
+    to: string;
   }
 }
-
-export const AGENT_DIAGNOSTIC_ANALYSIS_LIMIT = 2000;
 
 const prefix = '/admin/agent-manager';
 const platformPrefix = '/admin/platform/agent-manager';
@@ -483,8 +509,12 @@ export function deleteAgentNodeApi(ids: string[]) {
   return requestClient.post(`${prefix}/nodes/delete`, { ids });
 }
 
-export function getAgentConnectionsApi() {
-  return requestClient.get<{ items: AgentManagerApi.AgentConnection[] }>(`${prefix}/connections`);
+/** 查几个 Agent 节点在全部 Server 节点上的连接，一次最多 100 个。 */
+export function getAgentConnectionsApi(nodeIds: string[]) {
+  return requestClient.get<{ items: AgentManagerApi.AgentConnection[] }>(`${prefix}/connections`, {
+    params: { nodeIds },
+    paramsSerializer: 'brackets',
+  });
 }
 
 export function getAgentDiagnosticsApi(
@@ -497,21 +527,8 @@ export function getAgentDiagnosticsApi(
   );
 }
 
-export async function getAgentDiagnosticAnalysisApi(
-  params: Omit<AgentManagerApi.DiagnosticListParams, 'page' | 'pageSize'> = {},
-): Promise<AgentManagerApi.DiagnosticAnalysisResult> {
-  const items: AgentManagerApi.DiagnosticSample[] = [];
-  const pageSize = 200;
-  let total = 0;
-  for (let page = 1; items.length < AGENT_DIAGNOSTIC_ANALYSIS_LIMIT; page += 1) {
-    const result = await getAgentDiagnosticsApi({
-      ...params,
-      page,
-      pageSize: Math.min(pageSize, AGENT_DIAGNOSTIC_ANALYSIS_LIMIT - items.length),
-    });
-    total = result.total;
-    items.push(...result.items);
-    if (result.items.length === 0 || items.length >= total) break;
-  }
-  return { items, total, truncated: items.length < total };
+export function getAgentDiagnosticAnalysisApi(params: AgentManagerApi.DiagnosticAnalysisParams) {
+  return requestClient.get<AgentManagerApi.DiagnosticAnalysis>(`${prefix}/diagnostics/analysis`, {
+    params,
+  });
 }

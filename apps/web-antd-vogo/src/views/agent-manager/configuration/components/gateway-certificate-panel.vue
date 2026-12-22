@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AgentManagerApi } from '#/api/agent-manager';
 
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
 
@@ -14,21 +14,17 @@ import {
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
 import { $t } from '#/locales';
+import { agentGatewayReasonText } from '#/utils/agent-gateway-reason';
+import { certificateDaysLeft } from '#/utils/certificate-expiry';
 import { validateEditorForm } from '#/utils/validate-editor-form';
 
 defineOptions({ name: 'AgentGatewayCertificatePanel' });
-const gatewayCertificateReasonCodes = new Set([
-  'certificate_missing',
-  'certificate_unavailable',
-  'gateway_context_closed',
-  'gateway_disabled',
-  'gateway_not_initialized',
-  'gateway_not_running',
-  'gateway_serve_failed',
-  'gateway_start_failed',
-]);
 
 const gatewayCertificate = ref<AgentManagerApi.PlatformGatewayCertificateStatus>();
+
+const gatewayCertificateDaysLeft = computed(() =>
+  certificateDaysLeft(gatewayCertificate.value?.notAfter),
+);
 
 const gatewayCertificateEditorOpen = ref(false);
 
@@ -44,13 +40,6 @@ const gatewayCertificateForm = reactive<AgentManagerApi.PlatformGatewayCertifica
   certificatePem: '',
   privateKeyPem: '',
 });
-
-function gatewayCertificateReasonText(reason: string) {
-  const safeCode = /^[a-z0-9_]+$/.test(reason) ? reason : 'unknown';
-  return gatewayCertificateReasonCodes.has(safeCode)
-    ? $t(`agent-manager.gatewayCertificate.reasons.${safeCode}`)
-    : $t('agent-manager.gatewayCertificate.reasons.unknown', { code: safeCode });
-}
 
 function gatewayCertificateSourceText(source: string) {
   return ['database', 'file', 'none'].includes(source)
@@ -110,7 +99,7 @@ async function saveGatewayCertificate() {
       message.success($t('agent-manager.gatewayCertificate.saved'));
     } else {
       const reason = saved.reason
-        ? gatewayCertificateReasonText(saved.reason)
+        ? agentGatewayReasonText(saved.reason)
         : $t('agent-manager.gatewayCertificate.notRunningAfterSave');
       message.warning(
         $t('agent-manager.gatewayCertificate.savedButInactive', {
@@ -172,9 +161,23 @@ onMounted(loadGatewayCertificate);
       </a-space>
     </div>
     <a-alert
+      v-if="gatewayCertificateDaysLeft !== undefined"
+      class="mb-4"
+      data-test="gateway-certificate-expiry"
+      :message="
+        gatewayCertificateDaysLeft > 0
+          ? $t('agent-manager.gatewayCertificate.expiringNotice', {
+              days: gatewayCertificateDaysLeft,
+            })
+          : $t('agent-manager.gatewayCertificate.expiredNotice')
+      "
+      show-icon
+      :type="gatewayCertificateDaysLeft > 0 ? 'warning' : 'error'"
+    />
+    <a-alert
       v-if="gatewayCertificate?.reason"
       class="mb-4"
-      :message="gatewayCertificateReasonText(gatewayCertificate.reason)"
+      :message="agentGatewayReasonText(gatewayCertificate.reason)"
       show-icon
       type="warning"
     />

@@ -76,8 +76,18 @@ type Outbound struct {
 	Key     string
 }
 
+// GatewayReport 是一个 Server 节点上报的 Agent 网关状态。没在运行时 Reason 是原因代码，与网关证书面板用同一套；
+// Agents 是连在这个节点上的 Agent 数。
+type GatewayReport struct {
+	Running bool   `json:"running"`
+	Reason  string `json:"reason"`
+	Address string `json:"address"`
+	Agents  int    `json:"agents"`
+}
+
 type ConnectionSnapshot struct {
 	TenantId               string            `json:"tenantId"`
+	NodeId                 int64             `json:"nodeId"`
 	AgentType              string            `json:"agentType"`
 	MachineId              string            `json:"machineId"`
 	AgentId                string            `json:"agentId"`

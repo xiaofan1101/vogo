@@ -38,6 +38,8 @@ const aliases: Record<string, string[]> = {
   endTime: ['createdAt'],
   createdRange: ['createdAt'],
   postId: ['postIds'],
+  // Agent 节点的运行状态和启停开关是同一个字段的两种展示。
+  runStatus: ['status'],
   deletedBy: ['deletedBy', 'deletedByName'],
 };
 export async function refreshFieldAccess() {

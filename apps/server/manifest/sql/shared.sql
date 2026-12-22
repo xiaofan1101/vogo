@@ -3049,7 +3049,8 @@ VALUES
   (812, 'default', 'cron.seed.storage_migration_process', 'system', 'storage_migration_process', '*/10 * * * * *', 1, FALSE, 1, 'cron.seed.storage_migration_process_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (813, 'default', 'cron.seed.member_deleted_release', 'member', 'member_deleted_release', '0 20 3 * * *', 1, FALSE, 1, 'cron.seed.member_deleted_release_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (814, 'default', 'cron.seed.open_api_token_expiry_notify', 'system', 'open_api_token_expiry_notify', '0 0 9 * * *', 1, FALSE, 1, 'cron.seed.open_api_token_expiry_notify_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (815, 'default', 'cron.seed.stat_summary_refresh', 'monitor', 'stat_summary_refresh', '0 25 * * * *', 1, FALSE, 1, 'cron.seed.stat_summary_refresh_remark', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (815, 'default', 'cron.seed.stat_summary_refresh', 'monitor', 'stat_summary_refresh', '0 25 * * * *', 1, FALSE, 1, 'cron.seed.stat_summary_refresh_remark', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (816, 'default', 'cron.seed.agent_certificate_expiry_notify', 'system', 'agent_certificate_expiry_notify', '0 5 9 * * *', 1, FALSE, 1, 'cron.seed.agent_certificate_expiry_notify_remark', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.tenant_member_level
 INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES

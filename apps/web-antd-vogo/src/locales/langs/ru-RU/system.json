@@ -434,7 +434,11 @@
       "sms_send_recovery": "Восстановление отправки SMS",
       "tenant_archive_purge": "Очистка архивированных арендаторов",
       "orphan_integrity_scan": "Поиск осиротевших данных",
-      "storage_migration_process": "Обработка миграции хранилищ"
+      "storage_migration_process": "Обработка миграции хранилищ",
+      "member_deleted_release": "Освобождение удалённых участников после периода охлаждения",
+      "open_api_token_expiry_notify": "Напоминание об истечении токенов API",
+      "stat_summary_refresh": "Обновление сводной статистики",
+      "agent_certificate_expiry_notify": "Напоминание об истечении сертификатов Agent"
     },
     "cronGenerator": "Сгенерировать",
     "apply": "Применить",

@@ -4,7 +4,6 @@ import {
   downloadAgentPackageApi,
   getAgentConfigurationsApi,
   getAgentConnectionsApi,
-  getAgentDiagnosticAnalysisApi,
   getAgentDiagnosticsApi,
   getAgentNodesApi,
   getAgentPackageReadinessApi,
@@ -36,7 +35,7 @@ describe('agent Manager resource API', () => {
     await getAgentConfigurationsApi();
     await getCertificateAuthoritiesApi();
     await getAgentDiagnosticsApi();
-    await getAgentConnectionsApi();
+    await getAgentConnectionsApi(['1']);
     await getAgentPackageReadinessApi('11');
 
     expect(mocks.get.mock.calls.map(([url]) => url)).toEqual([
@@ -90,41 +89,5 @@ describe('agent Manager resource API', () => {
       { environmentId: 'env-1', page: 1, pageSize: 200 },
       { environmentId: 'env-1', page: 2, pageSize: 200 },
     ]);
-  });
-});
-
-describe('agent Manager diagnostic analysis API', () => {
-  beforeEach(() => {
-    mocks.get.mockReset();
-  });
-
-  it('loads at most the newest 2,000 samples and reports truncation', async () => {
-    mocks.get.mockImplementation((_url: string, options: { params: { page: number } }) => ({
-      items: Array.from({ length: 200 }, (_, index) => ({
-        id: `${options.params.page}-${index}`,
-      })),
-      total: 5000,
-    }));
-
-    const result = await getAgentDiagnosticAnalysisApi({ nodeId: 'node-1' });
-
-    expect(result.items).toHaveLength(2000);
-    expect(result.total).toBe(5000);
-    expect(result.truncated).toBe(true);
-    expect(mocks.get).toHaveBeenCalledTimes(10);
-    expect(mocks.get.mock.calls.every(([, options]) => options.params.pageSize <= 200)).toBe(true);
-  });
-
-  it('stops when every matching sample has been loaded', async () => {
-    mocks.get
-      .mockResolvedValueOnce({ items: Array.from({ length: 200 }, () => ({})), total: 250 })
-      .mockResolvedValueOnce({ items: Array.from({ length: 50 }, () => ({})), total: 250 });
-
-    const result = await getAgentDiagnosticAnalysisApi({ nodeId: 'node-1' });
-
-    expect(result.items).toHaveLength(250);
-    expect(result.total).toBe(250);
-    expect(result.truncated).toBe(false);
-    expect(mocks.get).toHaveBeenCalledTimes(2);
   });
 });

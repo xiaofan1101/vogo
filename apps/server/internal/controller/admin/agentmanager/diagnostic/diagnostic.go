@@ -3,3 +3,26 @@
 // =================================================================================
 
 package diagnostic
+
+import (
+	"vogo/api/admin/agentmanager/diagnostic/v1"
+	agentmodel "vogo/internal/model/agentmanager"
+)
+
+func toAPIItems(data []agentmodel.DiagnosticItem) []v1.Item {
+	items := make([]v1.Item, 0, len(data))
+	for _, item := range data {
+		items = append(items, v1.Item{
+			Id: item.Id, EnvironmentId: item.RuntimeEnvironmentId, EnvironmentName: item.EnvironmentName,
+			NodeId: item.NodeId, AgentId: item.AgentId, AgentName: item.AgentName, AgentType: item.AgentType,
+			CollectedAt: item.CollectedAt, CpuPercent: item.CpuPercent, MemoryBytes: item.MemoryBytes,
+			HeapBytes: item.HeapBytes, DiskFreeBytes: item.DiskFreeBytes, Goroutines: item.Goroutines,
+			GcPauseNs: item.GcPauseNs, OpenFds: item.OpenFds, RunningTasks: item.RunningTasks,
+			QueueDepth: item.QueueDepth, SpoolBytes: item.SpoolBytes, OutboxItems: item.OutboxItems,
+			DeadLetterItems: item.DeadLetterItems, ReconnectCount: item.ReconnectCount,
+			WebsocketRttMs: item.WebsocketRttMs, UnavailableMetrics: item.UnavailableMetrics,
+			HandlerMetrics: item.HandlerMetrics,
+		})
+	}
+	return items
+}

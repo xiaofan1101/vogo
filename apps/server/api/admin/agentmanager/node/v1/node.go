@@ -23,7 +23,8 @@ type Item struct {
 	Capabilities           []string          `json:"capabilities"`
 	TotalSlots             int               `json:"totalSlots"`
 	AvailableSlots         int               `json:"availableSlots"`
-	ConfigRevision         int64             `json:"configRevision,string"`
+	ConfigRevision         int64             `json:"configRevision,string" dc:"Agent 最近一次确认的配置版本"`
+	CurrentConfigRevision  int64             `json:"currentConfigRevision,string" dc:"所属环境当前启用的配置版本，没有时为 0"`
 	Status                 string            `json:"status"`
 	DrainRequested         bool              `json:"drainRequested"`
 	RegisteredAt           string            `json:"registeredAt"`

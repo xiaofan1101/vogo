@@ -62,6 +62,14 @@ func (s *Service) NodeList(ctx context.Context, input agentmodel.NodeListInput) 
 		Fields("n.*,e.code AS environment_code,e.name AS environment_name").Scan(&rows); err != nil {
 		return nil, err
 	}
+	environmentIDs := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		environmentIDs = append(environmentIDs, row.RuntimeEnvironmentId)
+	}
+	revisions, err := enabledConfigRevisions(ctx, tenantID, environmentIDs)
+	if err != nil {
+		return nil, err
+	}
 	items := make([]agentmodel.NodeItem, 0, len(rows))
 	for _, row := range rows {
 		labels, err := jsonStringMap(row.Labels)
@@ -80,7 +88,9 @@ func (s *Service) NodeList(ctx context.Context, input agentmodel.NodeListInput) 
 			AgentType: row.AgentType, MachineId: row.MachineId, AgentId: row.AgentId, Name: row.Name, Hostname: row.Hostname,
 			Ip: row.Ip, Version: row.Version, Os: row.Os, Arch: row.Arch, Labels: labels,
 			Capabilities: capabilities, TotalSlots: row.TotalSlots, AvailableSlots: row.AvailableSlots,
-			ConfigRevision: row.ConfigRevision, Status: row.Status, DrainRequested: row.DrainRequested,
+			ConfigRevision:        row.ConfigRevision,
+			CurrentConfigRevision: revisions[configurationKey{row.RuntimeEnvironmentId, row.AgentType}],
+			Status:                row.Status, DrainRequested: row.DrainRequested,
 			RegisteredAt: formatDBTime(row.RegisteredAt), LastSeenAt: formatDBTime(row.LastSeenAt),
 			CredentialExpiresAt: formatDBTime(row.CredentialExpiresAt), CertificateFingerprint: row.CertificateFingerprint,
 		})
@@ -91,6 +101,31 @@ func (s *Service) NodeList(ctx context.Context, input agentmodel.NodeListInput) 
 		return nil, err
 	}
 	return &agentmodel.NodeListOutput{Items: items, Total: total}, nil
+}
+
+// configurationKey 指一个运行环境里一种 Agent 的配置，每个最多一份启用的。
+type configurationKey struct {
+	runtimeEnvironmentID int64
+	agentType            string
+}
+
+// enabledConfigRevisions 取几个运行环境当前启用的配置版本，和节点确认的版本对比就能看出谁还没更新。
+func enabledConfigRevisions(ctx context.Context, tenantID string, environmentIDs []int64) (map[configurationKey]int64, error) {
+	revisions := make(map[configurationKey]int64, len(environmentIDs))
+	if len(environmentIDs) == 0 {
+		return revisions, nil
+	}
+	columns := dao.AgentConfiguration.Columns()
+	var rows []entity.AgentConfiguration
+	if err := dao.AgentConfiguration.Ctx(ctx).Fields(columns.RuntimeEnvironmentId, columns.AgentType, columns.Revision).
+		Where(do.AgentConfiguration{TenantId: tenantID, Status: "enabled"}).
+		WhereIn(columns.RuntimeEnvironmentId, environmentIDs).Scan(&rows); err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		revisions[configurationKey{row.RuntimeEnvironmentId, row.AgentType}] = row.Revision
+	}
+	return revisions, nil
 }
 
 func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInput) error {
@@ -222,7 +257,7 @@ func (s *Service) NodeDrain(ctx context.Context, input agentmodel.NodeDrainInput
 		return err
 	}
 	tenantID := tenantIDFromContext(ctx)
-	return s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+	err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var node entity.AgentNode
 		if err := normalizeOptionalScan(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
 			Where(do.AgentNode{Id: input.Id, TenantId: tenantID}).LockUpdate().Scan(&node)); err != nil {
@@ -247,6 +282,10 @@ func (s *Service) NodeDrain(ctx context.Context, input agentmodel.NodeDrainInput
 			Data(do.AgentNode{Status: status, DrainRequested: input.Draining, AvailableSlots: 0, UpdatedBy: userIDFromContext(ctx)}).Update()
 		return err
 	})
+	if err == nil {
+		s.jobCenterSvc.NotifyAgentCommands(ctx, tenantID)
+	}
+	return err
 }
 
 func (s *Service) NodeDelete(ctx context.Context, ids []int64) error {

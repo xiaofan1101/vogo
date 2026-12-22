@@ -37,6 +37,8 @@
   "cron.run_cancelled_task_changed": "Tác vụ đã bị tắt, bị xóa hoặc cấu hình đã thay đổi.",
   "cron.run_interrupted": "Tiến trình thực thi bị gián đoạn hoặc lease đã hết hiệu lực, kết quả không xác định. Vui lòng đối soát thủ công.",
   "cron.run_pending": "Tác vụ đã có lượt thực thi đang chờ xử lý. Vui lòng xem nhật ký thực thi sau.",
+  "cron.seed.agent_certificate_expiry_notify": "Nhắc hạn chứng chỉ Agent",
+  "cron.seed.agent_certificate_expiry_notify_remark": "Gửi tin nhắn nội bộ trước 30 ngày và 7 ngày khi CA máy khách của Agent hoặc chứng chỉ máy chủ Gateway hết hạn: CA gửi cho quản trị viên của tenant, chứng chỉ Gateway gửi cho quản trị viên nền tảng",
   "cron.seed.attachment_delete_queue": "Xóa trễ đối tượng tệp đính kèm ở kho từ xa",
   "cron.seed.cleanExpiredLogs": "Dọn dẹp nhật ký hệ thống theo thời hạn lưu giữ",
   "cron.seed.cleanExpiredLogs_remark": "Dọn dẹp nhật ký quản trị, thành viên và SMS theo từng lô dựa trên cấu hình của từng tenant",

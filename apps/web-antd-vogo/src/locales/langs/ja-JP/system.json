@@ -434,7 +434,11 @@
       "sms_send_recovery": "SMS 送信の復旧",
       "tenant_archive_purge": "アーカイブ済みテナントのクリーンアップ",
       "orphan_integrity_scan": "孤立データのスキャン",
-      "storage_migration_process": "ストレージ移行の処理"
+      "storage_migration_process": "ストレージ移行の処理",
+      "member_deleted_release": "削除済み会員のクーリングオフ期間後の解放",
+      "open_api_token_expiry_notify": "API Token 期限切れのお知らせ",
+      "stat_summary_refresh": "統計集計の更新",
+      "agent_certificate_expiry_notify": "Agent 証明書の期限切れのお知らせ"
     },
     "cronGenerator": "生成",
     "apply": "適用",

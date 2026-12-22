@@ -131,6 +131,26 @@ const partialSample = sample({
   unavailableMetrics: ['cpuPercent', 'diskFreeBytes'],
 });
 
+function analysis(
+  recent: AgentManagerApi.DiagnosticSample[],
+  sampleCount: number,
+): AgentManagerApi.DiagnosticAnalysis {
+  const point = { memoryBytes: '512', queueDepth: 0, websocketRttMs: '10' };
+  return {
+    bucketSeconds: 60,
+    firstReconnectCount: '0',
+    from: '2026-08-29T01:00:00Z',
+    points: [
+      { ...point, at: '2026-08-29T01:00:00Z', cpuPercent: 10 },
+      { ...point, at: '2026-08-29T01:01:00Z', cpuPercent: null },
+      { ...point, at: '2026-08-29T01:02:00Z', cpuPercent: 12.5 },
+    ],
+    recent,
+    sampleCount,
+    to: '2026-08-29T01:03:00Z',
+  };
+}
+
 const cleanup: (() => void)[] = [];
 
 async function flush() {
@@ -217,11 +237,7 @@ beforeEach(() => {
   });
   api.nodes.mockResolvedValue([1, 2, 3, 4, 5, 6].map((index) => node(index)));
   api.samples.mockResolvedValue({ items: [fullSample, partialSample], total: 2 });
-  api.analysis.mockResolvedValue({
-    items: [sample(), fullSample, partialSample],
-    total: 3,
-    truncated: false,
-  });
+  api.analysis.mockResolvedValue(analysis([fullSample, partialSample, sample()], 3));
 });
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
@@ -241,7 +257,6 @@ describe('agent diagnostics page', () => {
     expect(api.analysis).toHaveBeenCalledWith({
       collectedFrom: undefined,
       collectedTo: undefined,
-      environmentId: undefined,
       nodeId: 'node-1',
     });
     expect(api.samples).toHaveBeenLastCalledWith(
@@ -250,9 +265,15 @@ describe('agent diagnostics page', () => {
     expect(document.querySelector('.ant-tabs-tabpane-active .ant-card')?.textContent).toContain(
       'Production EU · Agent 1 (renamed)',
     );
-    // CPU 不可用的样本不进趋势线，其余两条按时间排成从左到右的折线。
+    // 没有 CPU 值的时间段不进趋势线，其余两点按时间排成从左到右的折线；下面标出实际分析的时间范围。
     const trend = document.querySelector('polyline.text-primary')!.getAttribute('points')!;
     expect(trend.split(' ').map((point) => point.split(',')[0])).toEqual(['0.00', '100.00']);
+    const windowLabels = document.querySelector('[data-test="agent-diagnostics-window"]')!.children;
+    expect([...windowLabels].map((item) => item.textContent)).toEqual(
+      ['2026-08-29T01:00:00Z', '2026-08-29T01:03:00Z'].map((time) =>
+        dayjs(time).format('YYYY-MM-DD HH:mm:ss'),
+      ),
+    );
     const tables = document.querySelectorAll('.ant-tabs-tabpane-active .ant-table');
     const [full, partial] = tableRows(tables[tables.length - 1]!);
     expect(full).toMatchObject({
@@ -281,12 +302,10 @@ describe('agent diagnostics page', () => {
     expect(document.querySelector('.ant-popover pre')?.textContent).toContain('"task.run"');
   });
 
-  it('compares at most five nodes, each analysed from its own newest samples', async () => {
-    api.analysis.mockImplementation(async ({ nodeId }: { nodeId: string }) => ({
-      items: [sample({ agentId: nodeId.replace('node', 'agent'), nodeId })],
-      total: 1,
-      truncated: false,
-    }));
+  it('compares at most five nodes, each summarised by the backend', async () => {
+    api.analysis.mockImplementation(async ({ nodeId }: { nodeId: string }) =>
+      analysis([sample({ agentId: nodeId.replace('node', 'agent'), nodeId })], 2880),
+    );
     await mountPage();
 
     await openSelect(document.querySelector('.ant-select-multiple')!);
@@ -315,8 +334,7 @@ describe('agent diagnostics page', () => {
       ['Agent 5', 'node-5'],
     ]);
     expect(comparison[0]).toMatchObject({
-      'listColumns.sampleCount': '1',
-      'listColumns.sampleTotal': '1',
+      'listColumns.sampleCount': '2880',
       thresholdStatus: 'agent-manager.diagnostics.thresholdStatuses.healthy',
     });
   });
@@ -325,7 +343,7 @@ describe('agent diagnostics page', () => {
     ['zh-CN', zhMessages],
     ['en-US', enMessages],
   ])(
-    'states the 2000-sample window, five-node limit and default thresholds in %s',
+    'states the analysis window, five-node limit and default thresholds in %s',
     async (_, messages) => {
       i18n.state.messages = messages;
       await mountPage();
@@ -335,12 +353,10 @@ describe('agent diagnostics page', () => {
       ];
 
       const windowText = await hoverText(trendHint!);
-      expect(windowText).toContain('2000');
-      expect(windowText).not.toMatch(/[{}]/);
+      expect(windowText).toBe(messages.diagnostics.analysisWindowHint);
       expect(await hoverText(thresholdHint!)).toBe(messages.diagnostics.productDefaultThresholds);
       const comparisonText = await hoverText(comparisonHint!);
-      expect(comparisonText).toContain('2000');
-      expect(comparisonText.replace('2000', '')).toContain('5');
+      expect(comparisonText).toContain('5');
       expect(comparisonText).not.toMatch(/[{}]/);
     },
   );

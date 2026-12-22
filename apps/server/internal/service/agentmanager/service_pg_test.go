@@ -21,7 +21,7 @@ import (
 func TestConnectionSnapshotsRequireAllDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		service := New()
-		identity := agentmodel.Identity{TenantId: consts.DefaultTenantId, AgentType: agentmodel.AgentTypeTask, AgentId: "scope-agent"}
+		identity := agentmodel.Identity{TenantId: consts.DefaultTenantId, AgentType: agentmodel.AgentTypeTask, AgentId: "scope-agent", AgentRecordId: 41}
 		service.registry.Put(newConnection(nil, identity, agentmodel.ChannelControl, "scope-connection", "10.0.0.9:1", 1))
 		nodeID := 900 + snowflake.GenID()%100
 		if _, err := tx.Exec(`INSERT INTO public.server_node (node_id, lease_until) VALUES ($1, NOW() + interval '1 minute')
@@ -36,7 +36,7 @@ func TestConnectionSnapshotsRequireAllDataScopePostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, nil); err != nil {
 			return err
 		}
-		snapshots, err := service.ConnectionSnapshots(ctx, consts.DefaultTenantId)
+		snapshots, err := service.ConnectionSnapshots(ctx, consts.DefaultTenantId, []int64{identity.AgentRecordId})
 		if gerror.Code(err).Code() != consts.CodeNoPermission || len(snapshots) != 0 {
 			t.Errorf("a department-scoped operator got %d connections (err=%v), want a no-permission error", len(snapshots), err)
 		}
@@ -44,7 +44,7 @@ func TestConnectionSnapshotsRequireAllDataScopePostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, nil); err != nil {
 			return err
 		}
-		snapshots, err = service.ConnectionSnapshots(ctx, consts.DefaultTenantId)
+		snapshots, err = service.ConnectionSnapshots(ctx, consts.DefaultTenantId, []int64{identity.AgentRecordId})
 		if err != nil {
 			return fmt.Errorf("an all-data operator was rejected: %w", err)
 		}

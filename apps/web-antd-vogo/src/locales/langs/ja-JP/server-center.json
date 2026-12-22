@@ -13,6 +13,14 @@
     "lastRenewAt": "最終更新",
     "status": "状態",
     "masterKeys": "ローカルマスターキー",
+    "gateway": "Agent Gateway",
+    "gatewayAddress": "待ち受けアドレス：{address}",
+    "gatewayStates": {
+      "running": "稼働中（Agent {count} 台）",
+      "disabled": "無効",
+      "stopped": "停止中",
+      "notReported": "未報告"
+    },
     "currentNode": "このノード",
     "online": "オンライン",
     "offline": "オフライン",

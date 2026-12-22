@@ -20,7 +20,6 @@
   "totalSlots": "Toplam yuva",
   "nodeId": "Düğüm kimliği",
   "sampleCount": "Analiz edilen örnekler",
-  "sampleTotal": "Toplam örnek",
   "instanceNumber": "Örnek numarası",
   "commit": "Commit özeti",
   "builtAt": "Derleme zamanı",

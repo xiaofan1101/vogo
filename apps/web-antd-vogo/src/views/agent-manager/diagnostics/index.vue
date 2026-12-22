@@ -13,7 +13,6 @@ import { formatDateTime } from '@vben/utils';
 import { Empty } from 'ant-design-vue';
 
 import {
-  AGENT_DIAGNOSTIC_ANALYSIS_LIMIT,
   getAgentDiagnosticAnalysisApi,
   getAgentDiagnosticsApi,
   getAllAgentNodesApi,
@@ -55,9 +54,8 @@ const errorMessage = ref('');
 const comparisonError = ref('');
 const items = ref<AgentManagerApi.DiagnosticSample[]>([]);
 const exportSelection = useTableExportSelection(() => items.value.map((row) => row.id));
-const analysisSamples = ref<AgentManagerApi.DiagnosticSample[]>([]);
-const analysisTruncated = ref(false);
-const comparisonSamples = ref<Record<string, AgentManagerApi.DiagnosticAnalysisResult>>({});
+const analysis = ref<AgentManagerApi.DiagnosticAnalysis>();
+const comparisons = ref<Record<string, AgentManagerApi.DiagnosticAnalysis>>({});
 const environments = ref<AgentManagerApi.RuntimeEnvironmentOption[]>([]);
 const nodes = ref<AgentManagerApi.AgentNode[]>([]);
 const comparisonNodeIds = ref<string[]>([]);
@@ -71,14 +69,9 @@ const filters = reactive({
   nodeId: undefined as string | undefined,
 });
 
-const latest = computed(
-  () =>
-    analysisSamples.value.toSorted(
-      (left, right) => Date.parse(right.collectedAt) - Date.parse(left.collectedAt),
-    )[0],
-);
-const thresholdResult = computed(() => evaluateDiagnosticThresholds(analysisSamples.value));
-const trend = computed(() => buildDiagnosticTrend(analysisSamples.value, trendMetric.value));
+const latest = computed(() => analysis.value?.recent[0]);
+const thresholdResult = computed(() => evaluateDiagnosticThresholds(analysis.value));
+const trend = computed(() => buildDiagnosticTrend(analysis.value, trendMetric.value));
 const trendPoints = computed(() =>
   trend.value.map((point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(' '),
 );
@@ -114,23 +107,18 @@ const trendMetricOptions = computed(() =>
 );
 const comparisonRows = computed<ComparisonRow[]>(() =>
   comparisonNodeIds.value
-    .filter((nodeId) => Object.hasOwn(comparisonSamples.value, nodeId))
+    .filter((nodeId) => Object.hasOwn(comparisons.value, nodeId))
     .map((nodeId) => {
       const node = nodes.value.find((item) => item.id === nodeId);
-      const analysis = comparisonSamples.value[nodeId];
-      const samples = analysis?.items ?? [];
-      const latestSample = samples.toSorted(
-        (left, right) => Date.parse(right.collectedAt) - Date.parse(left.collectedAt),
-      )[0];
+      const comparison = comparisons.value[nodeId];
+      const latestSample = comparison?.recent[0];
       return {
         environmentName: latestSample?.environmentName || node?.environmentName || '-',
         latest: latestSample,
         nodeId,
         nodeName: node?.name || node?.agentId || latestSample?.agentName || nodeId,
-        sampleCount: samples.length,
-        status: latestSample ? evaluateDiagnosticThresholds(samples).status : 'unavailable',
-        total: analysis?.total ?? 0,
-        truncated: analysis?.truncated ?? false,
+        sampleCount: comparison?.sampleCount ?? 0,
+        status: latestSample ? evaluateDiagnosticThresholds(comparison).status : 'unavailable',
       };
     }),
 );
@@ -148,12 +136,10 @@ function toRFC3339(value: string) {
   return value ? parseInterfaceTime(value).toISOString() : undefined;
 }
 
-function diagnosticQuery(nodeId?: string) {
+function collectedRange() {
   return {
     collectedFrom: toRFC3339(applied.value.collectedFrom),
     collectedTo: toRFC3339(applied.value.collectedTo),
-    environmentId: applied.value.environmentId,
-    nodeId,
   };
 }
 
@@ -172,20 +158,21 @@ async function loadData() {
   const sortRequest = sorting.start();
   try {
     const listParams = {
-      ...diagnosticQuery(applied.value.nodeId),
+      ...collectedRange(),
+      environmentId: applied.value.environmentId,
+      nodeId: applied.value.nodeId,
       ...sorting.params,
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
     const tableRequest = getAgentDiagnosticsApi(listParams);
     const analysisRequest = applied.value.nodeId
-      ? getAgentDiagnosticAnalysisApi(diagnosticQuery(applied.value.nodeId))
-      : Promise.resolve({ items: [], total: 0, truncated: false });
-    const [data, analysis] = await Promise.all([tableRequest, analysisRequest]);
+      ? getAgentDiagnosticAnalysisApi({ ...collectedRange(), nodeId: applied.value.nodeId })
+      : undefined;
+    const [data, summary] = await Promise.all([tableRequest, analysisRequest]);
     if (!sortRequest.accept()) return;
     items.value = data.items;
-    analysisSamples.value = analysis.items;
-    analysisTruncated.value = analysis.truncated;
+    analysis.value = summary;
     pagination.total = data.total;
     listTotal.update(data, (options) =>
       getAgentDiagnosticsApi({ ...listParams, exactTotal: true }, options),
@@ -207,10 +194,10 @@ async function loadComparison() {
         .slice(0, MAX_COMPARISON_NODES)
         .map(
           async (nodeId) =>
-            [nodeId, await getAgentDiagnosticAnalysisApi(diagnosticQuery(nodeId))] as const,
+            [nodeId, await getAgentDiagnosticAnalysisApi({ ...collectedRange(), nodeId })] as const,
         ),
     );
-    comparisonSamples.value = Object.fromEntries(entries);
+    comparisons.value = Object.fromEntries(entries);
   } catch {
     comparisonError.value = $t('agent-manager.diagnostics.comparisonLoadFailed');
   } finally {
@@ -227,8 +214,7 @@ const { sorting, applied, refresh, apply } = useListQuery({
 
 function search() {
   apply();
-  comparisonSamples.value = {};
-  analysisTruncated.value = false;
+  comparisons.value = {};
   loadData();
 }
 
@@ -239,7 +225,7 @@ function reset() {
   filters.environmentId = undefined;
   filters.nodeId = undefined;
   comparisonNodeIds.value = [];
-  comparisonSamples.value = {};
+  comparisons.value = {};
   search();
 }
 
@@ -247,7 +233,7 @@ function environmentChanged() {
   const available = new Set(nodeOptions.value.map((item) => item.value));
   if (filters.nodeId && !available.has(filters.nodeId)) filters.nodeId = undefined;
   comparisonNodeIds.value = comparisonNodeIds.value.filter((nodeId) => available.has(nodeId));
-  comparisonSamples.value = {};
+  comparisons.value = {};
 }
 
 function tableChange(page: { current: number; pageSize: number }) {
@@ -396,26 +382,8 @@ onMounted(async () => {
                 <template #title>
                   <span class="inline-flex items-center gap-1">
                     {{ $t('agent-manager.diagnostics.trendTitle') }}
-                    <a-tooltip
-                      :title="
-                        $t('agent-manager.diagnostics.analysisWindowHint', {
-                          count: AGENT_DIAGNOSTIC_ANALYSIS_LIMIT,
-                        })
-                      "
-                    >
+                    <a-tooltip :title="$t('agent-manager.diagnostics.analysisWindowHint')">
                       <IconifyIcon class="size-4 text-muted-foreground" icon="lucide:circle-help" />
-                    </a-tooltip>
-                    <a-tooltip
-                      v-if="analysisTruncated"
-                      :title="
-                        $t('agent-manager.diagnostics.analysisWindowTruncated', {
-                          count: AGENT_DIAGNOSTIC_ANALYSIS_LIMIT,
-                        })
-                      "
-                    >
-                      <a-tag class="ms-1" color="blue" data-test="agent-diagnostics-truncated">
-                        {{ $t('agent-manager.diagnostics.recentWindow') }}
-                      </a-tag>
                     </a-tooltip>
                   </span>
                 </template>
@@ -452,6 +420,15 @@ onMounted(async () => {
                   <div class="absolute bottom-0 left-0 text-xs text-muted-foreground">
                     {{ formatTrendValue(trendMinimum) }}
                   </div>
+                </div>
+                <div
+                  v-if="trend.length"
+                  class="mt-1 flex justify-between text-xs text-muted-foreground"
+                  data-test="agent-diagnostics-window"
+                  dir="ltr"
+                >
+                  <span>{{ formatDateTime(analysis?.from) }}</span>
+                  <span>{{ formatDateTime(analysis?.to) }}</span>
                 </div>
                 <a-empty v-else :description="$t('agent-manager.diagnostics.empty')" />
               </a-card>
@@ -496,7 +473,6 @@ onMounted(async () => {
               :title="
                 $t('agent-manager.diagnostics.comparisonLimitHint', {
                   count: MAX_COMPARISON_NODES,
-                  samples: AGENT_DIAGNOSTIC_ANALYSIS_LIMIT,
                 })
               "
             >
@@ -548,12 +524,6 @@ onMounted(async () => {
               <template v-if="column.dataIndex === 'status'">
                 <a-tag :color="thresholdColor(record.status)">
                   {{ $t(`agent-manager.diagnostics.thresholdStatuses.${record.status}`) }}
-                </a-tag>
-              </template>
-              <template v-else-if="column.dataIndex === 'sampleCount'">
-                {{ record.sampleCount }}
-                <a-tag v-if="record.truncated" class="ms-1" color="blue">
-                  {{ $t('agent-manager.diagnostics.recentWindow') }}
                 </a-tag>
               </template>
               <template v-else-if="column.dataIndex === 'cpuPercent'">

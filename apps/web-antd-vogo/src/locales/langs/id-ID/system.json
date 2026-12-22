@@ -434,7 +434,11 @@
       "sms_send_recovery": "Pulihkan pengiriman SMS",
       "tenant_archive_purge": "Bersihkan tenant yang diarsipkan",
       "orphan_integrity_scan": "Pindai data yatim",
-      "storage_migration_process": "Proses migrasi penyimpanan"
+      "storage_migration_process": "Proses migrasi penyimpanan",
+      "member_deleted_release": "Lepaskan anggota yang dihapus setelah masa tenggang",
+      "open_api_token_expiry_notify": "Pengingat kedaluwarsa token API",
+      "stat_summary_refresh": "Segarkan ringkasan statistik",
+      "agent_certificate_expiry_notify": "Pengingat kedaluwarsa sertifikat Agent"
     },
     "cronGenerator": "Buat",
     "apply": "Terapkan",

@@ -37,6 +37,8 @@
   "cron.run_cancelled_task_changed": "La tarea se ha desactivado, se ha eliminado o su configuración ha cambiado.",
   "cron.run_interrupted": "El proceso de ejecución se interrumpió o su concesión caducó. El resultado es desconocido; compruébelo manualmente.",
   "cron.run_pending": "La tarea ya tiene una ejecución pendiente. Consulte el registro de ejecución más tarde.",
+  "cron.seed.agent_certificate_expiry_notify": "Aviso de caducidad de certificados de Agent",
+  "cron.seed.agent_certificate_expiry_notify_remark": "Envía un mensaje interno 30 y 7 días antes de que caduque una CA de cliente de Agent o el certificado de servidor de la pasarela: las CA a los administradores del inquilino y el certificado de la pasarela a los administradores de la plataforma",
   "cron.seed.attachment_delete_queue": "Eliminación diferida de objetos remotos de archivos adjuntos",
   "cron.seed.cleanExpiredLogs": "Limpieza de registros del sistema según su conservación",
   "cron.seed.cleanExpiredLogs_remark": "Limpia por lotes los registros de la consola de administración, de miembros y de SMS según la configuración de cada inquilino.",

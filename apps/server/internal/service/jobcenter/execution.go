@@ -282,6 +282,7 @@ func (s *Service) triggerJobTx(
 		}).Update(); err != nil {
 			return nil, err
 		}
+		s.notifyAgents(ctx, commandTopic(tenantId))
 		if _, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).Where("tenant_id=? AND execution_id IN(?)", tenantId, activeIds).Where("status", jobmodel.ExecutionStatusQueued).Data(do.JobExecutionAttempt{
 			Status: jobmodel.ExecutionStatusCancelled, FinishedAt: gtime.Now(), ErrorMessage: coveredByLaterExecutionReason,
 		}).Update(); err != nil {
@@ -354,6 +355,7 @@ func (s *Service) triggerJobTx(
 	if err = insertQueuedShardsTx(ctx, tx, tenantId, output.ExecutionId, totalShards, preferredAgents, now); err != nil {
 		return nil, err
 	}
+	s.notifyAgents(ctx, assignmentTopic(tenantId, job.RuntimeEnvironmentId))
 	_, err = tx.Model(dao.JobDefinition.Table()).Ctx(ctx).Where(do.JobDefinition{Id: job.Id, TenantId: tenantId}).Data(do.JobDefinition{LastTriggeredAt: now}).Update()
 	if err != nil {
 		return nil, err

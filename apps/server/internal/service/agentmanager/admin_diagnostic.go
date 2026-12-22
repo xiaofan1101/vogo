@@ -34,34 +34,9 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 		return nil, err
 	}
 	tenantID := tenantIDFromContext(ctx)
-	// 所属环境或节点已删除的采样不列出（环境、节点不存在的照常列出）：NOT EXISTS 只找已删除的那一行，
-	// 与连表后要求「环境、节点未删除」筛出的是同一批采样。
-	model := dao.AgentDiagnosticSample.Ctx(ctx).As("d").
-		Where("d.tenant_id", tenantID).
-		Where("NOT EXISTS (SELECT 1 FROM " + dao.AgentRuntimeEnvironment.Table() + " e WHERE e.tenant_id=d.tenant_id AND e.id=d.runtime_environment_id AND e.deleted_at IS NOT NULL)").
-		Where("NOT EXISTS (SELECT 1 FROM " + dao.AgentNode.Table() + " n WHERE n.tenant_id=d.tenant_id AND n.id=d.node_id AND n.deleted_at IS NOT NULL)")
-	if input.RuntimeEnvironmentId > 0 {
-		model = model.Where("d.runtime_environment_id", input.RuntimeEnvironmentId)
-	}
-	if input.NodeId > 0 {
-		model = model.Where("d.node_id", input.NodeId)
-	}
-	if value := strings.TrimSpace(input.AgentType); value != "" {
-		model = model.Where("d.agent_type", value)
-	}
-	if value := strings.TrimSpace(input.CollectedFrom); value != "" {
-		parsed, err := time.Parse(time.RFC3339, value)
-		if err != nil {
-			return nil, adminInputError("agent.diagnostic_from_invalid")
-		}
-		model = model.WhereGTE("d.collected_at", parsed)
-	}
-	if value := strings.TrimSpace(input.CollectedTo); value != "" {
-		parsed, err := time.Parse(time.RFC3339, value)
-		if err != nil {
-			return nil, adminInputError("agent.diagnostic_to_invalid")
-		}
-		model = model.WhereLTE("d.collected_at", parsed)
+	model, err := diagnosticSampleModel(ctx, tenantID, input)
+	if err != nil {
+		return nil, err
 	}
 	total, totalCapped, err := pgmodel.ListTotal(ctx, model)
 	if err != nil {
@@ -78,18 +53,73 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 	for _, id := range pageIDs {
 		ids = append(ids, id.Int64())
 	}
+	items, err := diagnosticItems(ctx, tenantID, ids, listfilter.Order(ctx, "taskDiagnostic", "d.", diagnosticListOrder))
+	if err != nil {
+		return nil, err
+	}
+	return &agentmodel.DiagnosticListOutput{Items: items, Total: total, TotalCapped: totalCapped}, nil
+}
+
+// diagnosticSampleModel 按条件筛诊断采样（别名 d）。所属环境或节点已删除的采样不算（环境、节点不存在的照常算）：
+// NOT EXISTS 只找已删除的那一行，与连表后要求「环境、节点未删除」筛出的是同一批采样。
+func diagnosticSampleModel(ctx context.Context, tenantID string, input agentmodel.DiagnosticListInput) (*gdb.Model, error) {
+	model := dao.AgentDiagnosticSample.Ctx(ctx).As("d").
+		Where("d.tenant_id", tenantID).
+		Where("NOT EXISTS (SELECT 1 FROM " + dao.AgentRuntimeEnvironment.Table() + " e WHERE e.tenant_id=d.tenant_id AND e.id=d.runtime_environment_id AND e.deleted_at IS NOT NULL)").
+		Where("NOT EXISTS (SELECT 1 FROM " + dao.AgentNode.Table() + " n WHERE n.tenant_id=d.tenant_id AND n.id=d.node_id AND n.deleted_at IS NOT NULL)")
+	if input.RuntimeEnvironmentId > 0 {
+		model = model.Where("d.runtime_environment_id", input.RuntimeEnvironmentId)
+	}
+	if input.NodeId > 0 {
+		model = model.Where("d.node_id", input.NodeId)
+	}
+	if value := strings.TrimSpace(input.AgentType); value != "" {
+		model = model.Where("d.agent_type", value)
+	}
+	from, err := parseDiagnosticTime(input.CollectedFrom, "agent.diagnostic_from_invalid")
+	if err != nil {
+		return nil, err
+	}
+	if !from.IsZero() {
+		model = model.WhereGTE("d.collected_at", from)
+	}
+	to, err := parseDiagnosticTime(input.CollectedTo, "agent.diagnostic_to_invalid")
+	if err != nil {
+		return nil, err
+	}
+	if !to.IsZero() {
+		model = model.WhereLTE("d.collected_at", to)
+	}
+	return model, nil
+}
+
+// parseDiagnosticTime 解析筛选时间；没填时返回零值，格式不对时用 invalidCode 报错。
+func parseDiagnosticTime(value, invalidCode string) (time.Time, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return time.Time{}, nil
+	}
+	parsed, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return time.Time{}, adminInputError(invalidCode)
+	}
+	return parsed, nil
+}
+
+// diagnosticItems 按编号取诊断采样的显示字段，order 是带别名 d 的排序。
+func diagnosticItems(ctx context.Context, tenantID string, ids []int64, order string) ([]agentmodel.DiagnosticItem, error) {
 	var rows []struct {
 		entity.AgentDiagnosticSample
 		EnvironmentName string `json:"environment_name"`
 		AgentId         string `json:"agent_id"`
 		AgentName       string `json:"agent_name"`
 	}
-	if err = dao.AgentDiagnosticSample.Ctx(ctx).As("d").
+	if err := dao.AgentDiagnosticSample.Ctx(ctx).As("d").
 		LeftJoin(dao.AgentRuntimeEnvironment.Table()+" e", "e.tenant_id=d.tenant_id AND e.id=d.runtime_environment_id").
 		LeftJoin(dao.AgentNode.Table()+" n", "n.tenant_id=d.tenant_id AND n.id=d.node_id").
 		Where("d.tenant_id", tenantID).WhereIn("d.id", ids).
 		Fields("d.*,e.name AS environment_name,n.agent_id,n.name AS agent_name").
-		Order(listfilter.Order(ctx, "taskDiagnostic", "d.", diagnosticListOrder)).Scan(&rows); err != nil {
+		Order(order).Scan(&rows); err != nil {
 		return nil, err
 	}
 	items := make([]agentmodel.DiagnosticItem, 0, len(rows))
@@ -116,7 +146,7 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 			UnavailableMetrics: unavailable, HandlerMetrics: metrics,
 		})
 	}
-	return &agentmodel.DiagnosticListOutput{Items: items, Total: total, TotalCapped: totalCapped}, nil
+	return items, nil
 }
 
 // diagnosticListOrder 是诊断采样列表的顺序，走 idx_agent_diagnostic_sample_time (tenant_id, collected_at DESC, id DESC)；

@@ -20,7 +20,6 @@
   "totalSlots": "Total de vagas",
   "nodeId": "ID do nó",
   "sampleCount": "Amostras analisadas",
-  "sampleTotal": "Total de amostras",
   "instanceNumber": "Nº da instância",
   "commit": "Hash do commit",
   "builtAt": "Data da compilação",

@@ -21,6 +21,16 @@ type Item struct {
 	// MasterKeys 是这个节点最近一次上报时持有的本地主密钥指纹；MasterKeysReportedAt 为空表示还没上报过。
 	MasterKeys           []string `json:"masterKeys"`
 	MasterKeysReportedAt string   `json:"masterKeysReportedAt"`
+	// Gateway 是这个节点最近上报的 Agent 网关状态；节点离线或还没上报时为空。
+	Gateway *GatewayItem `json:"gateway"`
+}
+
+// GatewayItem 是一个节点上 Agent 网关的状态：没在运行时 reason 是原因代码，agents 是连在这个节点上的 Agent 数。
+type GatewayItem struct {
+	Running bool   `json:"running"`
+	Reason  string `json:"reason"`
+	Address string `json:"address"`
+	Agents  int    `json:"agents"`
 }
 
 // MasterKeyItem 是一把本地主密钥：role 是 current（当前）、history（历史）、unused（后台生成、还没启用）、

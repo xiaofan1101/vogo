@@ -29,6 +29,14 @@ func init() {
 		"GET /admin/agent-manager/profiling/download": func(c *caseCtx, req *request) {
 			req.query = map[string]any{"id": completedAgentProfile(c)}
 		},
+		"GET /admin/agent-manager/connections": func(c *caseCtx, req *request) {
+			nodes := opsItems(opsTenant(c, "GET /admin/agent-manager/nodes", map[string]any{"page": 1, "pageSize": 1}, nil))
+			req.query = map[string]any{"nodeIds": []any{opsText(nodes[0]["id"])}}
+		},
+		"GET /admin/agent-manager/diagnostics/analysis": func(c *caseCtx, req *request) {
+			samples := opsItems(opsTenant(c, "GET /admin/agent-manager/diagnostics", map[string]any{"page": 1, "pageSize": 1}, nil))
+			req.query = map[string]any{"nodeId": opsText(samples[0]["nodeId"])}
+		},
 		"POST /admin/job-center/alert-events/retry":  caseAlertEvent,
 		"POST /admin/job-center/alert-events/cancel": caseAlertEvent,
 	})

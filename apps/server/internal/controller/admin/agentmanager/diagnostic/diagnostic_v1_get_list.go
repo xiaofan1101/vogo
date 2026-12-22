@@ -23,19 +23,5 @@ func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (*v1.Get
 	if err != nil {
 		return nil, err
 	}
-	items := make([]v1.Item, 0, len(data.Items))
-	for _, item := range data.Items {
-		items = append(items, v1.Item{
-			Id: item.Id, EnvironmentId: item.RuntimeEnvironmentId, EnvironmentName: item.EnvironmentName,
-			NodeId: item.NodeId, AgentId: item.AgentId, AgentName: item.AgentName, AgentType: item.AgentType,
-			CollectedAt: item.CollectedAt, CpuPercent: item.CpuPercent, MemoryBytes: item.MemoryBytes,
-			HeapBytes: item.HeapBytes, DiskFreeBytes: item.DiskFreeBytes, Goroutines: item.Goroutines,
-			GcPauseNs: item.GcPauseNs, OpenFds: item.OpenFds, RunningTasks: item.RunningTasks,
-			QueueDepth: item.QueueDepth, SpoolBytes: item.SpoolBytes, OutboxItems: item.OutboxItems,
-			DeadLetterItems: item.DeadLetterItems, ReconnectCount: item.ReconnectCount,
-			WebsocketRttMs: item.WebsocketRttMs, UnavailableMetrics: item.UnavailableMetrics,
-			HandlerMetrics: item.HandlerMetrics,
-		})
-	}
-	return &v1.GetListRes{Items: items, Total: data.Total, TotalCapped: data.TotalCapped}, nil
+	return &v1.GetListRes{Items: toAPIItems(data.Items), Total: data.Total, TotalCapped: data.TotalCapped}, nil
 }

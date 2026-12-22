@@ -34,6 +34,7 @@ type Service struct {
 	startOnce  sync.Once
 	started    chan struct{}
 	logStreams executionLogHub
+	agentWakes agentWakeHub
 }
 
 var jobCenter = &Service{
@@ -102,8 +103,18 @@ func ensureActiveTenant(ctx context.Context, tenantId string) error {
 	return validateActiveTenantStatus(row.Status)
 }
 
+// transaction 开事务执行 fn。最外层的事务在提交成功后执行里面登记的提交后动作（tenancy.AfterCommit，如唤醒 Agent），回滚时丢弃；
+// 已经在事务里时并入外层，由外层提交后执行。
 func (s *Service) transaction(ctx context.Context, fn func(context.Context, gdb.TX) error) error {
-	return g.DB().Ctx(ctx).Transaction(ctx, fn)
+	if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil {
+		return g.DB().Ctx(ctx).Transaction(ctx, fn)
+	}
+	txCtx, runAfterCommit := tenancy.WithAfterCommitHooks(ctx)
+	if err := g.DB().Ctx(txCtx).Transaction(txCtx, fn); err != nil {
+		return err
+	}
+	runAfterCommit(ctx)
+	return nil
 }
 
 func optionalScanError(err error) error {

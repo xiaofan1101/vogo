@@ -13,6 +13,14 @@
     "lastRenewAt": "Zuletzt erneuert",
     "status": "Status",
     "masterKeys": "Lokale Hauptschlüssel",
+    "gateway": "Agent-Gateway",
+    "gatewayAddress": "Lauscht auf: {address}",
+    "gatewayStates": {
+      "running": "Läuft, Agents: {count}",
+      "disabled": "Deaktiviert",
+      "stopped": "Läuft nicht",
+      "notReported": "Noch nicht gemeldet"
+    },
     "currentNode": "Dieser Knoten",
     "online": "Online",
     "offline": "Offline",

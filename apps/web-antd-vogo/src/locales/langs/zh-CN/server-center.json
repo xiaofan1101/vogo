@@ -13,6 +13,14 @@
     "lastRenewAt": "最近续约",
     "status": "状态",
     "masterKeys": "本地主密钥",
+    "gateway": "Agent 网关",
+    "gatewayAddress": "监听地址：{address}",
+    "gatewayStates": {
+      "running": "运行中，{count} 个 Agent",
+      "disabled": "已停用",
+      "stopped": "未运行",
+      "notReported": "还没上报"
+    },
     "currentNode": "当前",
     "online": "在线",
     "offline": "离线",

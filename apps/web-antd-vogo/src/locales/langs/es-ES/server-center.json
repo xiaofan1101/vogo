@@ -13,6 +13,14 @@
     "lastRenewAt": "Última renovación",
     "status": "Estado",
     "masterKeys": "Claves maestras locales",
+    "gateway": "Pasarela de Agent",
+    "gatewayAddress": "Dirección de escucha: {address}",
+    "gatewayStates": {
+      "running": "En ejecución, Agent: {count}",
+      "disabled": "Desactivada",
+      "stopped": "Detenida",
+      "notReported": "Aún sin informar"
+    },
     "currentNode": "Este nodo",
     "online": "En línea",
     "offline": "Desconectado",

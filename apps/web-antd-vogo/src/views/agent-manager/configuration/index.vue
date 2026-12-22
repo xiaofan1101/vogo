@@ -5,6 +5,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { useUserStore } from '@vben/stores';
+import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -29,6 +30,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { certificateDaysLeft } from '#/utils/certificate-expiry';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
@@ -116,7 +118,6 @@ const authorityColumns = computed(() => [
     width: LIST_WIDTH.dateTime,
   },
   {
-    customRender: renderDateTimeCell,
     dataIndex: 'notAfter',
     title: $t('listFilter.fields.validUntil'),
     width: LIST_WIDTH.dateTime,
@@ -126,6 +127,11 @@ const authorityColumns = computed(() => [
   ...createAuditColumns(),
   createActionColumn(2),
 ]);
+/** 启用的 CA 快到期或已过期时的剩余天数；停用、撤销的不提示。 */
+function authorityDaysLeft(authority: AgentManagerApi.CertificateAuthority) {
+  return authority.status === 'enabled' ? certificateDaysLeft(authority.notAfter) : undefined;
+}
+
 const {
   clearSelection: clearConfigurationBatchSelection,
   handleBatchStatus: handleConfigurationBatchStatus,
@@ -504,6 +510,20 @@ async function reloadConfiguration() {
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'fingerprint'">
                 <span class="font-mono text-xs">{{ record.fingerprint }}</span>
+              </template>
+              <template v-else-if="column.dataIndex === 'notAfter'">
+                <div>{{ formatDateTime(record.notAfter) || '-' }}</div>
+                <a-tag
+                  v-if="authorityDaysLeft(record) !== undefined"
+                  :color="authorityDaysLeft(record) ? 'orange' : 'red'"
+                  data-test="agent-ca-expiry"
+                >
+                  {{
+                    authorityDaysLeft(record)
+                      ? $t('agent-manager.ca.expiring', { days: authorityDaysLeft(record) })
+                      : $t('agent-manager.ca.expired')
+                  }}
+                </a-tag>
               </template>
 
               <template v-else-if="column.dataIndex === 'privateKeyConfigured'">

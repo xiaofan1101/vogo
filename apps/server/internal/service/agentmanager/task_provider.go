@@ -8,6 +8,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gogf/gf/v2/errors/gerror"
 
@@ -64,19 +65,41 @@ func (p *TaskProvider) Authenticate(ctx context.Context, bearer, claimedAgentID 
 	}, nil
 }
 
-func (p *TaskProvider) Control(ctx context.Context, identity agentmodel.Identity) ([]agentmodel.Outbound, error) {
-	if p == nil || p.service == nil {
-		return nil, gerror.New("task provider is not configured")
-	}
-	if err := p.Reauthenticate(ctx, identity); err != nil {
-		return nil, err
-	}
-	commands, err := p.service.AgentCommands(ctx, taskIdentity(identity))
-	if err != nil {
-		return nil, err
-	}
-	return append(commandOutbound(commands), profileCommands(ctx, identity)...), nil
+func (p *TaskProvider) OpenControl(identity agentmodel.Identity) ControlSource {
+	changed, stopWatching := p.service.WatchAgentCommands(identity.TenantId)
+	return &taskControl{service: p.service, identity: identity, changed: changed, stopWatching: stopWatching}
 }
+
+// taskControl 是一条 control 连接的命令来源。取消、排空、恢复命令在库里，收到变化通知或过了
+// jobcenter.AgentCommandRecheckInterval 才查一次，其间沿用上次查到的；采集命令读的是本节点的缓存，每次都看。
+type taskControl struct {
+	service      *jobcenter.Service
+	identity     agentmodel.Identity
+	changed      <-chan struct{}
+	stopWatching func()
+	commands     []jobmodel.AgentCommand
+	// recheckAt 是下次查库的时间；零值表示马上查，查询失败时也清成零值，下个周期重试。
+	recheckAt time.Time
+}
+
+func (c *taskControl) Pending(ctx context.Context) ([]agentmodel.Outbound, error) {
+	select {
+	case <-c.changed:
+		c.recheckAt = time.Time{}
+	default:
+	}
+	if now := time.Now(); !now.Before(c.recheckAt) {
+		c.recheckAt = time.Time{}
+		commands, err := c.service.AgentCommands(ctx, taskIdentity(c.identity))
+		if err != nil {
+			return nil, err
+		}
+		c.commands, c.recheckAt = commands, now.Add(jobcenter.AgentCommandRecheckInterval)
+	}
+	return append(commandOutbound(c.commands), profileCommands(ctx, c.identity)...), nil
+}
+
+func (c *taskControl) Close() { c.stopWatching() }
 
 func (p *TaskProvider) Handle(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
 	ctx, err := agentReportContext(ctx, identity.TenantId)

@@ -11,7 +11,6 @@ import (
 )
 
 func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (*v1.GetListRes, error) {
-	_ = req
 	request := g.RequestFromCtx(ctx)
 	if request == nil {
 		return nil, missingTenantContextError()
@@ -20,7 +19,7 @@ func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (*v1.Get
 	if tenantID == "" {
 		return nil, missingTenantContextError()
 	}
-	snapshots, err := c.agentManagerSvc.ConnectionSnapshots(ctx, tenantID)
+	snapshots, err := c.agentManagerSvc.ConnectionSnapshots(ctx, tenantID, req.NodeIds)
 	if err != nil {
 		return nil, err
 	}

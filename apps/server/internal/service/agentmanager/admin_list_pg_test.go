@@ -119,6 +119,47 @@ func TestDiagnosticListHidesDeletedOwnersAndPagesNewestFirstPostgres(t *testing.
 	})
 }
 
+// 节点列表带出所属环境当前启用的配置版本，页面拿它和 Agent 确认的版本对比，标出还没更新的节点；没有启用配置的环境为 0。
+func TestNodeListCarriesTheCurrentConfigRevisionPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		configured, err := insertListEnvironmentTx(ctx, tx, false)
+		if err != nil {
+			return err
+		}
+		unconfigured, err := insertListEnvironmentTx(ctx, tx, false)
+		if err != nil {
+			return err
+		}
+		for _, configuration := range []struct {
+			environment int64
+			revision    int
+			status      string
+		}{{configured, 5, "enabled"}, {unconfigured, 9, "disabled"}} {
+			if _, err = tx.ExecContext(ctx, `INSERT INTO agent_configuration (id, tenant_id, runtime_environment_id, agent_type, revision, status)
+				VALUES ($1, 'default', $2, 'task', $3, $4)`, snowflake.GenID(), configuration.environment, configuration.revision, configuration.status); err != nil {
+				return err
+			}
+		}
+		for _, testCase := range []struct{ environment, want int64 }{{configured, 5}, {unconfigured, 0}} {
+			node, err := insertListNodeTx(ctx, tx, testCase.environment, time.Now(), false)
+			if err != nil {
+				return err
+			}
+			if _, err = tx.ExecContext(ctx, `UPDATE agent_node SET config_revision=3 WHERE tenant_id='default' AND id=$1`, node); err != nil {
+				return err
+			}
+			list, err := Default().NodeList(ctx, agentmodel.NodeListInput{RuntimeEnvironmentId: testCase.environment})
+			if err != nil {
+				return err
+			}
+			if len(list.Items) != 1 || list.Items[0].ConfigRevision != 3 || list.Items[0].CurrentConfigRevision != testCase.want {
+				return fmt.Errorf("nodes %+v, want confirmed revision 3 and current revision %d", list.Items, testCase.want)
+			}
+		}
+		return nil
+	})
+}
+
 // 先按环境分页再统计节点，不能让一个环境的多个节点占满别的环境的位置。
 func TestRuntimeEnvironmentPageCountsNodesAfterOrderingPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {

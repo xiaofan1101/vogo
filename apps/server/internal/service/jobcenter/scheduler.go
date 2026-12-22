@@ -37,6 +37,8 @@ func (s *Service) Start(ctx context.Context) {
 		go s.alertDispatchLoop(ctx)
 		go s.maintenanceLoop(ctx)
 		go clusterevent.Subscribe(ctx, executionLogChannel, s.handleExecutionLogEvent)
+		go s.agentWakePublishLoop(ctx)
+		go clusterevent.Subscribe(ctx, agentWakeChannel, s.handleAgentWakeEvent)
 	})
 }
 
@@ -251,15 +253,19 @@ func skipFailedScheduledJobTx(ctx context.Context, tx gdb.TX, tenantID string, j
 }
 
 func (s *Service) markTimedOutExecutionsTx(ctx context.Context, tx gdb.TX, tenantID string) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE job_execution_attempt a
+	result, err := tx.ExecContext(ctx, `UPDATE job_execution_attempt a
 		SET status='cancelling',error_message=$2,updated_at=NOW()
 		FROM job_execution e
 		WHERE a.tenant_id=$1 AND e.tenant_id=a.tenant_id AND e.id=a.execution_id
 		AND e.timeout_at<=NOW() AND e.status IN ('dispatching','running')
-		AND a.status IN ('dispatching','running')`, tenantID, executionTimeoutError); err != nil {
+		AND a.status IN ('dispatching','running')`, tenantID, executionTimeoutError)
+	if err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE job_execution SET status='cancelling',error_message=$2,updated_at=NOW()
+	if affected, _ := result.RowsAffected(); affected > 0 {
+		s.notifyAgents(ctx, commandTopic(tenantID))
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE job_execution SET status='cancelling',error_message=$2,updated_at=NOW()
 		WHERE tenant_id=$1 AND timeout_at<=NOW() AND status IN ('dispatching','running')`, tenantID, executionTimeoutError)
 	return err
 }
@@ -299,6 +305,8 @@ func (s *Service) recoverExpiredAttemptTx(ctx context.Context, tx gdb.TX, tenant
 	if execution.Id == 0 {
 		return nil
 	}
+	// 回收后空出并发名额，或排进一次重试。
+	s.notifyAgents(ctx, assignmentTopic(tenantID, execution.RuntimeEnvironmentId))
 	retryCount, retryInterval := snapshotInt(execution.DefinitionSnapshot, "retryCount", 0), snapshotInt(execution.DefinitionSnapshot, "retryIntervalSeconds", 0)
 	if retryable && execution.CancelRequestedAt == nil && ShouldRetry(attempt.AttemptNo, retryCount, terminalStatus) {
 		retryPreferredAgentID, err := s.selectRetryPreferredAgent(ctx, tx, tenantID, execution, attempt.AgentId)

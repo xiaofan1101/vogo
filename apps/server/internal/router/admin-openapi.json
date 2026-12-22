@@ -676,7 +676,21 @@
         "type": "object"
       },
       "vogo.api.admin.agentmanager.connection.v1.GetListReq": {
-        "properties": {},
+        "properties": {
+          "nodeIds": {
+            "description": "要查连接的 Agent 节点编号，最多 100 个",
+            "items": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "nodeIds"
+        ],
         "type": "object"
       },
       "vogo.api.admin.agentmanager.connection.v1.GetListRes": {
@@ -716,10 +730,76 @@
           "machineId": {
             "type": "string"
           },
+          "nodeId": {
+            "type": "string"
+          },
           "protocolVersion": {
             "type": "string"
           },
           "serverNode": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.agentmanager.diagnostic.v1.GetAnalysisReq": {
+        "properties": {
+          "collectedFrom": {
+            "description": "不填时取最后一条采样往前 24 小时；最多分析最后一条采样往前 31 天",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "collectedTo": {
+            "description": "不填时到最后一条采样为止",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "nodeId": {
+            "minimum": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "nodeId"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.agentmanager.diagnostic.v1.GetAnalysisRes": {
+        "properties": {
+          "bucketSeconds": {
+            "description": "趋势线上一个点代表的秒数",
+            "format": "int32",
+            "type": "integer"
+          },
+          "firstReconnectCount": {
+            "description": "范围内第一条采样的重连次数",
+            "type": "string"
+          },
+          "from": {
+            "description": "实际分析的开始时间；范围内没有采样时为空",
+            "type": "string"
+          },
+          "points": {
+            "description": "按时间段汇总的趋势，没有采样的时间段不返回",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.agentmanager.diagnostic.v1.TrendPoint"
+            },
+            "type": "array"
+          },
+          "recent": {
+            "description": "最近 3 条采样，新的在前",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.agentmanager.diagnostic.v1.Item"
+            },
+            "type": "array"
+          },
+          "sampleCount": {
+            "description": "参与汇总的采样条数",
+            "format": "int32",
+            "type": "integer"
+          },
+          "to": {
+            "description": "实际分析的结束时间",
             "type": "string"
           }
         },
@@ -881,6 +961,36 @@
             "type": "array"
           },
           "websocketRttMs": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.agentmanager.diagnostic.v1.TrendPoint": {
+        "properties": {
+          "at": {
+            "description": "这一段的开始时间",
+            "type": "string"
+          },
+          "cpuPercent": {
+            "description": "这一段里的最大值，采不到时为空",
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "memoryBytes": {
+            "description": "这一段里的最大值，采不到时为空",
+            "nullable": true,
+            "type": "string"
+          },
+          "queueDepth": {
+            "description": "这一段里的最大值",
+            "format": "int32",
+            "type": "integer"
+          },
+          "websocketRttMs": {
+            "description": "这一段里的最大值，采不到时为空",
             "nullable": true,
             "type": "string"
           }
@@ -1232,6 +1342,7 @@
             "type": "string"
           },
           "configRevision": {
+            "description": "Agent 最近一次确认的配置版本",
             "type": "string"
           },
           "createdAt": {
@@ -1244,6 +1355,10 @@
             "type": "string"
           },
           "credentialExpiresAt": {
+            "type": "string"
+          },
+          "currentConfigRevision": {
+            "description": "所属环境当前启用的配置版本，没有时为 0",
             "type": "string"
           },
           "drainRequested": {
@@ -15590,6 +15705,24 @@
         "properties": {},
         "type": "object"
       },
+      "vogo.api.admin.servercenter.nodes.v1.GatewayItem": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "agents": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "vogo.api.admin.servercenter.nodes.v1.GetListReq": {
         "properties": {},
         "type": "object"
@@ -15624,6 +15757,14 @@
           },
           "current": {
             "type": "boolean"
+          },
+          "gateway": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/vogo.api.admin.servercenter.nodes.v1.GatewayItem"
+              }
+            ],
+            "nullable": true
           },
           "hostname": {
             "type": "string"
@@ -32626,6 +32767,23 @@
     "/api/v1/admin/agent-manager/connections": {
       "get": {
         "operationId": "agentmanager.connection.GetList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "nodeIds",
+            "required": true,
+            "schema": {
+              "description": "要查连接的 Agent 节点编号，最多 100 个",
+              "items": {
+                "format": "int64",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxItems": 100,
+              "type": "array"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -32880,6 +33038,118 @@
         "x-permission": "agent-manager:diagnostic:list",
         "x-request-type": "GetListReq",
         "x-response-type": "GetListRes"
+      }
+    },
+    "/api/v1/admin/agent-manager/diagnostics/analysis": {
+      "get": {
+        "operationId": "agentmanager.diagnostic.GetAnalysis",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "nodeId",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "collectedFrom",
+            "required": false,
+            "schema": {
+              "description": "不填时取最后一条采样往前 24 小时；最多分析最后一条采样往前 31 天",
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "collectedTo",
+            "required": false,
+            "schema": {
+              "description": "不填时到最后一条采样为止",
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.agentmanager.diagnostic.v1.GetAnalysisRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "一个 Agent 节点的性能诊断汇总",
+        "tags": [
+          "Agent 管理"
+        ],
+        "x-permission": "agent-manager:diagnostic:list",
+        "x-request-type": "GetAnalysisReq",
+        "x-response-type": "GetAnalysisRes"
       }
     },
     "/api/v1/admin/agent-manager/environments": {

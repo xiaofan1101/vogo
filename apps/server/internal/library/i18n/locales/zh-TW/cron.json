@@ -37,6 +37,8 @@
   "cron.run_cancelled_task_changed": "任務已停用、刪除或設定已變化",
   "cron.run_interrupted": "執行行程中斷或租約失效，結果未知，請人工核對",
   "cron.run_pending": "任務已有待處理執行，請稍後檢視執行日誌",
+  "cron.seed.agent_certificate_expiry_notify": "Agent 憑證到期提醒",
+  "cron.seed.agent_certificate_expiry_notify_remark": "Agent 用戶端 CA 和閘道伺服器端憑證到期前 30 天、7 天各發一則站內信：CA 發給本租戶的管理員，閘道憑證發給平台管理員",
   "cron.seed.attachment_delete_queue": "附件遠端物件延遲刪除",
   "cron.seed.cleanExpiredLogs": "系統日誌保留清理",
   "cron.seed.cleanExpiredLogs_remark": "依租戶設定分批清理後台、會員和簡訊日誌",

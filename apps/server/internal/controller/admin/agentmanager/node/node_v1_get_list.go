@@ -29,7 +29,7 @@ func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (*v1.Get
 			EnvironmentName: item.EnvironmentName, AgentType: item.AgentType, MachineId: item.MachineId, AgentId: item.AgentId,
 			Name: item.Name, Hostname: item.Hostname, Ip: item.Ip, Version: item.Version, Os: item.Os, Arch: item.Arch,
 			Labels: item.Labels, Capabilities: item.Capabilities, TotalSlots: item.TotalSlots,
-			AvailableSlots: item.AvailableSlots, ConfigRevision: item.ConfigRevision, Status: item.Status,
+			AvailableSlots: item.AvailableSlots, ConfigRevision: item.ConfigRevision, CurrentConfigRevision: item.CurrentConfigRevision, Status: item.Status,
 			DrainRequested: item.DrainRequested, RegisteredAt: item.RegisteredAt, LastSeenAt: item.LastSeenAt, CredentialExpiresAt: item.CredentialExpiresAt,
 			CertificateFingerprint: item.CertificateFingerprint,
 		})

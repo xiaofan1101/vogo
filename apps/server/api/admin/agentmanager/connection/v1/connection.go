@@ -9,6 +9,7 @@ type ChannelItem struct {
 }
 
 type Item struct {
+	NodeId                 int64         `json:"nodeId,string"`
 	MachineId              string        `json:"machineId"`
 	AgentId                string        `json:"agentId"`
 	AgentType              string        `json:"agentType"`

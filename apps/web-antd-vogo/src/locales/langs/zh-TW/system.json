@@ -434,7 +434,11 @@
       "sms_send_recovery": "恢復簡訊傳送",
       "tenant_archive_purge": "清理已封存租戶",
       "orphan_integrity_scan": "掃描孤立資料",
-      "storage_migration_process": "處理儲存遷移"
+      "storage_migration_process": "處理儲存遷移",
+      "member_deleted_release": "刪除會員冷靜期釋出",
+      "open_api_token_expiry_notify": "API Token 到期提醒",
+      "stat_summary_refresh": "統計彙總重新整理",
+      "agent_certificate_expiry_notify": "Agent 憑證到期提醒"
     },
     "cronGenerator": "產生",
     "apply": "套用",

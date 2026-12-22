@@ -434,7 +434,11 @@
       "sms_send_recovery": "Khôi phục gửi SMS",
       "tenant_archive_purge": "Dọn tenant đã lưu trữ",
       "orphan_integrity_scan": "Quét dữ liệu mồ côi",
-      "storage_migration_process": "Xử lý di chuyển lưu trữ"
+      "storage_migration_process": "Xử lý di chuyển lưu trữ",
+      "member_deleted_release": "Giải phóng thành viên đã xóa sau thời gian cân nhắc",
+      "open_api_token_expiry_notify": "Nhắc hạn API token",
+      "stat_summary_refresh": "Làm mới bản tổng hợp thống kê",
+      "agent_certificate_expiry_notify": "Nhắc hạn chứng chỉ Agent"
     },
     "cronGenerator": "Tạo",
     "apply": "Áp dụng",

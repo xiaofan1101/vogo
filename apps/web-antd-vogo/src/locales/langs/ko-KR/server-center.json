@@ -13,6 +13,14 @@
     "lastRenewAt": "최근 갱신",
     "status": "상태",
     "masterKeys": "로컬 마스터 키",
+    "gateway": "Agent Gateway",
+    "gatewayAddress": "수신 주소: {address}",
+    "gatewayStates": {
+      "running": "실행 중, Agent {count}개",
+      "disabled": "비활성화됨",
+      "stopped": "실행되지 않음",
+      "notReported": "아직 보고되지 않음"
+    },
     "currentNode": "이 노드",
     "online": "온라인",
     "offline": "오프라인",

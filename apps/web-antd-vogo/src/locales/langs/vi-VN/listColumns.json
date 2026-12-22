@@ -20,7 +20,6 @@
   "totalSlots": "Tổng số khe",
   "nodeId": "ID nút",
   "sampleCount": "Mẫu đã phân tích",
-  "sampleTotal": "Tổng số mẫu",
   "instanceNumber": "Số phiên bản chạy",
   "commit": "Mã băm commit",
   "builtAt": "Thời gian biên dịch",

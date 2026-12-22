@@ -13,6 +13,14 @@
     "lastRenewAt": "最近續約",
     "status": "狀態",
     "masterKeys": "本機主金鑰",
+    "gateway": "Agent 閘道",
+    "gatewayAddress": "監聽位址：{address}",
+    "gatewayStates": {
+      "running": "執行中，{count} 個 Agent",
+      "disabled": "已停用",
+      "stopped": "未執行",
+      "notReported": "尚未回報"
+    },
     "currentNode": "目前",
     "online": "線上",
     "offline": "離線",

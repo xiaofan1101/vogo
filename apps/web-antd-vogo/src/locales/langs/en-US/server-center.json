@@ -13,6 +13,14 @@
     "lastRenewAt": "Last renewed",
     "status": "Status",
     "masterKeys": "Local master keys",
+    "gateway": "Agent gateway",
+    "gatewayAddress": "Listening on: {address}",
+    "gatewayStates": {
+      "running": "Running, Agents: {count}",
+      "disabled": "Disabled",
+      "stopped": "Not running",
+      "notReported": "Not reported yet"
+    },
     "currentNode": "This node",
     "online": "Online",
     "offline": "Offline",

@@ -3,6 +3,7 @@ import type { ServerCenterApi } from '#/api/server-center';
 import { formatDateTime } from '@vben/utils';
 
 import { $t } from '#/locales';
+import { agentGatewayReasonText } from '#/utils/agent-gateway-reason';
 
 export const SERVER_NODE_SYNC_CODE = 'server-center:node:sync-master-key';
 
@@ -82,4 +83,31 @@ export function nodeKeyStateText(status: NodeKeyStatus): string {
   if (!role) return t(`keyStates.${status.state}`);
   const count = status.missing.filter((key) => key.role === role).length;
   return t(`keyStates.${status.state}`, { count });
+}
+
+export interface GatewayStatus {
+  color?: string;
+  /** 鼠标移上去看到的说明：运行中是监听地址，没在运行是原因 */
+  hint?: string;
+  text: string;
+}
+
+/** 一台节点上 Agent 网关的状态怎么显示；没有颜色的只显示文字。 */
+export function gatewayStatus(node: ServerCenterApi.ServerNode): GatewayStatus {
+  if (!node.online) return { text: '—' };
+  const gateway = node.gateway;
+  if (!gateway) return { text: t('gatewayStates.notReported') };
+  if (gateway.running) {
+    return {
+      color: 'green',
+      hint: t('gatewayAddress', { address: gateway.address }),
+      text: t('gatewayStates.running', { count: gateway.agents }),
+    };
+  }
+  const disabled = gateway.reason === 'gateway_disabled';
+  return {
+    color: disabled ? 'default' : 'red',
+    hint: agentGatewayReasonText(gateway.reason),
+    text: t(disabled ? 'gatewayStates.disabled' : 'gatewayStates.stopped'),
+  };
 }

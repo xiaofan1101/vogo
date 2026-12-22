@@ -434,7 +434,11 @@
       "sms_send_recovery": "恢复短信发送",
       "tenant_archive_purge": "清理已归档租户",
       "orphan_integrity_scan": "扫描孤儿数据",
-      "storage_migration_process": "处理存储迁移"
+      "storage_migration_process": "处理存储迁移",
+      "member_deleted_release": "删除会员冷静期释放",
+      "open_api_token_expiry_notify": "API Token 到期提醒",
+      "stat_summary_refresh": "统计汇总刷新",
+      "agent_certificate_expiry_notify": "Agent 证书到期提醒"
     },
     "cronGenerator": "生成",
     "apply": "应用",

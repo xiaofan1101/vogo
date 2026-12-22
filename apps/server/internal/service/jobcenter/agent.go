@@ -22,8 +22,13 @@ import (
 )
 
 const (
-	agentPollInterval      = 250 * time.Millisecond
-	maxAgentClockDeviation = 5 * time.Minute
+	// agentPollInterval 是一次长轮询里两次认领之间的最短间隔：任务很密时被连续唤醒，也不会查得更勤。
+	agentPollInterval = 250 * time.Millisecond
+	// agentPollFallbackInterval 是没有被唤醒时重新查一次的间隔，兜底节点间通知丢失（Redis 故障）、首选节点独占期满等情形。
+	agentPollFallbackInterval = 2 * time.Second
+	// AgentCommandRecheckInterval 是 control 通道没有收到通知时重查命令的间隔，兜底通知丢失。
+	AgentCommandRecheckInterval = 5 * time.Second
+	maxAgentClockDeviation      = 5 * time.Minute
 )
 
 func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmodel.AgentIdentity, error) {
@@ -179,13 +184,17 @@ func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIde
 		}
 		status := reconcileAgentDrainState(agent.Status, agent.DrainRequested, input.Draining)
 		now := gtime.Now()
+		availableSlots := effectiveAgentAvailableSlots(input.TotalSlots, input.AvailableSlots, activeAttempts)
 		if _, updateErr := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
 			Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId}).Data(do.AgentNode{
-			TotalSlots:     input.TotalSlots,
-			AvailableSlots: effectiveAgentAvailableSlots(input.TotalSlots, input.AvailableSlots, activeAttempts),
-			Status:         status, LastSeenAt: now,
+			TotalSlots: input.TotalSlots, AvailableSlots: availableSlots,
+			Status: status, LastSeenAt: now,
 		}).Update(); updateErr != nil {
 			return updateErr
+		}
+		// 空闲槽位变多或刚恢复在线：它自己的长轮询可能正等着，现在才领得到任务。
+		if status == "online" && (agent.Status != status || availableSlots > agent.AvailableSlots) {
+			s.notifyAgents(txCtx, assignmentTopic(identity.TenantId, identity.RuntimeEnvironmentId))
 		}
 		for _, running := range sortedByAttemptId(input.Running, func(item jobmodel.AgentRunningAttempt) int64 { return item.AttemptId }) {
 			result, updateErr := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).
@@ -269,12 +278,25 @@ func (s *Service) AgentPoll(ctx context.Context, identity jobmodel.AgentIdentity
 		waitSeconds = s.runtimeConfig().LongPollTimeoutSecond
 	}
 	deadline := time.Now().Add(time.Duration(waitSeconds) * time.Second)
+	// 先登记再查：查完到开始等之间出现的新任务也会唤醒，不会漏。
+	wake, stopWatching := s.agentWakes.watch(assignmentTopic(identity.TenantId, identity.RuntimeEnvironmentId))
+	defer stopWatching()
 	for {
+		attemptedAt := time.Now()
 		if err := ensureActiveTenant(ctx, identity.TenantId); err != nil {
 			return nil, err
 		}
 		var assignments []jobmodel.AgentAssignment
+		recheckAfter := agentPollFallbackInterval
 		err := s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
+			untilDue, queued, dueErr := untilNextQueuedAttempt(txCtx, tx, identity.TenantId)
+			if dueErr != nil || !queued {
+				return dueErr
+			}
+			if untilDue > 0 {
+				recheckAfter = min(untilDue, agentPollFallbackInterval)
+				return nil
+			}
 			var claimErr error
 			assignments, claimErr = s.claimAgentAssignments(txCtx, tx, identity, capabilities, limit)
 			return claimErr
@@ -286,16 +308,45 @@ func (s *Service) AgentPoll(ctx context.Context, identity jobmodel.AgentIdentity
 			output.Assignments = assignments
 			return output, nil
 		}
-		if waitSeconds == 0 || !time.Now().Before(deadline) {
+		remaining := time.Until(deadline)
+		if waitSeconds == 0 || remaining <= 0 {
 			return output, nil
 		}
-		timer := time.NewTimer(agentPollInterval)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return nil, ctx.Err()
-		case <-timer.C:
+		if err := waitForAgentWake(ctx, wake, attemptedAt.Add(agentPollInterval), min(recheckAfter, remaining)); err != nil {
+			return nil, err
 		}
+	}
+}
+
+// untilNextQueuedAttempt 返回这个租户最早的排队尝试还要多久才能领取（已到时间的不大于 0），没有排队的返回 false。
+// 只按索引读一行、不加锁：没有任务时长轮询到这里为止，不去锁节点、配置和整个环境，也不占事务号。
+func untilNextQueuedAttempt(ctx context.Context, tx gdb.TX, tenantID string) (time.Duration, bool, error) {
+	seconds, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).
+		Where(do.JobExecutionAttempt{TenantId: tenantID, Status: jobmodel.ExecutionStatusQueued}).
+		Fields("EXTRACT(EPOCH FROM MIN(available_at)-NOW())").Value()
+	if err != nil || seconds.IsNil() {
+		return 0, false, err
+	}
+	return time.Duration(seconds.Float64() * float64(time.Second)), true, nil
+}
+
+// waitForAgentWake 等到被唤醒或过了 timeout；被唤醒时也不早于 notBefore 返回。
+func waitForAgentWake(ctx context.Context, wake <-chan struct{}, notBefore time.Time, timeout time.Duration) error {
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+	case <-wake:
+	}
+	pause := time.NewTimer(time.Until(notBefore))
+	defer pause.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-pause.C:
+		return nil
 	}
 }
 
@@ -473,6 +524,8 @@ func (s *Service) AgentComplete(ctx context.Context, identity jobmodel.AgentIden
 		return inputError("job.finish_time_clock_skew")
 	}
 	return s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
+		// 完成后空出并发名额，或排进一次重试。
+		s.notifyAgents(txCtx, assignmentTopic(identity.TenantId, identity.RuntimeEnvironmentId))
 		return s.completeAgentAttempt(txCtx, tx, identity, input, serverFinishedAt)
 	})
 }

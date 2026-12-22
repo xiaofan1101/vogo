@@ -37,6 +37,8 @@
   "cron.run_cancelled_task_changed": "A tarefa foi desativada, excluída ou teve a configuração alterada.",
   "cron.run_interrupted": "A execução foi interrompida ou a concessão expirou. O resultado é desconhecido; confira-o manualmente.",
   "cron.run_pending": "A tarefa já tem uma execução pendente. Consulte o log de execução mais tarde.",
+  "cron.seed.agent_certificate_expiry_notify": "Lembrete de expiração de certificados de Agent",
+  "cron.seed.agent_certificate_expiry_notify_remark": "Envia uma mensagem interna 30 e 7 dias antes de expirar uma CA de cliente de Agent ou o certificado de servidor do Gateway: as CAs aos administradores do locatário e o certificado do Gateway aos administradores da plataforma",
   "cron.seed.attachment_delete_queue": "Exclusão adiada de objetos remotos de anexos",
   "cron.seed.cleanExpiredLogs": "Limpeza de retenção de logs do sistema",
   "cron.seed.cleanExpiredLogs_remark": "Limpa em lotes os logs do painel administrativo, de membros e de SMS conforme as configurações de cada locatário.",

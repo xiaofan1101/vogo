@@ -434,7 +434,11 @@
       "sms_send_recovery": "Recover SMS sends",
       "tenant_archive_purge": "Purge archived tenants",
       "orphan_integrity_scan": "Scan orphan data",
-      "storage_migration_process": "Process storage migrations"
+      "storage_migration_process": "Process storage migrations",
+      "member_deleted_release": "Release deleted members after the cooling-off period",
+      "open_api_token_expiry_notify": "API token expiry reminder",
+      "stat_summary_refresh": "Refresh statistics summaries",
+      "agent_certificate_expiry_notify": "Agent certificate expiry reminder"
     },
     "cronGenerator": "Generator",
     "apply": "Apply",

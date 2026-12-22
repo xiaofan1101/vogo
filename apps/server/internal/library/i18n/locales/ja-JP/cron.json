@@ -37,6 +37,8 @@
   "cron.run_cancelled_task_changed": "タスクが無効化または削除されたか、設定が変更されました",
   "cron.run_interrupted": "実行プロセスが中断されたか、リースが失効したため、結果は不明です。手動で確認してください",
   "cron.run_pending": "タスクには既に処理待ちの実行があります。しばらくしてから実行ログを確認してください",
+  "cron.seed.agent_certificate_expiry_notify": "Agent 証明書の期限切れのお知らせ",
+  "cron.seed.agent_certificate_expiry_notify_remark": "Agent クライアント CA と Gateway サーバー証明書の有効期限の 30 日前と 7 日前に、サイト内メッセージを 1 通ずつ送信します。CA はテナントの管理者、Gateway 証明書はプラットフォーム管理者に送ります",
   "cron.seed.attachment_delete_queue": "添付ファイルのリモートオブジェクトの遅延削除",
   "cron.seed.cleanExpiredLogs": "システムログの保持期間クリーンアップ",
   "cron.seed.cleanExpiredLogs_remark": "テナント設定に従って、管理画面、会員、SMS のログを分割してクリーンアップします",

@@ -37,6 +37,8 @@
   "cron.run_cancelled_task_changed": "عُطّلت المهمة أو حُذفت أو تغيّرت إعداداتها",
   "cron.run_interrupted": "انقطعت عملية التنفيذ أو انتهت صلاحية عقد الإيجار، والنتيجة غير معروفة، يرجى التحقق يدويًا",
   "cron.run_pending": "توجد للمهمة عملية تنفيذ معلّقة بالفعل، يرجى مراجعة سجل التنفيذ لاحقًا",
+  "cron.seed.agent_certificate_expiry_notify": "تذكير بانتهاء شهادات Agent",
+  "cron.seed.agent_certificate_expiry_notify_remark": "يرسل رسالة داخلية قبل 30 يوماً وقبل 7 أيام من انتهاء صلاحية مرجع CA لعملاء Agent أو شهادة خادم Gateway: مراجع CA إلى مسؤولي المستأجر، وشهادة Gateway إلى مسؤولي المنصة",
   "cron.seed.attachment_delete_queue": "الحذف المؤجل للكائنات البعيدة للمرفقات",
   "cron.seed.cleanExpiredLogs": "تنظيف سجلات النظام وفق مدة الاحتفاظ",
   "cron.seed.cleanExpiredLogs_remark": "ينظّف سجلات لوحة الإدارة والأعضاء والرسائل النصية على دفعات وفق إعدادات كل مستأجر",

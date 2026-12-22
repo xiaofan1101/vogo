@@ -15,6 +15,7 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
+	agentmanagerservice "vogo/internal/service/agentmanager"
 	memberservice "vogo/internal/service/member"
 	monitorservice "vogo/internal/service/monitor"
 	systemattachment "vogo/internal/service/system/attachment"
@@ -94,6 +95,8 @@ func builtInCronFuncs() map[string]CronFunc {
 		"member_deleted_release":       memberservice.ReleaseDeletedMembersCron,
 		"open_api_token_expiry_notify": systemopenapi.NotifyExpiringTokensCron,
 		"stat_summary_refresh":         statSummaryRefresh,
+
+		"agent_certificate_expiry_notify": agentmanagerservice.NotifyExpiringCertificatesCron,
 	}
 }
 
@@ -121,7 +124,7 @@ func (s *CronEngineService) ValidateTask(_ context.Context, invokeTarget, expres
 
 func isGlobalCronFunc(invokeTarget string) bool {
 	switch invokeTarget {
-	case "cleanExpiredLogs", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan", "storage_migration_process", "member_deleted_release", "open_api_token_expiry_notify", "stat_summary_refresh":
+	case "cleanExpiredLogs", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan", "storage_migration_process", "member_deleted_release", "open_api_token_expiry_notify", "stat_summary_refresh", "agent_certificate_expiry_notify":
 		return true
 	default:
 		return false

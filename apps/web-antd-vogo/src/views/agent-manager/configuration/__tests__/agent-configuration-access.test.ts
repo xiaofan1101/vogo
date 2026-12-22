@@ -125,6 +125,37 @@ describe('agent configuration page access', () => {
     );
   });
 
+  // 修复前只显示到期时间，要自己算还剩几天，CA 到期全部断开才发现。
+  it('marks enabled CAs that expire within 30 days or have expired', async () => {
+    const authority = (id: string, days: number, status = 'enabled') => ({
+      id,
+      name: id,
+      notAfter: new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString(),
+      status,
+    });
+    state.authorities.mockResolvedValue({
+      items: [
+        authority('later', 31.5),
+        authority('soon', 6.5),
+        authority('expired', -1),
+        authority('disabled', -1, 'disabled'),
+      ],
+      total: 4,
+    });
+
+    await mountPage(['agent-manager:ca:manage']);
+
+    const marks = [...document.querySelectorAll('.ant-table-tbody tr.ant-table-row')].map((row) =>
+      row.querySelector('[data-test="agent-ca-expiry"]')?.textContent?.trim(),
+    );
+    expect(marks).toEqual([
+      undefined,
+      'agent-manager.ca.expiring',
+      'agent-manager.ca.expired',
+      undefined,
+    ]);
+  });
+
   it('shows and loads only the configuration tab for package operators', async () => {
     await mountPage(['agent-manager:configuration:package']);
 

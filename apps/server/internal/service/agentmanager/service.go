@@ -13,7 +13,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -26,6 +25,7 @@ import (
 	"vogo/internal/library/clusterevent"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/safelog"
+	"vogo/internal/library/servernode"
 	agentmodel "vogo/internal/model/agentmanager"
 	jobcenterservice "vogo/internal/service/jobcenter"
 	systemaccess "vogo/internal/service/system/access"
@@ -57,8 +57,8 @@ type Service struct {
 	gatewayCertificateRecordVersion string
 	certificateVerifier             func(context.Context, agentmodel.Identity, *x509.Certificate) error
 	certificateStateVerifier        func(context.Context, agentmodel.Identity) error
-	// directoryDone 在网关停止时关闭，结束连接目录的定时重写。
-	directoryDone chan struct{}
+	// reportDone 在网关停止时关闭，结束本节点网关状态和连接目录的定时上报。
+	reportDone chan struct{}
 }
 
 var agentManager = New()
@@ -68,7 +68,7 @@ func Default() *Service { return agentManager }
 func New() *Service {
 	service := &Service{
 		jobCenterSvc: jobcenterservice.Default(),
-		providers:    make(map[string]Provider), registry: NewRegistry(serverNodeName()),
+		providers:    make(map[string]Provider), registry: NewRegistry(),
 		gatewayListen: net.Listen,
 	}
 	service.gatewayTLSLoader = service.loadManagedMutualTLSConfig
@@ -101,6 +101,7 @@ func (s *Service) Start(ctx context.Context) error {
 		return err
 	}
 	if !config.Enabled {
+		go s.gatewayReportLoop(ctx, nil)
 		return nil
 	}
 	_, gatewayLoadErr := s.gatewayTLSLoader(ctx, config)
@@ -118,8 +119,11 @@ func (s *Service) Start(ctx context.Context) error {
 	s.gatewayInitialized = true
 	s.gatewayContext = ctx
 	s.gatewayStartReason = ""
+	reportDone := make(chan struct{})
+	s.reportDone = reportDone
 	s.mu.Unlock()
 
+	go s.gatewayReportLoop(ctx, reportDone)
 	go s.diagnosticMaintenanceLoop(ctx)
 	go s.gatewayCertificateRefreshLoop(ctx, gatewayCertificateRefreshInterval)
 	go clusterevent.Subscribe(ctx, agentDisconnectChannel, s.handleDisconnectEvent)
@@ -194,10 +198,6 @@ func (s *Service) startGateway() error {
 	s.started = true
 	s.gatewayStartReason = ""
 	serveContext := s.gatewayContext
-	if s.directoryDone == nil {
-		s.directoryDone = make(chan struct{})
-		go s.connectionDirectoryLoop(serveContext, s.directoryDone)
-	}
 	s.mu.Unlock()
 
 	tlsListener := tls.NewListener(newConnectionLimitListener(listener, maxConnections), tlsConfig)
@@ -236,7 +236,7 @@ func (s *Service) Stop(ctx context.Context) error {
 		return nil
 	}
 	server := s.server
-	directoryDone := s.directoryDone
+	reportDone := s.reportDone
 	s.started = false
 	s.gatewayEnabled = false
 	s.gatewayInitialized = false
@@ -244,7 +244,7 @@ func (s *Service) Stop(ctx context.Context) error {
 	s.gatewayStartReason = "gateway_stopped"
 	s.server = nil
 	s.listener = nil
-	s.directoryDone = nil
+	s.reportDone = nil
 	s.mu.Unlock()
 	var shutdownErr error
 	if server != nil {
@@ -254,10 +254,10 @@ func (s *Service) Stop(ctx context.Context) error {
 	}
 	// 再把已有连接分批断开，这些 Agent 陆续重连到其他节点，不在同一瞬间一起涌过去。
 	s.registry.CloseGradually(ctx, connectionDrainPeriod())
-	if directoryDone != nil {
-		close(directoryDone)
-		if err := clearConnectionDirectory(ctx, snowflake.NodeID()); err != nil {
-			g.Log().Warningf(ctx, "Agent 连接目录清除失败，等它过期后从管理页消失 node=%d error=%s",
+	if reportDone != nil {
+		close(reportDone)
+		if err := errors.Join(clearConnectionDirectory(ctx, snowflake.NodeID()), clearGatewayReport(ctx, snowflake.NodeID())); err != nil {
+			g.Log().Warningf(ctx, "Agent 网关状态和连接目录清除失败，等它过期后从管理页消失 node=%d error=%s",
 				snowflake.NodeID(), agentManagerLogDetail(err))
 		}
 	}
@@ -286,7 +286,8 @@ func (s *Service) Snapshots(tenantID string) []agentmodel.ConnectionSnapshot {
 	return s.registry.Snapshots(strings.TrimSpace(tenantID))
 }
 
-func (s *Service) ConnectionSnapshots(ctx context.Context, tenantID string) ([]agentmodel.ConnectionSnapshot, error) {
+// ConnectionSnapshots 返回一个租户的几个 Agent（agentNodeIDs 是 agent_node.id）在全部 Server 节点上的连接。
+func (s *Service) ConnectionSnapshots(ctx context.Context, tenantID string, agentNodeIDs []int64) ([]agentmodel.ConnectionSnapshot, error) {
 	scope, err := systemaccess.CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
@@ -294,17 +295,18 @@ func (s *Service) ConnectionSnapshots(ctx context.Context, tenantID string) ([]a
 	if scope.Scope != systemaccess.DataScopeAll {
 		return nil, inputerror.New(consts.CodeNoPermission, "agent.all_data_scope_required")
 	}
-	// 读全部 Server 节点的连接目录（Redis），不是只看处理这次请求的节点。
-	nodeIDs, err := liveServerNodeIDs(ctx)
+	// 读全部在线 Server 节点的连接目录（Redis），不是只看处理这次请求的节点；租约过期的节点（已停止或崩溃）不再显示。
+	serverNodes, err := servernode.OnlineNodes(ctx)
 	if err != nil {
 		return nil, err
 	}
-	entries, err := readConnectionDirectory(ctx, nodeIDs)
+	tenantID = strings.TrimSpace(tenantID)
+	entries, err := readConnectionDirectory(ctx, serverNodes, tenantID, agentNodeIDs)
 	if err != nil {
 		g.Log().Warningf(ctx, "读取 Agent 连接目录失败 error=%s", agentManagerLogDetail(err))
 		return nil, errConnectionDirectoryUnavailable
 	}
-	return snapshotsFromEntries(entries, strings.TrimSpace(tenantID)), nil
+	return snapshotsFromEntries(entries, tenantID), nil
 }
 
 func (s *Service) handleWebSocket(response http.ResponseWriter, request *http.Request) {
@@ -430,6 +432,8 @@ func (s *Service) controlLoop(current *connection, provider Provider, timeouts c
 	}
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	source := provider.OpenControl(current.identity)
+	defer source.Close()
 	lastSent := make(map[string]time.Time)
 	for {
 		select {
@@ -437,14 +441,15 @@ func (s *Service) controlLoop(current *connection, provider Provider, timeouts c
 			return
 		case <-ticker.C:
 			ctx, cancel := context.WithTimeout(context.Background(), timeouts.write)
-			err := s.reauthenticate(ctx, provider, current.identity)
-			var items []agentmodel.Outbound
-			if err == nil {
-				items, err = provider.Control(ctx, current.identity)
+			items, err := source.Pending(ctx)
+			// 有命令要发时才复核凭证：没有命令的周期不为每个空闲 Agent 把令牌、证书各查一遍，
+			// 失效的凭证由停用、换证时的断开通知和心跳复核断开。
+			if err == nil && hasDueCommand(items, lastSent, time.Now(), timeouts.ping) {
+				err = s.reauthenticate(ctx, provider, current.identity)
 			}
 			cancel()
 			if err != nil {
-				if safeClientCode(gerror.Code(err).Code()) {
+				if credentialRejected(err) {
 					g.Log().Warningf(context.Background(), "Agent control 会话认证失效 tenant=%s environment=%s type=%s agent=%s connection=%s code=%d error=%s",
 						safeLogValue(current.identity.TenantId), safeLogValue(current.identity.EnvironmentCode), safeLogValue(current.identity.AgentType),
 						safeLogValue(current.identity.AgentId), safeLogValue(current.id), gerror.Code(err).Code(), agentManagerLogDetail(err))
@@ -499,6 +504,17 @@ func (s *Service) controlLoop(current *connection, provider Provider, timeouts c
 	}
 }
 
+// hasDueCommand 判断这个周期有没有命令要发：没发过，或发出后过了 resendAfter 还没被 Agent 处理掉。
+func hasDueCommand(items []agentmodel.Outbound, lastSent map[string]time.Time, now time.Time, resendAfter time.Duration) bool {
+	for _, item := range items {
+		sentAt, sent := lastSent[item.Key]
+		if item.Channel == agentmodel.ChannelControl && item.Key != "" && (!sent || now.Sub(sentAt) >= resendAfter) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Service) readLoop(ctx context.Context, current *connection, provider Provider) {
 	for {
 		messageType, raw, err := current.ws.ReadMessage()
@@ -546,8 +562,13 @@ func (s *Service) readLoop(ctx context.Context, current *connection, provider Pr
 			response, _ := responseEnvelope(envelope, nil, err)
 			if enqueueErr := current.enqueue(response); enqueueErr != nil {
 				logAgentConnectionFailure(ctx, current, "reauthentication_response_enqueue_failed", envelope.Type, enqueueErr, false)
+				return
 			}
-			return
+			if credentialRejected(err) {
+				return
+			}
+			// 核对时出了内部错误（如数据库暂时连不上）：这条消息不处理，回可重试的报错，连接留着。
+			continue
 		}
 		remoteHost := current.remoteAddr
 		if host, _, splitErr := net.SplitHostPort(current.remoteAddr); splitErr == nil {
@@ -593,7 +614,10 @@ func (s *Service) writeLoop(c *connection, provider Provider, timeouts connectio
 			cancel()
 			if err != nil {
 				logAgentConnectionFailure(context.Background(), c, "ping_reauthentication_failed", "", err, !safeClientCode(gerror.Code(err).Code()))
-				return
+				if credentialRejected(err) {
+					return
+				}
+				// 核对时出了内部错误：照常发心跳，下一次再核对。
 			}
 			deadline := time.Now().Add(timeouts.write)
 			if err := c.ws.WriteControl(websocket.PingMessage, nil, deadline); err != nil {
@@ -612,6 +636,13 @@ func (s *Service) reauthenticate(ctx context.Context, provider Provider, identit
 		return publicAuthError("agent.certificate_verifier_missing")
 	}
 	return s.certificateStateVerifier(ctx, identity)
+}
+
+// credentialRejected 判断已建立的连接复核失败时要不要断开：凭证或证书确实失效才断。数据库暂时连不上这类内部错误不断开，
+// 否则数据库抖一下，全部 Agent 一起掉线、再一起重连，恢复时压力更大。留着连接不会放过已吊销的 Agent：每条消息处理前、
+// 每次下发命令前都要复核通过，数据库恢复后的第一次复核就会断开它。
+func credentialRejected(err error) bool {
+	return safeClientCode(gerror.Code(err).Code())
 }
 
 func (s *Service) provider(agentType string) Provider {
@@ -777,15 +808,4 @@ func logAgentConnectionInfo(ctx context.Context, current *connection, operation 
 	g.Log().Infof(ctx, "Agent WSS 通道关闭 tenant=%s environment=%s type=%s agent=%s channel=%s connection=%s operation=%s message=%s error=%s",
 		safeLogValue(current.identity.TenantId), safeLogValue(current.identity.EnvironmentCode), safeLogValue(current.identity.AgentType),
 		safeLogValue(current.identity.AgentId), current.channel, safeLogValue(current.id), safeLogValue(operation), safeLogValue(messageType), agentManagerLogDetail(err))
-}
-
-func serverNodeName() string {
-	if value := strings.TrimSpace(os.Getenv("SERVER_INSTANCE_ID")); value != "" {
-		return safeLogValue(value)
-	}
-	hostname, err := os.Hostname()
-	if err != nil {
-		g.Log().Warningf(context.Background(), "Agent Manager 获取 Server 主机名失败 error=%s", agentManagerLogDetail(err))
-	}
-	return fmt.Sprintf("%s-%d", safeLogValue(hostname), os.Getpid())
 }

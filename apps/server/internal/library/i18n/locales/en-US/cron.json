@@ -37,6 +37,8 @@
   "cron.run_cancelled_task_changed": "The task was disabled, deleted, or reconfigured.",
   "cron.run_interrupted": "The run was interrupted or its lease expired. The result is unknown, so check it manually.",
   "cron.run_pending": "The task already has a pending run. Check the run log later.",
+  "cron.seed.agent_certificate_expiry_notify": "Agent certificate expiry reminder",
+  "cron.seed.agent_certificate_expiry_notify_remark": "Sends an in-app message 30 and 7 days before an Agent client CA or the gateway server certificate expires: CAs to the tenant's administrators, the gateway certificate to platform administrators",
   "cron.seed.attachment_delete_queue": "Deferred deletion of remote attachment objects",
   "cron.seed.cleanExpiredLogs": "System log retention cleanup",
   "cron.seed.cleanExpiredLogs_remark": "Cleans up admin, member, and SMS logs in batches according to each tenant's settings.",

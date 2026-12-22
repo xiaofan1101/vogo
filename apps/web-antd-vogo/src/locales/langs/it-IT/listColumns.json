@@ -20,7 +20,6 @@
   "totalSlots": "Slot totali",
   "nodeId": "ID nodo",
   "sampleCount": "Campioni analizzati",
-  "sampleTotal": "Campioni totali",
   "instanceNumber": "Numero istanza",
   "commit": "Hash del commit",
   "builtAt": "Ora di compilazione",

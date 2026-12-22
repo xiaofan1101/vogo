@@ -3,6 +3,7 @@ package agentmanager
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sort"
 	"strconv"
 	"time"
@@ -11,15 +12,14 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
-	"vogo/internal/dao"
 	"vogo/internal/library/inputerror"
-	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/servernode"
 	agentmodel "vogo/internal/model/agentmanager"
-	"vogo/internal/model/entity"
 	"vogo/utility/snowflake"
 )
 
-// 连接目录：每个 Server 节点把本节点 Agent 网关上的全部通道连接写进 Redis 的一个哈希，管理页把各节点的合起来看
+// 连接目录：每个 Server 节点把本节点 Agent 网关上的全部通道连接写进 Redis 的一个哈希，一个 Agent 一个字段（见
+// connectionDirectoryField），管理页只取当前这一页 Agent 的字段，再把各节点的合起来看
 // （设计见 docs/vogo/design/2026-12-12-agent-gateway-multi-node.md 第 5.1 节）。本进程的 Registry 仍负责收发和断开，
 // Redis 里的只是给人看的副本。
 const (
@@ -32,7 +32,7 @@ const (
 	connectionDirectoryRefreshInterval = 5 * time.Second
 	// connectionDirectoryTTL 是节点连接清单的过期时间：3 次刷新，连续两次写失败也不误删；节点崩溃后最多这么久从管理页消失。
 	connectionDirectoryTTL = 3 * connectionDirectoryRefreshInterval
-	// connectionDirectoryWriteBatch 是整份重写时一条 HSET 最多写的连接数。
+	// connectionDirectoryWriteBatch 是整份重写时一条 HSET 最多写的 Agent 数。
 	connectionDirectoryWriteBatch = 500
 	// connectionDirectoryWriteTimeout 是一次整份重写的最长时间，远小于刷新间隔。
 	connectionDirectoryWriteTimeout = 3 * time.Second
@@ -43,6 +43,7 @@ const (
 // directoryEntry 是连接目录里的一条通道连接。不含令牌、证书原文或任何密钥。
 type directoryEntry struct {
 	TenantId               string             `json:"tenantId"`
+	NodeId                 int64              `json:"nodeId"`
 	RuntimeEnvironmentId   int64              `json:"runtimeEnvironmentId"`
 	EnvironmentCode        string             `json:"environmentCode"`
 	AgentType              string             `json:"agentType"`
@@ -55,7 +56,8 @@ type directoryEntry struct {
 	ConnectedAt            time.Time          `json:"connectedAt"`
 	LastSeenAt             time.Time          `json:"lastSeenAt"`
 	RemoteAddress          string             `json:"remoteAddress"`
-	ServerNode             string             `json:"serverNode"`
+	// ServerNode 读出时才填，见 readConnectionDirectory。
+	ServerNode string `json:"-"`
 }
 
 // directoryEntries 返回本节点全部通道连接的目录条目。
@@ -67,12 +69,12 @@ func (r *Registry) directoryEntries() []directoryEntry {
 		for _, current := range channels {
 			identity := current.identity
 			entries = append(entries, directoryEntry{
-				TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId,
+				TenantId: identity.TenantId, NodeId: identity.AgentRecordId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId,
 				EnvironmentCode: identity.EnvironmentCode, AgentType: identity.AgentType, MachineId: identity.MachineId,
 				AgentId: identity.AgentId, CertificateSubject: identity.CertificateSubject,
 				CertificateFingerprint: identity.CertificateFingerprint, Channel: current.channel,
 				ConnectionId: current.id, ConnectedAt: current.connected, LastSeenAt: current.lastSeenAt(),
-				RemoteAddress: current.remoteAddr, ServerNode: r.serverNode,
+				RemoteAddress: current.remoteAddr,
 			})
 		}
 	}
@@ -100,7 +102,7 @@ func snapshotsFromEntries(entries []directoryEntry, tenantID string) []agentmode
 		snapshot := grouped[key]
 		if snapshot == nil {
 			snapshot = &agentmodel.ConnectionSnapshot{
-				TenantId: entry.TenantId, AgentType: entry.AgentType, MachineId: entry.MachineId, AgentId: entry.AgentId,
+				TenantId: entry.TenantId, NodeId: entry.NodeId, AgentType: entry.AgentType, MachineId: entry.MachineId, AgentId: entry.AgentId,
 				RuntimeEnvironmentId: entry.RuntimeEnvironmentId, EnvironmentCode: entry.EnvironmentCode,
 				CertificateSubject: entry.CertificateSubject, CertificateFingerprint: entry.CertificateFingerprint,
 				ProtocolVersion: agentmodel.ProtocolVersion, ServerNode: entry.ServerNode,
@@ -153,6 +155,11 @@ func connectionDirectoryKey(nodeID int64) string {
 	return connectionDirectoryKeyPrefix + strconv.FormatInt(nodeID, 10)
 }
 
+// connectionDirectoryField 是一个 Agent 在哈希里的字段名；agentNodeID 是它的节点记录编号（agent_node.id）。
+func connectionDirectoryField(tenantID string, agentNodeID int64) string {
+	return tenantID + ":" + strconv.FormatInt(agentNodeID, 10)
+}
+
 // directoryRedis 取默认 Redis；没有 Redis 配置时 GoFrame 会 panic，这里当作 Redis 不可用。
 func directoryRedis() (client *gredis.Redis, err error) {
 	defer func() {
@@ -180,16 +187,27 @@ func writeConnectionDirectory(ctx context.Context, nodeID int64, entries []direc
 	if _, err = client.Del(ctx, staging); err != nil {
 		return err
 	}
-	for start := 0; start < len(entries); start += connectionDirectoryWriteBatch {
-		end := min(start+connectionDirectoryWriteBatch, len(entries))
-		fields := make(map[string]any, end-start)
-		for _, entry := range entries[start:end] {
-			value, marshalErr := json.Marshal(entry)
-			if marshalErr != nil {
-				return marshalErr
-			}
-			fields[entry.ConnectionId] = string(value)
+	byAgent := make(map[string][]directoryEntry)
+	for _, entry := range entries {
+		field := connectionDirectoryField(entry.TenantId, entry.NodeId)
+		byAgent[field] = append(byAgent[field], entry)
+	}
+	fields := make(map[string]any, min(len(byAgent), connectionDirectoryWriteBatch))
+	for field, connections := range byAgent {
+		value, marshalErr := json.Marshal(connections)
+		if marshalErr != nil {
+			return marshalErr
 		}
+		fields[field] = string(value)
+		if len(fields) < connectionDirectoryWriteBatch {
+			continue
+		}
+		if _, err = client.HSet(ctx, staging, fields); err != nil {
+			return err
+		}
+		fields = make(map[string]any, connectionDirectoryWriteBatch)
+	}
+	if len(fields) > 0 {
 		if _, err = client.HSet(ctx, staging, fields); err != nil {
 			return err
 		}
@@ -210,65 +228,67 @@ func clearConnectionDirectory(ctx context.Context, nodeID int64) error {
 	return err
 }
 
-// readConnectionDirectory 读出几个节点的连接清单；读不出来的条目（格式不对）跳过。
-func readConnectionDirectory(ctx context.Context, nodeIDs []int64) ([]directoryEntry, error) {
+// readConnectionDirectory 从几个 Server 节点的连接清单里读出一个租户的几个 Agent（agentNodeIDs 是 agent_node.id）的连接，
+// 不把整份清单读回来；读不出来的条目（格式不对）跳过。
+// Server 节点名在这里按节点表补上，与「Server中心 → 节点管理」显示的名称和节点号一致。
+func readConnectionDirectory(ctx context.Context, serverNodes []servernode.Node, tenantID string, agentNodeIDs []int64) ([]directoryEntry, error) {
+	entries := make([]directoryEntry, 0, len(agentNodeIDs)*channelsPerAgent)
+	if len(agentNodeIDs) == 0 {
+		return entries, nil
+	}
 	client, err := directoryRedis()
 	if err != nil {
 		return nil, err
 	}
-	entries := make([]directoryEntry, 0)
-	for _, nodeID := range nodeIDs {
-		value, err := client.HGetAll(ctx, connectionDirectoryKey(nodeID))
+	fields := make([]string, 0, len(agentNodeIDs))
+	for _, id := range agentNodeIDs {
+		fields = append(fields, connectionDirectoryField(tenantID, id))
+	}
+	for _, serverNode := range serverNodes {
+		values, err := client.HMGet(ctx, connectionDirectoryKey(serverNode.NodeID), fields...)
 		if err != nil {
 			return nil, err
 		}
-		for _, raw := range value.MapStrStr() {
-			var entry directoryEntry
-			if json.Unmarshal([]byte(raw), &entry) != nil || entry.ConnectionId == "" {
+		for _, value := range values {
+			var connections []directoryEntry
+			if value.IsNil() || json.Unmarshal(value.Bytes(), &connections) != nil {
 				continue
 			}
-			entries = append(entries, entry)
+			for _, entry := range connections {
+				entry.ServerNode = serverNode.Label()
+				entries = append(entries, entry)
+			}
 		}
 	}
 	return entries, nil
 }
 
-// liveServerNodeIDs 返回租约有效的 Server 节点号：租约过期的节点（已停止或崩溃）即使清单还没过期也不再显示。
-func liveServerNodeIDs(ctx context.Context) ([]int64, error) {
-	columns := dao.ServerNode.Columns()
-	var rows []entity.ServerNode
-	if err := pgmodel.Public(ctx, dao.ServerNode).Fields(columns.NodeId).
-		Where(columns.LeaseUntil + " > NOW()").OrderAsc(columns.NodeId).Scan(&rows); err != nil {
-		return nil, err
-	}
-	nodeIDs := make([]int64, 0, len(rows))
-	for _, row := range rows {
-		nodeIDs = append(nodeIDs, int64(row.NodeId))
-	}
-	return nodeIDs, nil
-}
-
-// connectionDirectoryLoop 每隔 connectionDirectoryRefreshInterval 把本节点的连接整份重写进 Redis，直到网关停止。
+// gatewayReportLoop 每隔 connectionDirectoryRefreshInterval 上报本节点的网关状态，并把本节点的连接整份重写进 Redis，
+// 直到网关停止。网关没启动起来（没配证书、端口被占用）或在配置里停用时也照常上报状态，「Server中心 → 节点管理」要看得到。
 // 连续失败只在第一次和恢复时记日志，Redis 故障期间不每 5 秒刷一条。
-func (s *Service) connectionDirectoryLoop(ctx context.Context, done <-chan struct{}) {
+func (s *Service) gatewayReportLoop(ctx context.Context, done <-chan struct{}) {
 	ticker := time.NewTicker(connectionDirectoryRefreshInterval)
 	defer ticker.Stop()
 	failing := false
-	refresh := func() {
+	report := func() {
 		writeCtx, cancel := context.WithTimeout(ctx, connectionDirectoryWriteTimeout)
 		defer cancel()
-		err := writeConnectionDirectory(writeCtx, snowflake.NodeID(), s.registry.directoryEntries())
+		nodeID := snowflake.NodeID()
+		err := errors.Join(
+			writeGatewayReport(writeCtx, nodeID, s.gatewayReport()),
+			writeConnectionDirectory(writeCtx, nodeID, s.registry.directoryEntries()),
+		)
 		switch {
-		case err != nil && !failing:
+		case err != nil && ctx.Err() == nil && !failing:
 			failing = true
-			g.Log().Warningf(ctx, "Agent 连接目录写入 Redis 失败，管理页暂时看不到本节点的连接 node=%d error=%s",
-				snowflake.NodeID(), agentManagerLogDetail(err))
+			g.Log().Warningf(ctx, "Agent 网关状态和连接目录写入 Redis 失败，管理页暂时看不到本节点的网关和连接 node=%d error=%s",
+				nodeID, agentManagerLogDetail(err))
 		case err == nil && failing:
 			failing = false
-			g.Log().Infof(ctx, "Agent 连接目录写入 Redis 已恢复 node=%d", snowflake.NodeID())
+			g.Log().Infof(ctx, "Agent 网关状态和连接目录写入 Redis 已恢复 node=%d", nodeID)
 		}
 	}
-	refresh()
+	report()
 	for {
 		select {
 		case <-ctx.Done():
@@ -276,7 +296,7 @@ func (s *Service) connectionDirectoryLoop(ctx context.Context, done <-chan struc
 		case <-done:
 			return
 		case <-ticker.C:
-			refresh()
+			report()
 		}
 	}
 }

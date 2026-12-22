@@ -173,6 +173,7 @@
   "total_slots": "总执行槽位",
   "available_slots": "可用槽位",
   "config_revision": "配置版本",
+  "current_config_revision": "最新配置版本",
   "registered_at": "注册时间",
   "credential_expires_at": "凭证到期时间",
   "certificate_fingerprint": "证书指纹",

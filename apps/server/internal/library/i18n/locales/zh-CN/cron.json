@@ -37,6 +37,8 @@
   "cron.run_cancelled_task_changed": "任务已停用、删除或配置已变化",
   "cron.run_interrupted": "执行进程中断或租约失效，结果未知，请人工核对",
   "cron.run_pending": "任务已有待处理执行，请稍后查看执行日志",
+  "cron.seed.agent_certificate_expiry_notify": "Agent 证书到期提醒",
+  "cron.seed.agent_certificate_expiry_notify_remark": "Agent 客户端 CA 和网关服务端证书到期前 30 天、7 天各发一条站内信：CA 发给本租户的管理员，网关证书发给平台管理员",
   "cron.seed.attachment_delete_queue": "附件远端对象延迟删除",
   "cron.seed.cleanExpiredLogs": "系统日志保留清理",
   "cron.seed.cleanExpiredLogs_remark": "按租户配置分批清理后台、会员和短信日志",

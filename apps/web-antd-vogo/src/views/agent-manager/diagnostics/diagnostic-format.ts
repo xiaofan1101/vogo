@@ -10,8 +10,6 @@ export interface ComparisonRow {
   nodeName: string;
   sampleCount: number;
   status: 'unavailable' | ReturnType<typeof evaluateDiagnosticThresholds>['status'];
-  total: number;
-  truncated: boolean;
 }
 
 export function numberValue(value: null | number | string | undefined) {

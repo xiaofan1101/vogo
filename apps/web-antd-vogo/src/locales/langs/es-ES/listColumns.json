@@ -20,7 +20,6 @@
   "totalSlots": "Total de espacios",
   "nodeId": "ID de nodo",
   "sampleCount": "Muestras analizadas",
-  "sampleTotal": "Muestras totales",
   "instanceNumber": "N.º de instancia",
   "commit": "Hash del commit",
   "builtAt": "Hora de compilación",

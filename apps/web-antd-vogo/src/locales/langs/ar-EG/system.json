@@ -434,7 +434,11 @@
       "sms_send_recovery": "استعادة إرسال الرسائل النصية",
       "tenant_archive_purge": "تنظيف المستأجرين المؤرشفين",
       "orphan_integrity_scan": "فحص البيانات اليتيمة",
-      "storage_migration_process": "معالجة ترحيل التخزين"
+      "storage_migration_process": "معالجة ترحيل التخزين",
+      "member_deleted_release": "تحرير الأعضاء المحذوفين بعد انتهاء فترة التراجع",
+      "open_api_token_expiry_notify": "تذكير بانتهاء رموز API",
+      "stat_summary_refresh": "تحديث ملخصات الإحصاءات",
+      "agent_certificate_expiry_notify": "تذكير بانتهاء شهادات Agent"
     },
     "cronGenerator": "إنشاء",
     "apply": "تطبيق",

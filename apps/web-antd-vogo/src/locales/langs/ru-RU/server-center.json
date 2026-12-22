@@ -13,6 +13,14 @@
     "lastRenewAt": "Последнее продление",
     "status": "Состояние",
     "masterKeys": "Локальные мастер-ключи",
+    "gateway": "Agent Gateway",
+    "gatewayAddress": "Адрес прослушивания: {address}",
+    "gatewayStates": {
+      "running": "Работает, Agent: {count}",
+      "disabled": "Отключён",
+      "stopped": "Не работает",
+      "notReported": "Ещё не сообщено"
+    },
     "currentNode": "Этот узел",
     "online": "В сети",
     "offline": "Не в сети",

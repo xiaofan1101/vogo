@@ -434,7 +434,11 @@
       "sms_send_recovery": "SMS gönderimlerini kurtar",
       "tenant_archive_purge": "Arşivlenmiş kiracıları temizle",
       "orphan_integrity_scan": "Sahipsiz verileri tara",
-      "storage_migration_process": "Depolama taşımalarını işle"
+      "storage_migration_process": "Depolama taşımalarını işle",
+      "member_deleted_release": "Silinen üyeleri bekleme süresinden sonra serbest bırak",
+      "open_api_token_expiry_notify": "API belirteci bitiş hatırlatması",
+      "stat_summary_refresh": "İstatistik özetlerini yenile",
+      "agent_certificate_expiry_notify": "Agent sertifikası bitiş hatırlatması"
     },
     "cronGenerator": "Oluştur",
     "apply": "Uygula",

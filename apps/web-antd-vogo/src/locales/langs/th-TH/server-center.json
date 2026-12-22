@@ -13,6 +13,14 @@
     "lastRenewAt": "ต่ออายุล่าสุด",
     "status": "สถานะ",
     "masterKeys": "คีย์หลักภายในเครื่อง",
+    "gateway": "Agent Gateway",
+    "gatewayAddress": "ที่อยู่ที่รับฟัง: {address}",
+    "gatewayStates": {
+      "running": "กำลังทำงาน, Agent {count} ตัว",
+      "disabled": "ปิดใช้งาน",
+      "stopped": "ไม่ได้ทำงาน",
+      "notReported": "ยังไม่ได้รายงาน"
+    },
     "currentNode": "โหนดนี้",
     "online": "ออนไลน์",
     "offline": "ออฟไลน์",

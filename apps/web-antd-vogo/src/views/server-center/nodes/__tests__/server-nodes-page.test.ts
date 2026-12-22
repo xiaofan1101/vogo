@@ -44,6 +44,7 @@ function node(overrides: Record<string, unknown>) {
     builtAt: '',
     commit: 'abc',
     current: false,
+    gateway: null,
     hostname: 'host',
     instanceId: 'pod-a',
     ip: '10.0.0.1',
@@ -157,6 +158,44 @@ describe('server nodes page', () => {
     expect(keysCell(3).textContent?.trim()).toBe('server-center.nodes.keyStates.offline');
     // 节点上有但没登记的主密钥不能同步，别的节点缺它不算缺。
     expect(document.body.textContent).not.toContain(STRAY);
+  });
+
+  it('shows per node whether its Agent gateway runs and why it does not', async () => {
+    const gateway = (overrides: Record<string, unknown>) => ({
+      address: ':9443',
+      agents: 0,
+      reason: '',
+      running: false,
+      ...overrides,
+    });
+    mocks.nodes.mockResolvedValue(
+      nodeList({
+        items: [
+          node({ gateway: gateway({ agents: 3, running: true }) }),
+          node({ gateway: gateway({ reason: 'gateway_disabled' }), nodeId: 2 }),
+          node({ gateway: gateway({ reason: 'gateway_start_failed' }), nodeId: 3 }),
+          node({ nodeId: 4 }),
+          node({ nodeId: 5, online: false }),
+        ],
+      }),
+    );
+
+    await mountPage();
+
+    const cell = (nodeId: number) => query(`[data-test="server-node-gateway-${nodeId}"]`)!;
+    expect([1, 2, 3, 4, 5].map((nodeId) => cell(nodeId).textContent?.trim())).toEqual([
+      'server-center.nodes.gatewayStates.running:{"count":3}',
+      'server-center.nodes.gatewayStates.disabled',
+      'server-center.nodes.gatewayStates.stopped',
+      'server-center.nodes.gatewayStates.notReported',
+      '—',
+    ]);
+    cell(3).querySelector('.ant-tag')!.dispatchEvent(new MouseEvent('mouseenter'));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await flush();
+    expect(query('.ant-tooltip')?.textContent).toBe(
+      'agent-manager.gatewayCertificate.reasons.gateway_start_failed',
+    );
   });
 
   it('counts the previous keys a node lacks and says when it holds every key', async () => {

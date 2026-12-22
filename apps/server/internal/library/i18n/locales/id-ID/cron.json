@@ -37,6 +37,8 @@
   "cron.run_cancelled_task_changed": "Tugas telah dinonaktifkan, dihapus, atau dikonfigurasi ulang.",
   "cron.run_interrupted": "Eksekusi terputus atau lease-nya kedaluwarsa. Hasilnya tidak diketahui, jadi periksa secara manual.",
   "cron.run_pending": "Tugas sudah memiliki eksekusi yang tertunda. Periksa log eksekusi nanti.",
+  "cron.seed.agent_certificate_expiry_notify": "Pengingat kedaluwarsa sertifikat Agent",
+  "cron.seed.agent_certificate_expiry_notify_remark": "Mengirim pesan internal 30 dan 7 hari sebelum CA klien Agent atau sertifikat server Gateway kedaluwarsa: CA kepada administrator tenant, sertifikat Gateway kepada administrator platform",
   "cron.seed.attachment_delete_queue": "Penghapusan tertunda objek lampiran jarak jauh",
   "cron.seed.cleanExpiredLogs": "Pembersihan retensi log sistem",
   "cron.seed.cleanExpiredLogs_remark": "Membersihkan log admin, anggota, dan SMS secara bertahap sesuai pengaturan setiap tenant.",

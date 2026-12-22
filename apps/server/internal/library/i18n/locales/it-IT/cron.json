@@ -37,6 +37,8 @@
   "cron.run_cancelled_task_changed": "L'attività è stata disabilitata, eliminata o riconfigurata.",
   "cron.run_interrupted": "Il processo di esecuzione è stato interrotto o il lease è scaduto. Il risultato è sconosciuto: verificarlo manualmente.",
   "cron.run_pending": "L'attività ha già un'esecuzione in sospeso. Controllare il log di esecuzione più tardi.",
+  "cron.seed.agent_certificate_expiry_notify": "Promemoria di scadenza dei certificati Agent",
+  "cron.seed.agent_certificate_expiry_notify_remark": "Invia un messaggio interno 30 e 7 giorni prima della scadenza di una CA client Agent o del certificato server del Gateway: le CA agli amministratori del tenant, il certificato del Gateway agli amministratori della piattaforma",
   "cron.seed.attachment_delete_queue": "Eliminazione differita degli oggetti remoti degli allegati",
   "cron.seed.cleanExpiredLogs": "Pulizia dei log di sistema secondo il periodo di conservazione",
   "cron.seed.cleanExpiredLogs_remark": "Ripulisce a lotti i log della console di amministrazione, dei membri e degli SMS in base alle impostazioni di ciascun tenant.",

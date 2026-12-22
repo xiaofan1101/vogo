@@ -434,7 +434,11 @@
       "sms_send_recovery": "SMS 발송 복구",
       "tenant_archive_purge": "보관된 테넌트 정리",
       "orphan_integrity_scan": "고아 데이터 검사",
-      "storage_migration_process": "스토리지 이전 처리"
+      "storage_migration_process": "스토리지 이전 처리",
+      "member_deleted_release": "삭제 회원 유예 기간 만료 후 해제",
+      "open_api_token_expiry_notify": "API Token 만료 알림",
+      "stat_summary_refresh": "통계 집계 새로 고침",
+      "agent_certificate_expiry_notify": "Agent 인증서 만료 알림"
     },
     "cronGenerator": "생성",
     "apply": "적용",

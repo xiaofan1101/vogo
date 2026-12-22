@@ -20,11 +20,11 @@ func (p *blockedReportProvider) Authenticate(context.Context, string, string) (a
 func (p *blockedReportProvider) Reauthenticate(context.Context, agentmodel.Identity) error {
 	return nil
 }
-func (p *blockedReportProvider) Control(context.Context, agentmodel.Identity) ([]agentmodel.Outbound, error) {
-	return []agentmodel.Outbound{{
+func (p *blockedReportProvider) OpenControl(agentmodel.Identity) ControlSource {
+	return fixedControl{{
 		Channel: agentmodel.ChannelControl, Type: agentmodel.MessageCommand, Key: "cancel:1:2",
 		Payload: agentmodel.TaskCommand{Id: "cancel:1:2", Type: "cancel", AttemptId: "1"},
-	}}, nil
+	}}
 }
 func (p *blockedReportProvider) Handle(context.Context, agentmodel.Identity, Message) (any, error) {
 	select {
@@ -37,7 +37,7 @@ func (p *blockedReportProvider) Handle(context.Context, agentmodel.Identity, Mes
 }
 
 func TestRegistryReplacementDoesNotLetOldConnectionRemoveNewOne(t *testing.T) {
-	registry := NewRegistry("server-a")
+	registry := NewRegistry()
 	identity := agentmodel.Identity{TenantId: "tenant-a", AgentType: "task", AgentId: "agent-a"}
 	oldConnection := newConnection(nil, identity, agentmodel.ChannelControl, "old", "10.0.0.1:1", 8)
 	newConnection := newConnection(nil, identity, agentmodel.ChannelControl, "new", "10.0.0.1:2", 8)
@@ -60,7 +60,7 @@ func TestRegistryReplacementDoesNotLetOldConnectionRemoveNewOne(t *testing.T) {
 }
 
 func TestRegistrySnapshotsAreTenantScopedAndDoNotExposeSecrets(t *testing.T) {
-	registry := NewRegistry("server-a")
+	registry := NewRegistry()
 	first := newConnection(nil, agentmodel.Identity{
 		TenantId: "tenant-a", AgentType: "task", AgentId: "agent-a", CertificateFingerprint: "fingerprint-a",
 	}, agentmodel.ChannelReport, "connection-a", "10.0.0.1:1", 8)

@@ -27,6 +27,17 @@ export namespace ServerCenterApi {
     masterKeys: string[];
     /** 为空表示还没上报过 */
     masterKeysReportedAt: string;
+    /** 最近上报的 Agent 网关状态；离线或还没上报时为空 */
+    gateway: AgentGateway | null;
+  }
+
+  export interface AgentGateway {
+    running: boolean;
+    /** 没在运行时的原因代码 */
+    reason: string;
+    address: string;
+    /** 连在这个节点上的 Agent 数 */
+    agents: number;
   }
 
   export interface MasterKey {

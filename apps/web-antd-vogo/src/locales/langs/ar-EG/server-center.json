@@ -13,6 +13,14 @@
     "lastRenewAt": "آخر تجديد",
     "status": "الحالة",
     "masterKeys": "المفاتيح الرئيسية المحلية",
+    "gateway": "Agent Gateway",
+    "gatewayAddress": "عنوان الاستماع: {address}",
+    "gatewayStates": {
+      "running": "قيد التشغيل، عدد Agent: {count}",
+      "disabled": "معطّل",
+      "stopped": "لا يعمل",
+      "notReported": "لم يُبلَّغ بعد"
+    },
     "currentNode": "هذه العقدة",
     "online": "متصلة",
     "offline": "غير متصلة",

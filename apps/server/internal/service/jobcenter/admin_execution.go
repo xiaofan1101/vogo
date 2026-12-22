@@ -251,6 +251,7 @@ func (s *Service) ExecutionCancel(ctx context.Context, input jobmodel.ExecutionA
 	}
 	tenantId := tenantIdFromContext(ctx)
 	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		s.notifyAgents(txCtx, commandTopic(tenantId))
 		// 与 Agent 完成、租约回收相同的加锁顺序：先按 ID 锁未结束的尝试，再锁执行行并记下取消请求。之后生成重试的路径都在
 		// 执行行锁下检查这个标记；并发提交的重试尝试在本事务后面的语句里可见，同样被取消。
 		if _, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).Fields("id").

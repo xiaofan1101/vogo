@@ -137,12 +137,6 @@ export function useDiagnosticColumns() {
     },
     {
       align: 'right' as const,
-      dataIndex: 'total',
-      title: $t('listColumns.sampleTotal'),
-      width: 150,
-    },
-    {
-      align: 'right' as const,
       dataIndex: 'cpuPercent',
       title: $t('agent-manager.diagnostics.cpu'),
       width: 110,

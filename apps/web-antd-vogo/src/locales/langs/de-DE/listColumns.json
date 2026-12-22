@@ -20,7 +20,6 @@
   "totalSlots": "Plätze gesamt",
   "nodeId": "Knoten-ID",
   "sampleCount": "Analysierte Proben",
-  "sampleTotal": "Proben gesamt",
   "instanceNumber": "Instanznummer",
   "commit": "Commit-Hash",
   "builtAt": "Build-Zeit",

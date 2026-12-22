@@ -48,6 +48,7 @@
   "operlog.actions.delete": "削除",
   "operlog.actions.deliveries": "配信記録",
   "operlog.actions.dept": "部署の調整",
+  "operlog.actions.departments": "部署一覧",
   "operlog.actions.detail": "詳細の表示",
   "operlog.actions.diagnostics": "パフォーマンス診断",
   "operlog.actions.disable": "2 段階認証の無効化",

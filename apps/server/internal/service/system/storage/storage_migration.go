@@ -106,9 +106,9 @@ func addTenantStorageUsage(ctx context.Context, tenantId string, totals map[int6
 			FileCount       int64 `json:"file_count"`
 			TotalSize       int64 `json:"total_size"`
 		}
-		if err := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().Where(do.SysAttachment{TenantId: tenantId}).
-			Fields("storage_config_id, COUNT(*) AS file_count, COALESCE(SUM(size), 0) AS total_size").
-			Group("storage_config_id").Scan(&rows); err != nil {
+		// 读附件用量（attachment 的 sys_attachment_usage），不数附件表。
+		if err := dao.SysAttachmentUsage.Ctx(ctx).TX(tx).Where(do.SysAttachmentUsage{TenantId: tenantId}).
+			Fields("storage_config_id, file_count, total_size").Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {
@@ -539,6 +539,9 @@ func repointAttachmentTx(ctx context.Context, tx gdb.TX, tenantId string, source
 	}
 	if affected, _ := result.RowsAffected(); affected != 1 {
 		return inputerror.Invalid("storage.migration_file_changed")
+	}
+	if err := systemattachment.MoveAttachmentUsageTx(ctx, tx, tenantId, id, sourceId, target.Id); err != nil {
+		return err
 	}
 	if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
 		Id: snowflake.GenID(), TenantId: tenantId, AttachmentId: id, Driver: locator.Driver, Path: locator.Path,

@@ -54,6 +54,8 @@ Task output is coalesced before it becomes a log chunk: a full `agent.logChunkBy
 
 Logs and completion callbacks are persisted below `<data>/task` before delivery. Temporary network/server failures retain log batches for retry. A log batch that the server permanently rejects is moved to the permission-protected `spool-dead-letter` directory and counted in a warning, so it cannot block later logs indefinitely. Completion callbacks remain in a separate persistent, backoff-based outbox across temporary failures; only permanently rejected or corrupt entries move to its protected dead-letter directory.
 
+While the tenant is in maintenance (backup, restore) the Server refuses every message with the retryable error code `50003` (`CodeTenantMaintenance`). The Agent then retries every 5 seconds without backing off: registration waits instead of failing the start, a claimed task waits for its start acknowledgement before running (its timeout then counts from the accepted start), a refused renewal keeps running tasks instead of cancelling them when the local lease runs out, and a completion stays in the outbox without counting as a failure. The Server extends running attempts' leases when maintenance ends, so the queued completion is accepted once.
+
 `agent.completionMaxBytes` is a backpressure threshold, not an eviction limit: pending completion callbacks are never silently deleted, and the Agent reports zero available slots and stops requesting new work while the threshold is reached. Already running tasks may temporarily exceed it while persisting their terminal result. `agent.deadLetterMaxBytes` bounds each protected log and completion dead-letter directory by removing the oldest inspection artifacts.
 
 ## Handlers and isolation

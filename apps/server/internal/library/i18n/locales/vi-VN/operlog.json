@@ -48,6 +48,7 @@
   "operlog.actions.delete": "Xóa",
   "operlog.actions.deliveries": "Lịch sử gửi",
   "operlog.actions.dept": "Điều chỉnh phòng ban",
+  "operlog.actions.departments": "Danh sách phòng ban",
   "operlog.actions.detail": "Xem chi tiết",
   "operlog.actions.diagnostics": "Chẩn đoán hiệu năng",
   "operlog.actions.disable": "Tắt xác thực hai yếu tố",

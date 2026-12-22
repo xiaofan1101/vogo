@@ -185,6 +185,8 @@ export interface IdentityOrgUnit {
   parentExternalId: string;
   externalName: string;
   deptId: string;
+  /** 映射到的本地部门名称。 */
+  deptName: string;
   status: string;
 }
 export const getIdentityOrgUnitsApi = (id: string) =>

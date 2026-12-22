@@ -199,6 +199,39 @@ func (o *Outbox) Fail(id string, permanent bool, now time.Time) error {
 	return nil
 }
 
+// Postpone keeps a completion pending until at without counting a failed
+// delivery: the Server refused it only because the tenant is in maintenance,
+// so it neither backs off nor moves towards the dead-letter directory.
+func (o *Outbox) Postpone(id string, at time.Time) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if err := validateID(id); err != nil {
+		return err
+	}
+	path := filepath.Join(o.dir, id+".json")
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read postponed completion entry: %w", err)
+	}
+	var entry Entry
+	if err = json.Unmarshal(raw, &entry); err != nil {
+		return fmt.Errorf("decode postponed completion entry: %w", err)
+	}
+	entry.NextAttemptAt = at
+	if err = writeEntry(path, entry); err != nil {
+		return err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("stat postponed completion entry: %w", err)
+	}
+	o.pendingBytes += info.Size() - int64(len(raw))
+	return nil
+}
+
 func (o *Outbox) quarantineLocked(path string) error {
 	info, err := os.Stat(path)
 	if err != nil {

@@ -46,9 +46,18 @@ func NotInMaintenanceCondition(column string) string {
 	return "NOT " + inMaintenanceCondition(column)
 }
 
+// maintenanceErrorKey 是租户在维护中时拒绝写操作的报错编码。
+const maintenanceErrorKey = "tenancy.tenant_in_maintenance"
+
 // MaintenanceError 是租户在维护中时拒绝写操作的报错。
 func MaintenanceError() error {
-	return inputerror.New(consts.CodeNoPermission, "tenancy.tenant_in_maintenance")
+	return inputerror.New(consts.CodeNoPermission, maintenanceErrorKey)
+}
+
+// IsMaintenanceError 判断 err 是不是维护中拒绝写操作的报错。Agent 网关用它告诉 Agent 稍后重试，不当作失败。
+func IsMaintenanceError(err error) bool {
+	message, ok := inputerror.Message(err)
+	return ok && message.Key == maintenanceErrorKey
 }
 
 // RejectMaintenanceWrite 在租户维护中（inMaintenance 由读租户信息的查询一起带出）且这次请求是写请求时返回 MaintenanceError；

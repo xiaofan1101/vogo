@@ -137,16 +137,17 @@ func TestDeptExpansionUsesOneQueryAndKeepsSemanticsPostgres(t *testing.T) {
 		if after, err = deptScanCount(tx); err != nil {
 			return err
 		}
-		proposed := make([]int64, 0, len(preview.ProposedDeptIds))
-		for _, id := range preview.ProposedDeptIds {
-			value, err := strconv.ParseInt(id, 10, 64)
+		if preview.ProposedDeptTotal != len(all) || preview.DepartmentTotal != len(all) || len(preview.Departments) != min(len(all), RoleScopePreviewDeptLimit) {
+			return fmt.Errorf("preview counts = %d/%d with %d listed, want the %d selected departments and their children", preview.ProposedDeptTotal, preview.DepartmentTotal, len(preview.Departments), len(all))
+		}
+		for _, dept := range preview.Departments {
+			value, err := strconv.ParseInt(dept.Id, 10, 64)
 			if err != nil {
 				return err
 			}
-			proposed = append(proposed, value)
-		}
-		if !sameDeptIds(proposed, all) {
-			return fmt.Errorf("preview departments = %v, want the selected departments and their children", proposed)
+			if !slices.Contains(all, value) || dept.Reason != "extra" {
+				return fmt.Errorf("preview lists %+v, want only the selected departments and their children marked extra", dept)
+			}
 		}
 		if scans := after - before; scans > maxDeptScansPerExpansion {
 			return fmt.Errorf("previewing 60 departments scanned admin_dept %d times", scans)

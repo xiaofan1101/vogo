@@ -43,15 +43,11 @@ func RoleWorkspaceResponse(output *model.RolePermissionWorkspace) (*rolev1.Works
 		// 与列表同一个转换：时间转成 UTC 的 RFC 3339（gconv 会转成不带时区的文字）。
 		Role:  mapRoleItem(output.Snapshot.Role),
 		Menus: []rolev1.PermissionMenu{}, Fields: []rolev1.FieldPermissionResource{},
-		Departments: []rolev1.PermissionDept{},
 	}
 	if err := gconv.Scan(output.Menus, &res.Menus); err != nil {
 		return nil, err
 	}
 	if err := gconv.Scan(output.Fields, &res.Fields); err != nil {
-		return nil, err
-	}
-	if err := gconv.Scan(output.Departments, &res.Departments); err != nil {
 		return nil, err
 	}
 	return res, nil

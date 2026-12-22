@@ -173,6 +173,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/open-api/app-tokens/rotate": {codes: []string{"open-api:app:manage"}},
 	"POST /admin/open-api/app-tokens/delete": {codes: []string{"open-api:app:manage"}},
 	"GET /admin/role/workspace":              {codes: []string{"system:role:list", "system:role:edit", "system:role:add"}},
+	"GET /admin/role/departments":            {codes: []string{"system:role:list", "system:role:edit", "system:role:add"}},
 
 	"POST /admin/role/permissions/create": {codes: []string{"system:role:add"}},
 	"POST /admin/role/permissions/update": {codes: []string{"system:role:edit"}},

@@ -3,6 +3,7 @@ package tenancy
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
@@ -28,11 +29,25 @@ const (
 		WHERE p.relnamespace = to_regnamespace($1) AND parent.relnamespace = 'shared'::regnamespace
 		ORDER BY parent.relname`
 
+	// tenantPartitionMissingSQL 判断租户是不是还缺某张租户业务表的分区（还没有自己的 schema 时全缺）。
+	tenantPartitionMissingSQL = `SELECT EXISTS (
+		SELECT 1 FROM pg_class parent
+		WHERE parent.relnamespace = 'shared'::regnamespace AND parent.relkind = 'p' AND NOT parent.relispartition
+		  AND NOT EXISTS (SELECT 1 FROM pg_class p
+			WHERE p.relnamespace = to_regnamespace($1) AND p.relname = parent.relname))`
+
+	// tenantPartitionLock 是挂分区的排队锁的名字（按 hashtextextended 换成锁号），全库一把。
+	tenantPartitionLock = "tenant-partitions"
+
 	// sqlStateDuplicateObject 是分区函数发现同名 schema 已被占用（注释不是 vogo tenant <租户号>）或分区表名已被占用时报的错误码。
 	sqlStateDuplicateObject = "42P07"
-	// sqlStateLockNotAvailable 是分区函数拿不到父表的锁、等满 lock_timeout 后放弃时报的错误码。
+	// sqlStateLockNotAvailable 是等锁等满 lock_timeout 后放弃时报的错误码。
 	sqlStateLockNotAvailable = "55P03"
 )
+
+// tenantPartitionWait 是挂分区最多排队多久，取后台建租户的租约时长。前面的一般是另一台 Server 在建租户，几秒到几十秒就结束；
+// 等满它说明有异常的长事务，报错让后台任务退避后再试。
+const tenantPartitionWait = 10 * time.Minute
 
 // ErrTenantPartitionBusy 表示删分区时拿不到父表的锁（有长查询正在用这张表），这次没删，下次再试。
 var ErrTenantPartitionBusy = errors.New("tenant partition is busy")
@@ -54,8 +69,18 @@ func tenantSearchPathSQL(tenantId string) string {
 // EnsureTenantPartitionsTx 在事务内给租户建好每张租户业务表的分区并同步分区的行级安全、策略、授权和索引名，已建好的只同步。
 // 建租户、恢复租户时在写入租户数据之前调用；同一事务里刚插入的租户行函数也看得到。挂分区只锁父表的结构变更，
 // 不挡其他租户读写。
-// 同时在建或恢复的别的租户会占着父表的锁，等满 5 秒报「请稍后重试」。
+// 父表的锁持有到事务提交，所以要挂分区时先排队（LockTenantPartitionsTx）；分区已经齐全时不挂、不排队：恢复租户平时就是这样，
+// 恢复大租户的事务很长，让它占着排队锁会白白挡住所有建租户。
 func EnsureTenantPartitionsTx(ctx context.Context, tx gdb.TX, tenantId string) error {
+	missing, err := tx.Ctx(ctx).Raw(tenantPartitionMissingSQL, TenantSchema(tenantId)).Value()
+	if err != nil {
+		return err
+	}
+	if missing.Bool() {
+		if err = LockTenantPartitionsTx(ctx, tx); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, createTenantPartitionsSQL, tenantId); err != nil {
 		if hasSQLState(err, sqlStateDuplicateObject) {
 			return inputerror.Invalid("tenant.id_unavailable")
@@ -66,6 +91,21 @@ func EnsureTenantPartitionsTx(ctx context.Context, tx gdb.TX, tenantId string) e
 		return err
 	}
 	return nil
+}
+
+// LockTenantPartitionsTx 排队等别的租户挂完分区（一把全库的事务级 advisory lock，事务结束自动放开），最多等
+// tenantPartitionWait，等不到报「请稍后重试」。同一事务里可以重复拿。建租户在拿其他锁、读套餐之前先调用它：排队期间不占着
+// 套餐这些行的锁，轮到以后读到的也是最新的。
+func LockTenantPartitionsTx(ctx context.Context, tx gdb.TX) error {
+	return lockTenantPartitionsTx(ctx, tx, tenantPartitionWait)
+}
+
+func lockTenantPartitionsTx(ctx context.Context, tx gdb.TX, wait time.Duration) error {
+	err := lockExclusiveTx(ctx, tx, tenantPartitionLock, wait)
+	if hasSQLState(err, sqlStateLockNotAvailable) {
+		return inputerror.Invalid("tenant.partition_busy")
+	}
+	return err
 }
 
 // TenantPartitionTables 返回租户现有分区所属的父表名（按数据库目录，含代码里还没登记、经 Archery 新加的表）。

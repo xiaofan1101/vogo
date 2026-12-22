@@ -13,6 +13,7 @@ import (
 type IRoleV1 interface {
 	Create(ctx context.Context, req *v1.CreateReq) (res *v1.CreateRes, err error)
 	Delete(ctx context.Context, req *v1.DeleteReq) (res *v1.DeleteRes, err error)
+	Departments(ctx context.Context, req *v1.DepartmentsReq) (res *v1.DepartmentsRes, err error)
 	GetList(ctx context.Context, req *v1.GetListReq) (res *v1.GetListRes, err error)
 	MembersAdd(ctx context.Context, req *v1.MembersAddReq) (res *v1.MembersAddRes, err error)
 	MembersRemove(ctx context.Context, req *v1.MembersRemoveReq) (res *v1.MembersRemoveRes, err error)

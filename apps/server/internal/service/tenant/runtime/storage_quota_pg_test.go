@@ -23,6 +23,11 @@ func TestStorageQuotaCountsFilesInTheRecycleBinPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// 配额读附件用量（附件包在改附件的同一事务里维护）：两个文件、一个在回收站，大小都计入。
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.sys_attachment_usage (tenant_id, storage_config_id, file_count, live_count, total_size)
+		VALUES ($1, 0, 2, 1, $2)`, tenantID, 6<<20); err != nil {
+		t.Fatal(err)
+	}
 	usage, err := New().getQuotaUsage(ctx, tenantID, "max_storage")
 	if err != nil {
 		t.Fatal(err)

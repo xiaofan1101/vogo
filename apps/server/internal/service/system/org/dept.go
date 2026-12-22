@@ -18,11 +18,9 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
-	"vogo/utility/tree"
 )
 
 type DeptService struct{}
@@ -36,87 +34,8 @@ func init() {
 	}))
 }
 
-// List 获取部门树
-func (s *DeptService) List(ctx context.Context) (model.DeptListOutput, error) {
-	tenantId := bizctx.TenantID(ctx)
-	query := dao.AdminDept.Ctx(ctx).As("d").Where("d.tenant_id", tenantId)
-	dataScope, err := systemaccess.CurrentDataScope(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if dataScope.Scope != systemaccess.DataScopeAll {
-		deptIds := ScopedVisibleDeptIds(dataScope)
-		if len(deptIds) > 0 {
-			query = query.Where(fmt.Sprintf("d.id IN (%s)", systemaccess.BuildQuestionPlaceholders(len(deptIds))), systemaccess.Int64Args(deptIds)...)
-		} else {
-			query = query.Where("1 = 0")
-		}
-	}
-
-	var items []struct {
-		model.AuditInfo
-		Id               int64  `json:"id"`
-		Pid              int64  `json:"pid"`
-		IdentitySourceId int64  `json:"identity_source_id"`
-		Name             string `json:"name"`
-		LeaderUserId     int64  `json:"leader_user_id"`
-		LeaderUserName   string `json:"leader_user_name"`
-		Status           int    `json:"status"`
-		Sort             int    `json:"sort"`
-		Remark           string `json:"remark"`
-	}
-
-	// 负责人已删除时不再显示姓名，但保留 ID，方便管理员看出需要更换负责人。
-	if err := query.
-		LeftJoin("admin_user u", "u.tenant_id=d.tenant_id AND u.id=d.leader_user_id AND u.deleted_at IS NULL").
-		Fields("d.identity_source_id, d.id, d.pid, d.name, d.leader_user_id, COALESCE(NULLIF(u.real_name, ''), u.username, '') AS leader_user_name, d.status, d.sort, d.remark, d.created_by, d.updated_by, d.created_at, d.updated_at").
-		Order("d.sort ASC, d.id ASC").
-		Scan(&items); err != nil {
-		return nil, err
-	}
-	leaderIds := make([]int64, 0, len(items))
-	for _, item := range items {
-		if item.LeaderUserId > 0 && item.LeaderUserName != "" {
-			leaderIds = append(leaderIds, item.LeaderUserId)
-		}
-	}
-	visibleLeaders, err := visibleDeptLeaders(ctx, tenantId, dataScope, leaderIds)
-	if err != nil {
-		return nil, err
-	}
-
-	// 构建扁平列表
-	flat := make([]model.DeptItem, 0, len(items))
-	for _, item := range items {
-		// 负责人不在操作人数据范围内时只保留 ID：编辑部门时负责人不变，不显示范围外账号的姓名。
-		if !visibleLeaders[item.LeaderUserId] {
-			item.LeaderUserName = ""
-		}
-		flat = append(flat, model.DeptItem{
-			CanReorder:       dataScope.Scope == systemaccess.DataScopeAll && item.IdentitySourceId == 0,
-			AuditInfo:        item.AuditInfo,
-			IdentitySourceId: item.IdentitySourceId,
-			Id:               item.Id,
-			Pid:              item.Pid,
-			Name:             item.Name,
-			LeaderUserId:     item.LeaderUserId,
-			LeaderUserName:   item.LeaderUserName,
-			Status:           item.Status,
-			Sort:             item.Sort,
-			Remark:           item.Remark,
-		})
-	}
-	if err := audituser.Fill(ctx, tenantId, flat, func(item *model.DeptItem) *model.AuditInfo {
-		return &item.AuditInfo
-	}); err != nil {
-		return nil, err
-	}
-
-	return buildVisibleDeptTree(flat), nil
-}
-
-// visibleDeptLeaders 返回负责人中位于操作人数据范围内的账号；全部数据范围不过滤。
-func visibleDeptLeaders(ctx context.Context, tenantId string, scope systemaccess.DataScopeContext, leaderIds []int64) (map[int64]bool, error) {
+// visibleDeptLeadersTx 返回负责人中位于操作人数据范围内的账号；全部数据范围不过滤。
+func visibleDeptLeadersTx(ctx context.Context, tx gdb.TX, tenantId string, scope systemaccess.DataScopeContext, leaderIds []int64) (map[int64]bool, error) {
 	leaderIds = batchids.UniqueInt64s(leaderIds)
 	visible := make(map[int64]bool, len(leaderIds))
 	if scope.Scope == systemaccess.DataScopeAll {
@@ -128,7 +47,7 @@ func visibleDeptLeaders(ctx context.Context, tenantId string, scope systemaccess
 	if len(leaderIds) == 0 {
 		return visible, nil
 	}
-	model := dao.AdminUser.Ctx(ctx).As("u").Where("u.tenant_id", tenantId).WhereIn("u.id", leaderIds)
+	model := dao.AdminUser.Ctx(ctx).TX(tx).As("u").Where("u.tenant_id", tenantId).WhereIn("u.id", leaderIds)
 	values, err := systemaccess.ApplyDataScopeModelCondition(model, systemaccess.DataScopeColumns{Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"}, scope).
 		Fields("u.id").Array()
 	if err != nil {
@@ -523,21 +442,6 @@ func (s *DeptService) SetStatus(ctx context.Context, ids []int64, status int) er
 		}
 		return nil
 	})
-}
-
-// buildVisibleDeptTree 构建部门树：顶级部门和上级不可见的部门作为根返回。
-func buildVisibleDeptTree(items []model.DeptItem) []model.DeptItem {
-	visible := make(map[int64]bool, len(items))
-	for _, item := range items {
-		visible[item.Id] = true
-	}
-	return tree.BuildByParent(items,
-		func(item model.DeptItem) (int64, int64) { return item.Id, item.Pid },
-		func(item model.DeptItem) bool { return item.Pid == 0 || !visible[item.Pid] },
-		func(item model.DeptItem, children []model.DeptItem) model.DeptItem {
-			item.Children = children
-			return item
-		})
 }
 
 // Source-owned structure is changed by validated directory snapshots only.

@@ -88,7 +88,6 @@ function workspaceOf(role: RoleApi.Item): RoleApi.Workspace {
   return {
     canGrantAllData: true,
     catalogVersion: 'catalog-v1',
-    departments: [{ assignable: true, id: '10', name: '研发部', pid: '0' }],
     fields: [],
     menuIds: [],
     menus: [],
@@ -98,7 +97,9 @@ function workspaceOf(role: RoleApi.Item): RoleApi.Workspace {
 }
 
 async function mountWorkspace(role: RoleApi.Item) {
-  mocks.get.mockResolvedValue(workspaceOf(role));
+  mocks.get.mockImplementation(async (url: string) =>
+    url === '/admin/role/departments' ? { items: [], total: 0 } : workspaceOf(role),
+  );
   mount(() => h(RoleEdit, { open: true, record: role }));
   await flush();
 }

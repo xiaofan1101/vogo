@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-import type { TreeSelectProps } from 'ant-design-vue';
-
 import type { DeptApi } from '#/api/system/dept';
 import type { PostApi } from '#/api/system/post';
 import type { RoleApi } from '#/api/system/role';
@@ -13,12 +11,12 @@ import { IconifyIcon } from '@vben/icons';
 import { useUserStore } from '@vben/stores';
 import { formatDateTime } from '@vben/utils';
 
-import { message, TreeSelect } from 'ant-design-vue';
+import { message } from 'ant-design-vue';
 
-import { getDeptListApi } from '#/api/system/dept';
 import { getPostListApi } from '#/api/system/post';
 import { getRoleListApi } from '#/api/system/role';
 import { createUserApi, updateUserApi } from '#/api/system/user';
+import DeptTreeSelect from '#/components/dept-tree-select.vue';
 import DictSelect from '#/components/dict-select.vue';
 import FormDrawer from '#/components/form-drawer.vue';
 import FormSection from '#/components/form-section.vue';
@@ -47,7 +45,9 @@ const { canView } = useFieldAccess();
 const moreOpen = ref(false);
 const userStore = useUserStore();
 const confirmLoading = ref(false);
-const deptList = ref<DeptApi.Item[]>([]);
+// 已选部门的名称，由部门选择框按编号回显或选中时给出，用于表单摘要。
+const departmentNames = ref(new Map<string, string>());
+const openCount = ref(0);
 const roleList = ref<RoleApi.Item[]>([]);
 const postList = ref<PostApi.Item[]>([]);
 const formRef = ref();
@@ -102,35 +102,17 @@ function isLocalEnabledDept(item: DeptApi.Item) {
   return (!item.identitySourceId || item.identitySourceId === '0') && item.status === 1;
 }
 
-/** 构建部门树；localOnly 时目录同步的部门和停用的部门不可选。 */
-function buildDeptTree(list: DeptApi.Item[], localOnly: boolean): TreeSelectProps['treeData'] {
-  return list.map((item) => ({
-    children: item.children ? buildDeptTree(item.children, localOnly) : [],
-    disabled: localOnly && !isLocalEnabledDept(item),
-    title: item.name,
-    value: item.id,
-  }));
+// 本地账号的所属部门就是部门管理里的主部门，与部门管理同一规则：目录同步的部门和停用的部门不可选；可见部门不受此限制。
+const accountDeptSelectable = computed(() =>
+  directoryManaged.value ? undefined : isLocalEnabledDept,
+);
+function rememberDepartmentNames(names: ReadonlyMap<string, string>) {
+  departmentNames.value = new Map([...departmentNames.value, ...names]);
 }
-
-// 本地账号的所属部门就是部门管理里的主部门，与部门管理同一规则；可见部门不受此限制。
-const deptTree = computed(() => buildDeptTree(deptList.value, !directoryManaged.value));
-const deptScopeTree = computed(() => buildDeptTree(deptList.value, false));
 
 const moreFields = computed(() =>
   joinList([canView('remark') ? $t('system.texts.remarks') : ''].filter(Boolean)),
 );
-
-const departmentNames = computed(() => {
-  const names = new Map<string, string>();
-  function add(items: DeptApi.Item[]) {
-    for (const item of items) {
-      names.set(item.id, item.name);
-      if (item.children) add(item.children);
-    }
-  }
-  add(deptList.value);
-  return names;
-});
 
 const validityText = computed(() => {
   if (!canView('validityRange')) return '';
@@ -181,8 +163,7 @@ const emptyPage = { items: [], total: 0 };
 
 /** 只加载有查看权限的选项，缺少权限时表单照常打开。 */
 async function loadOptions(stale: () => boolean) {
-  const [deptData, roleData, postData] = await Promise.all([
-    hasAccessByCodes(['system:dept:list']) ? getDeptListApi() : Promise.resolve([]),
+  const [roleData, postData] = await Promise.all([
     hasAccessByCodes(['system:role:list'])
       ? getRoleListApi({ page: 1, pageSize: 1000 })
       : Promise.resolve(emptyPage),
@@ -191,7 +172,6 @@ async function loadOptions(stale: () => boolean) {
       : Promise.resolve(emptyPage),
   ]);
   if (stale()) return;
-  deptList.value = deptData;
   roleList.value = roleData.items;
   postList.value = postData.items;
 }
@@ -205,7 +185,9 @@ watch(
         stale = true;
       });
       moreOpen.value = false;
-      deptList.value = [];
+      // 每次打开换一组部门选择框：上次打开时还没回来的部门名称不会显示到这次的记录上。
+      openCount.value++;
+      departmentNames.value = new Map();
       postList.value = [];
       roleList.value = [];
       resetForm();
@@ -362,13 +344,13 @@ async function handleOk() {
               : $t('formLayout.departmentHelp')
           "
         >
-          <a-tree-select
+          <DeptTreeSelect
+            :key="`dept-${openCount}`"
             v-model:value="formState.deptId"
-            :tree-data="deptTree"
-            allow-clear
             data-test="user-dept"
             :placeholder="$t('system.texts.selectADepartment')"
-            tree-default-expand-all
+            :selectable="accountDeptSelectable"
+            @labels="rememberDepartmentNames"
           />
         </a-form-item>
         <a-form-item :label="$t('system.texts.post')" name="postIds">
@@ -409,16 +391,13 @@ async function handleOk() {
           :label="$t('system.texts.visibleDepartments')"
           name="deptScopeIds"
         >
-          <a-tree-select
+          <DeptTreeSelect
+            :key="`scope-${openCount}`"
             v-model:value="formState.deptScopeIds"
-            :tree-data="deptScopeTree"
-            allow-clear
             data-test="user-dept-scope"
             multiple
             :placeholder="$t('system.texts.selectADepartment')"
-            :show-checked-strategy="TreeSelect.SHOW_PARENT"
-            tree-checkable
-            tree-default-expand-all
+            @labels="rememberDepartmentNames"
           />
         </a-form-item>
       </FormSection>

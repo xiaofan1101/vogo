@@ -48,6 +48,7 @@
   "operlog.actions.delete": "Löschen",
   "operlog.actions.deliveries": "Zustellungen",
   "operlog.actions.dept": "Abteilung ändern",
+  "operlog.actions.departments": "Abteilungen",
   "operlog.actions.detail": "Details anzeigen",
   "operlog.actions.diagnostics": "Leistungsdiagnose",
   "operlog.actions.disable": "Zwei-Faktor-Authentifizierung deaktivieren",

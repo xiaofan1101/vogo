@@ -48,6 +48,7 @@
   "operlog.actions.delete": "刪除",
   "operlog.actions.deliveries": "傳遞紀錄",
   "operlog.actions.dept": "調整部門",
+  "operlog.actions.departments": "部門清單",
   "operlog.actions.detail": "檢視詳細資料",
   "operlog.actions.diagnostics": "效能診斷",
   "operlog.actions.disable": "關閉兩步驟驗證",

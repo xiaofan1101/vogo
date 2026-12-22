@@ -159,8 +159,11 @@ func (b *binder) planArg(ctx context.Context, arg sqlrecord.Arg, bind *binding) 
 		if pool := b.pool(ctx, bind.table, bind.column); len(pool) > 0 {
 			plan.kind, plan.pool = argPool, pool
 		}
+	case isStatusColumn(b.catalog[bind.table], bind.column):
+		// 状态和枚举值多是代码里写死的（领队列、取消告警事件只碰待处理的那几行），采到的值本身就是合法取值：
+		// 换成大库里的常见值（succeeded、sent）会让语句命中几百万行，测出实际不会发生的慢
 	case col != nil && (op == "=" || op == "IN") && (arg.Kind == "str" || arg.Kind == "int") && !isTimeType(col):
-		// 按业务键、状态等查：从大库这一列取真实值，查得到行才像真的
+		// 按业务键等查：从大库这一列取真实值，查得到行才像真的
 		if pool := b.pool(ctx, bind.table, bind.column); len(pool) > 0 {
 			plan.kind, plan.pool = argPool, pool
 		}
@@ -179,6 +182,14 @@ func prefixPool(pool []any) []any {
 		out = append(out, string(text[:min(len(text), 4)])+"%")
 	}
 	return out
+}
+
+// isStatusColumn：列名是 status、xxx_status，或单列 CHECK 约束列出了取值（channel IN ('email','sms') 这类）。
+func isStatusColumn(t *table, name string) bool {
+	if name == "status" || strings.HasSuffix(name, "_status") {
+		return true
+	}
+	return t != nil && len(t.Enums[name]) > 0
 }
 
 func isRefColumn(name string) bool {

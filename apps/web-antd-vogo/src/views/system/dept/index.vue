@@ -9,7 +9,13 @@ import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { deleteDeptApi, getDeptListApi, setDeptStatusApi, sortDeptApi } from '#/api/system/dept';
+import {
+  deleteDeptApi,
+  DEPT_PAGE_SIZE,
+  getDeptListApi,
+  setDeptStatusApi,
+  sortDeptApi,
+} from '#/api/system/dept';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
@@ -19,16 +25,14 @@ import SiblingOrder from '#/components/sibling-order.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { LAZY_TREE_ROOT, LAZY_TREE_SEARCH, useLazyTree } from '#/composables/use-lazy-tree';
 import { useListQuery } from '#/composables/use-list-query';
 import { hasOrderFilters, useSiblingOrder } from '#/composables/use-sibling-order';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { formatAuditActor } from '#/utils/audit-columns';
-import {
-  completeListFilterFields,
-  matchesCompleteListFilters,
-} from '#/utils/complete-list-filter-fields';
-import { filterListTree, resetListFilters } from '#/utils/list-filters';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 import { labelValue } from '#/utils/list-text';
 
 import DeptEdit from './edit.vue';
@@ -39,26 +43,48 @@ const { hasAccessByCodes } = useAccess();
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() => completeListFilterFields('dept'));
 const loading = ref(false);
-const dataSource = ref<DeptApi.Item[]>([]);
 const editOpen = ref(false);
 const editRecord = ref<DeptApi.Item | undefined>();
 
 const ALL_ORGANIZATIONS = 'all-organizations';
 const UNASSIGNED_DEPARTMENT = 'unassigned-department';
+const MORE_PREFIX = 'more-';
+// 首次打开时顶层部门不多就展开它们，与一次读出整棵树时看到的第二层一致；顶层很多时只展开「全部组织」。
+const AUTO_EXPAND_ROOT_LIMIT = 20;
 const selectedKeys = ref<string[]>([ALL_ORGANIZATIONS]);
+const expandedKeys = ref<string[]>([]);
+const initialPid = ref('0');
+let opened = false;
 const canEdit = computed(() => hasAccessByCodes(['system:dept:edit']));
 const canBatch = computed(() => canEdit.value || hasAccessByCodes(['system:dept:delete']));
-// 按完整部门树判断，避免搜索隐藏子节点后把父部门误判为空部门。
-const manualLeaves = computed(
-  () =>
-    new Set(
-      flatten(dataSource.value)
-        .filter((node) => manual(node) && !node.children?.length)
-        .map((node) => node.id),
-    ),
-);
+const manual = (node: { identitySourceId?: string }) =>
+  !node.identitySourceId || node.identitySourceId === '0';
+
+const listSearch = reactive({ keyword: '', status: undefined as number | undefined });
+// 搜索条件按后端分批查询：有条件时平铺列出匹配的部门和它们的上级路径，没有时按上级逐级展开。
+const searchParams = computed<DeptApi.ListParams>(() => {
+  const keyword = applied.value.listSearch.keyword.trim();
+  const { status } = applied.value.listSearch;
+  const { filters } = buildListFilterParams(applied.value.extraFilters);
+  return {
+    ...(keyword ? { keyword } : {}),
+    ...(status ? { status } : {}),
+    ...(typeof filters === 'string' ? { filters } : {}),
+  };
+});
+const searching = computed(() => Object.keys(searchParams.value).length > 0);
+const tree = useLazyTree<DeptApi.Item>(({ page, pageSize, pid }) => {
+  if (pid === LAZY_TREE_SEARCH) return getDeptListApi({ ...searchParams.value, page, pageSize });
+  return getDeptListApi({ page, pageSize, pid });
+}, DEPT_PAGE_SIZE);
+
+// 下级只在展开时才取，空部门按后端返回的 hasChildren 判断，不受搜索影响。
+const manualLeaf = (item: DeptApi.Item) => manual(item) && !item.hasChildren;
 const canDeleteSelection = computed(() =>
-  selectedRowKeys.value.every((id) => manualLeaves.value.has(String(id))),
+  selectedRowKeys.value.every((id) => {
+    const item = tree.itemOf(String(id));
+    return !!item && manualLeaf(item);
+  }),
 );
 const { clearSelection, handleBatchDelete, handleBatchStatus, selectedRowKeys, loadingAction } =
   useTableBatchSelection<DeptApi.Item>({
@@ -66,58 +92,103 @@ const { clearSelection, handleBatchDelete, handleBatchStatus, selectedRowKeys, l
     statusRequest: (ids, enabled) => setDeptStatusApi(ids, enabled ? 1 : 2),
     onSuccess: loadData,
   });
-function checkableNodes(nodes: DeptApi.Item[]): DeptApi.Item[] {
-  return nodes.map((node) => ({
-    ...node,
-    disableCheckbox: !manual(node) || (!canEdit.value && !manualLeaves.value.has(node.id)),
-    children: node.children ? checkableNodes(node.children) : undefined,
-  }));
-}
 function checkDepartments(value: string[] | { checked: string[] }) {
   if (loadingAction.value || loading.value) return;
   selectedRowKeys.value = Array.isArray(value) ? value : value.checked;
 }
-const treeData = computed(() => [
+
+interface TreeNode {
+  children?: TreeNode[];
+  disableCheckbox?: boolean;
+  id: string;
+  identitySourceId?: string;
+  isLeaf?: boolean;
+  more?: string;
+  name: string;
+  selectable?: boolean;
+  treePath?: DeptApi.PathNode[];
+}
+function nodesOf(pid: string): TreeNode[] {
+  const nodes: TreeNode[] = tree.children(pid).map((item) => ({
+    ...item,
+    disableCheckbox: !manual(item) || (!canEdit.value && !manualLeaf(item)),
+    isLeaf: pid === LAZY_TREE_SEARCH || !item.hasChildren,
+    children: tree.groups.value.has(item.id) ? nodesOf(item.id) : undefined,
+  }));
+  if (tree.hasMore(pid))
+    nodes.push({
+      disableCheckbox: true,
+      id: `${MORE_PREFIX}${pid}`,
+      isLeaf: true,
+      more: pid,
+      name: $t('common.more'),
+      selectable: false,
+    });
+  return nodes;
+}
+const treeData = computed<TreeNode[]>(() => [
   {
     id: ALL_ORGANIZATIONS,
     disableCheckbox: true,
     name: $t('identity.organization.all'),
     children: [
-      ...checkableNodes(filteredList.value),
+      ...nodesOf(searching.value ? LAZY_TREE_SEARCH : LAZY_TREE_ROOT),
       {
         id: UNASSIGNED_DEPARTMENT,
         disableCheckbox: true,
+        isLeaf: true,
         name: $t('identity.employees.unassigned'),
       },
     ],
   },
 ]);
-const expandedKeys = ref<string[]>([]);
-const initialPid = ref('0');
-function flatten(nodes: DeptApi.Item[]): DeptApi.Item[] {
-  return nodes.flatMap((n) => [n, ...flatten(n.children || [])]);
+const loadedKeys = computed(() => [ALL_ORGANIZATIONS, ...tree.groups.value.keys()]);
+function loadChildren(node: { dataRef?: TreeNode }) {
+  const id = node.dataRef?.id;
+  if (!id || id === ALL_ORGANIZATIONS || id === UNASSIGNED_DEPARTMENT || node.dataRef?.more)
+    return Promise.resolve();
+  return tree.loadPage(id);
 }
-const selected = computed(() =>
-  flatten(dataSource.value).find((n) => n.id === selectedKeys.value[0]),
-);
-const manual = (node: DeptApi.Item) => !node.identitySourceId || node.identitySourceId === '0';
-function addChild(node: DeptApi.Item) {
+const selected = computed(() => tree.itemOf(selectedKeys.value[0] ?? ''));
+const pathText = (node: TreeNode) => node.treePath?.map((item) => item.name).join(' / ') ?? '';
+
+function addChild(node: TreeNode) {
   initialPid.value = node.id;
   editRecord.value = undefined;
   editOpen.value = true;
 }
+
+// 重新展开刷新前展开过的部门：逐层取下级，上一层取到后才能找到下一层。
+async function reopen(ids: string[]) {
+  let pending = ids;
+  while (pending.length > 0) {
+    const ready = pending.filter((id) => tree.itemOf(id)?.hasChildren);
+    if (ready.length === 0) return;
+    await Promise.all(ready.map((id) => tree.loadPage(id)));
+    pending = pending.filter((id) => !ready.includes(id));
+  }
+}
+
 async function loadData() {
   loading.value = true;
+  const expanded = expandedKeys.value.filter(
+    (id) => id !== ALL_ORGANIZATIONS && !id.startsWith(MORE_PREFIX),
+  );
   try {
-    dataSource.value = await getDeptListApi();
-    if (expandedKeys.value.length === 0)
-      expandedKeys.value = [ALL_ORGANIZATIONS, ...dataSource.value.map((n) => n.id)];
-    if (
-      selectedKeys.value.length > 0 &&
-      selectedKeys.value[0] !== ALL_ORGANIZATIONS &&
-      selectedKeys.value[0] !== UNASSIGNED_DEPARTMENT &&
-      !flatten(dataSource.value).some((n) => n.id === selectedKeys.value[0])
-    )
+    tree.reset();
+    await tree.loadPage(searching.value ? LAZY_TREE_SEARCH : LAZY_TREE_ROOT);
+    let reopened: string[] = [];
+    if (!searching.value) {
+      const roots = tree.children(LAZY_TREE_ROOT);
+      if (opened) reopened = expanded;
+      else if (roots.length <= AUTO_EXPAND_ROOT_LIMIT)
+        reopened = roots.filter((item) => item.hasChildren).map((item) => item.id);
+      await reopen(reopened);
+    }
+    opened = true;
+    expandedKeys.value = [ALL_ORGANIZATIONS, ...reopened.filter((id) => tree.groups.value.has(id))];
+    const key = selectedKeys.value[0];
+    if (key && key !== ALL_ORGANIZATIONS && key !== UNASSIGNED_DEPARTMENT && !tree.itemOf(key))
       selectedKeys.value = [];
   } finally {
     loading.value = false;
@@ -161,40 +232,37 @@ function handleSuccess() {
 onMounted(() => {
   loadData();
 });
-const listSearch = reactive({ keyword: '', status: undefined as number | undefined });
-// 树和菜单对已加载的数据做本地筛选，只有刷新才重新请求列表。
+// 搜索条件交给后端，查询和重置都要重新请求（search），不能只在本地筛选已取到的部门。
 const {
   applied,
-  apply: handleListSearch,
   refresh,
+  search: handleListSearch,
 } = useListQuery({
   filters: () => ({ listSearch, extraFilters }),
   load: loadData,
   clearSelection,
 });
-const filteredList = computed(() =>
-  filterListTree(dataSource.value, (item) => {
-    const keyword = applied.value.listSearch.keyword.trim().toLocaleLowerCase();
-    return (
-      matchesCompleteListFilters(item, applied.value.extraFilters) &&
-      (!keyword ||
-        [item.name, item.leaderUserName].some((value) =>
-          value?.toLocaleLowerCase().includes(keyword),
-        )) &&
-      (applied.value.listSearch.status === undefined ||
-        item.status === applied.value.listSearch.status)
-    );
-  }),
-);
 function handleListReset() {
   resetListFilters(extraFilters);
   Object.assign(listSearch, { keyword: '', status: undefined });
   handleListSearch();
 }
 
+// 同级部门全部取到（没有「更多」）才能调整顺序：排序要提交这一级的完整顺序。
+const orderRows = computed(() => {
+  function rows(pid: string): (DeptApi.Item & { children?: DeptApi.Item[] })[] {
+    const complete = !tree.hasMore(pid);
+    return tree.children(pid).map((item) => ({
+      ...item,
+      canReorder: complete && item.canReorder !== false,
+      children: tree.groups.value.has(item.id) ? rows(item.id) : undefined,
+    }));
+  }
+  return searching.value ? [] : rows(LAZY_TREE_ROOT);
+});
 const orderFields = useFieldAccess('system:dept');
 const siblingOrder = useSiblingOrder(
-  () => dataSource.value,
+  () => orderRows.value,
   () =>
     !loading.value &&
     canEdit.value &&
@@ -283,14 +351,30 @@ const siblingOrder = useSiblingOrder(
             @check="checkDepartments"
             v-model:selected-keys="selectedKeys"
             v-model:expanded-keys="expandedKeys"
+            :load-data="loadChildren"
+            :loaded-keys="loadedKeys"
             :tree-data="treeData"
             :field-names="{ key: 'id', title: 'name', children: 'children' }"
             block-node
           >
             <template #title="node">
-              <div class="organization-node">
+              <a-button
+                v-if="node.more"
+                size="small"
+                type="link"
+                :loading="tree.pending.value.has(node.more)"
+                @click.stop="tree.loadPage(node.more, true)"
+              >
+                {{ $t('common.more') }}
+              </a-button>
+              <div v-else class="organization-node">
                 <SiblingOrder :order="siblingOrder" :id="node.id" />
-                <span class="truncate" :title="node.name">{{ node.name }}</span>
+                <span class="min-w-0 truncate" :title="pathText(node) || node.name">
+                  {{ node.name }}
+                  <small v-if="pathText(node)" class="organization-node-path">{{
+                    pathText(node)
+                  }}</small>
+                </span>
                 <a-tag v-if="!manual(node)" class="ms-2" color="blue">
                   {{ $t('identity.synced') }}
                 </a-tag>
@@ -446,6 +530,11 @@ const siblingOrder = useSiblingOrder(
 
 .organization-node-actions {
   margin-inline-start: auto;
+}
+
+.organization-node-path {
+  margin-inline-start: 6px;
+  color: var(--ant-color-text-secondary);
 }
 
 @media (width > 900px) {

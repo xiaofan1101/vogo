@@ -18186,25 +18186,84 @@
         "type": "object"
       },
       "vogo.api.admin.system.dept.v1.GetListReq": {
-        "properties": {},
+        "properties": {
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
+          "ids": {
+            "description": "按 ID 回显，最多 100 个",
+            "items": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "keyword": {
+            "description": "按部门名称或负责人搜索",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 100,
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pid": {
+            "description": "上级部门 ID，0 表示顶层",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "description": "0 表示不限",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          },
+          "within": {
+            "description": "只查这个部门和它的下级",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "vogo.api.admin.system.dept.v1.GetListRes": {
-        "items": {
-          "$ref": "#/components/schemas/vogo.api.admin.system.dept.v1.Item"
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.system.dept.v1.Item"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
         },
-        "type": "array"
+        "type": "object"
       },
       "vogo.api.admin.system.dept.v1.Item": {
         "properties": {
           "canReorder": {
             "type": "boolean"
-          },
-          "children": {
-            "items": {
-              "$ref": "#/components/schemas/vogo.api.admin.system.dept.v1.Item"
-            },
-            "type": "array"
           },
           "createdAt": {
             "type": "string"
@@ -18214,6 +18273,10 @@
           },
           "createdByName": {
             "type": "string"
+          },
+          "hasChildren": {
+            "description": "操作人能看到它的下级",
+            "type": "boolean"
           },
           "id": {
             "type": "string"
@@ -18244,6 +18307,13 @@
             "format": "int32",
             "type": "integer"
           },
+          "treePath": {
+            "description": "可见的各级上级",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.system.dept.v1.PathNode"
+            },
+            "type": "array"
+          },
           "updatedAt": {
             "type": "string"
           },
@@ -18251,6 +18321,17 @@
             "type": "string"
           },
           "updatedByName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.dept.v1.PathNode": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           }
         },
@@ -20375,6 +20456,10 @@
       "vogo.api.admin.system.identitysource.v1.OrgUnit": {
         "properties": {
           "deptId": {
+            "type": "string"
+          },
+          "deptName": {
+            "description": "映射到的本地部门名称",
             "type": "string"
           },
           "externalId": {
@@ -22971,6 +23056,60 @@
         "properties": {},
         "type": "object"
       },
+      "vogo.api.admin.system.role.v1.DepartmentsReq": {
+        "properties": {
+          "ids": {
+            "description": "按 ID 回显，最多 100 个",
+            "items": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "keyword": {
+            "description": "按部门名称搜索",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 100,
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pid": {
+            "description": "上级部门 ID，0 表示顶层",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.role.v1.DepartmentsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.system.role.v1.PermissionDept"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "vogo.api.admin.system.role.v1.FieldPermissionField": {
         "properties": {
           "allowedModes": {
@@ -23239,6 +23378,9 @@
           "assignable": {
             "type": "boolean"
           },
+          "hasChildren": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -23246,6 +23388,23 @@
             "type": "string"
           },
           "pid": {
+            "type": "string"
+          },
+          "treePath": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.system.role.v1.PermissionDeptPathNode"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.system.role.v1.PermissionDeptPathNode": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           }
         },
@@ -23291,6 +23450,20 @@
         },
         "type": "object"
       },
+      "vogo.api.admin.system.role.v1.ScopePreviewDept": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "vogo.api.admin.system.role.v1.ScopePreviewReq": {
         "properties": {
           "dataScope": {
@@ -23311,6 +23484,9 @@
             "maxItems": 1000,
             "type": "array"
           },
+          "includeOutside": {
+            "type": "boolean"
+          },
           "userId": {
             "format": "int64",
             "minimum": 0,
@@ -23327,24 +23503,32 @@
           "account": {
             "type": "string"
           },
-          "currentDeptIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "currentScope": {
             "format": "int32",
             "type": "integer"
           },
+          "departmentTotal": {
+            "description": "部门清单的总数，清单最多列 100 个",
+            "format": "int32",
+            "type": "integer"
+          },
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.system.role.v1.ScopePreviewDept"
+            },
+            "type": "array"
+          },
           "deptId": {
             "type": "string"
           },
-          "proposedDeptIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
+          "deptName": {
+            "description": "账号所属部门的名称，部门不在操作人范围内时为空",
+            "type": "string"
+          },
+          "proposedDeptTotal": {
+            "description": "角色生效后能看到的部门数，只算操作人范围内的",
+            "format": "int32",
+            "type": "integer"
           },
           "proposedScope": {
             "format": "int32",
@@ -23513,12 +23697,6 @@
           },
           "catalogVersion": {
             "type": "string"
-          },
-          "departments": {
-            "items": {
-              "$ref": "#/components/schemas/vogo.api.admin.system.role.v1.PermissionDept"
-            },
-            "type": "array"
           },
           "fields": {
             "items": {
@@ -42091,6 +42269,103 @@
     "/api/v1/admin/dept/list": {
       "get": {
         "operationId": "system.dept.GetList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pid",
+            "required": false,
+            "schema": {
+              "description": "上级部门 ID，0 表示顶层",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ids",
+            "required": false,
+            "schema": {
+              "description": "按 ID 回显，最多 100 个",
+              "items": {
+                "format": "int64",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxItems": 100,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "description": "按部门名称或负责人搜索",
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "description": "0 表示不限",
+              "enum": [
+                0,
+                1,
+                2
+              ],
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "within",
+            "required": false,
+            "schema": {
+              "description": "只查这个部门和它的下级",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -42160,7 +42435,7 @@
             "adminSession": []
           }
         ],
-        "summary": "获取部门树",
+        "summary": "按上级分批查询部门",
         "tags": [
           "部门管理"
         ],
@@ -77516,6 +77791,148 @@
         "x-permission": "system:role:delete",
         "x-request-type": "DeleteReq",
         "x-response-type": "DeleteRes"
+      }
+    },
+    "/api/v1/admin/role/departments": {
+      "get": {
+        "operationId": "system.role.Departments",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pid",
+            "required": false,
+            "schema": {
+              "description": "上级部门 ID，0 表示顶层",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ids",
+            "required": false,
+            "schema": {
+              "description": "按 ID 回显，最多 100 个",
+              "items": {
+                "format": "int64",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxItems": 100,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "description": "按部门名称搜索",
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.system.role.v1.DepartmentsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "按上级分批查询可授权的部门",
+        "tags": [
+          "角色管理"
+        ],
+        "x-permission": "system:role:list,system:role:edit,system:role:add",
+        "x-request-type": "DepartmentsReq",
+        "x-response-type": "DepartmentsRes"
       }
     },
     "/api/v1/admin/role/list": {

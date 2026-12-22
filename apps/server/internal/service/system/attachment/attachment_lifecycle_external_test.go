@@ -186,8 +186,20 @@ func TestDeletedAttachmentRetainsObjectAndPurgesOnlyAfterCleanupPostgres(t *test
 			t.Fatal("soft deletion removed the object")
 		}
 		input := &model.DeletedDataMutationInput{Resource: "system:attachment", Ids: []int64{id}}
+		liveFiles := func() int64 {
+			value, err := dao.SysAttachmentUsage.Ctx(ctx).TX(tx).Where(do.SysAttachmentUsage{TenantId: consts.DefaultTenantId, StorageConfigId: 0}).Value("live_count")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return value.Int64()
+		}
+		beforeRestore := liveFiles()
 		if err := recycleservice.New().Restore(ctx, input); err != nil {
 			return err
+		}
+		// 从回收站恢复的文件重新算作未删除（大小一直计入用量）。
+		if afterRestore := liveFiles(); afterRestore != beforeRestore+1 {
+			t.Fatalf("restoring must count the file as live again: %d -> %d", beforeRestore, afterRestore)
 		}
 		if err := tenancy.WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 			return systemattachment.Default().Delete(ctx, []int64{id})

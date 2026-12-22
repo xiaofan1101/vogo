@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
@@ -45,6 +46,20 @@ func (e *Error) Error() string {
 
 func (e *Error) Permanent() bool {
 	return e != nil && !e.Retryable
+}
+
+// CodeTenantMaintenance is the error code the Server returns while the
+// Agent's tenant is in maintenance (including backup and restore). The error
+// is retryable: keep what was to be reported and report it again later, and
+// keep running tasks; the Server accepts the report once maintenance ends. It
+// equals the Server's agentmodel.WireCodeTenantMaintenance.
+const CodeTenantMaintenance = 50003
+
+// IsTenantMaintenance reports whether err is the Server refusing a request
+// because the tenant is in maintenance.
+func IsTenantMaintenance(err error) bool {
+	var remote *Error
+	return errors.As(err, &remote) && remote.Code == CodeTenantMaintenance
 }
 
 func IsChannel(value Channel) bool {

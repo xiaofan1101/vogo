@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
 
+import DeptTreeSelect from '#/components/dept-tree-select.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
@@ -21,6 +22,14 @@ const props = defineProps<{ fields: ListFilterField[] }>();
 const emit = defineEmits<{ search: [] }>();
 // 只改对象里的字段，从不替换整个对象；页面用 :model-value 传入自己的 reactive 对象。
 const values = defineModel<ListFilterValues>({ required: true });
+// 部门筛选只取单个部门 ID：选择框的值是字符串，清空时是 undefined。
+const deptValue = (key: string) => {
+  const value = values.value[key];
+  return typeof value === 'string' ? value : undefined;
+};
+function setDeptValue(key: string, value: string | string[] | undefined) {
+  values.value[key] = typeof value === 'string' ? value : undefined;
+}
 const open = ref(false);
 const fieldAccess = useFieldAccess();
 const fieldKeyword = ref('');
@@ -139,6 +148,12 @@ function clear() {
                     string-mode
                   />
                 </div>
+                <DeptTreeSelect
+                  v-else-if="field.kind === 'dept'"
+                  :value="deptValue(field.key)"
+                  :placeholder="$t('listFilter.all')"
+                  @update:value="setDeptValue(field.key, $event)"
+                />
                 <a-select
                   v-else-if="field.kind === 'select'"
                   v-model:value="values[field.key]"

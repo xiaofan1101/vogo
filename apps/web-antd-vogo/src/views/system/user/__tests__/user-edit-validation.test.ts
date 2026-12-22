@@ -9,7 +9,7 @@ const api = vi.hoisted(() => ({ edit: vi.fn() }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/stores', () => ({ useUserStore: () => ({ userInfo: { roles: [] } }) }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => false }) }));
-vi.mock('#/api/system/dept', () => ({ getDeptListApi: vi.fn() }));
+vi.mock('#/api/system/dept', () => ({ DEPT_PAGE_SIZE: 100, getDeptListApi: vi.fn() }));
 vi.mock('#/api/system/post', () => ({ getPostListApi: vi.fn() }));
 vi.mock('#/api/system/role', () => ({ getRoleListApi: vi.fn() }));
 vi.mock('#/api/system/user', () => ({ createUserApi: api.edit, updateUserApi: api.edit }));

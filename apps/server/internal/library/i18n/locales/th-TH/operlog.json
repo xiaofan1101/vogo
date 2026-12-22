@@ -48,6 +48,7 @@
   "operlog.actions.delete": "ลบ",
   "operlog.actions.deliveries": "ประวัติการส่ง",
   "operlog.actions.dept": "ปรับแผนก",
+  "operlog.actions.departments": "รายชื่อแผนก",
   "operlog.actions.detail": "ดูรายละเอียด",
   "operlog.actions.diagnostics": "การวินิจฉัยประสิทธิภาพ",
   "operlog.actions.disable": "ปิดการยืนยันตัวตนสองขั้นตอน",

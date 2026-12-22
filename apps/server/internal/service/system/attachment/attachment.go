@@ -18,7 +18,6 @@ import (
 	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
-	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	configservice "vogo/internal/service/system/config"
 	tenantruntime "vogo/internal/service/tenant/runtime"
@@ -80,18 +79,15 @@ func init() {
 	}))
 }
 
-// Usage 统计当前租户未删除的附件数量、占用空间和套餐存储配额；占用空间含回收站里的文件，与配额计算一致。
+// Usage 统计当前租户未删除的附件数量、占用空间和套餐存储配额；占用空间含回收站里的文件，与配额计算一致。读附件用量
+// （sys_attachment_usage，见 attachment_usage.go），不数附件表。
 func (s *Service) Usage(ctx context.Context) (*model.AttachmentUsageOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	var usage struct {
-		FileCount int64 `json:"file_count"`
-		TotalSize int64 `json:"total_size"`
-	}
+	var totals AttachmentUsageTotals
 	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		return dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().
-			Fields("COUNT(*) FILTER (WHERE deleted_at IS NULL) AS file_count, COALESCE(SUM(size), 0) AS total_size").
-			Where(do.SysAttachment{TenantId: tenantId}).
-			Scan(&usage)
+		var err error
+		totals, err = AttachmentUsageTotalsTx(ctx, tx, tenantId)
+		return err
 	}); err != nil {
 		return nil, err
 	}
@@ -108,7 +104,7 @@ func (s *Service) Usage(ctx context.Context) (*model.AttachmentUsageOutput, erro
 		return nil, err
 	}
 	return &model.AttachmentUsageOutput{
-		FileCount: usage.FileCount, TotalSize: usage.TotalSize, QuotaMb: quota,
+		FileCount: totals.LiveCount, TotalSize: totals.TotalSize, QuotaMb: quota,
 		MaxSizeMb: maxSizeMb, AllowedExt: allowedExt,
 	}, nil
 }
@@ -188,7 +184,12 @@ func (s *Service) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId str
 		return systemaccess.ApplyDataScopeModelCondition(model, attachmentCreatorScope, dataScope)
 	}
 
-	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
+	// 带上传时间下限时按上传时间倒序数：命中都在最新的文件里，不带顺序时数据库常从最旧的文件顺序扫起（见 ListTotalInOrder）。
+	countOrder := ""
+	if createdRange.HasStart() {
+		countOrder = "a.created_at DESC"
+	}
+	total, totalCapped, err := pgmodel.ListTotalInOrder(ctx, buildModel(), countOrder)
 	if err != nil {
 		return nil, 0, false, err
 	}

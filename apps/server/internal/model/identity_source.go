@@ -71,6 +71,7 @@ type IdentityOrgUnit struct {
 	ParentExternalId string `json:"parentExternalId"`
 	ExternalName     string `json:"externalName"`
 	DeptId           int64  `json:"deptId,string"`
+	DeptName         string `json:"deptName"`
 	Status           string `json:"status"`
 }
 type IdentitySyncRun struct {

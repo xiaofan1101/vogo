@@ -48,6 +48,7 @@
   "operlog.actions.delete": "删除",
   "operlog.actions.deliveries": "投递记录",
   "operlog.actions.dept": "调整部门",
+  "operlog.actions.departments": "部门列表",
   "operlog.actions.detail": "查看详情",
   "operlog.actions.diagnostics": "性能诊断",
   "operlog.actions.disable": "关闭二次验证",

@@ -47,9 +47,18 @@ var Catalog = func() map[string]Resource {
 }()
 
 func Prepare(ctx context.Context, tx gdb.TX, tenantID, resource, raw string, canView func(string) bool) (Filter, error) {
+	return PrepareWith(ctx, tx, tenantID, resource, raw, canView, nil)
+}
+
+// PrepareWith 与 Prepare 相同；customize 在编译前改写个别字段的条件，用于要按操作人数据范围过滤的关联字段
+// （如部门负责人姓名：范围外的负责人不显示姓名，也不能按姓名筛出来），这类条件依赖 service 层，不能写在本包里。
+func PrepareWith(ctx context.Context, tx gdb.TX, tenantID, resource, raw string, canView func(string) bool, customize func(Schema)) (Filter, error) {
 	schema, err := SchemaFor(ctx, tx, tenantID, resource)
 	if err != nil {
 		return nil, err
+	}
+	if customize != nil {
+		customize(schema)
 	}
 	if policy, contextResource, ok := fieldpolicy.Current(ctx); ok {
 		owner := fieldpolicy.Catalog.FilterOwners[resource]

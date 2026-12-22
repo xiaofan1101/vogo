@@ -96,6 +96,7 @@
   "byBase": "Phạm vi cơ bản",
   "outside": "Ngoài phạm vi",
   "selfRecordsOnly": "Chỉ bản ghi của bản thân, không mở rộng ra toàn phòng ban",
+  "previewListLimit": "Chỉ hiển thị {count} phòng ban đầu tiên trong tổng số {total}",
   "currentAccountScope": "Phạm vi cuối cùng hiện tại của tài khoản",
   "currentNotDraft": "Phần trên chỉ xem trước vai trò này; quyền cuối cùng của tài khoản còn phụ thuộc vào các vai trò hợp lệ khác và phòng ban bổ sung của tài khoản.",
   "noDepartment": "Chưa phân phòng ban",

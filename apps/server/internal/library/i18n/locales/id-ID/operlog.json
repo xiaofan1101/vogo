@@ -48,6 +48,7 @@
   "operlog.actions.delete": "Hapus",
   "operlog.actions.deliveries": "Pengiriman",
   "operlog.actions.dept": "Ubah departemen",
+  "operlog.actions.departments": "Departemen",
   "operlog.actions.detail": "Lihat detail",
   "operlog.actions.diagnostics": "Diagnostik",
   "operlog.actions.disable": "Nonaktifkan autentikasi dua faktor",

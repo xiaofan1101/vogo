@@ -62,7 +62,10 @@ function removeWithoutCode(element: HTMLElement, binding: DirectiveBinding<strin
 
 const account = { deptId: '0', roleIds: [], status: 1 };
 const responses: Record<string, unknown> = {
-  '/admin/dept/list': [{ children: [], id: '30', name: '研发部', status: 1 }],
+  '/admin/dept/list': {
+    items: [{ hasChildren: false, id: '30', name: '研发部', pid: '0', status: 1 }],
+    total: 1,
+  },
   '/admin/role/list': { items: [{ code: 'ops', id: '40', name: '运维' }], total: 1 },
   '/admin/user/list': {
     items: [
@@ -124,6 +127,17 @@ async function chooseOption(dialog: HTMLElement, label: string) {
   await flush();
 }
 
+async function chooseTreeOption(dialog: HTMLElement, label: string) {
+  dialog
+    .querySelector<HTMLElement>('.ant-select-selector')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await flush();
+  [...document.querySelectorAll<HTMLElement>('.ant-select-tree-node-content-wrapper')]
+    .find((option) => option.textContent?.trim() === label)!
+    .click();
+  await flush();
+}
+
 async function typePassword(dialog: HTMLElement, password: string) {
   const input = dialog.querySelector<HTMLInputElement>('input[type="password"]')!;
   input.value = password;
@@ -150,11 +164,17 @@ describe('user batch actions', () => {
     // 没有重置密码权限时不提供批量重置密码。
     expect(buttonLabels(document)).not.toContain('system.texts.batchResetPassword');
 
+    // 部门在打开选择框时才按上级分批取，列表页不预先读出全部部门。
+    expect(mocks.get.mock.calls.map(([url]) => url)).not.toContain('/admin/dept/list');
     await selectAllRows();
     clickButton(document, 'system.texts.batchChangeDept');
     await flush();
     let dialog = dialogTitled('system.texts.batchChangeDept');
-    await chooseOption(dialog, '研发部');
+    await chooseTreeOption(dialog, '研发部');
+    expect(mocks.get).toHaveBeenCalledWith('/admin/dept/list', {
+      params: { page: 1, pageSize: 100 },
+      paramsSerializer: 'brackets',
+    });
     await confirmDialog(dialog);
     expect(mocks.post).toHaveBeenCalledWith('/admin/user/dept', { deptId: '30', ids: ['5', '6'] });
 

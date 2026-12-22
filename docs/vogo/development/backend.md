@@ -334,6 +334,7 @@ Input、Output 放 `internal/model`，按指针传入。
   - 拒绝放在每个请求本来就读租户信息的地方，维护状态用 `tenancy.MaintenanceColumn` 在同一条查询里带出，不另外查库：后台的请求事务在 `TenantResolver`；会员门户、开放接口和 `transaction:"service"` 的接口改数据前都要经 `WithTenantContext` 开租户事务，在 `GetTenantScope`（`tenancy.RejectMaintenanceWrite`）。平台租户发起的请求（平台管理员操作这个租户）不拒绝。新的写路径不绕开 `WithTenantContext` 直接 `SetTenantScopeTx`。
   - 开启维护时先等进行中的写事务结束（最多 60 秒）：上面这些会被拒绝的写事务进入租户数据范围时（`tenancy.EnterTenantScopeTx`，`WithTenantContext` 和请求事务都经过它）拿这个租户和平台的写锁的共享锁，再查一次维护状态；开启维护拿排他锁。读请求、后台任务不拿。做法和取舍见 `library/tenancy/maintenance_write_lock.go` 和[租户备份](../features/tenant/tenant-backup.md#维护期间租户只能看维护状态)。写请求里另开的租户事务要在请求事务结束前提交，不要交给请求结束后还在跑的协程：它会被当成请求事务锁住的一部分，维护不会等它。
   - 登录照常，但登录过程中顺带建数据的地方另外拦：第三方、扫码登录完成时的注册（`memberCreatePasswordlessTx`）注册前查一次维护状态。
+  - Task Agent 经 Agent 网关的每条消息都按这个租户的写请求处理（`agentmanager.agentReportContext`），维护中回可重试的维护报错，解除维护时顺延任务租约（`jobcenter.ResumeLeasesAfterMaintenanceTx`）。
   - 读请求顺带写的记录（开放接口令牌的最近使用时间）在维护期间不写：维护期间可能正在恢复，恢复事务锁着这些行，写要等恢复提交，读请求会跟着卡住。新增这类「读时顺带写」的逻辑照此跳过。
 
 ### 账号安全操作

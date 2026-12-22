@@ -31,7 +31,7 @@ import (
 const (
 	// tenantProvisionInterval 是检查排队的间隔；新增、重试时本机的后台任务被唤醒立即检查，别的 Server 最迟这么久后领到。
 	tenantProvisionInterval = 2 * time.Second
-	// tenantProvisionLease 是一次创建的租约。创建过程中这一行一直被创建事务锁住，别的 Server 领不到；租约只在处理它的
+	// tenantProvisionLease 是一次创建的租约。创建过程中（含排队等别的租户挂完分区）这一行一直被创建事务锁住，别的 Server 领不到；租约只在处理它的
 	// Server 中途退出时起作用：过期后别的 Server 重新领取。建一个租户约 8.5 毫秒 × 已有租户数，10 分钟够几万个租户。
 	tenantProvisionLease = 10 * time.Minute
 	// tenantProvisionMaxAttempts 是一行最多处理的次数：临时失败（锁等待超时、连接断开等）第 3 次仍失败、或第 3 次也被
@@ -185,14 +185,6 @@ func (s *TenantService) runTenantProvision(ctx context.Context, job entity.Tenan
 // provisionTenant 在一个事务里建好租户：重新开通时先删掉已清除的旧租户行；租户行（含新增时填的配额覆盖值）、每张租户业务表的分区、默认运行环境、管理员、员工、角色菜单，并删掉
 // 排队的这一行。事务开头锁住这一行并核对租约还是自己的（尝试次数对得上），别的处理者接手后不会重复建。
 func (s *TenantService) provisionTenant(ctx context.Context, job entity.TenantProvision) error {
-	packageMenuIds, err := s.getPackageMenuIds(ctx, job.PackageId)
-	if err != nil {
-		return err
-	}
-	defaultMenus, err := s.getDefaultMenuSeedRows(ctx)
-	if err != nil {
-		return err
-	}
 	owned := do.TenantProvision{TenantId: job.TenantId, State: tenantProvisionRunning, Attempts: job.Attempts}
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
 		locked, err := pgmodel.PublicTX(ctx, tx, dao.TenantProvision).Fields(dao.TenantProvision.Columns().TenantId).
@@ -203,7 +195,19 @@ func (s *TenantService) provisionTenant(ctx context.Context, job entity.TenantPr
 		if locked.IsEmpty() {
 			return errTenantProvisionLeaseLost
 		}
+		// 挂分区要和别的 Server 排队，可能等一会儿：先排队，轮到以后再锁套餐、读套餐和平台的菜单。
+		if err = tenancy.LockTenantPartitionsTx(ctx, tx); err != nil {
+			return err
+		}
 		if err = ensureTenantPackageAssignable(ctx, job.PackageId, true); err != nil {
+			return err
+		}
+		packageMenuIds, err := s.getPackageMenuIds(ctx, job.PackageId)
+		if err != nil {
+			return err
+		}
+		defaultMenus, err := s.getDefaultMenuSeedRows(ctx)
+		if err != nil {
 			return err
 		}
 		if job.Reprovision {

@@ -17,5 +17,4 @@ type WorkspaceRes struct {
 	CatalogVersion  string                    `json:"catalogVersion"`
 	Menus           []PermissionMenu          `json:"menus"`
 	Fields          []FieldPermissionResource `json:"fields"`
-	Departments     []PermissionDept          `json:"departments"`
 }

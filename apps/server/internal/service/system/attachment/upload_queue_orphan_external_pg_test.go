@@ -224,6 +224,10 @@ func TestUploadFailuresAreCompensatedWithoutOrphansPostgres(t *testing.T) {
 					snowflake.GenID(), tenantID, 1<<20); err != nil {
 					t.Fatal(err)
 				}
+				// 配额读附件用量：直接写进附件表的文件由核对计入用量。
+				if _, err := systemattachment.ReconcileAttachmentUsage(context.Background(), tenantID); err != nil {
+					t.Fatal(err)
+				}
 				result = upload.finish(t, true)
 				if message, ok := inputerror.Message(result.err); !ok || message.Key != "tenant.quota_exceeded" {
 					t.Fatalf("registering beyond the quota must fail, got id=%d err=%v", result.id, result.err)

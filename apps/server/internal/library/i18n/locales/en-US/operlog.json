@@ -48,6 +48,7 @@
   "operlog.actions.delete": "Delete",
   "operlog.actions.deliveries": "Deliveries",
   "operlog.actions.dept": "Change department",
+  "operlog.actions.departments": "Departments",
   "operlog.actions.detail": "View details",
   "operlog.actions.diagnostics": "Diagnostics",
   "operlog.actions.disable": "Disable MFA",

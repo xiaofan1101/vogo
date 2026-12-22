@@ -96,6 +96,7 @@
   "byBase": "Cakupan dasar",
   "outside": "Di luar cakupan",
   "selfRecordsOnly": "Hanya catatan sendiri, tidak diperluas ke seluruh departemen",
+  "previewListLimit": "Menampilkan {count} departemen pertama dari {total}",
   "currentAccountScope": "Cakupan akhir akun saat ini",
   "currentNotDraft": "Bagian atas hanya mempratinjau peran ini; izin akhir akun juga bergantung pada peran aktif lainnya dan departemen tambahan akun.",
   "noDepartment": "Belum ditetapkan departemen",

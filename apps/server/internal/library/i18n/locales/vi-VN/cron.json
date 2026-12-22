@@ -44,6 +44,8 @@
   "cron.seed.export_task_process_remark": "Nhận và xử lý các tác vụ xuất của tenant đang chờ thực thi",
   "cron.seed.member_deleted_release": "Giải phóng thành viên đã xóa sau thời gian cân nhắc",
   "cron.seed.member_deleted_release_remark": "Giải phóng tên tài khoản, số điện thoại liên hệ, số điện thoại đăng nhập và tài khoản bên thứ ba của các thành viên đã bị xóa từ 30 ngày trở lên để có thể dùng đăng ký lại; bản ghi thành viên vẫn được giữ và vẫn có thể khôi phục từ thùng rác nếu các giá trị cũ chưa bị người khác dùng",
+  "cron.seed.stat_summary_refresh": "Làm mới bản tổng hợp thống kê",
+  "cron.seed.stat_summary_refresh_remark": "Tổng hợp thống kê yêu cầu và số lần đăng nhập quản trị của các ngày đã kết thúc thành dữ liệu theo ngày (dùng cho phân tích yêu cầu 30 ngày và xu hướng hoạt động trên bảng điều khiển), đồng thời đối chiếu và sửa mức sử dụng tệp đính kèm của từng tenant theo bảng tệp đính kèm",
   "cron.seed.monitor_alert_evaluate": "Đánh giá cảnh báo hệ thống",
   "cron.seed.monitor_alert_evaluate_remark": "Đánh giá quy tắc dữ liệu đo từ xa và máy chủ, đồng thời chuyển tiếp vòng đời cảnh báo",
   "cron.seed.open_api_token_expiry_notify": "Nhắc hạn API token",

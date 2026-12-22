@@ -1,20 +1,18 @@
 <script setup lang="ts">
-import type { DeptApi } from '#/api/system/dept';
 import type { IdentityConfig, IdentityOrgUnit } from '#/api/system/identity-source';
 
 import { computed, onMounted, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { getDeptListApi } from '#/api/system/dept';
 import { getIdentityOrgUnitsApi } from '#/api/system/identity-source';
+import DeptTreeSelect from '#/components/dept-tree-select.vue';
 import { $t } from '#/locales';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 defineOptions({ name: 'IdentityOrganizationFields' });
 const props = defineProps<{ disabled?: boolean; kind: string; sourceId: string }>();
 const config = defineModel<IdentityConfig>({ required: true });
 const t = (key: string) => $t(`identity.organization.${key}`);
-const departments = ref<DeptApi.Item[]>([]);
 const units = ref<IdentityOrgUnit[]>([]);
 const busy = ref(false);
 // 只有目录来源显示本组件，目录来源一定带组织配置（见 IdentityConfig.organization）。
@@ -22,13 +20,6 @@ const organization = computed(() => {
   const value = config.value.organization;
   if (!value) throw new Error('directory identity source requires organization config');
   return value;
-});
-function flatten(nodes: DeptApi.Item[]): DeptApi.Item[] {
-  return nodes.flatMap((n) => [n, ...flatten(n.children || [])]);
-}
-const targets = computed(() => {
-  const root = flatten(departments.value).find((d) => d.id === organization.value.rootDeptId);
-  return root ? [root] : [];
 });
 const tree = computed(() => {
   type Node = { children: Node[]; key: string; title: string };
@@ -86,13 +77,11 @@ function validate() {
 }
 defineExpose({ validate });
 onMounted(async () => {
+  if (props.sourceId === '0') return;
   busy.value = true;
   try {
-    departments.value = await getDeptListApi();
-    if (props.sourceId !== '0') {
-      const result = await getIdentityOrgUnitsApi(props.sourceId);
-      units.value = result.items;
-    }
+    const result = await getIdentityOrgUnitsApi(props.sourceId);
+    units.value = result.items;
   } finally {
     busy.value = false;
   }
@@ -116,15 +105,11 @@ onMounted(async () => {
       </p>
       <template v-if="organization.mode === 'mapped'">
         <a-form-item :label="t('root')">
-          <a-tree-select
+          <DeptTreeSelect
             :value="organization.rootDeptId === '0' ? undefined : organization.rootDeptId"
             :placeholder="t('selectRoot')"
-            @change="organization.rootDeptId = $event"
-            :tree-data="departments"
-            :field-names="{ value: 'id', label: 'name', children: 'children' }"
-            show-search
-            tree-node-filter-prop="name"
             class="w-full"
+            @update:value="organization.rootDeptId = typeof $event === 'string' ? $event : '0'"
           />
         </a-form-item>
         <a-form-item :label="t('mapping')">
@@ -143,13 +128,13 @@ onMounted(async () => {
               "
               :placeholder="t('externalId')"
             />
-            <a-tree-select
-              v-model:value="mapping.deptId"
-              :tree-data="targets"
-              :field-names="{ value: 'id', label: 'name', children: 'children' }"
+            <!-- 映射目标只能是根部门和它的下级。 -->
+            <DeptTreeSelect
+              :value="mapping.deptId || undefined"
+              :disabled="organization.rootDeptId === '0'"
               :placeholder="t('localDept')"
-              show-search
-              tree-node-filter-prop="name"
+              :within="organization.rootDeptId"
+              @update:value="mapping.deptId = typeof $event === 'string' ? $event : ''"
             />
             <a-button danger @click="organization.mappings.splice(index, 1)">
               {{ $t('common.delete') }}
@@ -225,9 +210,7 @@ onMounted(async () => {
             >
               {{ $t(`identity.employees.states.${record.status}`) }}
             </a-tag>
-            <span v-else-if="column.dataIndex === 'deptId'">{{
-              flatten(departments).find((d) => d.id === record.deptId)?.name || '—'
-            }}</span>
+            <span v-else-if="column.dataIndex === 'deptId'">{{ record.deptName || '—' }}</span>
           </template>
         </a-table>
       </a-collapse-panel>

@@ -11,8 +11,10 @@ import BasicLayout from '../basic.vue';
 
 const state = vi.hoisted(() => ({
   clear: vi.fn(),
+  dismiss: vi.fn(),
   inbox: vi.fn(),
   logout: vi.fn(),
+  markAll: vi.fn(),
   markRead: vi.fn(),
   push: vi.fn(),
   subscribe: vi.fn(),
@@ -81,7 +83,7 @@ vi.mock('@vben/layouts', async () => {
     // 顶栏通知面板：逐条显示标题，点击时把这条通知交回页面。
     Notification: define({
       props: { notifications: { default: () => [], type: Array as PropType<NotificationItem[]> } },
-      emits: ['clear', 'onClick'],
+      emits: ['clear', 'makeAll', 'onClick', 'read', 'remove'],
       setup:
         (props, { emit }) =>
         () => [
@@ -103,6 +105,18 @@ vi.mock('@vben/layouts', async () => {
             onClick: () => emit('clear'),
             type: 'button',
           }),
+          render('button', {
+            'data-test': 'read-all',
+            onClick: () => emit('makeAll'),
+            type: 'button',
+          }),
+          ...(['read', 'remove'] as const).map((event) =>
+            render('button', {
+              'data-test': `${event}-first`,
+              onClick: () => emit(event, props.notifications[0]!),
+              type: 'button',
+            }),
+          ),
         ],
     }),
     UserDropdown: emitter('dropdown-logout', 'logout'),
@@ -120,10 +134,11 @@ vi.mock('#/api/core/lock-screen', () => ({
 }));
 vi.mock('#/api/notification-center/notice', () => ({
   clearInboxApi: state.clear,
-  dismissInboxItemApi: vi.fn(),
+  dismissInboxItemApi: state.dismiss,
   getInboxApi: state.inbox,
-  markAllInboxReadApi: vi.fn(),
+  markAllInboxReadApi: state.markAll,
   markInboxReadApi: state.markRead,
+  notifyInboxChanged: () => window.dispatchEvent(new Event('vogo:inbox-changed')),
   subscribeInboxApi: state.subscribe,
 }));
 vi.mock('#/store', () => ({ useAuthStore: () => ({ logout: state.logout }) }));
@@ -272,6 +287,38 @@ describe('clearing the inbox from the header', () => {
 
     expect(state.clear).not.toHaveBeenCalled();
     expect(titles(host)).toEqual(['Maintenance tonight']);
+  });
+});
+
+describe('telling the inbox page about header actions', () => {
+  const changed = vi.fn();
+
+  beforeEach(() => window.addEventListener('vogo:inbox-changed', changed));
+  afterEach(() => window.removeEventListener('vogo:inbox-changed', changed));
+
+  it.each([
+    { action: 'read-first', call: state.markRead },
+    { action: 'remove-first', call: state.dismiss },
+    { action: 'read-all', call: state.markAll },
+  ])('announces $action and reloads the header list once', async ({ action, call }) => {
+    const host = await mountLayout();
+    state.inbox.mockClear();
+
+    host.querySelector<HTMLButtonElement>(`[data-test="${action}"]`)!.click();
+    await flush();
+
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(state.inbox).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces a confirmed clear', async () => {
+    const host = await mountLayout();
+    host.querySelector<HTMLButtonElement>('[data-test="clear-notifications"]')!.click();
+    await flush();
+    document.querySelector<HTMLButtonElement>('.ant-modal-confirm .ant-btn-primary')!.click();
+    await flush();
+    expect(changed).toHaveBeenCalledTimes(1);
   });
 });
 

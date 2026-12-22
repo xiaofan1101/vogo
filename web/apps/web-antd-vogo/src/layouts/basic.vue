@@ -22,6 +22,7 @@ import {
   getInboxApi,
   markAllInboxReadApi,
   markInboxReadApi,
+  notifyInboxChanged,
   subscribeInboxApi,
 } from '#/api/notification-center/notice';
 import { $t } from '#/locales';
@@ -94,24 +95,24 @@ function handleNoticeClear() {
     content: $t('core.inbox.clearConfirm'),
     async onOk() {
       await clearInboxApi();
-      await loadInbox();
+      notifyInboxChanged();
     },
   });
 }
 
 async function markRead(id: number | string) {
   await markInboxReadApi(String(id));
-  await loadInbox();
+  notifyInboxChanged();
 }
 
 async function remove(id: number | string) {
   await dismissInboxItemApi([String(id)]);
-  await loadInbox();
+  notifyInboxChanged();
 }
 
 async function handleMakeAll() {
   await markAllInboxReadApi();
-  await loadInbox();
+  notifyInboxChanged();
 }
 
 async function handleNoticeClick(item: NotificationItem) {

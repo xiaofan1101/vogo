@@ -9,6 +9,8 @@
   "inbox.account_security_notify": "Vérifiez les paramètres de sécurité. Contactez un administrateur en cas de doute.",
   "inbox.account_security_renew-codes": "Les codes de secours seront invalidés. Le titulaire doit en générer de nouveaux.",
   "inbox.account_security_title": "Sécurité du compte",
+  "inbox.admin_alerts_off_body": "{actor} a désactivé les alertes de sécurité du compte le {time}. En cas de réinitialisation du mot de passe ou de retrait des droits d’administration, vous ne recevrez plus qu’un message dans la boîte de réception, sans e-mail ni SMS. Si vous n’êtes pas à l’origine de ce changement, modifiez immédiatement votre mot de passe et contactez votre administrateur.",
+  "inbox.admin_alerts_off_title": "Alertes de sécurité du compte désactivées",
   "inbox.admin_contact_body": "{actor} a modifié vos coordonnées le {time}.{email}{phone} Si ce changement est inattendu, contactez immédiatement votre administrateur.",
   "inbox.admin_contact_title": "Coordonnées modifiées",
   "inbox.admin_new_email": " (Nouvelle adresse e-mail {value})",

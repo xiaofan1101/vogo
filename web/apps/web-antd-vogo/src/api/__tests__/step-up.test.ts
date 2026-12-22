@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { revokeIdentityAccountApi, setIdentitySourceStatusApi } from '#/api/system/identity-source';
 import { removeRoleMembersApi } from '#/api/system/role';
-import { resetUserPasswordApi } from '#/api/system/user';
+import { resetUserPasswordApi, updateNotificationPreferencesApi } from '#/api/system/user';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { StepUpInterrupted } from '#/utils/response-error-code';
 
@@ -92,6 +92,18 @@ describe('operator verification', () => {
       expect(post).toHaveBeenLastCalledWith(url, { ...body, operatorCode: '012345' });
     },
   );
+  it('asks for a code before security alerts are turned off', async () => {
+    post.mockRejectedValueOnce(challenge).mockResolvedValueOnce('done');
+    const off = { accountSecurity: false, systemMessage: true, todoTask: true };
+    const result = updateNotificationPreferencesApi(off);
+    const prompt = await dialog();
+    await prompt.enter('012345');
+    await expect(result).resolves.toBe('done');
+    expect(post).toHaveBeenLastCalledWith('/admin/user/notification-preferences', {
+      ...off,
+      operatorCode: '012345',
+    });
+  });
   it('rejects a cancelled disable without resubmitting and enables without prompting', async () => {
     post.mockRejectedValueOnce(challenge).mockResolvedValueOnce('done');
     const result = setIdentitySourceStatusApi('10', 3, 2);

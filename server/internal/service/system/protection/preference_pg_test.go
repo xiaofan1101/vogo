@@ -23,7 +23,7 @@ const (
 )
 
 // 管理员关了「账户安全」：密码被重置、失去管理权限只写站内信，不发邮件和短信。联系方式变更不受开关影响，
-// 照样通知旧邮箱和旧手机号：改完之后本人只剩旧地址能收到提醒。站内信三种都写。
+// 照样通知旧邮箱和旧手机号：改完之后本人只剩旧地址能收到提醒；关闭提醒本身也要最后通知一次。站内信每种都写。
 func TestSecurityNoticesFollowTheAccountSecuritySwitchPostgres(t *testing.T) {
 	const tenant = consts.DefaultTenantId
 	on := map[string]bool{"accountSecurity": true, "systemMessage": false, "todoTask": false}
@@ -40,6 +40,8 @@ func TestSecurityNoticesFollowTheAccountSecuritySwitchPostgres(t *testing.T) {
 		{"privilege removed, off", privilegeRemoved, off, false},
 		{"contact changed, on", contactChanged, on, true},
 		{"contact changed, off", contactChanged, off, true},
+		{"alerts turned off, on", alertsDisabled, on, true},
+		{"alerts turned off, off", alertsDisabled, off, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {

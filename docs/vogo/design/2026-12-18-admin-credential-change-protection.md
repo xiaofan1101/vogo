@@ -76,7 +76,7 @@
   - 已绑定且需要复核但缺少码时返回 `30010`（`auth.step_up_required`）并回滚。前端保留原目标、表单和版本号，输入动态码后只重试一次。
   - 未绑定返回 `30011`（`auth.step_up_mfa_not_enabled`），可去个人中心开启。服务不可用同样返回 `30011`（`auth.mfa_unavailable`），只提示联系管理员。
 - **R5 通知**：每个被重置的管理员账号都发下面三种通知；普通账号不发。
-  - 2026-12-22 起，本人在个人中心关闭「账户安全」后，重置密码和降权（R10）只发站内信；R8 的旧地址通知不受这个开关影响。规则见[个人通知开关](../features/system/notification-center.md#个人通知开关)。
+  - 2026-12-22 起，本人在个人中心关闭「账户安全」后，重置密码和降权（R10）只发站内信；R8 的旧地址通知不受这个开关影响。管理员关闭这个开关要按 R2 输入动态码（用户 2026-12-22 定），并最后通知一次，短信模板编码为 `admin_alerts_disabled_notice`。规则见[个人通知开关](../features/system/notification-center.md#个人通知开关)。
   - **站内信**：一定会发。和重置写在同一个事务里（`inbox.RecordSystemTx`），重置回滚则站内信也不存在。
     - 文案存编码，16 种语言，参数为操作人和时间。
     - 平台重置租户管理员时，操作人显示为「平台管理员」，不暴露平台人员的用户名。
@@ -191,7 +191,7 @@
 3. **降权通知可能很多**：编辑一个大角色会一次性通知所有失去管理身份的成员，短信按条计费。第 5 节写了这一项不设上限；如果需要限流或只发站内信和邮件，请另行决定。
 4. **整租户判定的开销**：每次覆盖入口的写操作要多算两次整租户的管理员账号集合，用一条集合查询完成。这些都是低频的管理操作，可以接受；实现后要在一个有几千个账号的租户上测一次耗时，写进验收报告。
 5. **R14 没覆盖的路径**：身份源自动同步、平台套餐同步还可能让管理员失去权限，而且不复核、不通知。
-6. **依赖**：平台邮件服务；每个租户要自己配三个短信模板：`admin_password_reset_notice`、`admin_contact_changed_notice`、`admin_privilege_removed_notice`。没配就没有短信。这三个编码要写进 `docs/vogo/features/security/login-security.md`。
+6. **依赖**：平台邮件服务；每个租户要自己配四个短信模板：`admin_password_reset_notice`、`admin_contact_changed_notice`、`admin_privilege_removed_notice`、`admin_alerts_disabled_notice`。没配就没有短信。这四个编码要写进 `docs/vogo/features/security/login-security.md`。
 7. **操作日志**：`operatorCode` 必须加进 `middleware/oper_log.go` 的脱敏键，不能明文落库。
 8. **菜单入口要加授权锁**：菜单的编辑、停用、删除现在不取租户授权锁，要加上。加锁顺序按 `LockTenantGrantTx` 注释的要求：在事务开头、任何行锁之前。
 

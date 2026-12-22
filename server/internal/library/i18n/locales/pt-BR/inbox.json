@@ -9,6 +9,8 @@
   "inbox.account_security_notify": "Confira as configurações de segurança. Em caso de dúvida, consulte o administrador.",
   "inbox.account_security_renew-codes": "Os códigos de recuperação serão anulados. O titular deve gerar novos códigos.",
   "inbox.account_security_title": "Segurança da conta",
+  "inbox.admin_alerts_off_body": "{actor} desativou os alertas de segurança da conta em {time}. Se sua senha for redefinida ou suas permissões de administrador forem removidas, você receberá apenas uma mensagem na caixa de entrada, sem e-mail ou SMS. Se não foi você, altere sua senha imediatamente e entre em contato com o administrador.",
+  "inbox.admin_alerts_off_title": "Alertas de segurança da conta desativados",
   "inbox.admin_contact_body": "{actor} alterou seus dados de contato em {time}.{email}{phone} Se você não esperava essa alteração, entre em contato imediatamente com o administrador.",
   "inbox.admin_contact_title": "Dados de contato alterados",
   "inbox.admin_new_email": " (Novo e-mail {value})",

@@ -9,6 +9,8 @@
   "inbox.account_security_notify": "请在账号安全中核对设置。如有疑问，请联系管理员。",
   "inbox.account_security_renew-codes": "现有恢复码将立即失效，账号本人需要在安全设置中重新生成。",
   "inbox.account_security_title": "账号安全",
+  "inbox.admin_alerts_off_body": "{actor} 于 {time} 关闭了账户安全提醒。之后密码被重置或管理员权限被移除时只发站内信，不再发邮件和短信。如非本人操作，请立即修改密码并联系管理员。",
+  "inbox.admin_alerts_off_title": "账户安全提醒已关闭",
   "inbox.admin_contact_body": "{actor} 于 {time} 修改了你的联系方式。{email}{phone} 如有疑问，请立即联系管理员。",
   "inbox.admin_contact_title": "联系方式已变更",
   "inbox.admin_new_email": " (新邮箱 {value})",

@@ -9,6 +9,8 @@
   "inbox.account_security_notify": "Controlla le impostazioni di sicurezza. In caso di dubbi contatta l’amministratore.",
   "inbox.account_security_renew-codes": "I codici di recupero saranno annullati. Il titolare deve generarne di nuovi.",
   "inbox.account_security_title": "Sicurezza account",
+  "inbox.admin_alerts_off_body": "{actor} ha disattivato gli avvisi di sicurezza dell’account il {time}. Se la password viene reimpostata o i privilegi di amministratore vengono revocati, riceverai solo un messaggio nella posta in arrivo, senza e-mail o SMS. Se non sei stato tu, cambia subito la password e contatta l’amministratore.",
+  "inbox.admin_alerts_off_title": "Avvisi di sicurezza dell’account disattivati",
   "inbox.admin_contact_body": "{actor} ha modificato i tuoi recapiti il {time}.{email}{phone} Se la modifica è inattesa, contatta subito l’amministratore.",
   "inbox.admin_contact_title": "Recapiti modificati",
   "inbox.admin_new_email": " (Nuova e-mail {value})",

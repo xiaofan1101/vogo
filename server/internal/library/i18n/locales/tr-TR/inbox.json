@@ -9,6 +9,8 @@
   "inbox.account_security_notify": "Güvenlik ayarlarınızı kontrol edin. Sorularınız için yöneticiye başvurun.",
   "inbox.account_security_renew-codes": "Kurtarma kodları iptal edilir. Hesap sahibi yenilerini oluşturmalıdır.",
   "inbox.account_security_title": "Hesap güvenliği",
+  "inbox.admin_alerts_off_body": "{actor} tarafından {time} tarihinde hesap güvenliği uyarıları kapatıldı. Parolanız sıfırlanırsa veya yönetici yetkileriniz kaldırılırsa yalnızca gelen kutusu mesajı alırsınız; e-posta ve SMS gönderilmez. Bu işlemi siz yapmadıysanız parolanızı hemen değiştirin ve yöneticinize başvurun.",
+  "inbox.admin_alerts_off_title": "Hesap güvenliği uyarıları kapatıldı",
   "inbox.admin_contact_body": "{actor} tarafından {time} tarihinde iletişim bilgileriniz değiştirildi.{email}{phone} Bu değişikliği beklemiyorsanız hemen yöneticinize başvurun.",
   "inbox.admin_contact_title": "İletişim bilgileriniz değişti",
   "inbox.admin_new_email": " (Yeni e-posta {value})",

@@ -9,6 +9,8 @@
   "inbox.account_security_notify": "Kiểm tra cài đặt bảo mật. Liên hệ quản trị viên khi cần.",
   "inbox.account_security_renew-codes": "Mã khôi phục sẽ hết hiệu lực. Chủ tài khoản phải tạo mã mới.",
   "inbox.account_security_title": "Bảo mật tài khoản",
+  "inbox.admin_alerts_off_body": "{actor} đã tắt nhắc nhở bảo mật tài khoản lúc {time}. Từ nay khi mật khẩu bị đặt lại hoặc quyền quản trị bị thu hồi, bạn chỉ nhận tin nhắn trong hệ thống, không nhận email và SMS. Nếu không phải bạn thực hiện, hãy đổi mật khẩu ngay và liên hệ với quản trị viên.",
+  "inbox.admin_alerts_off_title": "Đã tắt nhắc nhở bảo mật tài khoản",
   "inbox.admin_contact_body": "{actor} đã thay đổi thông tin liên hệ của bạn lúc {time}.{email}{phone} Nếu thấy bất thường, hãy liên hệ ngay với quản trị viên.",
   "inbox.admin_contact_title": "Đã thay đổi thông tin liên hệ",
   "inbox.admin_new_email": " (Email mới {value})",

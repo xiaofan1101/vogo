@@ -9,6 +9,8 @@
   "inbox.account_security_notify": "Revisa la seguridad de tu cuenta. Si tienes dudas, contacta con el administrador.",
   "inbox.account_security_renew-codes": "Se invalidan los códigos de recuperación. El titular debe crear otros en Seguridad.",
   "inbox.account_security_title": "Seguridad de la cuenta",
+  "inbox.admin_alerts_off_body": "{actor} ha desactivado las alertas de seguridad de la cuenta el {time}. Si se restablece tu contraseña o se retiran tus permisos de administración, solo recibirás un mensaje en la bandeja de entrada, sin correo ni SMS. Si no has sido tú, cambia tu contraseña de inmediato y contacta con el administrador.",
+  "inbox.admin_alerts_off_title": "Alertas de seguridad de la cuenta desactivadas",
   "inbox.admin_contact_body": "{actor} ha modificado tus datos de contacto el {time}.{email}{phone} Si no esperabas este cambio, contacta de inmediato con el administrador.",
   "inbox.admin_contact_title": "Datos de contacto modificados",
   "inbox.admin_new_email": " (Nuevo correo {value})",

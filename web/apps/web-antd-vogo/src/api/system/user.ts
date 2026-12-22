@@ -220,6 +220,7 @@ export async function getNotificationPreferencesApi() {
   return requestClient.get<UserApi.NotificationPreferences>('/admin/user/notification-preferences');
 }
 
+/** 管理员关闭「账户安全」提醒时要输入自己的动态码。 */
 export async function updateNotificationPreferencesApi(data: UserApi.NotificationPreferences) {
-  return requestClient.post('/admin/user/notification-preferences', data);
+  return stepUpPost('/admin/user/notification-preferences', data);
 }

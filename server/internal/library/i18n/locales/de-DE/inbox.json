@@ -9,6 +9,8 @@
   "inbox.account_security_notify": "Sicherheitseinstellungen prüfen. Bei Fragen an die Administration wenden.",
   "inbox.account_security_renew-codes": "Bisherige Wiederherstellungscodes werden ungültig. Neue Codes in den Sicherheitseinstellungen erstellen.",
   "inbox.account_security_title": "Kontosicherheit",
+  "inbox.admin_alerts_off_body": "Die Sicherheitshinweise zu Ihrem Konto wurden deaktiviert. Ausgeführt von {actor} am {time}. Wenn Ihr Passwort zurückgesetzt oder Ihre Administratorrechte entzogen werden, erhalten Sie nur noch eine Nachricht im Posteingang, keine E-Mail oder SMS. Falls Sie das nicht waren, ändern Sie sofort Ihr Passwort und wenden Sie sich an die Administration.",
+  "inbox.admin_alerts_off_title": "Sicherheitshinweise zum Konto deaktiviert",
   "inbox.admin_contact_body": "Ihre Kontaktdaten wurden geändert. Ausgeführt von {actor} am {time}.{email}{phone} Falls Sie dies nicht erwartet haben, wenden Sie sich sofort an die Administration.",
   "inbox.admin_contact_title": "Kontaktdaten geändert",
   "inbox.admin_new_email": " (Neue E-Mail-Adresse {value})",

@@ -9,6 +9,8 @@
   "inbox.account_security_notify": "安全設定を確認してください。不明点は管理者にお問い合わせください。",
   "inbox.account_security_renew-codes": "現在の復旧コードは無効になります。本人が安全設定で再発行してください。",
   "inbox.account_security_title": "アカウントの安全性",
+  "inbox.admin_alerts_off_body": "{actor} が {time} にアカウントセキュリティ通知をオフにしました。今後、パスワードのリセットや管理者権限の削除はシステム内メッセージのみで通知され、メールと SMS は送信されません。心当たりがない場合はすぐにパスワードを変更し、管理者にご連絡ください。",
+  "inbox.admin_alerts_off_title": "アカウントセキュリティ通知の停止",
   "inbox.admin_contact_body": "{actor} が {time} に連絡先を変更しました。{email}{phone} 心当たりがない場合はすぐに管理者にご連絡ください。",
   "inbox.admin_contact_title": "連絡先の変更",
   "inbox.admin_new_email": " (新しいメールアドレス {value})",

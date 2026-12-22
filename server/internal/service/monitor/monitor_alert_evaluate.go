@@ -157,9 +157,9 @@ func evaluateMonitorAlertRuleTx(ctx context.Context, tx gdb.TX, rule entity.Moni
 
 // monitorAlertSummary 返回告警事件摘要的编码和参数：新事件写明规则条件和当前值，再次命中只更新当前值。
 // 按节点取值的指标（主机类、数据库、Redis）写明是哪个节点，几个节点同时命中时是最严重的那个。
-// 阈值和当前值保留 4 位小数，存成文字，渲染时原样代入。
+// 指标存名称的编码，读出时按查看人的语言显示；阈值和当前值保留 4 位小数，存成文字，渲染时原样代入。
 func monitorAlertSummary(rule entity.MonitorAlertRule, observation monitorAlertObservation, repeated bool) (string, i18n.Params) {
-	params := i18n.Params{"metric": rule.Metric, "value": fmt.Sprintf("%.4f", observation.Value)}
+	params := i18n.Params{"metric": i18n.M(monitorAlertMetrics[rule.Metric]), "value": fmt.Sprintf("%.4f", observation.Value)}
 	if observation.InstanceId != "" {
 		params["node"] = observation.InstanceId
 	}

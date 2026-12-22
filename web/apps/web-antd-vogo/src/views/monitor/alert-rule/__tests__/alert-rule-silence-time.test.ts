@@ -136,6 +136,22 @@ afterEach(() => {
   setCurrentTimezone();
 });
 
+describe('告警规则页的渠道', () => {
+  it('列表和编辑表单都显示文案，不显示接口里的编码', async () => {
+    await mountAndEdit();
+
+    const cells = [...document.querySelectorAll('.ant-table-tbody .ant-tag')];
+    expect(cells.map((node) => node.textContent?.trim())).toEqual(['notification-center.email']);
+    const options = [...document.querySelectorAll('[data-field="channels"] .ant-checkbox-wrapper')];
+    expect(options.map((node) => node.textContent?.trim())).toEqual([
+      'notification-center.inbox',
+      'notification-center.email',
+      'Webhook',
+      'bot.channel',
+    ]);
+  });
+});
+
 describe('alert rule silence time', () => {
   it('shows the saved silence time in local time when editing a rule', async () => {
     await mountAndEdit();

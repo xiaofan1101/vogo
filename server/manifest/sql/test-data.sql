@@ -2314,7 +2314,7 @@ SELECT 9000000000401500000 + row_number() OVER (ORDER BY at, k), 'default', at, 
 
 -- ============================================================================
 -- 7.3 告警事件与投递记录（规则编号 0，原因见开头「没覆盖」）
---     摘要存编码 monitor.alert_summary 和参数（metric、comparator、threshold、value），读出时按查看人的语言渲染。
+--     摘要存编码 monitor.alert_summary 和参数（metric 是指标名称的编码，另有 comparator、threshold、value），读出时按查看人的语言渲染。
 -- ============================================================================
 SET LOCAL app.tenant_id = 'vogo_test';
 
@@ -2324,16 +2324,16 @@ INSERT INTO shared.monitor_alert_incident (id, tenant_id, rule_id, dedupe_key, m
 VALUES
   (9000000000403000001, 'vogo_test', 0, 'vt_test:request.error_rate', 'request.error_rate', 'firing', 12.5000, 5.0000,
    now() - interval '30 minutes', now() - interval '1 minute', NULL, NULL, NULL, NULL, 3, 'monitor.alert_summary',
-   '{"metric": "request.error_rate", "comparator": ">=", "threshold": "5.0000", "value": "12.5000"}', '{}',
+   '{"metric": {"key": "monitor.metric_name_request_error_rate"}, "comparator": ">=", "threshold": "5.0000", "value": "12.5000"}', '{}',
    now() - interval '30 minutes', now() - interval '1 minute'),
   (9000000000403000002, 'vogo_test', 0, 'vt_test:request.p95_ms', 'request.p95_ms', 'acknowledged', 2500.0000, 1000.0000,
    now() - interval '2 hours', now() - interval '10 minutes', 9000000000106000001, now() - interval '90 minutes', NULL, NULL, 8,
-   'monitor.alert_summary_repeat', '{"metric": "request.p95_ms", "value": "2500.0000"}', '{}',
+   'monitor.alert_summary_repeat', '{"metric": {"key": "monitor.metric_name_request_p95_ms"}, "value": "2500.0000"}', '{}',
    now() - interval '2 hours', now() - interval '10 minutes'),
   (9000000000403000003, 'vogo_test', 0, 'vt_test:cron.failed_count', 'cron.failed_count', 'resolved', 0.0000, 1.0000,
    now() - interval '1 day', now() - interval '20 hours', 9000000000106000001, now() - interval '23 hours',
    9000000000106000001, now() - interval '20 hours', 2, 'monitor.alert_summary',
-   '{"metric": "cron.failed_count", "comparator": ">=", "threshold": "1.0000", "value": "3.0000"}', '{}',
+   '{"metric": {"key": "monitor.metric_name_cron_failed_count"}, "comparator": ">=", "threshold": "1.0000", "value": "3.0000"}', '{}',
    now() - interval '1 day', now() - interval '20 hours');
 -- 历史事件（已恢复），用于翻页
 INSERT INTO shared.monitor_alert_incident (id, tenant_id, rule_id, dedupe_key, metric, status, current_value, threshold_value,
@@ -2344,7 +2344,7 @@ SELECT 9000000000403000003 + g, 'vogo_test', 0, 'vt_test:history:' || g,
        'resolved', (10 + g)::numeric, 5.0000,
        now() - (g + 1) * interval '6 hours', now() - (g + 1) * interval '6 hours' + interval '15 minutes',
        9000000000106000001, now() - (g + 1) * interval '6 hours' + interval '20 minutes', 1 + g % 3, 'monitor.alert_summary',
-       jsonb_build_object('metric', (ARRAY['request.error_rate', 'request.p95_ms', 'host.memory_percent', 'queue.backlog_seconds'])[1 + g % 4],
+       jsonb_build_object('metric', jsonb_build_object('key', 'monitor.metric_name_' || replace((ARRAY['request.error_rate', 'request.p95_ms', 'host.memory_percent', 'queue.backlog_seconds'])[1 + g % 4], '.', '_')),
                           'comparator', '>=', 'threshold', '5.0000', 'value', to_char(10 + g, 'FM990.0000')),
        now() - (g + 1) * interval '6 hours', now() - (g + 1) * interval '6 hours' + interval '20 minutes'
   FROM generate_series(1, 27) g;
@@ -2369,15 +2369,15 @@ INSERT INTO shared.monitor_alert_incident (id, tenant_id, rule_id, dedupe_key, m
 VALUES
   (9000000000403500001, 'default', 0, 'vd_test:host.disk_percent', 'host.disk_percent', 'firing', 90.0000, 85.0000,
    now() - interval '40 minutes', now() - interval '2 minutes', NULL, NULL, NULL, NULL, 4, 'monitor.alert_summary',
-   '{"metric": "host.disk_percent", "comparator": ">=", "threshold": "85.0000", "value": "90.0000"}', '{}',
+   '{"metric": {"key": "monitor.metric_name_host_disk_percent"}, "comparator": ">=", "threshold": "85.0000", "value": "90.0000"}', '{}',
    now() - interval '40 minutes', now() - interval '2 minutes'),
   (9000000000403500002, 'default', 0, 'vd_test:redis.available', 'redis.available', 'acknowledged', 0.0000, 1.0000,
    now() - interval '3 hours', now() - interval '150 minutes', 1, now() - interval '160 minutes', NULL, NULL, 2, 'monitor.alert_summary',
-   '{"metric": "redis.available", "comparator": "<", "threshold": "1.0000", "value": "0.0000"}', '{}',
+   '{"metric": {"key": "monitor.metric_name_redis_available"}, "comparator": "<", "threshold": "1.0000", "value": "0.0000"}', '{}',
    now() - interval '3 hours', now() - interval '150 minutes'),
   (9000000000403500003, 'default', 0, 'vd_test:host.cpu_percent', 'host.cpu_percent', 'resolved', 40.0000, 80.0000,
    now() - interval '2 days', now() - interval '47 hours', 1, now() - interval '47 hours', 1, now() - interval '46 hours', 1, 'monitor.alert_summary',
-   '{"metric": "host.cpu_percent", "comparator": ">=", "threshold": "80.0000", "value": "93.2000"}', '{}',
+   '{"metric": {"key": "monitor.metric_name_host_cpu_percent"}, "comparator": ">=", "threshold": "80.0000", "value": "93.2000"}', '{}',
    now() - interval '2 days', now() - interval '46 hours');
 
 INSERT INTO shared.monitor_alert_delivery (id, tenant_id, incident_id, channel, receiver_ciphertext, receiver_masked, status, retry_count,

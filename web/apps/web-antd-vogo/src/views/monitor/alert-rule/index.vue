@@ -41,6 +41,7 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { joinList } from '#/utils/list-text';
 
+import { alertChannelLabel, alertChannelOptions } from '../../task-center/shared';
 import { ALERT_METRICS, alertMetricLabel } from './metrics';
 
 defineOptions({ name: 'MonitorAlertRule' });
@@ -389,13 +390,7 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
             {{ record.comparator }} {{ record.threshold }}
           </template>
           <template v-else-if="column.dataIndex === 'channels'">
-            <TableCellTags
-              :items="
-                (record.channels ?? []).map((channel: string) =>
-                  channel === 'bot' ? $t('bot.channel') : channel,
-                )
-              "
-            />
+            <TableCellTags :items="(record.channels ?? []).map(alertChannelLabel)" />
           </template>
           <template v-else-if="column.dataIndex === 'receivers'">
             {{ joinList(record.receivers ?? []) }}
@@ -520,10 +515,7 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
               required
               data-field="channels"
             >
-              <a-checkbox-group
-                v-model:value="form.channels"
-                :options="['inbox', 'email', 'webhook', { label: $t('bot.channel'), value: 'bot' }]"
-              />
+              <a-checkbox-group v-model:value="form.channels" :options="alertChannelOptions()" />
             </a-form-item>
             <a-form-item
               v-if="form.channels.includes('bot')"
@@ -587,11 +579,10 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
       >
         <a-form layout="vertical">
           <a-form-item :label="$t('operations.alert.channel')">
-            <a-select v-model:value="testForm.channel">
-              <a-select-option value="inbox">inbox</a-select-option>
-              <a-select-option value="email">email</a-select-option>
-              <a-select-option value="webhook">webhook</a-select-option>
-            </a-select>
+            <a-select
+              v-model:value="testForm.channel"
+              :options="alertChannelOptions().filter((option) => option.value !== 'bot')"
+            />
           </a-form-item>
           <a-form-item :label="$t('operations.alert.receiver')">
             <a-input

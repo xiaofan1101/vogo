@@ -29,12 +29,12 @@ func TestMonitorAlertSummaryIsRenderedForTheViewer(t *testing.T) {
 	rule := entity.MonitorAlertRule{Metric: "host.cpu_percent", Comparator: ">=", Threshold: 80}
 	key, params := monitorAlertSummary(rule, monitorAlertObservation{Value: 91.23456}, false)
 	zh, en := storedInBothLanguages(t, key, params)
-	if zh != "host.cpu_percent >= 80.0000，当前值 91.2346" || en != "host.cpu_percent >= 80.0000, current value 91.2346" {
+	if zh != "主机 CPU 使用率（%） >= 80.0000，当前值 91.2346" || en != "Host CPU usage (%) >= 80.0000, current value 91.2346" {
 		t.Fatalf("new incident summary zh=%q en=%q", zh, en)
 	}
 	key, params = monitorAlertSummary(rule, monitorAlertObservation{Value: 95}, true)
 	zh, en = storedInBothLanguages(t, key, params)
-	if zh != "host.cpu_percent 当前值 95.0000" || en != "host.cpu_percent current value 95.0000" {
+	if zh != "主机 CPU 使用率（%） 当前值 95.0000" || en != "Host CPU usage (%) current value 95.0000" {
 		t.Fatalf("repeated incident summary zh=%q en=%q", zh, en)
 	}
 }
@@ -44,12 +44,12 @@ func TestMonitorAlertSummaryNamesTheNodeThatCrossedTheThreshold(t *testing.T) {
 	rule := entity.MonitorAlertRule{Metric: "host.cpu_percent", Comparator: ">=", Threshold: 80}
 	key, params := monitorAlertSummary(rule, monitorAlertObservation{InstanceId: "server-b", Value: 97}, false)
 	zh, en := storedInBothLanguages(t, key, params)
-	if zh != "host.cpu_percent >= 80.0000，节点 server-b 当前值 97.0000" || en != "host.cpu_percent >= 80.0000, node server-b current value 97.0000" {
+	if zh != "主机 CPU 使用率（%） >= 80.0000，节点 server-b 当前值 97.0000" || en != "Host CPU usage (%) >= 80.0000, node server-b current value 97.0000" {
 		t.Fatalf("new incident summary zh=%q en=%q", zh, en)
 	}
 	key, params = monitorAlertSummary(rule, monitorAlertObservation{InstanceId: "server-c", Value: 99}, true)
 	zh, en = storedInBothLanguages(t, key, params)
-	if zh != "host.cpu_percent 节点 server-c 当前值 99.0000" || en != "host.cpu_percent node server-c current value 99.0000" {
+	if zh != "主机 CPU 使用率（%） 节点 server-c 当前值 99.0000" || en != "Host CPU usage (%) node server-c current value 99.0000" {
 		t.Fatalf("repeated incident summary zh=%q en=%q", zh, en)
 	}
 }
@@ -60,14 +60,14 @@ func TestMonitorAlertNoticeStoresKeysAndSendsDefaultLanguageOutside(t *testing.T
 	incident := entity.MonitorAlertIncident{Summary: key, TextParams: i18n.ParamsJSON(params)}
 	text := monitorAlertText(incident)
 	zh, en := storedInBothLanguages(t, text.ContentKey, text.Params)
-	if zh != "redis.available = 0.0000，当前值 0.0000" || en != "redis.available = 0.0000, current value 0.0000" {
+	if zh != "Redis 可用（1 可用 / 0 不可用） = 0.0000，当前值 0.0000" || en != "Redis available (1 yes / 0 no) = 0.0000, current value 0.0000" {
 		t.Fatalf("inbox content zh=%q en=%q", zh, en)
 	}
 	if zh, en := storedInBothLanguages(t, text.TitleKey, text.Params); zh != "[Vogo] 系统监控告警" || en != "[Vogo] System monitoring alert" {
 		t.Fatalf("inbox title zh=%q en=%q", zh, en)
 	}
 	subject, content := outboundMonitorText(text)
-	if subject != "[Vogo] 系统监控告警" || content != "redis.available = 0.0000，当前值 0.0000" {
+	if subject != "[Vogo] 系统监控告警" || content != "Redis 可用（1 可用 / 0 不可用） = 0.0000，当前值 0.0000" {
 		t.Fatalf("email subject=%q content=%q", subject, content)
 	}
 	if subject, content := outboundMonitorText(monitorTestText()); subject != "[Vogo] 系统监控测试通知" || content == "" {

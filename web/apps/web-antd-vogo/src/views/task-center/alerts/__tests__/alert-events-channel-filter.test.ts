@@ -66,7 +66,7 @@ describe('task alert delivery channel filter', () => {
     const options = [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')];
     expect(options.map((option) => option.textContent?.trim())).toEqual([
       'notification-center.inbox',
-      'Email',
+      'notification-center.email',
       'Webhook',
       'bot.channel',
     ]);

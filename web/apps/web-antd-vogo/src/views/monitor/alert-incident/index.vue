@@ -28,9 +28,11 @@ import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 
+import { alertChannelLabel, statusColor, statusText } from '../../task-center/shared';
 import { ALERT_METRICS, alertMetricLabel } from '../alert-rule/metrics';
 import {
   alertIncidentStatusColor,
+  alertIncidentStatusLabel,
   canAcknowledgeAlertIncident,
   canResolveAlertIncident,
 } from './status';
@@ -258,7 +260,7 @@ useFieldAccess('monitor:alert-incident');
           </template>
           <template v-else-if="column.dataIndex === 'status'">
             <a-tag :color="alertIncidentStatusColor(record.status)">
-              {{ record.status }}
+              {{ alertIncidentStatusLabel(record.status) }}
             </a-tag>
           </template>
           <TableRowActions
@@ -300,7 +302,7 @@ useFieldAccess('monitor:alert-incident');
             </a-descriptions-item>
             <a-descriptions-item :label="$t('operations.common.status')">
               <a-tag :color="alertIncidentStatusColor(detail.status)">
-                {{ detail.status }}
+                {{ alertIncidentStatusLabel(detail.status) }}
               </a-tag>
             </a-descriptions-item>
             <a-descriptions-item :label="$t('operations.alert.metric')">
@@ -327,7 +329,16 @@ useFieldAccess('monitor:alert-incident');
             :pagination="false"
             row-key="id"
             size="small"
-          />
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.dataIndex === 'channel'">
+                {{ alertChannelLabel(record.channel) }}
+              </template>
+              <a-tag v-else-if="column.dataIndex === 'status'" :color="statusColor(record.status)">
+                {{ statusText(record.status) }}
+              </a-tag>
+            </template>
+          </a-table>
         </template>
       </a-drawer>
     </div>

@@ -76,6 +76,8 @@ skills-lock.json
 
 /docker/*/data
 /docker/kafka/*/data
+/docker/kafka/certs/*
+!/docker/kafka/certs/generate-certs.sh
 
 # Agent runtime credentials generated during local debugging.
 /agent/*/manifest/config/credentials/

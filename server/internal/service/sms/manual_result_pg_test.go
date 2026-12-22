@@ -2,6 +2,11 @@ package sms
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -12,18 +17,29 @@ import (
 	"vogo/internal/model"
 )
 
-// unconfirmedSendError 取一个真实的「结果待确认」报错：请求还没得到响应就已取消，不会真的连出去。
+// unconfirmedSendError 取一个真实的「结果待确认」报错：网关收到请求后返回 503，说不清短信有没有发出。
+// 出站策略从不放行本机地址，所以地址写一个放行的内网地址，只把拨号换成连本机的假网关。
 func unconfirmedSendError(t *testing.T) error {
 	t.Helper()
+	gateway := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }))
+	defer gateway.Close()
+	previous := http.DefaultTransport
+	transport := previous.(*http.Transport).Clone()
+	transport.DialTLSContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		roots := x509.NewCertPool()
+		roots.AddCert(gateway.Certificate())
+		dialer := tls.Dialer{Config: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}}
+		return dialer.DialContext(ctx, "tcp", gateway.Listener.Addr().String())
+	}
+	http.DefaultTransport = transport
+	defer func() { http.DefaultTransport = previous }()
 	if err := outboundhttp.SetDeploymentAllowlist(nil, []string{"10.255.255.1/32"}); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = outboundhttp.SetDeploymentAllowlist(nil, nil) })
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	_, err := smsprovider.Send(ctx, smsprovider.Config{Provider: "http", Endpoint: "https://10.255.255.1/send", Token: "fixture-token"}, smsprovider.Message{}, smsTestPhone, time.Second)
+	defer func() { _ = outboundhttp.SetDeploymentAllowlist(nil, nil) }()
+	_, err := smsprovider.Send(context.Background(), smsprovider.Config{Provider: "http", Endpoint: "https://10.255.255.1/send", Token: "fixture-token"}, smsprovider.Message{}, smsTestPhone, 5*time.Second)
 	if !smsprovider.DeliveryOutcomeUnknown(err) {
-		t.Fatalf("an interrupted request got %v, want an unconfirmed result", err)
+		t.Fatalf("a gateway answering 503 got %v, want an unconfirmed result", err)
 	}
 	return err
 }

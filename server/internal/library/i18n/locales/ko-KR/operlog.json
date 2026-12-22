@@ -125,6 +125,7 @@
   "operlog.actions.renew": "갱신",
   "operlog.actions.renew-records": "갱신 기록",
   "operlog.actions.resend": "재발송",
+  "operlog.actions.resend-preview": "재발송 미리보기",
   "operlog.actions.reset": "재설정",
   "operlog.actions.reset-mfa": "2단계 인증 재설정",
   "operlog.actions.cancel-password-change-request": "변경 요구 취소",

@@ -125,6 +125,7 @@
   "operlog.actions.renew": "Rinnova",
   "operlog.actions.renew-records": "Cronologia rinnovi",
   "operlog.actions.resend": "Invia di nuovo",
+  "operlog.actions.resend-preview": "Anteprima del reinvio",
   "operlog.actions.reset": "Reimposta",
   "operlog.actions.reset-mfa": "Reimposta autenticazione a due fattori",
   "operlog.actions.cancel-password-change-request": "Revoca richiesta",

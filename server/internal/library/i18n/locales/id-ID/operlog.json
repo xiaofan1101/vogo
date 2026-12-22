@@ -125,6 +125,7 @@
   "operlog.actions.renew": "Perpanjang",
   "operlog.actions.renew-records": "Riwayat perpanjangan",
   "operlog.actions.resend": "Kirim ulang",
+  "operlog.actions.resend-preview": "Pratinjau pengiriman ulang",
   "operlog.actions.reset": "Atur ulang",
   "operlog.actions.reset-mfa": "Atur ulang autentikasi dua faktor",
   "operlog.actions.cancel-password-change-request": "Batalkan kewajiban",

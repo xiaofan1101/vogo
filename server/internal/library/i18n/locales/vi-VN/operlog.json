@@ -125,6 +125,7 @@
   "operlog.actions.renew": "Gia hạn",
   "operlog.actions.renew-records": "Lịch sử gia hạn",
   "operlog.actions.resend": "Gửi lại",
+  "operlog.actions.resend-preview": "Xem trước gửi bù",
   "operlog.actions.reset": "Đặt lại",
   "operlog.actions.reset-mfa": "Đặt lại xác thực hai yếu tố",
   "operlog.actions.cancel-password-change-request": "Hủy yêu cầu đổi mật khẩu",

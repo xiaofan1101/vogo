@@ -125,6 +125,7 @@
   "operlog.actions.renew": "تجديد الاشتراك",
   "operlog.actions.renew-records": "سجلات التجديد",
   "operlog.actions.resend": "إعادة الإرسال",
+  "operlog.actions.resend-preview": "معاينة إعادة الإرسال",
   "operlog.actions.reset": "إعادة تعيين",
   "operlog.actions.reset-mfa": "إعادة تعيين المصادقة الثنائية",
   "operlog.actions.cancel-password-change-request": "إلغاء فرض التغيير",

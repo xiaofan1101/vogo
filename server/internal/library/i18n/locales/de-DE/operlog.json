@@ -125,6 +125,7 @@
   "operlog.actions.renew": "Verlängern",
   "operlog.actions.renew-records": "Verlängerungen",
   "operlog.actions.resend": "Erneut senden",
+  "operlog.actions.resend-preview": "Vorschau des erneuten Versands",
   "operlog.actions.reset": "Zurücksetzen",
   "operlog.actions.reset-mfa": "Zwei-Faktor-Authentifizierung zurücksetzen",
   "operlog.actions.cancel-password-change-request": "Anforderung aufheben",

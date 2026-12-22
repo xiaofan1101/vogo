@@ -125,6 +125,7 @@
   "operlog.actions.renew": "Renovar",
   "operlog.actions.renew-records": "Historial de renovaciones",
   "operlog.actions.resend": "Reenviar",
+  "operlog.actions.resend-preview": "Vista previa del reenvío",
   "operlog.actions.reset": "Restablecer",
   "operlog.actions.reset-mfa": "Restablecer la autenticación de dos factores",
   "operlog.actions.cancel-password-change-request": "Cancelar exigencia de cambio",

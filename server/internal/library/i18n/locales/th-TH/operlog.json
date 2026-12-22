@@ -125,6 +125,7 @@
   "operlog.actions.renew": "ต่ออายุ",
   "operlog.actions.renew-records": "ประวัติการต่ออายุ",
   "operlog.actions.resend": "ส่งอีกครั้ง",
+  "operlog.actions.resend-preview": "ดูตัวอย่างการส่งซ้ำ",
   "operlog.actions.reset": "รีเซ็ต",
   "operlog.actions.reset-mfa": "รีเซ็ตการยืนยันตัวตนสองขั้นตอน",
   "operlog.actions.cancel-password-change-request": "ยกเลิกการบังคับ",

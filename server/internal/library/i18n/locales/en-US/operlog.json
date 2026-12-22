@@ -125,6 +125,7 @@
   "operlog.actions.renew": "Renew",
   "operlog.actions.renew-records": "Renewal records",
   "operlog.actions.resend": "Resend",
+  "operlog.actions.resend-preview": "Preview resend",
   "operlog.actions.reset": "Reset",
   "operlog.actions.reset-mfa": "Reset MFA",
   "operlog.actions.cancel-password-change-request": "Cancel password change requirement",

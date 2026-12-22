@@ -125,6 +125,7 @@
   "operlog.actions.renew": "續費",
   "operlog.actions.renew-records": "續費紀錄",
   "operlog.actions.resend": "重新發送",
+  "operlog.actions.resend-preview": "預覽補發",
   "operlog.actions.reset": "重設",
   "operlog.actions.reset-mfa": "重設兩步驟驗證",
   "operlog.actions.cancel-password-change-request": "取消強制改密",

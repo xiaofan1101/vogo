@@ -125,6 +125,7 @@
   "operlog.actions.renew": "Yenile",
   "operlog.actions.renew-records": "Yenileme kayıtları",
   "operlog.actions.resend": "Yeniden gönder",
+  "operlog.actions.resend-preview": "Yeniden gönderme önizlemesi",
   "operlog.actions.reset": "Sıfırla",
   "operlog.actions.reset-mfa": "İki faktörlü kimlik doğrulamayı sıfırla",
   "operlog.actions.cancel-password-change-request": "İsteği iptal et",

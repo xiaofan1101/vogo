@@ -125,6 +125,7 @@
   "operlog.actions.renew": "Продление",
   "operlog.actions.renew-records": "История продлений",
   "operlog.actions.resend": "Повторная отправка",
+  "operlog.actions.resend-preview": "Предпросмотр повторной отправки",
   "operlog.actions.reset": "Сброс",
   "operlog.actions.reset-mfa": "Сброс двухфакторной аутентификации",
   "operlog.actions.cancel-password-change-request": "Снять требование",

@@ -318,18 +318,22 @@ func fillJobExecutionHistory(ctx context.Context, tenantID string, items []jobmo
 		ids = append(ids, items[i].Id)
 		byID[items[i].Id] = &items[i]
 	}
-	query, err := applyExecutionSnapshotDataScope(ctx, dao.JobExecution.Ctx(ctx).As("e").Where("e.tenant_id", tenantID).WhereIn("e.job_id", ids), "e")
+	visible, err := applyExecutionSnapshotDataScope(ctx, dao.JobExecution.Ctx(ctx).As("e").Where("e.tenant_id", tenantID).Where("e.job_id=j.id"), "e")
 	if err != nil {
 		return err
 	}
+	// 高频任务在保留期内有几万到几十万条执行：每个任务各沿一个索引只取一条（idx_job_execution_job_created、
+	// idx_job_execution_job_succeeded），不把全部执行读出来再挑。
+	latest := visible.Clone().Fields("e.status").Order("e.created_at DESC,e.id DESC").Limit(1)
+	succeeded := visible.Clone().Where("e.status='succeeded' AND e.finished_at IS NOT NULL").Fields("e.finished_at").Order("e.finished_at DESC").Limit(1)
 	var rows []struct {
 		JobId         int64
 		Status        string
 		LastSuccessAt *gtime.Time
 	}
-	if err = query.Fields(`DISTINCT ON (e.job_id) e.job_id,e.status,
-        MAX(e.finished_at) FILTER (WHERE e.status='succeeded') OVER (PARTITION BY e.job_id) AS last_success_at`).
-		Order("e.job_id,e.created_at DESC,e.id DESC").Scan(&rows); err != nil {
+	if err = dao.JobDefinition.DB().Model("job_definition j CROSS JOIN LATERAL (?) latest LEFT JOIN LATERAL (?) success ON TRUE", latest, succeeded).
+		Ctx(ctx).Unscoped().Where("j.tenant_id", tenantID).WhereIn("j.id", ids).
+		Fields("j.id AS job_id,latest.status,success.finished_at AS last_success_at").Scan(&rows); err != nil {
 		return err
 	}
 	for _, row := range rows {

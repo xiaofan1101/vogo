@@ -1682,6 +1682,7 @@ CREATE INDEX idx_job_dependency_child ON shared.job_dependency USING btree (tena
 -- shared.job_execution indexes
 CREATE UNIQUE INDEX uk_job_execution_trigger ON shared.job_execution USING btree (tenant_id, trigger_key);
 CREATE INDEX idx_job_execution_job_created ON shared.job_execution USING btree (tenant_id, job_id, created_at DESC);
+CREATE INDEX idx_job_execution_job_succeeded ON shared.job_execution USING btree (tenant_id, job_id, finished_at DESC) WHERE (status = 'succeeded');
 CREATE INDEX idx_job_execution_status_created ON shared.job_execution USING btree (tenant_id, status, created_at DESC);
 CREATE INDEX idx_job_execution_terminal_finished ON shared.job_execution USING btree (tenant_id, finished_at) WHERE (status IN ('succeeded', 'failed', 'timed_out', 'cancelled', 'skipped'));
 CREATE INDEX idx_job_execution_parent ON shared.job_execution USING btree (tenant_id, parent_execution_id) WHERE (parent_execution_id IS NOT NULL);

@@ -486,7 +486,7 @@ func (s *Service) Options(ctx context.Context, kind, keyword string) (items []fm
 		}
 		if keyword != "" {
 			if kind == "roles" {
-				m = m.WhereLike("name", pgmodel.LikeContains(keyword))
+				m = m.Where("name ILIKE ?", pgmodel.LikeContains(keyword))
 			} else {
 				m = m.Where("(username ILIKE ? OR real_name ILIKE ?)", pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword))
 			}

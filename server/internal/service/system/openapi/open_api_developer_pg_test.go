@@ -128,8 +128,8 @@ func TestDeveloperPortalFlowPostgres(t *testing.T) {
 		if err := New().SaveDeveloperProfile(ctx, other, model.OpenAPIDeveloperProfileInput{DisplayName: "Other", Agreed: true, AgreementVersion: profile.CurrentAgreementVersion}); err != nil {
 			return err
 		}
-		// 审批人按开发者名称筛应用时用的选项。
-		options, err := New().Options(ctx, "developer", "Partner")
+		// 审批人按开发者名称筛应用时用的选项，搜索不区分大小写。
+		options, err := New().Options(ctx, "developer", "partner")
 		if err != nil || len(options) != 1 || options[0].Name != "Partner" {
 			return fmt.Errorf("developer options = %+v (err=%v), want only Partner", options, err)
 		}

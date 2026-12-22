@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -154,6 +155,15 @@ func TestOpenAPIJobBindingUsesJobTriggerAuthorizationPostgres(t *testing.T) {
 			if !slices.Contains(ids, strconv.FormatInt(visible, 10)) {
 				return fmt.Errorf("job options are missing own job %d", visible)
 			}
+		}
+		// 按任务名称搜索不区分大小写。
+		name, err := dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{TenantId: consts.DefaultTenantId, Id: fixture.httpOwn}).Fields("name").Value()
+		if err != nil {
+			return err
+		}
+		found, err := systemopenapi.New().Options(ctx, "job", strings.ToUpper(name.String()))
+		if err != nil || len(found) != 1 || found[0].Id != strconv.FormatInt(fixture.httpOwn, 10) {
+			return fmt.Errorf("searching for %q in upper case = %+v (err %v), want only the own HTTP job", name, found, err)
 		}
 		return nil
 	})

@@ -298,3 +298,20 @@ func TestLockScreenAutoLockStaysWithinTenantLimitPostgres(t *testing.T) {
 		t.Fatalf("an invalid tenant value must fall back to the default, got %+v", preferences.AutoLock)
 	}
 }
+
+// 按图片名称搜索不区分大小写。
+func TestGalleryNameSearchIgnoresCasePostgres(t *testing.T) {
+	tenant := pgtest.NewTenant(t)
+	stubGallerySigning(t)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant, UserID: bizfixture.InsertGalleryActor(t, tenant)})
+	want := insertGalleryImage(t, tenant, "Office 大厅", 1, 0)
+	insertGalleryImage(t, tenant, "会议室", 1, 0)
+
+	found, err := NewGalleryService().List(ctx, &model.GalleryListInput{Name: "office", Page: 1, PageSize: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids := galleryIDs(found.Items); found.Total != 1 || len(ids) != 1 || ids[0] != want {
+		t.Fatalf("search results = %v (total %d), want only %d", ids, found.Total, want)
+	}
+}

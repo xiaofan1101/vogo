@@ -2837,11 +2837,11 @@ VALUES
 --     在后台手工配置；tenant_order 里平台租户的数据（表约束禁止）；其他租户（public.tenant 只放测试租户这一行）。
 --
 -- 9.2 流程中心（两边都放，shared 表，RLS 按 app.tenant_id）
---   页面：流程中心 → 我的待办、发起申请、流程实例、流程定义、流程健康检查。
+--   页面：流程中心 → 我的待办、发起申请、流程实例、流程定义、流程体检。
 --   vogo_test：
 --     定义 flow_definition（521）：请假审批（已发布 v1，三节点：负责人审批、天数>3 时总经理审批、抄送市场部）、
 --       报销审批（已发布两个版本 v1/v2，先抄送再按角色审批）、未发布草稿、已停用流程、名称/编码/分类/说明取满列宽且未发布、
---       审批人失效（指定的审批人 vt_disabled 已停用，健康检查报审批人失效）、24 个批量草稿（翻页，共 30 个）。
+--       审批人失效（指定的审批人 vt_disabled 已停用，流程体检报审批人失效）、24 个批量草稿（翻页，共 30 个）。
 --     版本 flow_version（522）、发起权限 flow_definition_role（523，引用测试角色，多数测试用户能发起请假）。
 --     实例 flow_instance（524）：运行中（待 vt_rd_lead 审批）、运行中且已超时（due_at 已过）、运行中且委托给 vt_multi_role、
 --       运行中报销（抄送未读 + 角色审批待办）、已退回、已阻塞（审批人失效）、已通过（含抄送已读）、已拒绝、已撤回，
@@ -3074,7 +3074,7 @@ VALUES
   (9000000000521000005, 'vogo_test', 'vt_' || repeat('z', 77), '租户测试-' || repeat('流', 123), repeat('类', 80), repeat('说', 1000), true,
    '{"fields":[],"steps":[]}'::jsonb,
    1, 0, 9000000000106000001, 9000000000106000001, now() - interval '10 days', now() - interval '10 days'),
-  (9000000000521000006, 'vogo_test', 'vt_invalid_assignee', '租户测试-审批人失效', '人事', '指定的审批人 vt_disabled 已停用，健康检查会报审批人失效', true,
+  (9000000000521000006, 'vogo_test', 'vt_invalid_assignee', '租户测试-审批人失效', '人事', '指定的审批人 vt_disabled 已停用，流程体检会报审批人失效', true,
    '{"fields":[{"key":"note","label":"说明","type":"text","required":false}],
      "steps":[{"key":"leader","name":"停用账号审批","kind":"approval","mode":"any","assigneeType":"users","userIds":["9000000000106000007"],"roleIds":[],"dueHours":0}]}'::jsonb,
    2, 9000000000522000005, 9000000000106000001, 9000000000106000001, now() - interval '30 days', now() - interval '29 days');

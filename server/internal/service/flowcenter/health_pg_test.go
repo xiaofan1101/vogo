@@ -19,11 +19,11 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// 流程健康检查的「定义」视图逐个检查流程定义：启用了却没发布的报 unpublished；节点指定的审批人被停用的报 assignee；
-// 正常的定义不报问题；关键字只查名字匹配的定义。防的是管理员看不出哪些流程发起不了、哪些节点已经没人审批。
+// 流程体检的「定义」视图逐个检查流程定义：启用了却没发布的报 unpublished；节点指定的审批人被停用的报 assignee；
+// 正常的定义不报问题；关键字只查名字匹配的定义，不区分大小写。防的是管理员看不出哪些流程发起不了、哪些节点已经没人审批。
 func TestDefinitionHealthReportsUnpublishedAndBrokenAssigneesPostgres(t *testing.T) {
 	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
-		prefix := fmt.Sprintf("健康检查%d", snowflake.GenID())
+		prefix := fmt.Sprintf("OA体检%d", snowflake.GenID())
 		save := func(name string, assignee int64) (int64, error) {
 			c := validConfig()
 			c.Steps[0].AssigneeType = "users"
@@ -51,7 +51,7 @@ func TestDefinitionHealthReportsUnpublishedAndBrokenAssigneesPostgres(t *testing
 			return e
 		}
 
-		issues, total, e := New().Health(ctx, fm.Query{View: "definitions", Keyword: prefix, Page: 1, PageSize: 20})
+		issues, total, e := New().Health(ctx, fm.Query{View: "definitions", Keyword: strings.ToLower(prefix), Page: 1, PageSize: 20})
 		if e != nil {
 			return e
 		}
@@ -70,7 +70,7 @@ func TestDefinitionHealthReportsUnpublishedAndBrokenAssigneesPostgres(t *testing
 	})
 }
 
-// 流程健康检查的「运行」视图按关键字数运行中、已阻塞的实例：已结束的不算，只数操作人数据范围内的；全部数据、本部门、
+// 流程体检的「运行」视图按关键字数运行中、已阻塞的实例：已结束的不算，只数操作人数据范围内的，关键字不区分大小写；全部数据、本部门、
 // 只看本人三种范围都只读 flow_instance_active_idx 就能数完。以前索引里没有标题，常见关键字的命中要逐行回表核对，
 // 100 万个实例的租户等于把表读一遍（数据不在内存里时要 2 秒上下）。
 func TestRuntimeHealthCountsActiveInstancesFromTheIndexPostgres(t *testing.T) {
@@ -89,7 +89,7 @@ func TestRuntimeHealthCountsActiveInstancesFromTheIndexPostgres(t *testing.T) {
 		if e != nil {
 			return e
 		}
-		keyword := fmt.Sprintf("差旅%d", snowflake.GenID())
+		keyword := fmt.Sprintf("OA差旅%d", snowflake.GenID())
 		for _, group := range []struct {
 			title, status   string
 			dept, initiator int64
@@ -122,7 +122,7 @@ func TestRuntimeHealthCountsActiveInstancesFromTheIndexPostgres(t *testing.T) {
 			if _, e = dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: "default", Id: role}).Data(do.AdminRole{DataScope: c.scope}).Update(); e != nil {
 				return e
 			}
-			total, plan, e := runtimeHealthCountTx(c.ctx, tx, keyword)
+			total, plan, e := runtimeHealthCountTx(c.ctx, tx, strings.ToLower(keyword))
 			if e != nil {
 				return fmt.Errorf("%s: %w", c.name, e)
 			}
@@ -137,7 +137,7 @@ func TestRuntimeHealthCountsActiveInstancesFromTheIndexPostgres(t *testing.T) {
 	})
 }
 
-// grantHealthRoleTx 把用户放进部门，给他一个有流程健康检查权限的角色，返回角色编号。
+// grantHealthRoleTx 把用户放进部门，给他一个有流程体检权限的角色，返回角色编号。
 func grantHealthRoleTx(ctx context.Context, tx gdb.TX, user, dept int64) (int64, error) {
 	role := snowflake.GenID()
 	menu, e := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: "default", Type: 3, AuthCode: "flow:health"}).Fields("id").Value()
@@ -153,7 +153,7 @@ func grantHealthRoleTx(ctx context.Context, tx gdb.TX, user, dept int64) (int64,
 	if _, e = dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: "default", Id: user}).Data(do.AdminUser{DeptId: dept}).Update(); e != nil {
 		return 0, e
 	}
-	if _, e = dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: role, TenantId: "default", Name: "流程健康检查回归", Code: fmt.Sprint("flow_health_", role), DataScope: systemaccess.DataScopeDept, Status: 1}).Insert(); e != nil {
+	if _, e = dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: role, TenantId: "default", Name: "流程体检回归", Code: fmt.Sprint("flow_health_", role), DataScope: systemaccess.DataScopeDept, Status: 1}).Insert(); e != nil {
 		return 0, e
 	}
 	if _, e = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: "default", UserId: user, RoleId: role}).Insert(); e != nil {

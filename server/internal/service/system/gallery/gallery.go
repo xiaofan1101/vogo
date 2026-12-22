@@ -105,7 +105,7 @@ func (s *GalleryService) List(ctx context.Context, in *model.GalleryListInput) (
 		query := func() *gdb.Model {
 			m := dao.SysGalleryImage.Ctx(ctx).TX(tx).Where(do.SysGalleryImage{TenantId: owner})
 			if name := strings.TrimSpace(in.Name); name != "" {
-				m = m.WhereLike("name", pgmodel.LikeContains(name))
+				m = m.Where("name ILIKE ?", pgmodel.LikeContains(name))
 			}
 			if !editable {
 				m = m.Where(do.SysGalleryImage{Status: galleryStatusEnabled})

@@ -169,7 +169,7 @@ func (s *MonitorService) AlertRuleList(ctx context.Context, input *model.Monitor
 			query = query.Where(do.MonitorAlertRule{Metric: strings.TrimSpace(input.Metric)})
 		}
 		if input.Name != "" {
-			query = query.WhereLike("name", pgmodel.LikeContains(strings.TrimSpace(input.Name)))
+			query = query.Where("name ILIKE ?", pgmodel.LikeContains(strings.TrimSpace(input.Name)))
 		}
 		total, err := query.Count()
 		if err != nil {

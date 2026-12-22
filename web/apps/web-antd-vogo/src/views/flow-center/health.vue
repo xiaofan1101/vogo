@@ -18,7 +18,7 @@ const loading = ref(false);
 const items = ref<FlowIssue[]>([]);
 const page = reactive({ current: 1, pageSize: 10, total: 0 });
 
-// 健康检查按受检对象分页，每个对象可能对应零个或多个问题。
+// 流程体检按受检对象分页，每个对象可能对应零个或多个问题。
 function checkedObjects(total: number) {
   return `${t('checkedObjects')} ${formatListCount(total)}`;
 }

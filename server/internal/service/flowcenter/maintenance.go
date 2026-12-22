@@ -157,7 +157,7 @@ func (s *Service) Health(ctx context.Context, q fm.Query) (issues []fm.Issue, to
 		if q.View == "definitions" {
 			m := dao.FlowDefinition.Ctx(ctx).TX(tx).Where(do.FlowDefinition{TenantId: tenant})
 			if q.Keyword != "" {
-				m = m.WhereLike("name", pgmodel.LikeContains(q.Keyword))
+				m = m.Where("name ILIKE ?", pgmodel.LikeContains(q.Keyword))
 			}
 			var e error
 			total, e = m.Count()
@@ -194,7 +194,7 @@ func (s *Service) Health(ctx context.Context, q fm.Query) (issues []fm.Issue, to
 			return e
 		}
 		if q.Keyword != "" {
-			m = m.WhereLike("i.title", pgmodel.LikeContains(q.Keyword))
+			m = m.Where("i.title ILIKE ?", pgmodel.LikeContains(q.Keyword))
 		}
 		total, e = m.Count()
 		if e != nil {
@@ -239,7 +239,7 @@ func (s *Service) Health(ctx context.Context, q fm.Query) (issues []fm.Issue, to
 	return
 }
 
-// issueMessage 是健康检查里定义问题的说明：按编码创建的校验报错按请求语言渲染，其余（配置解析失败）原样显示。
+// issueMessage 是流程体检里定义问题的说明：按编码创建的校验报错按请求语言渲染，其余（配置解析失败）原样显示。
 func issueMessage(ctx context.Context, err error) string {
 	if message, ok := inputerror.Message(err); ok {
 		return i18n.Render(ctx, message)

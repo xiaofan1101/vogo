@@ -278,7 +278,7 @@ func (s *Service) List(ctx context.Context, q model.IdentityQuery) ([]model.Iden
 	err := tenancy.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		query := dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: bizctx.TenantID(ctx)})
 		if q.Keyword != "" {
-			query = query.WhereLike("name", pgmodel.LikeContains(q.Keyword))
+			query = query.Where("name ILIKE ?", pgmodel.LikeContains(q.Keyword))
 		}
 		var err error
 		total, err = query.Clone().Count()

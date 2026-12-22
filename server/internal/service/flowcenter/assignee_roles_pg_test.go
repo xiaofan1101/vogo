@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -78,6 +79,25 @@ func TestRoleAssignedStepUsesTheRolesCurrentMembersPostgres(t *testing.T) {
 		}
 		if d.Instance.Status != "blocked" || len(d.Tasks) != 0 {
 			return fmt.Errorf("a step whose role expired = status %s with %d tasks, want blocked without tasks", d.Instance.Status, len(d.Tasks))
+		}
+		return nil
+	})
+}
+
+// 流程定义里选处理角色时，搜索不区分大小写，和选用户一致。
+func TestRoleOptionsSearchIgnoresCasePostgres(t *testing.T) {
+	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
+		role := snowflake.GenID()
+		name := fmt.Sprintf("OA审批%d", role)
+		if _, e := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: role, TenantId: "default", Name: name, Code: fmt.Sprintf("flow_role_%d", role), DataScope: 1, Status: 1}).Insert(); e != nil {
+			return e
+		}
+		items, e := New().Options(ctx, "roles", strings.ToLower(name))
+		if e != nil {
+			return e
+		}
+		if len(items) != 1 || items[0].Name != name {
+			return fmt.Errorf("role options = %+v, want only %s", items, name)
 		}
 		return nil
 	})

@@ -4,7 +4,12 @@ import catalog from '../../../../../../server/internal/library/listfilter/catalo
 import { smsProviders } from '../../api/notification-center';
 import { balanceChangeOptions, pointsChangeOptions } from '../../views/member/change-types';
 import { STORAGE_DRIVERS } from '../../views/system/storage-config/storage-drivers';
-import { smsProviderLabel, storageDriverLabel } from '../code-labels';
+import {
+  agentTypeLabel,
+  alertChannelOptions,
+  smsProviderLabel,
+  storageDriverLabel,
+} from '../code-labels';
 
 type Messages = Record<string, unknown>;
 
@@ -19,7 +24,11 @@ vi.mock('#/locales', () => ({
 vi.mock('#/api/request', () => ({ requestClient: {} }));
 
 const pageTexts = import.meta.glob<Messages>(
-  '../../locales/langs/*/{notification-center,operations,system}.json',
+  '../../locales/langs/*/{bot,notification-center,operations,system,task-center}.json',
+  { eager: true, import: 'default' },
+);
+const recycleNames = import.meta.glob<Record<string, string>>(
+  '../../../../../../server/internal/library/i18n/locales/*/{queue_ops,recycle}.json',
   { eager: true, import: 'default' },
 );
 const exportNames = import.meta.glob<Record<string, string>>(
@@ -35,14 +44,17 @@ function pageMessages(language: string): Messages {
   );
 }
 
-/** 后台导出文件里一类代码的名称，去掉编码前缀。 */
-function namesInExport(names: Record<string, string>, set: string) {
-  const prefix = `export_value.${set}.`;
+/** 后端一类代码的名称，去掉编码前缀。 */
+function namesWithPrefix(names: Record<string, string>, prefix: string) {
   return Object.fromEntries(
     Object.entries(names)
       .filter(([key]) => key.startsWith(prefix))
       .map(([key, name]) => [key.slice(prefix.length), name]),
   );
+}
+
+function namesInExport(names: Record<string, string>, set: string) {
+  return namesWithPrefix(names, `export_value.${set}.`);
 }
 
 function namesOnPage(options: { label: string; value: string }[]) {
@@ -72,6 +84,34 @@ describe('code labels', () => {
         namesOnPage(STORAGE_DRIVERS.map((value) => ({ label: storageDriverLabel(value), value }))),
         language,
       ).toEqual(namesInExport(names, 'storage_driver'));
+    }
+  });
+
+  it('shows the same names as the recycle bin in all 16 languages', () => {
+    for (const path of Object.keys(exportNames)) {
+      const language = path.split('/').at(-2)!;
+      state.messages = pageMessages(language);
+      const names: Record<string, string> = {};
+      for (const [file, content] of Object.entries(recycleNames))
+        if (file.includes(`/${language}/`)) Object.assign(names, content);
+      const { options } = state.messages['task-center'] as {
+        options: Record<'dependency' | 'route', Record<string, string>>;
+      };
+      // 「继承节点配置」只用于任务，回收站里的节点配置没有这个取值。
+      const { inherit: _inherit, ...configurationRoutes } = options.route;
+
+      expect(namesWithPrefix(names, 'recycle.route_strategy_'), language).toEqual(
+        configurationRoutes,
+      );
+      expect(namesWithPrefix(names, 'recycle.dependency_condition_'), language).toEqual(
+        options.dependency,
+      );
+      expect(namesWithPrefix(names, 'recycle.agent_type_'), language).toEqual({
+        task: agentTypeLabel('task'),
+      });
+      expect(namesWithPrefix(names, 'queue_ops.channel_'), language).toEqual(
+        namesOnPage(alertChannelOptions()),
+      );
     }
   });
 

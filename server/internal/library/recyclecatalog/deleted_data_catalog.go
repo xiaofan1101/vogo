@@ -35,6 +35,8 @@ type DeletedDataResource struct {
 	// TextParams 是存翻译编码的展示列及其参数列（同一行的 text_params，没有参数列时为空串）：列表按查看人的语言渲染，
 	// 关键字按页面上看到的文字搜索。用户填写的内容不是编码，原样显示。
 	TextParams map[string]string
+	// CodeNames 是存代码的展示列，以及每个代码对应的名称编码：列表按查看人的语言显示名称，关键字也按名称搜索。
+	CodeNames map[string]map[string]string
 }
 
 // Registration is deliberately explicit: an existing deleted_at column alone
@@ -117,7 +119,7 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"system:cron": {Table: "sys_cron", Fields: []string{"name", "group_name", "invoke_target"}, Query: dao.SysCron.Ctx, ClearAudit: func(ctx context.Context) any {
 		return do.SysCron{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), Status: 2}
 	}},
-	"monitor:alert-rule": {Table: "monitor_alert_rule", Fields: []string{"name", "metric"}, Query: dao.MonitorAlertRule.Ctx, ClearAudit: func(ctx context.Context) any {
+	"monitor:alert-rule": {Table: "monitor_alert_rule", Fields: []string{"name", "metric"}, CodeNames: map[string]map[string]string{"metric": alertMetricNames}, Query: dao.MonitorAlertRule.Ctx, ClearAudit: func(ctx context.Context) any {
 		return do.MonitorAlertRule{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), Status: 2, CurrentHits: 0}
 	}},
 	"dev:gen": {Platform: true, Table: "gen_codes", Fields: []string{"table_name", "module_name"}, Query: dao.GenCodes.Ctx, ClearAudit: func(ctx context.Context) any {
@@ -126,10 +128,10 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"agent-manager:environment": {Table: "agent_runtime_environment", Fields: []string{"code", "name"}, Query: dao.AgentRuntimeEnvironment.Ctx, Batch: true, AllScope: true, ClearAudit: func(ctx context.Context) any {
 		return do.AgentRuntimeEnvironment{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL"), Status: "disabled"}
 	}},
-	"agent-manager:configuration": {Table: "agent_configuration", Fields: []string{"agent_type", "route_strategy"}, Query: dao.AgentConfiguration.Ctx, AllScope: true, ClearAudit: func(ctx context.Context) any {
+	"agent-manager:configuration": {Table: "agent_configuration", Fields: []string{"agent_type", "route_strategy"}, CodeNames: map[string]map[string]string{"agent_type": agentTypeNames, "route_strategy": routeStrategyNames}, Query: dao.AgentConfiguration.Ctx, AllScope: true, ClearAudit: func(ctx context.Context) any {
 		return do.AgentConfiguration{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL"), Status: "disabled"}
 	}},
-	"agent-manager:node": {Table: "agent_node", Fields: []string{"agent_id", "name", "agent_type"}, Query: dao.AgentNode.Ctx, AllScope: true, RestoreReason: "credential", PurgeReason: "credential", ClearAudit: func(ctx context.Context) any {
+	"agent-manager:node": {Table: "agent_node", Fields: []string{"agent_id", "name", "agent_type"}, CodeNames: map[string]map[string]string{"agent_type": agentTypeNames}, Query: dao.AgentNode.Ctx, AllScope: true, RestoreReason: "credential", PurgeReason: "credential", ClearAudit: func(ctx context.Context) any {
 		return do.AgentNode{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
 	"agent-manager:ca": {Table: "agent_certificate_authority", Fields: []string{"name", "fingerprint"}, Query: dao.AgentCertificateAuthority.Ctx, AllScope: true, seedCode: "agent-manager:configuration:list", RestoreReason: "credential", PurgeReason: "credential", ClearAudit: func(ctx context.Context) any {
@@ -144,13 +146,13 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"job-center:job": {Table: "job_definition", Fields: []string{"code", "name"}, Query: dao.JobDefinition.Ctx, Batch: true, UserColumn: "created_by", DeptColumn: "dept_id", ClearAudit: func(ctx context.Context) any {
 		return do.JobDefinition{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL"), Status: "disabled", ApiTriggerEnabled: false}
 	}},
-	"job-center:dependency": {Table: "job_dependency", Fields: []string{"condition"}, Query: dao.JobDependency.Ctx, seedCode: "job-center:job:list", ClearAudit: func(ctx context.Context) any {
+	"job-center:dependency": {Table: "job_dependency", Fields: []string{"condition"}, CodeNames: map[string]map[string]string{"condition": dependencyConditionNames}, Query: dao.JobDependency.Ctx, seedCode: "job-center:job:list", ClearAudit: func(ctx context.Context) any {
 		return do.JobDependency{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
 	}},
-	"job-center:alert": {Table: "job_alert_rule", Fields: []string{"name", "channel"}, Query: dao.JobAlertRule.Ctx, ClearAudit: func(ctx context.Context) any {
+	"job-center:alert": {Table: "job_alert_rule", Fields: []string{"name", "channel"}, CodeNames: map[string]map[string]string{"channel": alertChannelNames}, Query: dao.JobAlertRule.Ctx, ClearAudit: func(ctx context.Context) any {
 		return do.JobAlertRule{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), Status: "disabled"}
 	}},
-	"system:attachment": {Table: "sys_attachment", Fields: []string{"name", "ext", "driver"}, Query: dao.SysAttachment.Ctx, MutationFields: []string{"path", "url", "size"}, ClearAudit: func(ctx context.Context) any {
+	"system:attachment": {Table: "sys_attachment", Fields: []string{"name", "ext", "driver"}, CodeNames: map[string]map[string]string{"driver": storageDriverNames}, Query: dao.SysAttachment.Ctx, MutationFields: []string{"path", "url", "size"}, ClearAudit: func(ctx context.Context) any {
 		return do.SysAttachment{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
 	"tenant": {Table: "tenant", Fields: []string{"name"}, Query: func(ctx context.Context) *gdb.Model { return pgmodel.Public(ctx, dao.Tenant) }, Platform: true, NoTenant: true, AllScope: true, StringID: true, seedCode: "tenant:list", RestoreReason: "archive", PurgeReason: "archive", ClearAudit: func(ctx context.Context) any {

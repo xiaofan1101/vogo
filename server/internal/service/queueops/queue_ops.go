@@ -200,7 +200,7 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 				query = query.Where(do.SysExportTask{Status: input.Status})
 			}
 			if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-				condition, args := codeSearchCondition(ctx, "export_type", exportTypeNames, keyword)
+				condition, args := i18n.CodeSearchCondition(ctx, "export_type", exportTypeNames, keyword)
 				query = query.Where("("+condition+" OR file_name ILIKE ?)", append(args, pgmodel.LikeContains(keyword))...)
 			}
 			total, err := query.Count()
@@ -223,7 +223,7 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 				return err
 			}
 			for _, row := range rows {
-				subject := codeName(ctx, exportTypeNames, row.ExportType)
+				subject := i18n.CodeName(ctx, exportTypeNames, row.ExportType)
 				if row.FileName != "" {
 					subject += " / " + row.FileName
 				}
@@ -237,7 +237,7 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 			}
 			// 接收人的脱敏写法与语言无关（见 MaskMonitorReceiver），按原样匹配。
 			if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-				condition, args := codeSearchCondition(ctx, "channel", deliveryChannelNames, keyword)
+				condition, args := i18n.CodeSearchCondition(ctx, "channel", deliveryChannelNames, keyword)
 				query = query.Where("("+condition+" OR incident_id::text = ? OR receiver_masked ILIKE ?)", append(args, keyword, pgmodel.LikeContains(keyword))...)
 			}
 			total, err := query.Count()
@@ -262,7 +262,7 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 				return err
 			}
 			for _, row := range rows {
-				subject := i18n.T(ctx, "queue_ops.incident_subject", i18n.Params{"id": row.IncidentId, "channel": codeName(ctx, deliveryChannelNames, row.Channel), "receiver": row.ReceiverMasked})
+				subject := i18n.T(ctx, "queue_ops.incident_subject", i18n.Params{"id": row.IncidentId, "channel": i18n.CodeName(ctx, deliveryChannelNames, row.Channel), "receiver": row.ReceiverMasked})
 				output.Items = append(output.Items, queueItem(input.Queue, row.Id, subject, row.Status, row.RetryCount,
 					queueErrorText(ctx, row.Error, row.TextParams), formatTime(row.CreatedAt), formatTime(row.UpdatedAt)))
 			}

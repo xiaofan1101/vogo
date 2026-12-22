@@ -2,7 +2,8 @@ import type { AlertChannel } from '#/api/job-center';
 
 import { $t, $te } from '#/locales';
 
-// 几个页面共用的代码名称：列表、筛选条件和回收站显示同一个名称。没有登记名称的代码原样显示。
+// 几个页面共用的代码名称：列表和筛选条件显示同一个名称。回收站的名称由后端给出（recyclecatalog 的 CodeNames），用词相同。
+// 没有登记名称的代码原样显示。
 
 const SMS_PROVIDER_LABEL_KEYS: Partial<Record<string, string>> = {
   aliyun: 'notification-center.smsProviderAliyun',

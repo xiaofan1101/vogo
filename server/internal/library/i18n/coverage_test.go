@@ -42,6 +42,8 @@ var keyFamilies = []string{
 	"menu.seed.", "dict.seed.", "role.seed.", "dept.seed.", "post.seed.", "cron.seed.",
 	// 后台导出文件的表头和代码的名称：按导出类型、列名、取值类别拼编码，由 service/system/exporttask 的测试检查每列都登记了。
 	"export_column.", "export_value.",
+	// 回收站里代码的名称：按代码拼编码，由 internal/test/repocheck 的 recycle_code_names_test.go 对照初始化 SQL 的取值检查。
+	"recycle.agent_type_", "recycle.route_strategy_", "recycle.dependency_condition_",
 }
 
 // messageCall 描述一个把提示当参数的函数：参数位置。

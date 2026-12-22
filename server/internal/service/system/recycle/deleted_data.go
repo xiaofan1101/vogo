@@ -144,6 +144,12 @@ func searchResourceFields(ctx context.Context, query *gdb.Model, resource recycl
 				args = append(args, conditionArgs...)
 				continue
 			}
+			if names, coded := resource.CodeNames[field]; coded {
+				condition, conditionArgs := i18n.CodeSearchCondition(ctx, "d."+field, names, keyword)
+				parts = append(parts, condition)
+				args = append(args, conditionArgs...)
+				continue
+			}
 			parts = append(parts, "d."+field+" ILIKE ?")
 			args = append(args, pgmodel.LikeContains(keyword))
 		}
@@ -172,6 +178,8 @@ func resourceValues(ctx context.Context, row gdb.Record, resource recyclecatalog
 		values[field] = row[field].String()
 		if _, translated := resource.TextParams[field]; translated {
 			values[field] = i18n.Stored(ctx, values[field], row[field+"_text_params"].String())
+		} else if names, coded := resource.CodeNames[field]; coded {
+			values[field] = i18n.CodeName(ctx, names, values[field])
 		} else if resource.RichText[field] {
 			values[field] = genfield.Summary(values[field])
 		}

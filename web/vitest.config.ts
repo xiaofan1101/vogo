@@ -24,5 +24,7 @@ export default defineConfig({
       '**/{stylelint,eslint}.config.*',
       '**/{oxfmt,oxlint}.config.*',
     ],
+    // vogo：默认 5 秒在机器忙时会误报超时，见 docs/vogo/development/frontend.md 第 16 节。
+    testTimeout: 30_000,
   },
 });

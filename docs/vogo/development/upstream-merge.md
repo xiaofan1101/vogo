@@ -9,6 +9,7 @@
 | `web/` | 上游的全部目录和根配置。没有必要就不改上游文件，改得越少，合并冲突越少 |
 | 仓库根的 `server`、`agent`、`docker`、`docs`、`scripts` | 我们自己的内容，上游没有 |
 | 仓库根的 `lefthook.yml` | lefthook 只读仓库根的配置，所以不在 `web/` 下，`web/lefthook.yml` 不保留 |
+| `web/vitest.config.ts` | 上游文件，我们只加了 `testTimeout`（用例超时 30 秒）。合并有冲突时保留这一项，其余取上游 |
 | 不保留 | 上游的 `.github`。我们不用 GitHub Actions，合并脚本会丢掉上游对它的改动 |
 | 仓库根的 `.gitignore`、`.gitattributes`、`.editorconfig`、`oxfmt.config.ts`、`LICENSE`、`README*.md` | 管 `web/` 以外的内容。`web/` 下的同名文件是上游的，其中只有 `web/oxfmt.config.ts` 登记了我们的应用，其余保持上游原样 |
 

@@ -105,6 +105,11 @@ run_command() {
   "$@"
 }
 
+# 在 web/ 里运行：pnpm 按当前目录切换到 package.json 要求的版本，用 --dir 不会切换。
+build_web_app() {
+  run_command "$1" bash -c 'cd "$1" && exec pnpm --filter "$2" run build' _ "$WEB_DIR" "$2"
+}
+
 require_command() {
   local command_name="$1"
   if "$DRY_RUN"; then
@@ -404,8 +409,8 @@ build_development_all() {
   SERVER_BIN="$DEV_SERVER_BIN"
   run_command "prepare development directories" mkdir -p "$DEV_SERVER_DIR" "$DEV_AGENT_TEMPLATE_DIR" "$AGENT_RUN_DIR" "$DEV_TOOL_DIR" "$PID_DIR" "$LOG_DIR"
   prepare_development_pki
-  run_command "build development frontend" pnpm --dir "$WEB_DIR" --filter "$FRONTEND_PACKAGE" run build
-  run_command "build development portal" pnpm --dir "$WEB_DIR" --filter "$PORTAL_PACKAGE" run build
+  build_web_app "build development frontend" "$FRONTEND_PACKAGE"
+  build_web_app "build development portal" "$PORTAL_PACKAGE"
   build_server_with_frontend "build development Server with embedded frontend" "$target_os/$target_arch" develop
   run_command "build Agent bootstrap tool" go -C "$REPO_ROOT/agent/bundle" build -trimpath -o "$DEV_TOOL_DIR/vogo-agent-pack" ./cmd/vogo-agent-pack
   while IFS= read -r agent_dir; do
@@ -489,8 +494,8 @@ build_all() {
 }
 
 build_release_frontends() {
-  run_command "build frontend" pnpm --dir "$WEB_DIR" --filter "$FRONTEND_PACKAGE" run build
-  run_command "build portal" pnpm --dir "$WEB_DIR" --filter "$PORTAL_PACKAGE" run build
+  build_web_app "build frontend" "$FRONTEND_PACKAGE"
+  build_web_app "build portal" "$PORTAL_PACKAGE"
 }
 
 # Build only the release Server with both embedded frontends for `make build`.

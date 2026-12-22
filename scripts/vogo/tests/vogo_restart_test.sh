@@ -45,7 +45,7 @@ trap cleanup EXIT
 
 mkdir -p "$project/scripts/vogo/config" "$project/server/internal/packed" \
   "$project/server/resource" "$VOGO_SERVER_CONFIG" \
-  "$project/agent/task/internal/packed" "$project/agent/bundle" \
+  "$project/agent/task/internal/packed" "$project/agent/bundle" "$project/web" \
   "$fixture/bin" "$VOGO_DEV_PKI_DIR"
 cp "$REPO_ROOT/scripts/vogo/vogo.sh" "$launcher"
 touch "$project/agent/task/go.mod" "$project/agent/task/main.go"
@@ -86,13 +86,16 @@ cat > "$fixture/bin/pnpm" <<'EOF'
 #!/usr/bin/env bash
 set -eu
 printf 'frontend\n' >> "$VOGO_TEST_EVENTS"
-case "$4" in
+# pnpm 按当前目录切换到项目要求的版本，在 web/ 外面用 --dir 调用会用成全局版本。
+[ "${PWD##*/}" = web ] || { echo "pnpm must run inside web/, got $PWD" >&2; exit 1; }
+[ "$1" = --filter ] || exit 2
+case "$2" in
   @vben/web-antd-vogo) app=web-antd-vogo ;;
   @vben/portal) app=portal ;;
   *) exit 2 ;;
 esac
-mkdir -p "$2/apps/$app/dist"
-printf '<html>%s</html>\n' "$app" > "$2/apps/$app/dist/index.html"
+mkdir -p "apps/$app/dist"
+printf '<html>%s</html>\n' "$app" > "apps/$app/dist/index.html"
 EOF
 
 cat > "$fixture/bin/gf" <<'EOF'

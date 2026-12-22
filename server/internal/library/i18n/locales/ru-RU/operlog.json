@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "Персональные настройки",
   "operlog.actions.preview": "Предварительная проверка восстановления/безвозвратного удаления",
   "operlog.actions.preview-cron": "Просмотреть расписание Cron",
+  "operlog.actions.publish-preview": "Предпросмотр публикации",
   "operlog.actions.profile": "Профиль",
   "operlog.actions.progress": "Просмотр хода загрузки",
   "operlog.actions.providers": "Источники удостоверений",

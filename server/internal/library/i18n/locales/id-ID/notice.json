@@ -10,7 +10,7 @@
   "notice.sms_variables_too_many": "Anda dapat menambahkan paling banyak 20 variabel SMS.",
   "notice.source_kind_invalid": "Sumber pesan tidak valid.",
   "notice.target_type_invalid": "Cakupan penerima tidak valid.",
-  "notice.target_users_too_many": "Anda dapat menentukan paling banyak 500 penerima. Untuk lebih banyak, pilih semua pengguna.",
+  "notice.targets_too_many": "Anda dapat memilih paling banyak 500 pengguna, departemen, atau peran. Untuk menjangkau lebih banyak orang, pilih semua pengguna.",
   "notice.title_required": "Masukkan judul.",
   "notice.title_too_long": "Judul tidak boleh lebih dari 128 karakter.",
   "notice.type_invalid": "Tipe tidak valid."

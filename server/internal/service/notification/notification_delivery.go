@@ -3,7 +3,8 @@ package notification
 import (
 	"context"
 	"errors"
-	"strings"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -20,7 +21,6 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/listfilter"
-	"vogo/internal/library/notification"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -30,8 +30,6 @@ import (
 	notificationreceiver "vogo/internal/service/notification/receiver"
 	smsservice "vogo/internal/service/sms"
 	systemopenapi "vogo/internal/service/system/openapi"
-	phonevalidation "vogo/utility/phone"
-	"vogo/utility/snowflake"
 )
 
 // 写进 notification_delivery.error 的原因存编码（没有参数），读出时按查看人的语言渲染（见 deliveryErrorText）。
@@ -75,36 +73,32 @@ func noticeDeliverySettings(value *gjson.Json) model.NoticeDeliverySettings {
 	return result
 }
 
-func prepareNoticeDeliverySettingsTx(ctx context.Context, tx gdb.TX, tenant string, id int64, input *model.NoticeDeliverySettings) (model.NoticeDeliverySettings, error) {
-	var previous entity.AdminNotice
-	if id > 0 {
-		if err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: tenant, Id: id, SourceKind: noticeSourceAnnouncement}).Fields("id,delivery_settings").LockUpdate().Scan(&previous); err != nil && !pgmodel.IsNoRows(err) {
-			return model.NoticeDeliverySettings{}, err
-		}
-		if previous.Id == 0 {
-			return model.NoticeDeliverySettings{}, noticeNotFoundError()
-		}
-	}
-	result := noticeDeliverySettings(previous.DeliverySettings)
+// prepareNoticeDeliverySettingsTx 返回公告要保存的渠道设置，previous 是保存前的公告（新增时为空）。
+// 已经发布过、渠道设置又没改的不再核对渠道：保存不会再发到外部，之后停用了渠道也要能改错字；补发时会重新核对。
+func prepareNoticeDeliverySettingsTx(ctx context.Context, tx gdb.TX, tenant string, previous entity.AdminNotice, input *model.NoticeDeliverySettings) (model.NoticeDeliverySettings, error) {
+	stored := noticeDeliverySettings(previous.DeliverySettings)
 	if input == nil {
-		return result, nil
+		return stored, nil
 	}
-	result = *input
+	result := *input
 	channels, err := normalizeNotificationChannels(result.Channels)
 	if err != nil {
 		return result, err
 	}
 	result.Channels = channels
-	if len(channels) > 1 {
-		if err := requireNotificationPermission(ctx, "notification:send"); err != nil {
-			return result, err
-		}
-		if err := validateNoticeExternalSettingsTx(ctx, tx, tenant, result); err != nil {
-			return result, err
-		}
+	if len(channels) == 1 || previous.PublishedAt != nil && sameNoticeDeliverySettings(stored, result) {
+		return result, nil
 	}
-	return result, nil
+	if err := requireNotificationPermission(ctx, "notification:send"); err != nil {
+		return result, err
+	}
+	return result, validateNoticeExternalSettingsTx(ctx, tx, tenant, result)
 }
+
+func sameNoticeDeliverySettings(a, b model.NoticeDeliverySettings) bool {
+	return slices.Equal(a.Channels, b.Channels) && a.SMSTemplateId == b.SMSTemplateId && maps.Equal(a.SMSVariables, b.SMSVariables)
+}
+
 func validateNoticeExternalSettingsTx(ctx context.Context, tx gdb.TX, tenant string, settings model.NoticeDeliverySettings) error {
 	for _, channel := range settings.Channels {
 		if channel == "inbox" {
@@ -141,103 +135,6 @@ func channelRowTx(ctx context.Context, tx gdb.TX, tenant, channel string) (entit
 		err = nil
 	}
 	return row, err
-}
-
-// Called before published_at is set, inside the notice/recipient transaction.
-func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, noticeID int64, users []int64) error {
-	var notice entity.AdminNotice
-	if err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: tenant, Id: noticeID}).Fields("id,title,content,delivery_settings,published_at").LockUpdate().Scan(&notice); err != nil {
-		return err
-	}
-	if notice.Id == 0 || notice.PublishedAt != nil {
-		return nil
-	}
-	settings := noticeDeliverySettings(notice.DeliverySettings)
-	if len(settings.Channels) <= 1 {
-		return nil
-	}
-	if err := requireNotificationPermission(ctx, "notification:send"); err != nil {
-		return err
-	}
-	if err := validateNoticeExternalSettingsTx(ctx, tx, tenant, settings); err != nil {
-		return err
-	}
-	for _, channel := range settings.Channels {
-		if isBotChannel(channel) {
-			if err := enqueueBotDeliveriesTx(ctx, tx, tenant, channel, notice, users); err != nil {
-				return err
-			}
-			continue
-		}
-		if channel != "webhook" {
-			continue
-		}
-		_, config, err := notificationchannel.NotificationChannelTx(ctx, tx, tenant, channel)
-		if err != nil {
-			return err
-		}
-		if err := notification.ValidateEventContent(notice.Title, notice.Content); err != nil {
-			return err
-		}
-		id := snowflake.GenID()
-		// Pin the destination and credentials to the publication; later configuration
-		// changes must never redirect an already queued confidential notification.
-		payload := map[string]any{"content": notice.Content, "webhook": gconv.Map(config)}
-		encrypted, err := envelope.EncryptJSONObject(ctx, tenant, id, notificationchannel.NotificationPayloadPurpose, payload)
-		if err != nil {
-			return err
-		}
-		_, err = dao.NotificationDelivery.Ctx(ctx).TX(tx).Data(do.NotificationDelivery{Id: id, TenantId: tenant, NoticeId: noticeID, UserId: 0, Title: notice.Title, UserName: config.TargetName, Channel: channel, ReceiverMasked: config.TargetName, Payload: gjson.New(encrypted), Status: "queued", CreatedBy: bizctx.UserID(ctx)}).InsertIgnore()
-		if err != nil {
-			return err
-		}
-	}
-	for _, userID := range users {
-		var user entity.AdminUser
-		if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID, Status: 1}).Fields("id,username,real_name,email,phone").LockUpdate().Scan(&user); err != nil && !pgmodel.IsNoRows(err) {
-			return err
-		}
-		if user.Id == 0 {
-			return inputerror.Invalid("notification.recipient_inactive")
-		}
-		for _, channel := range settings.Channels {
-			if channel != "email" && channel != "sms" {
-				continue
-			}
-			receiver := strings.TrimSpace(user.Email)
-			if channel == "sms" {
-				receiver = strings.TrimSpace(user.Phone)
-			}
-			status, publicError := "queued", ""
-			if receiver == "" {
-				status = "failed"
-				publicError = deliveryReasonAddressMissing
-			} else if channel == "email" {
-				if notification.ValidateReceiver("email", receiver) != nil {
-					status = "failed"
-					publicError = deliveryReasonEmailInvalid
-				}
-			} else if phonevalidation.ValidateOptionalPhone(receiver) != nil {
-				status = "failed"
-				publicError = deliveryReasonPhoneInvalid
-			}
-			id := snowflake.GenID()
-			payload := map[string]any{"receiver": receiver, "content": notice.Content, "smsTemplateId": settings.SMSTemplateId, "smsVariables": settings.SMSVariables}
-			encrypted, err := envelope.EncryptJSONObject(ctx, tenant, id, notificationchannel.NotificationPayloadPurpose, payload)
-			if err != nil {
-				return err
-			}
-			masked := notificationreceiver.MaskMonitorReceiver(receiver)
-			if channel == "sms" {
-				masked = smsservice.MaskSMSPhone(receiver)
-			}
-			_, err = dao.NotificationDelivery.Ctx(ctx).TX(tx).Data(do.NotificationDelivery{Id: id, TenantId: tenant, NoticeId: noticeID, UserId: userID, Title: notice.Title, UserName: user.Username, Channel: channel, ReceiverMasked: masked, Payload: gjson.New(encrypted), Status: status, Error: publicError, CreatedBy: bizctx.UserID(ctx)}).InsertIgnore()
-			if err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 func cancelNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, ids []int64) error {
@@ -422,9 +319,12 @@ func init() {
 	})
 }
 
-// cleanupNotificationDeliveriesTx 删除一批终态满 90 天的投递记录。
+// deliveryRetentionDays 是投递记录的保留天数，从写入时算起。
+const deliveryRetentionDays = 90
+
+// cleanupNotificationDeliveriesTx 删除一批终态的、过了保留期的投递记录。
 func cleanupNotificationDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string) error {
-	ids, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant}).WhereIn("status", []string{"sent", "failed", "unknown", "cancelled"}).WhereLT("created_at", gtime.New(time.Now().AddDate(0, 0, -90))).Fields("id").Order("created_at,id").Limit(250).Array()
+	ids, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant}).WhereIn("status", []string{"sent", "failed", "unknown", "cancelled"}).WhereLT("created_at", gtime.New(time.Now().AddDate(0, 0, -deliveryRetentionDays))).Fields("id").Order("created_at,id").Limit(250).Array()
 	if err != nil || len(ids) == 0 {
 		return err
 	}

@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "Preferensi",
   "operlog.actions.preview": "Pemeriksaan sebelum pemulihan/penghapusan permanen",
   "operlog.actions.preview-cron": "Pratinjau jadwal Cron",
+  "operlog.actions.publish-preview": "Pratinjau publikasi",
   "operlog.actions.profile": "Profil",
   "operlog.actions.progress": "Lihat progres unggahan",
   "operlog.actions.providers": "Penyedia identitas",

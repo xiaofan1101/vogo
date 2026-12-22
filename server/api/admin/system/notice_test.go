@@ -31,7 +31,7 @@ func TestNoticeReadBatchAcceptsFullPageOfStringIDs(t *testing.T) {
 
 // 公告会随收件箱轮询反复返回给所有收件人，内容与消息模板一样限长。
 func TestNoticeContentIsLengthLimited(t *testing.T) {
-	ok := noticev1.CreateReq{Fields: noticev1.Fields{Title: "维护通知", Content: strings.Repeat("字", 20000), Type: 1, TargetType: "all", Status: 1}}
+	ok := noticev1.CreateReq{Fields: noticev1.Fields{Title: "维护通知", Content: strings.Repeat("字", 20000), Type: 1, TargetType: "all"}, Status: 1}
 	if err := gvalid.New().Data(ok).Run(context.Background()); err != nil {
 		t.Fatalf("content within the limit must pass: %v", err)
 	}
@@ -44,7 +44,7 @@ func TestNoticeContentIsLengthLimited(t *testing.T) {
 
 // 备注随公告列表每页返回，与其他模块的备注一样限长。
 func TestNoticeRemarkIsLengthLimited(t *testing.T) {
-	ok := noticev1.CreateReq{Fields: noticev1.Fields{Title: "维护通知", Content: "内容", Type: 1, TargetType: "all", Status: 1, Remark: strings.Repeat("字", 500)}}
+	ok := noticev1.CreateReq{Fields: noticev1.Fields{Title: "维护通知", Content: "内容", Type: 1, TargetType: "all", Remark: strings.Repeat("字", 500)}, Status: 1}
 	if err := gvalid.New().Data(ok).Run(context.Background()); err != nil {
 		t.Fatalf("a remark within the limit must pass: %v", err)
 	}

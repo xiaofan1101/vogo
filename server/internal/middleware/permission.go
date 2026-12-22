@@ -353,6 +353,10 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/notice/update": {codes: []string{"system:notice:edit"}},
 	"POST /admin/notice/delete": {codes: []string{"system:notice:delete"}},
 	"POST /admin/notice/status": {codes: []string{"system:notice:status"}},
+	// 预览和补发还要「发送外部通知」权限，由服务层在公告选了外部渠道时核对。
+	"POST /admin/notice/publish-preview": {codes: []string{"system:notice:status"}},
+	"GET /admin/notice/resend-preview":   {codes: []string{"system:notice:status"}},
+	"POST /admin/notice/resend":          {codes: []string{"system:notice:status"}},
 
 	"GET /admin/member/list": {codes: []string{"member:tenant-member:list"}},
 

@@ -471,6 +471,7 @@
   "reasons": "原因列表",
   "received_bytes": "网络接收量（字节）",
   "recipient_count": "接收人数",
+  "delivery_counts": "外部渠道投递结果",
   "ref_table": "引用的表",
   "remote_address": "远程地址",
   "role_ids": "角色列表",

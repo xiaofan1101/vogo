@@ -7,7 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Deliveries from '../index.vue';
 
-const api = vi.hoisted(() => ({ deliveries: vi.fn() }));
+const api = vi.hoisted(() => ({ deliveries: vi.fn(), query: {} as Record<string, string> }));
+
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ fullPath: '/', path: '/', query: api.query }),
+}));
 
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
@@ -51,6 +55,32 @@ afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
   vi.useRealTimers();
+});
+
+describe('notification delivery notice filter', () => {
+  it('shows only the notice the list was opened from until the filter is closed', async () => {
+    api.query = { noticeId: '9007199254740993', status: 'failed' };
+    api.deliveries.mockResolvedValue({ items: [{ id: '1', title: '停机维护' }], total: 1 });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const app = createApp({ render: () => h(Deliveries) });
+    app.use(Antd);
+    app.mount(host);
+    cleanup.push(() => app.unmount());
+    await flush();
+    api.query = {};
+
+    expect(api.deliveries).toHaveBeenCalledOnce();
+    expect(api.deliveries).toHaveBeenCalledWith(
+      expect.objectContaining({ noticeId: '9007199254740993', status: 'failed' }),
+    );
+    document.querySelector<HTMLElement>('[data-test="notice-filter"] .ant-tag-close-icon')!.click();
+    await flush();
+    expect(api.deliveries).toHaveBeenLastCalledWith(
+      expect.objectContaining({ noticeId: undefined, status: 'failed' }),
+    );
+    expect(document.querySelector('[data-test="notice-filter"]')).toBeNull();
+  });
 });
 
 describe('notification delivery time filter', () => {

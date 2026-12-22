@@ -34,7 +34,11 @@ func TestNoticeDeliveryReportsInactiveRecipientPostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Id: f.User}).Data(do.AdminUser{Status: consts.StatusDisabled}).Update(); err != nil {
 			return err
 		}
-		err := enqueueNoticeDeliveriesTx(ctx, tx, consts.DefaultTenantId, noticeID, []int64{f.User})
+		notice, err := lockNoticeTx(ctx, tx, consts.DefaultTenantId, noticeID)
+		if err != nil {
+			return err
+		}
+		err = enqueueNoticeDeliveriesTx(ctx, tx, consts.DefaultTenantId, notice, []int64{f.User})
 		return bizfixture.ExpectClientError(err, "notification.recipient_inactive")
 	})
 }

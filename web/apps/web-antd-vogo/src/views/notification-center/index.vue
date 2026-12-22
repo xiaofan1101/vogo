@@ -7,7 +7,8 @@ import type {
   NotificationChannel,
 } from '#/api/notification-center';
 
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import { useAccess } from '@vben/access';
 
@@ -41,6 +42,7 @@ const loading = ref(false);
 const filters = reactive<{
   channel?: NotificationChannel;
   keyword: string;
+  noticeId?: string;
   status?: DeliveryStatus;
 }>({ keyword: '' });
 const range = ref<[string, string]>();
@@ -131,6 +133,7 @@ function reset() {
   filters.keyword = '';
   filters.channel = undefined;
   filters.status = undefined;
+  filters.noticeId = undefined;
   range.value = undefined;
   search();
 }
@@ -145,7 +148,32 @@ function retry(record: DeliveryRecord) {
     },
   });
 }
-onMounted(load);
+// 从公告列表点数字进来时只看这条公告的投递，可带投递状态。
+const route = useRoute();
+function readNoticeFromRoute() {
+  const { noticeId, status } = route.query;
+  if (typeof noticeId !== 'string' || !noticeId) return false;
+  filters.noticeId = noticeId;
+  filters.status = statuses.find((value) => value === status);
+  return true;
+}
+const noticeTitle = computed(() => items.value[0]?.title ?? applied.value.filters.noticeId);
+function clearNotice() {
+  filters.noticeId = undefined;
+  search();
+}
+onMounted(() => {
+  if (readNoticeFromRoute()) search();
+  else load();
+});
+// 页面缓存着时再从公告列表进来，按新的公告重新查；离开这一页时路由也会变，不处理。
+watch(
+  () => route.fullPath,
+  () => {
+    if (route.path === '/notification-center/deliveries/notifications' && readNoticeFromRoute())
+      search();
+  },
+);
 </script>
 <template>
   <BusinessDataView :list-export="listExport" :title="t('deliveryTitle')">
@@ -203,6 +231,11 @@ onMounted(load);
       </a-form>
     </template>
     <a-alert class="mb-4" type="info" show-icon :message="t('deliveryHint')" />
+    <div v-if="applied.filters.noticeId" class="mb-4">
+      <a-tag closable data-test="notice-filter" @close.prevent="clearNotice">
+        {{ $t('notification-center.onlyNotice', { title: noticeTitle }) }}
+      </a-tag>
+    </div>
     <a-table
       :sorting="sorting"
       sort-resource="delivery"

@@ -10,7 +10,7 @@
   "notice.sms_variables_too_many": "Tối đa 20 biến SMS.",
   "notice.source_kind_invalid": "Nguồn tin nhắn không hợp lệ.",
   "notice.target_type_invalid": "Phạm vi nhận không hợp lệ.",
-  "notice.target_users_too_many": "Chỉ định tối đa 500 người dùng nhận; nếu nhiều hơn, vui lòng chọn tất cả người dùng.",
+  "notice.targets_too_many": "Chọn tối đa 500 người dùng, phòng ban hoặc vai trò; nếu nhiều hơn, vui lòng chọn tất cả người dùng.",
   "notice.title_required": "Vui lòng nhập tiêu đề.",
   "notice.title_too_long": "Tiêu đề không được vượt quá 128 ký tự.",
   "notice.type_invalid": "Giá trị loại không hợp lệ."

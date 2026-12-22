@@ -10,7 +10,7 @@
   "notice.sms_variables_too_many": "Puede añadir como máximo 20 variables de SMS.",
   "notice.source_kind_invalid": "El origen del mensaje no es válido.",
   "notice.target_type_invalid": "El ámbito de destinatarios no es válido.",
-  "notice.target_users_too_many": "Puede especificar como máximo 500 destinatarios. Si necesita más, seleccione todos los usuarios.",
+  "notice.targets_too_many": "Puede seleccionar como máximo 500 usuarios, departamentos o roles. Para llegar a más personas, seleccione todos los usuarios.",
   "notice.title_required": "Introduzca el título.",
   "notice.title_too_long": "El título no puede superar los 128 caracteres.",
   "notice.type_invalid": "El tipo no es válido."

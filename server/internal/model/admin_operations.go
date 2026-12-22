@@ -443,9 +443,15 @@ type NoticeItem struct {
 	Content    string
 	Type       int
 	TargetType string
-	TargetIds  []string
+	TargetIds  []int64
 	Status     int
 	Remark     string
+	// PublishedAt 是首次发布时间，草稿为空。以下统计只有发布过的公告才有。
+	PublishedAt    *gtime.Time
+	RecipientCount int
+	ReadCount      int
+	// DeliveryCounts 是外部渠道各投递状态的条数；操作人看不了投递记录时为 nil。
+	DeliveryCounts map[string]int
 }
 
 type NoticeListOutput struct {
@@ -467,6 +473,29 @@ type NoticeCreateInput struct {
 type NoticeUpdateInput struct {
 	Id int64
 	NoticeCreateInput
+}
+
+// NoticePublishPreviewInput 是发布前预览的条件：Id 大于 0 时没填的项取已保存的公告。
+type NoticePublishPreviewInput struct {
+	Id               int64
+	TargetType       string
+	TargetIds        []int64
+	DeliverySettings *NoticeDeliverySettings
+}
+
+// NoticeSendPreview 是发布或补发会产生的发送量。
+type NoticeSendPreview struct {
+	RecipientCount int
+	Channels       []NoticeChannelSendPreview
+}
+
+// NoticeChannelSendPreview 是一个外部渠道的发送量。
+type NoticeChannelSendPreview struct {
+	Channel          string
+	SendCount        int      // 会发出的条数
+	UnreachableCount int      // 没有可用邮箱或手机号、发不了的人数
+	SkippedCount     int      // 只有补发有：已发送、发送中、排队中和结果待确认，不再发的条数
+	Targets          []string // 会发到的群或 Webhook 名称
 }
 
 type DashboardStatsOutput struct {

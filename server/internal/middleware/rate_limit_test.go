@@ -428,6 +428,8 @@ func TestHighCostAdminRoutesAreClassifiedByCostAndFrequency(t *testing.T) {
 			"POST /api/v1/admin/notification-center/templates/preview",
 			"POST /api/v1/admin/sms/preview",
 			"POST /api/v1/admin/role/scope-preview",
+			"POST /api/v1/admin/notice/publish-preview",
+			"GET /api/v1/admin/notice/resend-preview",
 			"POST /api/v1/admin/deleted-data/preview",
 			"GET /api/v1/admin/platform/gen/preview",
 			"GET /api/v1/admin/dashboard/stats",
@@ -470,6 +472,7 @@ var readOnlyCostlyPOSTs = map[string]bool{
 	"POST /api/v1/admin/notification-center/channels/simulate": true,
 	"POST /api/v1/admin/sms/preview":                           true,
 	"POST /api/v1/admin/role/scope-preview":                    true,
+	"POST /api/v1/admin/notice/publish-preview":                true,
 	"POST /api/v1/admin/deleted-data/preview":                  true,
 }
 

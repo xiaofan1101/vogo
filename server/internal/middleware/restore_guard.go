@@ -31,6 +31,7 @@ var restoreAllowedWrites = map[string]string{
 	"POST /api/v1/admin/dict-type/export":                      "导出字典，只读",
 	"POST /api/v1/admin/notification-center/templates/preview": "预览通知模板，只读",
 	"POST /api/v1/admin/role/scope-preview":                    "预览角色的数据范围，只读",
+	"POST /api/v1/admin/notice/publish-preview":                "预览发布通知公告的发送量，只读",
 	"POST /api/v1/member/login":                                "会员登录",
 	"POST /api/v1/member/logout":                               "会员退出",
 	"POST /api/v1/member/oauth/start":                          "会员第三方登录",

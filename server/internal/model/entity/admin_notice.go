@@ -13,7 +13,7 @@ import (
 type AdminNotice struct {
 	SourceKind       string      `json:"source_kind"       orm:"source_kind"       description:"通知来源分类：公告、系统提醒或任务告警"`
 	SourceKey        string      `json:"source_key"        orm:"source_key"        description:"系统事件幂等标识，弱引用；允许源事件清理后失联"`
-	DeliverySettings *gjson.Json `json:"delivery_settings" orm:"delivery_settings" description:"首次发布的渠道与短信模板变量配置；发布后修改不重复投递"`
+	DeliverySettings *gjson.Json `json:"delivery_settings" orm:"delivery_settings" description:"首次发布的渠道与短信模板变量配置；发布后修改不重复投递，补发时按它投递"`
 	Id               int64       `json:"id"                orm:"id"                description:""`
 	TenantId         string      `json:"tenant_id"         orm:"tenant_id"         description:""`
 	Title            string      `json:"title"             orm:"title"             description:""`
@@ -21,8 +21,8 @@ type AdminNotice struct {
 	TextParams       *gjson.Json `json:"text_params"       orm:"text_params"       description:"系统站内信（source_kind 为 system、task）标题和正文共用的参数：这两类的 title、content 存翻译编码，读出时按查看人的语言渲染；公告是用户填写的内容，不用这一列"`
 	Type             int         `json:"type"              orm:"type"              description:"类型(1通知 2公告)"`
 	Status           int         `json:"status"            orm:"status"            description:""`
-	TargetType       string      `json:"target_type"       orm:"target_type"       description:"接收范围(all全部 users指定用户)"`
-	TargetIds        *gjson.Json `json:"target_ids"        orm:"target_ids"        description:"指定接收用户ID数组"`
+	TargetType       string      `json:"target_type"       orm:"target_type"       description:"接收范围(all全部 users指定用户 depts指定部门含下级 roles指定角色)"`
+	TargetIds        *gjson.Json `json:"target_ids"        orm:"target_ids"        description:"指定的接收用户、部门或角色ID数组，弱引用；发布时展开成账号，已停用或删除的不产生接收人"`
 	PublishedAt      *gtime.Time `json:"published_at"      orm:"published_at"      description:""`
 	Remark           string      `json:"remark"            orm:"remark"            description:""`
 	CreatedBy        int64       `json:"created_by"        orm:"created_by"        description:""`

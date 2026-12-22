@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "التفضيلات",
   "operlog.actions.preview": "فحص مسبق للاستعادة/الحذف النهائي",
   "operlog.actions.preview-cron": "معاينة جدول Cron",
+  "operlog.actions.publish-preview": "معاينة النشر",
   "operlog.actions.profile": "الملف الشخصي",
   "operlog.actions.progress": "عرض تقدّم الرفع",
   "operlog.actions.providers": "مصادر الهوية",

@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "Preferencias",
   "operlog.actions.preview": "Comprobación previa a la restauración o eliminación definitiva",
   "operlog.actions.preview-cron": "Vista previa de la programación Cron",
+  "operlog.actions.publish-preview": "Vista previa de la publicación",
   "operlog.actions.profile": "Perfil",
   "operlog.actions.progress": "Ver progreso de subida",
   "operlog.actions.providers": "Fuentes de identidad",

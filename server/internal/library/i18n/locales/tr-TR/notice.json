@@ -10,7 +10,7 @@
   "notice.sms_variables_too_many": "En fazla 20 SMS değişkeni ekleyebilirsiniz.",
   "notice.source_kind_invalid": "Mesaj kaynağı geçersiz.",
   "notice.target_type_invalid": "Alıcı kapsamı geçersiz.",
-  "notice.target_users_too_many": "En fazla 500 alıcı kullanıcı belirtebilirsiniz. Daha fazlası için tüm kullanıcıları seçin.",
+  "notice.targets_too_many": "En fazla 500 kullanıcı, departman veya rol seçebilirsiniz. Daha fazla kişiye ulaşmak için tüm kullanıcıları seçin.",
   "notice.title_required": "Başlığı girin.",
   "notice.title_too_long": "Başlık en fazla 128 karakter olabilir.",
   "notice.type_invalid": "Tür değeri geçersiz."

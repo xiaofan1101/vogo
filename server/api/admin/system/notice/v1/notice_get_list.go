@@ -7,7 +7,7 @@ import (
 // GetListReq 通知公告列表请求
 type GetListReq struct {
 	Filters     string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	TargetType  string `json:"targetType" v:"in:all,users#notice.target_type_invalid"`
+	TargetType  string `json:"targetType" v:"in:all,users,depts,roles#notice.target_type_invalid"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 	g.Meta      `path:"/list" method:"get" tags:"通知中心-发布通知" summary:"获取通知公告列表"`

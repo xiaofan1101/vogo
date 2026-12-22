@@ -100,6 +100,7 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/cron/run":                                ClassAdminCostlyWrite,
 	"POST /api/v1/admin/cron/log/retry":                          ClassAdminCostlyWrite,
 	"POST /api/v1/admin/notification-center/deliveries/retry":    ClassAdminCostlyWrite,
+	"POST /api/v1/admin/notice/resend":                           ClassAdminCostlyWrite,
 	"POST /api/v1/admin/queue/retry":                             ClassAdminCostlyWrite,
 	"POST /api/v1/admin/member/oauth/revoke/retry":               ClassAdminCostlyWrite,
 	"POST /api/v1/admin/sms/send":                                ClassAdminCostlyWrite,
@@ -131,6 +132,8 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/sms/preview":                           ClassAdminCostlyRead,
 	"POST /api/v1/admin/job-center/jobs/match-agents":          ClassAdminCostlyRead,
 	"POST /api/v1/admin/role/scope-preview":                    ClassAdminCostlyRead,
+	"POST /api/v1/admin/notice/publish-preview":                ClassAdminCostlyRead,
+	"GET /api/v1/admin/notice/resend-preview":                  ClassAdminCostlyRead,
 	"GET /api/v1/admin/reference/options":                      ClassAdminCostlyRead,
 	"POST /api/v1/admin/deleted-data/preview":                  ClassAdminCostlyRead,
 	// 性能剖析解析：读一份不超过 32 MB 的剖析并汇总，切换剖析类型或取值类型时重新调用。

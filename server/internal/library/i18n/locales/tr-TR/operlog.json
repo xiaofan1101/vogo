@@ -106,6 +106,7 @@
   "operlog.actions.preferences": "Tercihler",
   "operlog.actions.preview": "Geri yükleme/kalıcı silme ön denetimi",
   "operlog.actions.preview-cron": "Cron zamanlamasını önizle",
+  "operlog.actions.publish-preview": "Yayımlama önizlemesi",
   "operlog.actions.profile": "Profil bilgileri",
   "operlog.actions.progress": "Yükleme ilerlemesini görüntüle",
   "operlog.actions.providers": "Kimlik kaynakları",

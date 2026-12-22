@@ -76,6 +76,7 @@ function afterOpenChange(shown: boolean) {
         <a-button class="min-w-20" :disabled="confirmLoading" @click="cancel">
           {{ $t('common.cancel') }}
         </a-button>
+        <slot name="secondary-action"></slot>
         <a-button
           class="min-w-24"
           type="primary"

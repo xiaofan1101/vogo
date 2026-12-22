@@ -10,7 +10,7 @@
   "notice.sms_variables_too_many": "短信变量最多 20 个",
   "notice.source_kind_invalid": "消息来源无效",
   "notice.target_type_invalid": "接收范围无效",
-  "notice.target_users_too_many": "指定接收用户最多 500 人，人数更多时请选择全部用户",
+  "notice.targets_too_many": "接收对象最多选择 500 个，人数更多时请选择全部用户",
   "notice.title_required": "标题不能为空",
   "notice.title_too_long": "标题不能超过 128 个字符",
   "notice.type_invalid": "类型值无效"

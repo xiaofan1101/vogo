@@ -133,6 +133,10 @@ func systemAccountCases() map[string]caseFunc {
 			res := c.call("POST /admin/auth/login", c.env().tenantAn, request{body: sysLoginBody(a.username)})
 			req.body = map[string]any{"ticket": sysData(res)["mfaTicket"], "code": a.nextCode()}
 		},
+		// 管理员关掉账户安全提醒要先输动态码；巡检只存一份开着的偏好。
+		"POST /admin/user/notification-preferences": func(c *caseCtx, req *request) {
+			req.body = map[string]any{"accountSecurity": true, "systemMessage": true, "todoTask": false}
+		},
 		// 每种填法各用一个新账号（前面的用例开过二次验证后，这个接口还会多一种原样回放的填法）。
 		"POST /admin/user/mfa/enable": func(c *caseCtx, req *request) {
 			a := sysLoggedIn(c, "mfa_toggle_"+c.variant)

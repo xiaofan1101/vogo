@@ -1,3 +1,4 @@
+// @ts-ignore
 import webConfig from './web/oxfmt.config.ts';
 
 /**

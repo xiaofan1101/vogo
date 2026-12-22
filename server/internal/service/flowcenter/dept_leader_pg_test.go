@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -124,14 +125,16 @@ func TestFlowDeptLeaderApprovesPostgres(t *testing.T) {
 	})
 }
 
-// 选人时按用途过滤：办理用的只列能办理的，抄送用的只列能查看流程的；流程谁都能选，部门只给管理员、只列他数据范围内的。
+// 选人时按用途过滤：办理用的只列能办理的，抄送用的只列能查看流程的。流程只列发布过的、显示发布版的名称，普通员工只能选到自己参与过的；
+// 部门只给管理员、只列他数据范围内的。按编号回显时同样受这些限制，不能拿编号探出看不到的名称。
 func TestFlowOptionsFollowThePurposePostgres(t *testing.T) {
 	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
 		own, e := newDeptTx(ctx, tx, 0)
 		if e != nil {
 			return e
 		}
-		if _, e = newDeptTx(ctx, tx, 0); e != nil {
+		other, e := newDeptTx(ctx, tx, 0)
+		if e != nil {
 			return e
 		}
 		viewerRole, e := permissionRoleTx(ctx, tx, systemaccess.DataScopeDept, "flow:task:list")
@@ -184,11 +187,48 @@ func TestFlowOptionsFollowThePurposePostgres(t *testing.T) {
 				return fmt.Errorf("users for %q = %v, want %v", purpose, got, want)
 			}
 		}
-		if got, e := listed(asUser(ctx, viewer), fm.OptionQuery{Kind: "definitions"}, []int64{definition}); e != nil || len(got) != 1 {
-			return fmt.Errorf("definitions for a viewer = %v %v", got, e)
+		draftOnly, e := New().CreateDefinition(ctx, fm.DefinitionCreateInput{Code: fmt.Sprintf("test.%d", own), Name: "还没公布的裁员流程"})
+		if e != nil {
+			return e
 		}
-		if got, e := listed(asUser(ctx, manager), fm.OptionQuery{Kind: "depts"}, nil); e != nil || !slices.Equal(got, []int64{own}) {
-			return fmt.Errorf("departments for a manager = %v %v, want only %d", got, e, own)
+		if e = editDefinition(ctx, definition, func(in *fm.DefinitionUpdateInput) { in.Name = "还没发布的新名字" }); e != nil {
+			return e
+		}
+		flows := func(ctx context.Context) (string, error) {
+			names := ""
+			for _, in := range []fm.OptionQuery{{Kind: "definitions"}, {Kind: "definitions", IDs: []string{fmt.Sprint(definition), fmt.Sprint(draftOnly)}}} {
+				items, e := New().Options(ctx, in)
+				if e != nil {
+					return "", e
+				}
+				for _, item := range items {
+					if item.ID == definition || item.ID == draftOnly {
+						names += strings.Split(item.Name, " (")[0] + ";"
+					}
+				}
+			}
+			return names, nil
+		}
+		if got, e := flows(asUser(ctx, manager)); e != nil || got != "测试流程;测试流程;" {
+			return fmt.Errorf("flows for a manager = %q %v, want the published name only", got, e)
+		}
+		if got, e := flows(asUser(ctx, viewer)); e != nil || got != "" {
+			return fmt.Errorf("flows for a viewer who took part in none = %q %v", got, e)
+		}
+		copied, e := publishSteps(ctx, f, nil, []fm.Step{ccTo(viewer), approvalBy("review", f.reviewer)})
+		if e != nil {
+			return e
+		}
+		if _, e = startWith(ctx, copied, map[string]any{}); e != nil {
+			return e
+		}
+		if got, e := listed(asUser(ctx, viewer), fm.OptionQuery{Kind: "definitions"}, nil); e != nil || !slices.Equal(got, []int64{copied}) {
+			return fmt.Errorf("flows for a viewer who was copied = %v %v, want only %d", got, e, copied)
+		}
+		for _, in := range []fm.OptionQuery{{Kind: "depts"}, {Kind: "depts", IDs: []string{fmt.Sprint(own), fmt.Sprint(other)}}} {
+			if got, e := listed(asUser(ctx, manager), in, nil); e != nil || !slices.Equal(got, []int64{own}) {
+				return fmt.Errorf("departments for a manager with ids %v = %v %v, want only %d", in.IDs, got, e, own)
+			}
 		}
 		if got, e := refusedKey(tx, func() error { _, e := New().Options(asUser(ctx, viewer), fm.OptionQuery{Kind: "depts"}); return e }); e != nil || got != "flow.not_found_or_forbidden" {
 			return fmt.Errorf("departments for a viewer: %q %v", got, e)

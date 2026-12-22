@@ -11,6 +11,7 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 
 	agentbundle "vogo-agent-bundle"
+	"vogo-agent-client/datadir"
 )
 
 const (
@@ -27,7 +28,7 @@ type Embedded struct {
 	DataRoot  string
 }
 
-// ReadEmbedded 读取 executablePath 这个程序自带的内容。
+// ReadEmbedded 读取 executablePath 这个程序自带的内容。发布构建还会先准备好数据目录，权限过宽时返回错误。
 func ReadEmbedded(executablePath string) (Embedded, error) {
 	base := gres.GetContent(baseConfigResource)
 	if len(base) == 0 {
@@ -53,6 +54,12 @@ func ReadEmbedded(executablePath string) (Embedded, error) {
 	root, err := DataRoot()
 	if err != nil {
 		return Embedded{}, err
+	}
+	// 开发构建的数据在运行目录下，由开发者自己管；发布构建的目录在公共位置，用之前先挡住同机的其他用户。
+	if buildMode == releaseBuildMode {
+		if err = datadir.Protect(root); err != nil {
+			return Embedded{}, gerror.Wrap(err, "protect Agent data directory")
+		}
 	}
 	return Embedded{Base: base, ServerCA: serverCA, Bootstrap: bootstrap, DataRoot: root}, nil
 }

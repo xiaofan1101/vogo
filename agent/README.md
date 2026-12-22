@@ -20,6 +20,7 @@ agent/
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `identity`                 | tenant, environment, machine, type and Agent ID; certificate identity check; persistent IDs                                    |
 | `config`                   | embedded base configuration and tenant footer, Server/TLS/logger settings, data directory layout, release template preparation |
+| `datadir`                  | Windows access control for the data directory, checked on every release start                                                  |
 | `gateway`                  | first enrollment, certificate renewal, the six connections and the `control`, `config` and `diagnostic` calls                  |
 | `control`                  | command loop, acknowledgements and performance profiling requests                                                              |
 | `remoteconfig`             | revisioned configuration polling and typed setting readers                                                                     |

@@ -136,7 +136,7 @@ export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
   禁止包含 `tenantId`、运行环境、一次性票据、长期 Bearer Token、`caFile` 或任何数据目录下的路径。
 - 发布前，构建脚本通过 [prepare-template](../../agent/task/cmd/prepare-template/main.go) 严格读取单份 [示例格式](../../agent/task/manifest/config/config.example.yaml) 的 YAML，重新编码后只打包公共字段。机器和 Agent ID 由安装端生成。网关地址不带用户信息、查询参数或片段。标签和值会公开给所有下载者，务必确认其中没有凭据或租户资料。根证书必须是一份在有效期内、自签名的 PEM 格式 Server 根 CA，不能附加其他证书、私钥或说明。检查失败不会创建发布目录。
 - Agent 数据目录固定：发布模板（`build/package`）用 `-ldflags "-X vogo-agent-client/config.buildMode=release"`
-  标记，数据在 `/data/vogo/agent`（Windows `C:\ProgramData\vogo\agent`）；本地运行不加标记，数据在 Agent 运行目录下的
+  标记，数据在 `/data/vogo/agent`（Windows `C:\ProgramData\vogo\agent`，只允许 SYSTEM、管理员和运行 Agent 的账号访问，权限过宽时拒绝启动）；本地运行不加标记，数据在 Agent 运行目录下的
   `vogo/agent`，即 `.dev/agents/vogo/agent`。
 - `VOGO_SERVER_CONFIG` 是包含 `config.yaml` 的本地配置目录。本地启动时脚本把它复制到 `.dev/runtime/server-config/config.yaml`，
   只改 `agentManager.enabled/address/tls.certFile/tls.keyFile/packaging.templateDir` 指向本地网关和 `.dev` 的证书、模板，

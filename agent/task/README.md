@@ -29,6 +29,8 @@ The image runs as the unprivileged `agent` user. Persist `/data/vogo/agent`; it 
 
 The data directory is fixed and cannot be configured, like the Server's `/data/vogo`: release builds use `/data/vogo/agent` (`C:\ProgramData\vogo\agent` on Windows), development and test builds use `vogo/agent` below the run directory. `scripts/vogo/vogo.sh` marks release templates with `-ldflags "-X vogo-agent-client/config.buildMode=release"`.
 
+On Windows, a release build creates the data directory with access for `SYSTEM`, `Administrators` and the account that runs the Agent only, because other local users could otherwise read the client key and Bearer Token. Every start checks it again. The Agent refuses to start when the directory belongs to or grants access to any other account, when it is a link or mount point, or when another account may replace it through `C:\ProgramData\vogo`. It never changes the permissions of an existing directory: an administrator has to correct them, or remove the directory so the Agent creates a new one (it then enrolls as a new node). Run the first start, including `-health-check`, with the account that will run the Agent, and run all Agent types on one host with the same account.
+
 ```
 <data>/machine-id                  shared by every Agent type on the host
 <data>/task/agent-id

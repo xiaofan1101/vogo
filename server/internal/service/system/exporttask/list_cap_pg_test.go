@@ -18,7 +18,7 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// 导出任务列表是页面列表：总数只数到 pgmodel.ListTotalCap 条，翻到上限以后的页直接拒绝；提交人账号已删除的任务
+// 导出任务列表是页面列表：总数先数到 pgmodel.ListTotalCap 条，后面的页照常能翻；提交人账号已删除的任务
 // 照旧不列出（连接条件里没有「未删除」，靠 WHERE 里的条件）。
 func TestExportTaskListTotalStopsAtTheListCapPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
@@ -56,8 +56,9 @@ func TestExportTaskListTotalStopsAtTheListCapPostgres(t *testing.T) {
 		if _, err := New().Detail(ctx, hidden); errorKey(err) != "export.task_not_found" {
 			t.Fatalf("a task of a deleted user must not be found, got %v", err)
 		}
-		if _, err := New().List(ctx, &model.ExportTaskListInput{Page: pgmodel.ListTotalCap/100 + 1, PageSize: 100, All: true}); err == nil {
-			t.Fatal("a page beyond the list cap must be rejected")
+		deep, err := New().List(ctx, &model.ExportTaskListInput{Page: pgmodel.ListTotalCap/100 + 1, PageSize: 100})
+		if err != nil || len(deep.Items) != 1 {
+			t.Fatalf("the task past the capped total must stay reachable, got %+v err=%v", deep, err)
 		}
 		return nil
 	})

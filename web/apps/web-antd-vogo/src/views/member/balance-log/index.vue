@@ -107,15 +107,12 @@ async function loadData() {
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
-    const data = await getMemberBalanceLogApi(listParams);
+    const data = await getMemberBalanceLogApi({ ...listParams, ...listTotal.position(listParams) });
     if (!sortRequest.accept()) return;
     setListExport('balance_log', listParams, data);
 
     rows.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getMemberBalanceLogApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getMemberBalanceLogApi);
   } finally {
     if (sortRequest.finish()) loading.value = false;
   }

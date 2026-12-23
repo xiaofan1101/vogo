@@ -474,6 +474,9 @@ func (s *Service) DeveloperCallLogs(ctx context.Context, caller model.OpenAPIDev
 		return nil, err
 	}
 	in.AppIds = ids
+	if err := pgmodel.CheckPortalListPage(in.Page, in.PageSize); err != nil {
+		return nil, err
+	}
 	return callLogs(pgmodel.WithCappedListTotal(ctx), caller.TenantId, in)
 }
 

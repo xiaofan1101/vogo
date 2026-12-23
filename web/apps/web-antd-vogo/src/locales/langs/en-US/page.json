@@ -27,8 +27,7 @@
     "scrollColumns": "Scroll table horizontally",
     "nextColumns": "Next columns",
     "total": "Total records: {total}",
-    "totalCapped": "{total}+ records; only the first {total} can be browsed. Use filters to narrow the results.",
-    "totalCounting": "{total}+ records; counting the total…",
-    "totalExact": "{total} records in total; only the first {cap} can be browsed. Use filters to narrow the results."
+    "totalCounting": "Counting the total…",
+    "totalUnavailable": "The total could not be counted in time. Refresh to try again, or narrow the results with filters."
   }
 }

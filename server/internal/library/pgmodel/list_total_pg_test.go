@@ -2,6 +2,7 @@ package pgmodel
 
 import (
 	"context"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -44,9 +45,6 @@ func TestListTotalCountsUpToTheCapPostgres(t *testing.T) {
 		total, capped, err = ListTotal(exportCtx, all())
 		if err != nil || total != rows || capped {
 			t.Errorf("an export must include rows past the page cap, got %d capped=%v err=%v", total, capped, err)
-		}
-		if err := CheckListPage(exportCtx, ListTotalCap/100+1, 100); err != nil {
-			t.Errorf("page past the UI cap should be available to exports: %v", err)
 		}
 		pageCtx := WithCappedListTotal(ctx)
 		total, capped, err = ListTotal(pageCtx, all())
@@ -216,17 +214,15 @@ func TestExactListTotalCountsEverythingAndGivesUpAfterTheTimeoutPostgres(t *test
 	}
 }
 
-// 页面列表只能翻到前 ListTotalCap 条：第一条落在上限之内的页可以翻，再往后的页拒绝并提示用条件缩小范围；导出等不受限制。
-func TestCheckListPageStopsAtTheCap(t *testing.T) {
-	pageCtx := WithCappedListTotal(context.Background())
-	if err := CheckListPage(pageCtx, ListTotalCap/20, 20); err != nil {
+// 门户列表只能翻到前 ListTotalCap 条：第一条落在上限之内的页可以翻，再往后的页（含大到溢出的页码）拒绝并提示用条件缩小范围。
+func TestCheckPortalListPageStopsAtTheCap(t *testing.T) {
+	if err := CheckPortalListPage(ListTotalCap/20, 20); err != nil {
 		t.Fatalf("the last page inside the cap must be allowed: %v", err)
 	}
-	err := CheckListPage(pageCtx, ListTotalCap/20+1, 20)
-	if message, ok := inputerror.Message(err); !ok || message.Key != "common.list_page_beyond_cap" {
-		t.Fatalf("a page beyond the cap must be rejected with common.list_page_beyond_cap, got %v", err)
-	}
-	if err := CheckListPage(context.Background(), ListTotalCap, 100); err != nil {
-		t.Fatalf("reads without the page flag must not be limited: %v", err)
+	for _, page := range []int{ListTotalCap/20 + 1, math.MaxInt} {
+		err := CheckPortalListPage(page, 20)
+		if message, ok := inputerror.Message(err); !ok || message.Key != "common.list_page_beyond_cap" {
+			t.Fatalf("page %d must be rejected with common.list_page_beyond_cap, got %v", page, err)
+		}
 	}
 }

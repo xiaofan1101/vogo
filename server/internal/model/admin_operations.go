@@ -16,7 +16,6 @@ type LoginAlertItem struct {
 }
 
 type LoginAlertOutput struct {
-	TotalCapped                                                bool
 	Items                                                      []LoginAlertItem
 	Total, AccountCount, DeviceCount, LocationCount, BothCount int
 }

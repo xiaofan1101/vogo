@@ -418,9 +418,6 @@ func (s *MemberService) NoticeStatus(ctx context.Context, ids []int64, status in
 
 func (s *MemberService) NoticeRecipientList(ctx context.Context, input *model.MemberNoticeRecipientInput) (*model.MemberNoticeRecipientOutput, error) {
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
-		return nil, err
-	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberNoticeRecipientOutput{Items: []model.MemberNoticeRecipientItem{}}
 	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -442,8 +439,11 @@ func (s *MemberService) NoticeRecipientList(ctx context.Context, input *model.Me
 			return err
 		}
 		output.Total, output.TotalCapped = total, capped
-		return query.Fields("r.member_id,COALESCE(m.username,'') AS username,r.is_read,r.read_at,r.created_at").
-			Order("r.created_at DESC, r.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items)
+		page, err := pgmodel.LargePage(query, "r.id", "r.created_at DESC, r.id DESC", pgmodel.ListPage{Page: input.Page, Size: input.PageSize, Total: total, TotalCapped: capped})
+		if err != nil {
+			return err
+		}
+		return page.Fields("r.id,r.member_id,COALESCE(m.username,'') AS username,r.is_read,r.read_at,r.created_at").Scan(&output.Items)
 	})
 	return output, err
 }

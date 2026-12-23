@@ -27,8 +27,7 @@
     "scrollColumns": "Cuộn bảng theo chiều ngang",
     "nextColumns": "Các cột tiếp theo",
     "total": "Tổng cộng {total} bản ghi",
-    "totalCapped": "{total}+ bản ghi; chỉ có thể xem {total} bản ghi đầu tiên. Hãy dùng bộ lọc để thu hẹp kết quả.",
-    "totalCounting": "{total}+ bản ghi; đang đếm tổng số…",
-    "totalExact": "Tổng cộng {total} bản ghi; chỉ có thể xem {cap} bản ghi đầu tiên. Hãy dùng bộ lọc để thu hẹp kết quả."
+    "totalCounting": "Đang đếm tổng số…",
+    "totalUnavailable": "Không đếm kịp tổng số. Hãy làm mới để thử lại hoặc dùng bộ lọc để thu hẹp kết quả."
   }
 }

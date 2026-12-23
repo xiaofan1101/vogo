@@ -16,6 +16,7 @@ func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (*v1.Get
 		return nil, sortErr
 	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
+	ctx = pgmodel.WithListPosition(ctx, pgmodel.ListPosition{KnownTotal: req.KnownTotal, AnchorId: req.AnchorId, AnchorIndex: req.AnchorIndex})
 	output, err := c.memberSvc.CheckinList(ctx, &model.MemberCheckinListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
 		MemberId: req.MemberId, BeginDate: req.BeginDate, EndDate: req.EndDate})
 	if err != nil {

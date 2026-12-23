@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatListTotal } from '#/composables/use-list-total';
+import { formatListTotal, needsQuickJumper } from '#/composables/use-list-total';
 
 defineOptions({ name: 'ListPagination', inheritAttrs: false });
 
@@ -19,6 +19,7 @@ withDefaults(
   <a-pagination
     v-if="total > 0 && (!hideOnSinglePage || total > pageSize)"
     show-size-changer
+    :show-quick-jumper="needsQuickJumper(total, pageSize)"
     v-bind="$attrs"
     class="list-pagination"
     :total="total"

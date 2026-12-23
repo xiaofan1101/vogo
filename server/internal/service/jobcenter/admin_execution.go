@@ -55,11 +55,8 @@ func filterExecutionStatus(model *gdb.Model, status string) *gdb.Model {
 }
 
 func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionListInput) (*jobmodel.ExecutionListOutput, error) {
-	// 页面列表：总数只数到上限，只能翻看前面这些。
+	// 页面列表：总数先数到上限，真实总数由页面再请求一次。
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
-		return nil, err
-	}
 	createdAt, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -92,12 +89,15 @@ func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionLis
 	}
 	items := make([]jobmodel.ExecutionItem, 0)
 	// 概览首条、排队列表和导出共用同一排序；创建时间相同以 ID 区分。
-	order := "e.created_at DESC,e.id DESC"
+	order := "e.created_at DESC, e.id DESC"
 	if input.Status == jobmodel.ExecutionStatusQueued {
-		order = "e.created_at ASC,e.id ASC"
+		order = "e.created_at ASC, e.id ASC"
 	}
-	err = model.Fields(executionItemFields).
-		Order(order).Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&items)
+	page, err := pgmodel.LargePage(model, "e.id", order, pgmodel.ListPage{Page: input.Page, Size: input.PageSize, Total: total, TotalCapped: totalCapped})
+	if err != nil {
+		return nil, err
+	}
+	err = page.Fields(executionItemFields).Scan(&items)
 	if err == nil {
 		err = fillRetryAccess(ctx, items)
 	}

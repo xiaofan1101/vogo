@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { LargeListQuery } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { EXTERNAL_REQUEST_TIMEOUT } from '#/api/external-request';
@@ -127,11 +128,9 @@ export interface BotMessage {
 }
 
 export function getBotMessagesApi(
-  params: {
+  params: LargeListQuery & {
     createdFrom?: string;
     createdTo?: string;
-    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
-    exactTotal?: boolean;
     page: number;
     pageSize: number;
     platform?: BotPlatform;

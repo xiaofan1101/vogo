@@ -39,9 +39,6 @@ func (s *LoginLogService) Alerts(ctx context.Context, in model.LoginAlertInput) 
 // QueryLoginAlerts 接收已应用租户和账号范围的查询。汇总和分页复用相同过滤条件，
 // 只读取登录时保存的原因，避免重新解析历史地点或扫描通知正文。
 func QueryLoginAlerts(ctx context.Context, logs *gdb.Model, in model.LoginAlertInput, member bool) (*model.LoginAlertOutput, error) {
-	if err := pgmodel.CheckListPage(pgmodel.WithCappedListTotal(ctx), in.Page, in.PageSize); err != nil {
-		return nil, err
-	}
 	period, err := listfilter.ParseInclusiveTimeRange(in.BeginTime, in.EndTime)
 	if err != nil {
 		return nil, err
@@ -79,17 +76,18 @@ func QueryLoginAlerts(ctx context.Context, logs *gdb.Model, in model.LoginAlertI
 		"COUNT(*) FILTER (WHERE alert_reason='both') AS both_count").Scan(&out); err != nil {
 		return nil, err
 	}
-	// 统计卡片覆盖所有筛选结果，翻页范围与登录日志一致。三类互斥，前端可直接相加得到精确总数。
-	if out.Total > pgmodel.ListTotalCap {
-		out.Total = pgmodel.ListTotalCap
-		out.TotalCapped = true
-	}
 	out.Items = []model.LoginAlertItem{}
 	if out.Total == 0 {
 		return &out, nil
 	}
-	if err := logs.Fields("id,username,alert_reason,ip,location,"+account+" AS account_id,"+stamp+" AS login_time,"+device).
-		OrderDesc(stamp).OrderDesc("id").Page(in.Page, in.PageSize).Scan(&out.Items); err != nil && !pgmodel.IsNoRows(err) {
+	// 总数随统计一起数准了，靠后的页从末尾倒着取。
+	position := pgmodel.WithListPosition(ctx, pgmodel.ListPosition{KnownTotal: out.Total})
+	page, err := pgmodel.LargePage(logs.Ctx(position), "id", stamp+" DESC, id DESC", pgmodel.ListPage{Page: in.Page, Size: in.PageSize, Total: out.Total})
+	if err != nil {
+		return nil, err
+	}
+	if err := page.Fields("id,username,alert_reason,ip,location," + account + " AS account_id," + stamp + " AS login_time," + device).
+		Scan(&out.Items); err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	for i := range out.Items {

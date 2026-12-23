@@ -10,6 +10,7 @@ import (
 
 func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (*v1.GetListRes, error) {
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
+	ctx = pgmodel.WithListPosition(ctx, pgmodel.ListPosition{KnownTotal: req.KnownTotal, AnchorId: req.AnchorId, AnchorIndex: req.AnchorIndex})
 	data, err := c.jobCenterSvc.AlertEventList(ctx, jobmodel.AlertEventListInput{
 		PageInput: jobmodel.PageInput{Page: req.Page, PageSize: req.PageSize}, RuleId: req.RuleId, JobId: req.JobId,
 		ExecutionId: req.ExecutionId, Channel: req.Channel, Status: req.Status,

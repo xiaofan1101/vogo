@@ -2,6 +2,8 @@ package member
 
 import (
 	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/library/pgmodel"
 )
 
 // 以会员为主体的流水列表（积分流水、资金流水、签到记录）共用的查询写法。这几张子表都很大、都没有软删除列，
@@ -22,9 +24,13 @@ func memberChildListModel(model *gdb.Model, alias, tenantID string) *gdb.Model {
 			" AND deleted_member.id=" + alias + ".member_id AND deleted_member.deleted_at IS NOT NULL)")
 }
 
-// memberChildPageIDs 按 order 取出第 page 页记录的编号；model 是 memberChildListModel 加上筛选条件后的查询。
-func memberChildPageIDs(model *gdb.Model, alias, order string, page, pageSize int) ([]int64, error) {
-	values, err := model.Fields(alias+".id").Order(order).Limit((page-1)*pageSize, pageSize).Array()
+// memberChildPageIDs 按 order 取出这一页记录的编号；model 是 memberChildListModel 加上筛选条件后的查询。
+func memberChildPageIDs(model *gdb.Model, alias, order string, page pgmodel.ListPage) ([]int64, error) {
+	keys, err := pgmodel.LargePageKeys(model, alias+".id", order, page)
+	if err != nil {
+		return nil, err
+	}
+	values, err := keys.Array()
 	if err != nil {
 		return nil, err
 	}

@@ -1,4 +1,4 @@
-import type { ListOrder } from '#/api/core/list';
+import type { LargeListQuery, ListOrder } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -56,7 +56,7 @@ export namespace AttachmentApi {
   }
   /** inline 预览图片和 PDF；attachment 下载并保留原文件名。 */
   export type Disposition = 'attachment' | 'inline';
-  export interface ListParams extends ListOrder {
+  export interface ListParams extends LargeListQuery, ListOrder {
     page?: number;
     pageSize?: number;
     name?: string;
@@ -66,8 +66,6 @@ export namespace AttachmentApi {
     uploader?: string;
     createdFrom?: string;
     createdTo?: string;
-    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
-    exactTotal?: boolean;
   }
 }
 

@@ -90,15 +90,12 @@ async function loadData() {
       status: applied.value.status,
       username: applied.value.username || undefined,
     };
-    const data = await getOperLogListApi(listParams);
+    const data = await getOperLogListApi({ ...listParams, ...listTotal.position(listParams) });
     if (!sortRequest.accept()) return;
     setListExport('oper_log', listParams, data);
 
     dataSource.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getOperLogListApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getOperLogListApi);
   } finally {
     if (sortRequest.finish()) loading.value = false;
   }

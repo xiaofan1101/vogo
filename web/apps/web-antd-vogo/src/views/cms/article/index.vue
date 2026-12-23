@@ -128,15 +128,12 @@ async function loadData() {
       pageSize: pagination.pageSize,
       status: applied.value.searchForm.status,
     };
-    const data = await getCmsArticleListApi(listParams);
+    const data = await getCmsArticleListApi({ ...listParams, ...listTotal.position(listParams) });
     if (!isCurrent()) return;
     setListExport('article', listParams, data);
 
     dataSource.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getCmsArticleListApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getCmsArticleListApi);
   } finally {
     if (isCurrent()) loading.value = false;
   }

@@ -79,13 +79,10 @@ async function load() {
       ...applied.value.filters,
       ...times,
     };
-    const data = await getBotMessagesApi(params);
+    const data = await getBotMessagesApi({ ...params, ...listTotal.position(params) });
     if (!isCurrent()) return;
     items.value = data.items ?? [];
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getBotMessagesApi({ ...params, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, params, data, getBotMessagesApi);
   } finally {
     if (isCurrent()) loading.value = false;
   }

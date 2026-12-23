@@ -28,11 +28,8 @@ func (s *OperLogService) List(ctx context.Context, req *model.OperLogListInput) 
 	if policyErr != nil {
 		return nil, policyErr
 	}
-	// 页面列表：总数只数到上限，只能翻看前面这些（导出复用 ListTx，不带这个标记）。
+	// 页面列表：总数先数到上限，真实总数由页面再请求一次（导出复用 ListTx，不带这个标记）。
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
-		return nil, err
-	}
 
 	tenantId := bizctx.TenantID(ctx)
 	var output *model.OperLogListOutput
@@ -74,9 +71,12 @@ func (s *OperLogService) ListTx(ctx context.Context, tx gdb.TX, tenantId string,
 	}
 
 	order := listfilter.Order(ctx, "operLog", "l.", "l.created_at DESC, l.id DESC")
+	page, err := pgmodel.LargePage(buildModel(), "l.id", order, pgmodel.ListPage{Page: req.Page, Size: req.PageSize, Total: total, TotalCapped: totalCapped})
+	if err != nil {
+		return nil, err
+	}
 	var result []model.OperLogItem
-	if err := pgmodel.OrderedPage(buildModel(), "l.id", order, req.Page, req.PageSize).
-		Fields("l.id, l.title, l.text_params, l.method, l.url, l.ip, l.user_agent, l.request_body, l.response_body, l.change_detail, l.target_type, l.target_ids, l.trace_id, l.status, l.duration, l.user_id, l.username, l.created_at").
+	if err := page.Fields("l.id, l.title, l.text_params, l.method, l.url, l.ip, l.user_agent, l.request_body, l.response_body, l.change_detail, l.target_type, l.target_ids, l.trace_id, l.status, l.duration, l.user_id, l.username, l.created_at").
 		Scan(&result); err != nil {
 		return nil, err
 	}

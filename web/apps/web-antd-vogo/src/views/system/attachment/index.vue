@@ -226,15 +226,12 @@ async function loadData() {
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
-    const data = await getAttachmentListApi(listParams);
+    const data = await getAttachmentListApi({ ...listParams, ...listTotal.position(listParams) });
     if (!sortRequest.accept()) return;
     setListExport('attachment', listParams, data);
 
     dataSource.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getAttachmentListApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getAttachmentListApi);
   } finally {
     if (sortRequest.finish()) loading.value = false;
   }

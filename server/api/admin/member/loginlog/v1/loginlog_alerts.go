@@ -26,7 +26,6 @@ type AlertItem struct {
 }
 
 type AlertsRes struct {
-	TotalCapped   bool        `json:"totalCapped" dc:"总数超过 10000 条时为 true，仅限制翻页范围，统计仍覆盖全部筛选结果"`
 	Items         []AlertItem `json:"items"`
 	Total         int         `json:"total"`
 	AccountCount  int         `json:"accountCount"`

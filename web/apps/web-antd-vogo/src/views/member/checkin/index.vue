@@ -79,15 +79,15 @@ async function loadData() {
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
-    const data = await getMemberCheckinListApi(listParams);
+    const data = await getMemberCheckinListApi({
+      ...listParams,
+      ...listTotal.position(listParams),
+    });
     if (!sortRequest.accept()) return;
     setListExport('checkin', listParams, data);
 
     rows.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getMemberCheckinListApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getMemberCheckinListApi);
   } finally {
     if (sortRequest.finish()) loading.value = false;
   }

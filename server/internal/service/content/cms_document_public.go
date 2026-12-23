@@ -57,7 +57,7 @@ func (s *Service) PublicDocumentTree(ctx context.Context, input *model.CmsDocume
 	}
 	page, pageSize := clampPublicPage(input.Page, input.PageSize, publicCategoryPageSize, publicCategoryPageSize)
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, page, pageSize); err != nil {
+	if err := pgmodel.CheckPortalListPage(page, pageSize); err != nil {
 		return nil, err
 	}
 	output := model.CmsDocumentTreeOutput{Items: []model.CmsDocumentCategoryItem{}}
@@ -99,7 +99,7 @@ func (s *Service) PublicDocumentList(ctx context.Context, input *model.CmsDocume
 	}
 	page, pageSize := publicDocumentPage(input.Page, input.PageSize)
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, page, pageSize); err != nil {
+	if err := pgmodel.CheckPortalListPage(page, pageSize); err != nil {
 		return nil, err
 	}
 	output := model.CmsArticleListOutput{Items: []model.CmsArticleItem{}}
@@ -111,9 +111,11 @@ func (s *Service) PublicDocumentList(ctx context.Context, input *model.CmsDocume
 		if err != nil {
 			return err
 		}
-		if err := buildModel().Fields("a.id, a.category_id, a.title, a.slug, a.summary").
-			Order("a.sort ASC, a.published_at DESC NULLS LAST, a.id DESC").
-			Limit((page-1)*pageSize, pageSize).Scan(&output.Items); err != nil {
+		pageModel, err := pgmodel.LargePage(buildModel(), "a.id", publishedOrder, pgmodel.ListPage{Page: page, Size: pageSize, Total: total, TotalCapped: totalCapped})
+		if err != nil {
+			return err
+		}
+		if err := pageModel.Fields("a.id, a.category_id, a.title, a.slug, a.summary").Scan(&output.Items); err != nil {
 			return err
 		}
 		output.Total, output.TotalCapped = total, totalCapped

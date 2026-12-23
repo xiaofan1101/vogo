@@ -14,17 +14,17 @@ import (
 	"vogo/internal/library/inputerror"
 )
 
-// ListTotalCap 是页面上的大表列表精确数到的条数，也是能翻到的范围：日志、会员、文件这类一个租户就能有几百万行的表，
-// 每次打开列表都把总数数完、或者翻到很深的页，耗时和这个租户的行数（或跳过的行数）成正比。超过时页面显示「10000+」，
-// 只能翻看前 10000 条，更早的用时间等条件筛选。导出等要全量的读取不受限制（见 WithCappedListTotal）。
+// ListTotalCap 是大表列表和第一屏一起返回的总数最多数到多少条。日志、会员、文件这类一个租户就能有几百万行的表，把总数数完的
+// 耗时和这个租户的行数成正比，所以列表先返回，超过时页面再单独请求真实总数（见 WithExactListTotal）。后台列表翻页不受它限制；
+// 门户的列表只能翻看前 ListTotalCap 条（见 CheckPortalListPage）。导出等要全量的读取照旧数全（见 WithCappedListTotal）。
 const ListTotalCap = 10000
 
 type cappedListTotalKey struct{}
 
-// WithCappedListTotal 标记这是给页面用的列表查询：总数只数到 ListTotalCap，翻页不超过 ListTotalCap 条。
+// WithCappedListTotal 标记这是给页面用的列表查询：总数只数到 ListTotalCap。
 // 列表接口在进入查询前调用；导出、后台任务复用同一个列表查询时不带这个标记，总数照旧数全。
 func WithCappedListTotal(ctx context.Context) context.Context {
-	// 导出复用列表服务，调用方已经给出了独立的行数限制，不能再套页面的翻页上限。
+	// 导出复用列表服务，调用方已经给出了独立的行数限制，不能再套页面的计数上限。
 	if limit, ok := ctx.Value(listTotalLimitKey{}).(int); ok && limit >= 0 {
 		return ctx
 	}
@@ -36,8 +36,9 @@ func listTotalCapped(ctx context.Context) bool {
 	return capped
 }
 
-// ExactListTotalTimeout 是页面要真实总数时最多数多久。数不完就停下，按封顶返回（页面仍显示「10000+」）。
-const ExactListTotalTimeout = 10 * time.Second
+// ExactListTotalTimeout 是页面要真实总数时最多数多久，和 HTTP 请求里单条 SQL 的上限（tenancy.RequestStatementTimeout）相同。
+// 数不完就停下，按封顶返回，页面提示没有数完。
+const ExactListTotalTimeout = 30 * time.Second
 
 // exactListTotalTimeout 是实际用的超时，测试里改短。
 var exactListTotalTimeout = ExactListTotalTimeout
@@ -45,7 +46,7 @@ var exactListTotalTimeout = ExactListTotalTimeout
 type exactListTotalKey struct{}
 
 // WithExactListTotal 标记这次列表请求要真实总数：页面拿到封顶的列表（totalCapped）后，带 exactTotal=true 再请求一次
-// 同样的条件，总数数全，最多数 ExactListTotalTimeout。只对带 WithCappedListTotal 的列表起作用；翻页限制不变。
+// 同样的条件，总数数全，最多数 ExactListTotalTimeout。只对带 WithCappedListTotal 的列表起作用。
 // 列表接口在控制器里按请求的 exactTotal 调用。
 func WithExactListTotal(ctx context.Context, exact bool) context.Context {
 	if !exact {
@@ -162,21 +163,11 @@ func exactListTotalTx(ctx context.Context, tx gdb.TX, model *gdb.Model) (int, bo
 	return 0, false, countErr
 }
 
-// CheckListPage 拒绝翻到 ListTotalCap 条以后的页（只对带 WithCappedListTotal 的页面列表）：跳过的行越多越慢，
-// 页面也只显示前 ListTotalCap 条。
-func CheckListPage(ctx context.Context, page, pageSize int) error {
-	if !listTotalCapped(ctx) || page < 1 || pageSize < 1 {
-		return nil
-	}
-	if (page-1)*pageSize >= ListTotalCap {
+// CheckPortalListPage 拒绝门户列表翻到 ListTotalCap 条以后的页。这些接口不用登录或面向会员，跳过的行越多越慢，
+// 放开后一个人就能反复触发很重的查询；后台列表没有这个限制。
+func CheckPortalListPage(page, pageSize int) error {
+	if pageStart(page, pageSize) >= ListTotalCap {
 		return inputerror.Invalid("common.list_page_beyond_cap", i18n.Params{"cap": ListTotalCap})
 	}
 	return nil
-}
-
-// OrderedPage 在一条 SQL 内先对主键和排序键分页，只取本页的详情列，避免把大段文本、JSON 等一起排序写入临时文件。
-// 传入已限定租户和数据范围、每个主键只有一行的查询。字段投影放在返回值上，内外层按相同的唯一顺序取数。
-func OrderedPage(query *gdb.Model, key, order string, page, size int) *gdb.Model {
-	ids := query.Clone().Fields(key).Order(order).Page(page, size)
-	return query.WhereIn(key, ids).Order(order)
 }

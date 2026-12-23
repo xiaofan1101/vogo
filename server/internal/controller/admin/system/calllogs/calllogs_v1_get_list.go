@@ -11,6 +11,7 @@ import (
 
 func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (*v1.GetListRes, error) {
 	ctx = pgmodel.WithExactListTotal(pgmodel.WithCappedListTotal(ctx), req.ExactTotal)
+	ctx = pgmodel.WithListPosition(ctx, pgmodel.ListPosition{KnownTotal: req.KnownTotal, AnchorId: req.AnchorId, AnchorIndex: req.AnchorIndex})
 	out, err := c.openAPIManagementSvc.CallLogs(ctx, model.OpenAPICallLogListInput{
 		Page: req.Page, PageSize: req.PageSize, From: req.From, To: req.To, AppId: req.AppId, ApiCode: req.ApiCode,
 		Result: req.Result, Reason: req.Reason, ClientIP: req.ClientIp, TraceId: req.TraceId,

@@ -63,7 +63,7 @@ func TestDeliveryOrderingAcrossCappedMatchesPostgres(t *testing.T) {
 }
 
 // 投递记录列表按关键字、渠道、状态筛选，按创建时间从新到旧分页；一条都不命中时返回空列表。
-// 命中不到总数上限时列表先取出命中的行再排序（deliveryPageModel），防的是这样取数后漏掉筛选条件、排错顺序或翻页错位。
+// 命中不到总数上限时列表先取出命中的行再排序（pgmodel.LargePage），防的是这样取数后漏掉筛选条件、排错顺序或翻页错位。
 func TestNotificationDeliveryListFiltersOrdersAndPagesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		marker := fmt.Sprintf("dl%d", snowflake.GenID())

@@ -19,6 +19,7 @@ type Item struct {
 }
 
 type RecipientItem struct {
+	Id        int64  `json:"id,string"`
 	MemberId  int64  `json:"memberId,string"`
 	Username  string `json:"username"`
 	IsRead    bool   `json:"isRead"`

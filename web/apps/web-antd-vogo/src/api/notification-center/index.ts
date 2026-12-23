@@ -1,5 +1,5 @@
 import type { BotConfigView } from '#/api/bot';
-import type { ListOrder } from '#/api/core/list';
+import type { LargeListQuery, ListOrder } from '#/api/core/list';
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
@@ -99,18 +99,17 @@ export async function testNotificationEmailApi(
   }>('/admin/notification-center/channels/test-email', data);
 }
 export async function getNotificationDeliveriesApi(
-  params: {
-    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
-    exactTotal?: boolean;
-    channel?: NotificationChannel;
-    createdFrom?: string;
-    createdTo?: string;
-    keyword?: string;
-    noticeId?: string;
-    page: number;
-    pageSize: number;
-    status?: DeliveryStatus;
-  } & ListOrder,
+  params: LargeListQuery &
+    ListOrder & {
+      channel?: NotificationChannel;
+      createdFrom?: string;
+      createdTo?: string;
+      keyword?: string;
+      noticeId?: string;
+      page: number;
+      pageSize: number;
+      status?: DeliveryStatus;
+    },
   options?: ListRequestOptions,
 ) {
   return requestClient.get<{ items: DeliveryRecord[]; total: number; totalCapped?: boolean }>(

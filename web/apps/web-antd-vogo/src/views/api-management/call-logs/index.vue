@@ -87,13 +87,10 @@ async function load() {
   loading.value = true;
   try {
     const params = listParams();
-    const result = await getAPICallLogsApi(params);
+    const result = await getAPICallLogsApi({ ...params, ...listTotal.position(params) });
     if (version !== loadVersion) return;
     rows.value = result.items;
-    pagination.total = result.total;
-    listTotal.update(result, (options) =>
-      getAPICallLogsApi({ ...params, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, params, result, getAPICallLogsApi);
   } finally {
     if (version === loadVersion) loading.value = false;
   }

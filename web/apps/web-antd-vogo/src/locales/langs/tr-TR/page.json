@@ -27,8 +27,7 @@
     "scrollColumns": "Tabloyu yatay kaydır",
     "nextColumns": "Sonraki sütunlar",
     "total": "Toplam {total} kayıt",
-    "totalCapped": "{total}+ kayıt; yalnızca ilk {total} kayıt görüntülenebilir. Sonuçları filtrelerle daraltın.",
-    "totalCounting": "{total}+ kayıt; toplam sayılıyor…",
-    "totalExact": "Toplam {total} kayıt; yalnızca ilk {cap} kayıt görüntülenebilir. Sonuçları filtrelerle daraltın."
+    "totalCounting": "Toplam sayılıyor…",
+    "totalUnavailable": "Toplam zamanında sayılamadı. Yeniden denemek için yenileyin veya sonuçları filtrelerle daraltın."
   }
 }

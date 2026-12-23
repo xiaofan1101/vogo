@@ -24,7 +24,7 @@ import { message, Table } from 'ant-design-vue';
 
 import { useFieldAccess } from '#/composables/use-field-access';
 import { sortableFields } from '#/composables/use-list-sorting';
-import { formatListTotal } from '#/composables/use-list-total';
+import { formatListTotal, needsQuickJumper } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { downloadTable } from '#/utils/table-file';
 
@@ -238,7 +238,14 @@ function tableAttrs() {
 const pagination = computed(() => {
   const options = props.pagination;
   if (options === false) return false;
-  return { showSizeChanger: true, ...options, showTotal: options.showTotal ?? formatListTotal };
+  const total = options.total || props.dataSource?.length || 0;
+  const pageSize = options.pageSize ?? options.defaultPageSize ?? 10;
+  return {
+    showQuickJumper: needsQuickJumper(total, pageSize),
+    showSizeChanger: true,
+    ...options,
+    showTotal: options.showTotal ?? formatListTotal,
+  };
 });
 
 // Ant Design 在总数为 0 或设置了 hideOnSinglePage 且只有一页时不渲染分页器。

@@ -441,7 +441,7 @@ func (s *Service) PublicDocumentSearch(ctx context.Context, input *model.CmsDocu
 	}
 	// 门户文档搜索是匿名的页面列表：总数只数到 pgmodel.ListTotalCap 条，只能翻看前面这些。
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, page, pageSize); err != nil {
+	if err := pgmodel.CheckPortalListPage(page, pageSize); err != nil {
 		return nil, err
 	}
 	var output model.CmsArticleListOutput
@@ -454,14 +454,16 @@ func (s *Service) PublicDocumentSearch(ctx context.Context, input *model.CmsDocu
 			}
 			return query
 		}
-		total, _, err := pgmodel.ListTotal(ctx, buildModel())
+		total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
+		if err != nil {
+			return err
+		}
+		pageModel, err := pgmodel.LargePage(buildModel(), "a.id", publishedOrder, pgmodel.ListPage{Page: page, Size: pageSize, Total: total, TotalCapped: totalCapped})
 		if err != nil {
 			return err
 		}
 		items := []model.CmsArticleItem{}
-		if err := buildModel().Fields(cmsDocumentFields(false)).
-			Order("a.sort ASC, a.published_at DESC NULLS LAST, a.id DESC").
-			Limit((page-1)*pageSize, pageSize).Scan(&items); err != nil {
+		if err := pageModel.Fields(cmsDocumentFields(false)).Scan(&items); err != nil {
 			return err
 		}
 		output.Items = items

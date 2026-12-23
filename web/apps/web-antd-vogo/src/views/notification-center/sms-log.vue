@@ -95,15 +95,12 @@ async function loadData() {
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
-    const data = await getSmsLogListApi(listParams);
+    const data = await getSmsLogListApi({ ...listParams, ...listTotal.position(listParams) });
     if (!sortRequest.accept()) return;
     setListExport('sms_log', listParams, data);
 
     rows.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getSmsLogListApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getSmsLogListApi);
   } finally {
     if (sortRequest.finish()) loading.value = false;
   }

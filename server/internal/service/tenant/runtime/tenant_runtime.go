@@ -484,13 +484,13 @@ func (s *Service) Stats(ctx context.Context, tenantId string) (*model.TenantStat
 	}
 	result.UserCount = userCount.Int64()
 
-	// 存储用量（附件大小之和，MB，含回收站）
-	attachmentTable, err := tenancy.QualifiedTable(ctx, tenantId, "sys_attachment")
+	// 存储用量（附件大小之和，MB，含回收站）：读随附件写入一起增减的用量表，不把附件表加一遍。
+	usageTable, err := tenancy.QualifiedTable(ctx, tenantId, "sys_attachment_usage")
 	if err != nil {
 		return nil, err
 	}
 	storageVal, err := g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf(`SELECT COALESCE(SUM(size), 0) / 1048576 FROM %s WHERE tenant_id = $1`, attachmentTable), tenantId,
+		fmt.Sprintf(`SELECT COALESCE(SUM(total_size), 0) / 1048576 FROM %s WHERE tenant_id = $1`, usageTable), tenantId,
 	).Value()
 	if err != nil {
 		return nil, err

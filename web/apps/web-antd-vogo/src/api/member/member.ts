@@ -1,5 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
-import type { ListDateParams, ListOrder } from '#/api/core/list';
+import type { LargeListQuery, ListDateParams, ListOrder } from '#/api/core/list';
 import type { SiblingOrder } from '#/api/core/sibling-order';
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
@@ -7,13 +7,11 @@ import type { ListRequestOptions } from '#/api/request';
 import { requestClient } from '#/api/request';
 
 export namespace MemberApi {
-  export interface CheckinListParams extends ListDateParams, ListOrder {
+  export interface CheckinListParams extends LargeListQuery, ListDateParams, ListOrder {
     memberId?: string;
     /** Business-date filters; createdFrom/createdTo filter the actual check-in time. */
     beginDate?: string;
     endDate?: string;
-    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
-    exactTotal?: boolean;
   }
 
   export interface NoticeListParams extends ListDateParams, ListOrder {
@@ -22,13 +20,11 @@ export namespace MemberApi {
     targetType?: string;
   }
 
-  export interface BalanceLogListParams extends ListDateParams, ListOrder {
+  export interface BalanceLogListParams extends LargeListQuery, ListDateParams, ListOrder {
     memberId?: string;
     changeType?: string;
     username?: string;
     bizNo?: string;
-    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
-    exactTotal?: boolean;
   }
 
   export interface GroupListParams extends ListDateParams, ListOrder {
@@ -36,21 +32,17 @@ export namespace MemberApi {
     status?: number;
   }
 
-  export interface LoginLogListParams extends ListDateParams, ListOrder {
+  export interface LoginLogListParams extends LargeListQuery, ListDateParams, ListOrder {
     keyword?: string;
     success?: string;
     ip?: string;
-    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
-    exactTotal?: boolean;
   }
 
-  export interface PointsLogListParams extends ListDateParams, ListOrder {
+  export interface PointsLogListParams extends LargeListQuery, ListDateParams, ListOrder {
     memberId?: string;
     username?: string;
     changeType?: string;
     reason?: string;
-    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
-    exactTotal?: boolean;
   }
 
   export interface LevelListParams extends ListDateParams, ListOrder {
@@ -226,6 +218,7 @@ export namespace MemberApi {
   }
 
   export interface NoticeRecipientItem {
+    id: string;
     memberId: string;
     username: string;
     isRead: boolean;

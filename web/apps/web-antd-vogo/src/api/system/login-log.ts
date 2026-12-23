@@ -1,4 +1,4 @@
-import type { ListOrder } from '#/api/core/list';
+import type { LargeListQuery, ListOrder } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -13,7 +13,6 @@ export namespace LoginLogApi {
   export interface AlertPage {
     items: Alert[];
     total: number;
-    totalCapped: boolean;
     accountCount?: number;
     deviceCount: number;
     locationCount: number;
@@ -32,7 +31,7 @@ export namespace LoginLogApi {
     msg: string;
     loginTime: string;
   }
-  export interface ListParams extends ListOrder {
+  export interface ListParams extends LargeListQuery, ListOrder {
     alertReason?: Reason;
     page?: number;
     pageSize?: number;
@@ -41,8 +40,6 @@ export namespace LoginLogApi {
     status?: number;
     beginTime?: string;
     endTime?: string;
-    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
-    exactTotal?: boolean;
   }
 }
 

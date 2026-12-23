@@ -32,9 +32,6 @@ func (s *Service) Messages(ctx context.Context, input MessageListInput) ([]entit
 		return nil, 0, false, err
 	}
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err = pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
-		return nil, 0, false, err
-	}
 	rows, total, capped := []entity.BotMessage{}, 0, false
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	err = tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -50,7 +47,11 @@ func (s *Service) Messages(ctx context.Context, input MessageListInput) ([]entit
 		if total, capped, err = pgmodel.ListTotal(ctx, query); err != nil {
 			return err
 		}
-		return query.Fields(messageListFields).Order("created_at DESC,id DESC").Page(input.Page, input.PageSize).Scan(&rows)
+		page, err := pgmodel.LargePage(query, "id", "created_at DESC, id DESC", pgmodel.ListPage{Page: input.Page, Size: input.PageSize, Total: total, TotalCapped: capped})
+		if err != nil {
+			return err
+		}
+		return page.Fields(messageListFields).Scan(&rows)
 	})
 	return rows, total, capped, err
 }

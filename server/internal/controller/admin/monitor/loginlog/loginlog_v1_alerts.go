@@ -17,7 +17,7 @@ func (c *ControllerV1) Alerts(ctx context.Context, req *v1.AlertsReq) (res *v1.A
 		return nil, err
 	}
 	res = &v1.AlertsRes{
-		Items: make([]v1.AlertItem, 0, len(out.Items)), Total: out.Total, TotalCapped: out.TotalCapped, AccountCount: out.AccountCount,
+		Items: make([]v1.AlertItem, 0, len(out.Items)), Total: out.Total, AccountCount: out.AccountCount,
 		DeviceCount: out.DeviceCount, LocationCount: out.LocationCount, BothCount: out.BothCount,
 	}
 	for _, item := range out.Items {

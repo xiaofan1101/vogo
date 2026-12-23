@@ -155,8 +155,8 @@ func (s *{{.EntityName}}Service) List(ctx context.Context, input model.{{.Entity
 		) SELECT string_agg(title, ' / ' ORDER BY depth DESC) FROM ancestors) AS tree_path`
 	}
 	{{- end}}
-	query = query.Fields(fields).Order(listfilter.Order(ctx,"{{.Resource}}","",{{printf "%q" .DefaultOrder}}))
-	if err := query.Page(input.Page, input.PageSize).Scan(&items); err != nil {
+	order := listfilter.Order(ctx,"{{.Resource}}","",{{printf "%q" .DefaultOrder}})
+	if err := pgmodel.OrderedPage(query, "id", order, input.Page, input.PageSize).Fields(fields).Scan(&items); err != nil {
 		return nil, err
 	}
 	{{- if .IsTree}}

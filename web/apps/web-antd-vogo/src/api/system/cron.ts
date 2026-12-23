@@ -1,5 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
-import type { ListOrder } from '#/api/core/list';
+import type { LargeListQuery, ListOrder } from '#/api/core/list';
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
@@ -70,15 +70,13 @@ export namespace CronApi {
     result: 'failed' | 'succeeded';
     remark: string;
   }
-  export interface LogListParams extends ListOrder {
+  export interface LogListParams extends LargeListQuery, ListOrder {
     taskId?: string;
     page?: number;
     pageSize?: number;
     status?: number;
     taskName?: string;
     invokeTarget?: string;
-    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
-    exactTotal?: boolean;
   }
 }
 

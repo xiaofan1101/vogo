@@ -24,11 +24,8 @@ import (
 
 // List 获取租户会员列表。
 func (s *MemberService) List(ctx context.Context, req *model.MemberListInput) (*model.MemberListOutput, error) {
-	// 页面列表：总数只数到上限，只能翻看前面这些（导出复用 listTx，不带这个标记）。
+	// 页面列表：总数先数到上限，真实总数由页面再请求一次（导出复用 listTx，不带这个标记）。
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
-		return nil, err
-	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	result, err := s.listSnapshot(ctx, req)
 	if err != nil {
@@ -156,8 +153,8 @@ func (s *MemberService) listTx(ctx context.Context, tx gdb.TX, tenantId string, 
 	// 关键词命中稀疏时，沿用户名索引逐行检查可能要扫过百万条才能凑够一页。
 	// 先用关键词索引找少量候选。探测多取一条，超出时完全不限制 ID，不能截掉排序范围。
 	const candidateLimit = 1000
-	small := opts.withTotal && !totalCapped && total <= candidateLimit ||
-		!opts.withTotal && (opts.expectedTotal == nil || *opts.expectedTotal <= candidateLimit)
+	// 页面列表由 LargePage 做这件事，这里只管不数总数的导出。
+	small := !opts.withTotal && (opts.expectedTotal == nil || *opts.expectedTotal <= candidateLimit)
 	usernameOrder := listfilter.Active(ctx, "member")
 	if small && req.Keyword != "" && usernameOrder {
 		ids, err := pageQuery.Clone().Fields("m.id").Limit(candidateLimit + 1).Array()
@@ -172,14 +169,17 @@ func (s *MemberService) listTx(ctx context.Context, tx gdb.TX, tenantId string, 
 	}
 	order := listfilter.Order(ctx, "member", "m.", "m.created_at DESC, m.id DESC")
 	switch {
-	case opts.withTotal && search.combined && !usernameOrder:
+	case opts.withTotal && search.combined && !usernameOrder && total >= pgmodel.ListTotalCap && req.Page*req.PageSize <= pgmodel.ListTotalCap:
+		// 命中很多时，靠前的页多半在最近注册的会员里，先只查那一段；更靠后的页用 LargePage 从最近的位置数。
 		ids := memberKeywordPageIDs(ctx, tx, scoped, pageQuery, order, req.Page, req.PageSize)
-		pageQuery = pageQuery.WhereIn("m.id", ids)
+		pageQuery = pageQuery.WhereIn("m.id", ids).Order(order)
 	case opts.withTotal:
-		pageQuery = pageQuery.Page(req.Page, req.PageSize)
+		if pageQuery, err = pgmodel.LargePage(pageQuery, "m.id", order, pgmodel.ListPage{Page: req.Page, Size: req.PageSize, Total: total, TotalCapped: totalCapped}); err != nil {
+			return nil, err
+		}
 	default:
 		// 导出直接从上批游标向后取，不使用页码或偏移量。
-		pageQuery = pageQuery.Limit(req.PageSize)
+		pageQuery = pageQuery.Order(order).Limit(req.PageSize)
 	}
 	var items []model.MemberItem
 	if err := pageQuery.
@@ -194,7 +194,6 @@ func (s *MemberService) listTx(ctx context.Context, tx gdb.TX, tenantId string, 
                  m.points, m.balance, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark,
 		        m.terms_version, m.privacy_version, m.legal_accepted_at,
 		        m.created_by, m.updated_by, m.created_at, m.updated_at`).
-		Order(order).
 		Scan(&items); err != nil {
 		return nil, err
 	}

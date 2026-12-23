@@ -21,14 +21,11 @@ import (
 	"vogo/utility/viewtime"
 )
 
-// AlertEventList 是告警投递记录的页面列表。告警事件是流水表（一个租户可以有几百万条），总数只数到上限，只能翻看前面这些。
+// AlertEventList 是告警投递记录的页面列表。告警事件是流水表（一个租户可以有几百万条），总数先数到上限，真实总数由页面再请求一次。
 // 先只在 job_alert_event 上按条件取出这一页的编号，再连执行表和规则表取这十几条的显示字段：直接连表分页时，
 // 跳过的每一条也要连一次执行表，翻到深页要连上万次。
 func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventListInput) (*jobmodel.AlertEventListOutput, error) {
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
-		return nil, err
-	}
 	tenantId := tenantIdFromContext(ctx)
 	events, err := alertEventListFilter(ctx, tenantId, input)
 	if err != nil {
@@ -38,8 +35,11 @@ func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventL
 	if err != nil {
 		return nil, err
 	}
-	pageIds, err := events.Fields("event.id").Order(alertEventListOrder).
-		Limit((input.Page-1)*input.PageSize, input.PageSize).Array()
+	keys, err := pgmodel.LargePageKeys(events, "event.id", alertEventListOrder, pgmodel.ListPage{Page: input.Page, Size: input.PageSize, Total: total, TotalCapped: totalCapped})
+	if err != nil {
+		return nil, err
+	}
+	pageIds, err := keys.Array()
 	if err != nil {
 		return nil, err
 	}

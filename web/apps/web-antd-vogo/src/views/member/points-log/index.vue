@@ -99,15 +99,12 @@ async function loadData() {
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
-    const data = await getMemberPointsLogApi(listParams);
+    const data = await getMemberPointsLogApi({ ...listParams, ...listTotal.position(listParams) });
     if (!sortRequest.accept()) return;
     setListExport('points_log', listParams, data);
 
     dataSource.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getMemberPointsLogApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getMemberPointsLogApi);
   } finally {
     if (sortRequest.finish()) loading.value = false;
   }

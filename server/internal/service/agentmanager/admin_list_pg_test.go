@@ -44,7 +44,7 @@ func insertListSampleTx(ctx context.Context, tx gdb.TX, environmentID, nodeID in
 }
 
 // 诊断采样列表先只在采样表上取出一页的编号、再连表取显示字段：所属节点或环境已删除的采样不列出、也不计数；
-// 按采集时间倒序，同一时间的按编号倒序，翻页不重不漏；显示的环境名、节点编号和名称照常带出；只能翻到前 1 万条。
+// 按采集时间倒序，同一时间的按编号倒序，翻页不重不漏；显示的环境名、节点编号和名称照常带出；翻过最后一页时是空页。
 func TestDiagnosticListHidesDeletedOwnersAndPagesNewestFirstPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		base := time.Now().UTC().Truncate(time.Second)
@@ -114,8 +114,11 @@ func TestDiagnosticListHidesDeletedOwnersAndPagesNewestFirstPostgres(t *testing.
 		if hidden.Total != 0 || len(hidden.Items) != 0 {
 			return fmt.Errorf("samples of a deleted environment were listed: total=%d items=%d", hidden.Total, len(hidden.Items))
 		}
-		_, err = Default().DiagnosticList(ctx, agentmodel.DiagnosticListInput{PageInput: agentmodel.PageInput{Page: 1001, PageSize: 10}})
-		return bizfixture.ExpectClientError(err, "common.list_page_beyond_cap")
+		beyond, err := Default().DiagnosticList(ctx, agentmodel.DiagnosticListInput{PageInput: agentmodel.PageInput{Page: 1001, PageSize: 10}, RuntimeEnvironmentId: environment})
+		if err != nil || len(beyond.Items) != 0 {
+			return fmt.Errorf("a page past the last row must be empty, got %+v err=%v", beyond, err)
+		}
+		return nil
 	})
 }
 

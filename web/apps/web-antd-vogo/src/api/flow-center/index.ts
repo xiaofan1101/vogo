@@ -1,4 +1,4 @@
-import type { ListOrder } from '#/api/core/list';
+import type { LargeListQuery, ListOrder } from '#/api/core/list';
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
@@ -186,7 +186,21 @@ export const getSelectedFlowOptionsApi = (kind: FlowOptionKind, ids: string[]) =
     params: { kind, ids },
     paramsSerializer: 'brackets',
   });
-export const getFlowInstancesApi = (params: FlowQuery, options?: ListRequestOptions) =>
+export interface FlowInstanceQuery extends LargeListQuery {
+  createdFrom?: string;
+  createdTo?: string;
+  definitionId?: string;
+  deptId?: string;
+  initiatorId?: string;
+  keyword?: string;
+  overdue?: boolean;
+  page?: number;
+  pageSize?: number;
+  priority?: string;
+  status?: string;
+  view?: string;
+}
+export const getFlowInstancesApi = (params: FlowInstanceQuery, options?: ListRequestOptions) =>
   requestClient.get<{ items: FlowInstance[]; total: number; totalCapped?: boolean }>(
     `${base}/instances`,
     { params, ...options },

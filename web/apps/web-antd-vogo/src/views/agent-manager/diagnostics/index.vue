@@ -165,7 +165,10 @@ async function loadData() {
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
-    const tableRequest = getAgentDiagnosticsApi(listParams);
+    const tableRequest = getAgentDiagnosticsApi({
+      ...listParams,
+      ...listTotal.position(listParams),
+    });
     const analysisRequest = applied.value.nodeId
       ? getAgentDiagnosticAnalysisApi({ ...collectedRange(), nodeId: applied.value.nodeId })
       : undefined;
@@ -173,10 +176,7 @@ async function loadData() {
     if (!sortRequest.accept()) return;
     items.value = data.items;
     analysis.value = summary;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getAgentDiagnosticsApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getAgentDiagnosticsApi);
   } catch {
     if (!sortRequest.current()) return;
     errorMessage.value = $t('agent-manager.common.loadFailed');

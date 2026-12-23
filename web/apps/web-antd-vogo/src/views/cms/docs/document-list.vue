@@ -130,14 +130,11 @@ async function loadData() {
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
-    const data = await getCmsDocumentListApi(listParams);
+    const data = await getCmsDocumentListApi({ ...listParams, ...listTotal.position(listParams) });
     if (!isCurrent()) return;
     setListExport('document', listParams, data, ['categoryId']);
     documents.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getCmsDocumentListApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getCmsDocumentListApi);
   } finally {
     if (isCurrent()) loading.value = false;
   }

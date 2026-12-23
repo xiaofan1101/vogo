@@ -284,7 +284,7 @@ func TestRetryingAFailedAlertEventRequeuesItFromScratchPostgres(t *testing.T) {
 }
 
 // 告警投递记录列表先只在事件表上取出一页的编号、再连执行表和规则表取显示字段：按创建时间倒序，同一时间的按编号倒序，
-// 翻页不重不漏；任务编码和名称取自执行快照，规则名照常带出；总数是筛选后的条数；只能翻到前 1 万条。
+// 翻页不重不漏；任务编码和名称取自执行快照，规则名照常带出；总数是筛选后的条数；翻过最后一页时是空页。
 func TestAlertEventListPagesNewestFirstWithJoinedNamesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx)
@@ -332,8 +332,11 @@ func TestAlertEventListPagesNewestFirstWithJoinedNamesPostgres(t *testing.T) {
 		if want := []int64{events[3], events[1], events[2], events[0]}; !slices.Equal(listed, want) {
 			return fmt.Errorf("listed %v, want %v (newest first, same time by id descending)", listed, want)
 		}
-		_, err = Default().AlertEventList(ctx, jobmodel.AlertEventListInput{PageInput: jobmodel.PageInput{Page: 1001, PageSize: 10}})
-		return bizfixture.ExpectClientError(err, "common.list_page_beyond_cap")
+		beyond, err := Default().AlertEventList(ctx, jobmodel.AlertEventListInput{PageInput: jobmodel.PageInput{Page: 1001, PageSize: 10}, RuleId: target.ruleID})
+		if err != nil || len(beyond.Items) != 0 {
+			return fmt.Errorf("a page past the last row must be empty, got %+v err=%v", beyond, err)
+		}
+		return nil
 	})
 }
 

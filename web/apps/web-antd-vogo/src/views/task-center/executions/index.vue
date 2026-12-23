@@ -127,7 +127,7 @@ async function loadData() {
       status: applied.value.filters.status,
       triggerType: applied.value.filters.triggerType,
     };
-    const data = await getExecutionsApi(listParams);
+    const data = await getExecutionsApi({ ...listParams, ...listTotal.position(listParams) });
     if (!isCurrent()) return;
     setListExport('execution', listParams, data);
 
@@ -137,10 +137,7 @@ async function loadData() {
       pendingDetailId = undefined;
       if (record) showDetail(record);
     }
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getExecutionsApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getExecutionsApi);
   } catch {
     if (!isCurrent()) return;
     errorMessage.value = $t('task-center.common.loadFailed');

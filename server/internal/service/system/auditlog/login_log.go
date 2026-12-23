@@ -160,11 +160,8 @@ func (s *LoginLogService) List(ctx context.Context, req *model.LoginLogListInput
 	if policyErr != nil {
 		return nil, policyErr
 	}
-	// 页面列表：总数只数到上限，只能翻看前面这些（导出复用 ListTx，不带这个标记）。
+	// 页面列表：总数先数到上限，真实总数由页面再请求一次（导出复用 ListTx，不带这个标记）。
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
-		return nil, err
-	}
 
 	tenantId := bizctx.TenantID(ctx)
 	var output *model.LoginLogListOutput
@@ -225,13 +222,12 @@ func (s *LoginLogService) ListTx(ctx context.Context, tx gdb.TX, tenantId string
 		return nil, err
 	}
 
-	offset := (req.Page - 1) * req.PageSize
+	page, err := pgmodel.LargePage(buildModel(), "l.id", listfilter.Order(ctx, "loginLog", "l.", "l.login_time DESC, l.id DESC"), pgmodel.ListPage{Page: req.Page, Size: req.PageSize, Total: total, TotalCapped: totalCapped})
+	if err != nil {
+		return nil, err
+	}
 	var result []model.LoginLogItem
-	if err := buildModel().
-		Fields(fields).
-		Order(listfilter.Order(ctx, "loginLog", "l.", "l.login_time DESC, l.id DESC")).
-		Limit(offset, req.PageSize).
-		Scan(&result); err != nil {
+	if err := page.Fields(fields).Scan(&result); err != nil {
 		return nil, err
 	}
 	return &model.LoginLogListOutput{Items: localizeLoginLogItems(ctx, result), Total: total, TotalCapped: totalCapped}, nil

@@ -112,11 +112,8 @@ func (s *Service) Usage(ctx context.Context) (*model.AttachmentUsageOutput, erro
 // List 获取附件分页列表；后缀筛选不区分大小写、可带点，图片附带短期预览链接。
 // 列表在短事务内读出，预览签名可能访问云凭据服务，放在事务结束后进行。
 func (s *Service) List(ctx context.Context, input *model.AttachmentListInput) (*model.AttachmentListOutput, error) {
-	// 页面列表：总数只数到上限，只能翻看前面这些。
+	// 页面列表：总数先数到上限，真实总数由页面再请求一次。
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
-		return nil, err
-	}
 	tenantId := bizctx.TenantID(ctx)
 	var (
 		result      []model.AttachmentItem
@@ -194,13 +191,13 @@ func (s *Service) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId str
 		return nil, 0, false, err
 	}
 
-	offset := (input.Page - 1) * input.PageSize
+	page, err := pgmodel.LargePage(buildModel(), "a.id", listfilter.Order(ctx, "attachment", "a.", "a.created_at DESC, a.id DESC"), pgmodel.ListPage{Page: input.Page, Size: input.PageSize, Total: total, TotalCapped: totalCapped})
+	if err != nil {
+		return nil, 0, false, err
+	}
 	var result []model.AttachmentItem
-	if err := buildModel().
-		Fields("a.id, a.name, a.size, a.ext, a.mime_type, a.driver, a.status, a.created_by, a.created_at, COALESCE(NULLIF(creator.real_name, ''), creator.username, '') AS created_by_name, "+
-			map[bool]string{true: "COALESCE(storage.name, '')", false: "''"}[platform]+" AS storage_config_name").
-		Order(listfilter.Order(ctx, "attachment", "a.", "a.created_at DESC, a.id DESC")).
-		Limit(offset, input.PageSize).
+	if err := page.Fields("a.id, a.name, a.size, a.ext, a.mime_type, a.driver, a.status, a.created_by, a.created_at, COALESCE(NULLIF(creator.real_name, ''), creator.username, '') AS created_by_name, " +
+		map[bool]string{true: "COALESCE(storage.name, '')", false: "''"}[platform] + " AS storage_config_name").
 		Scan(&result); err != nil {
 		return nil, 0, false, err
 	}

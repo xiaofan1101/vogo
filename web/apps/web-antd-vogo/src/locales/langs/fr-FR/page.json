@@ -27,8 +27,7 @@
     "scrollColumns": "Faire défiler le tableau horizontalement",
     "nextColumns": "Colonnes suivantes",
     "total": "Total des enregistrements : {total}",
-    "totalCapped": "{total}+ enregistrements ; seuls les {total} premiers peuvent être parcourus. Affinez avec des filtres.",
-    "totalCounting": "{total}+ enregistrements ; calcul du total en cours…",
-    "totalExact": "{total} enregistrements au total ; seuls les {cap} premiers peuvent être parcourus. Affinez avec des filtres."
+    "totalCounting": "Calcul du total en cours…",
+    "totalUnavailable": "Le total n’a pas pu être calculé à temps. Actualisez pour réessayer ou affinez avec des filtres."
   }
 }

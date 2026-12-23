@@ -89,15 +89,12 @@ async function loadData() {
       status: applied.value.status,
       username: applied.value.username || undefined,
     };
-    const data = await getLoginLogListApi(listParams);
+    const data = await getLoginLogListApi({ ...listParams, ...listTotal.position(listParams) });
     if (!sortRequest.accept()) return;
     setListExport('login_log', listParams, data);
 
     dataSource.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getLoginLogListApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getLoginLogListApi);
   } finally {
     if (sortRequest.finish()) loading.value = false;
   }

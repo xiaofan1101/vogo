@@ -17,6 +17,7 @@ func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (*v1.Get
 		return nil, sortErr
 	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
+	ctx = pgmodel.WithListPosition(ctx, pgmodel.ListPosition{KnownTotal: req.KnownTotal, AnchorId: req.AnchorId, AnchorIndex: req.AnchorIndex})
 	var input model.NotificationDeliveryInput
 	if err := gconv.Scan(req, &input); err != nil {
 		return nil, err

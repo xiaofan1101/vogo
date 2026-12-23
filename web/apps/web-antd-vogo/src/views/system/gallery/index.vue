@@ -84,13 +84,10 @@ async function loadData() {
       source: source.value,
       status: isBuiltInView.value ? undefined : applied.value.status,
     };
-    const data = await getGalleryListApi(listParams);
+    const data = await getGalleryListApi({ ...listParams, ...listTotal.position(listParams) });
     if (version !== requestVersion) return;
     items.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getGalleryListApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getGalleryListApi);
   } finally {
     if (version === requestVersion) loading.value = false;
   }

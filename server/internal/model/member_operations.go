@@ -192,6 +192,7 @@ type MemberNoticeRecipientInput struct {
 }
 
 type MemberNoticeRecipientItem struct {
+	Id        int64
 	MemberId  int64
 	Username  string
 	IsRead    bool

@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { LargeListQuery } from '#/api/core/list';
 import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
@@ -22,15 +23,13 @@ export namespace GalleryApi {
     expiresAt: number;
   }
 
-  export interface ListParams {
+  export interface ListParams extends LargeListQuery {
     name?: string;
     page?: number;
     pageSize?: number;
     source?: Source;
     /** 不传表示全部 */
     status?: number;
-    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
-    exactTotal?: boolean;
   }
 
   export interface CreateParams {

@@ -21,7 +21,7 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// DiagnosticList 是 Agent 诊断采样的页面列表。采样是流水表（每个节点按采集间隔一直写），总数只数到上限，只能翻看前面这些。
+// DiagnosticList 是 Agent 诊断采样的页面列表。采样是流水表（每个节点按采集间隔一直写），总数先数到上限，真实总数由页面再请求一次。
 // 先只在 agent_diagnostic_sample 上按条件取出这一页的编号，再连环境表和节点表取这一页的显示字段：直接连表分页时，
 // 跳过的每一条也要读出整行再连两张表，翻到深页要读上万行。
 func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.DiagnosticListInput) (*agentmodel.DiagnosticListOutput, error) {
@@ -30,9 +30,6 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 	}
 	ctx = pgmodel.WithCappedListTotal(ctx)
 	page, pageSize := normalizePage(input.Page, input.PageSize)
-	if err := pgmodel.CheckListPage(ctx, page, pageSize); err != nil {
-		return nil, err
-	}
 	tenantID := tenantIDFromContext(ctx)
 	model, err := diagnosticSampleModel(ctx, tenantID, input)
 	if err != nil {
@@ -42,7 +39,12 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 	if err != nil {
 		return nil, err
 	}
-	pageIDs, err := model.Fields("d.id").Order(listfilter.Order(ctx, "taskDiagnostic", "d.", diagnosticListOrder)).Page(page, pageSize).Array()
+	order := listfilter.Order(ctx, "taskDiagnostic", "d.", diagnosticListOrder)
+	keys, err := pgmodel.LargePageKeys(model, "d.id", order, pgmodel.ListPage{Page: page, Size: pageSize, Total: total, TotalCapped: totalCapped})
+	if err != nil {
+		return nil, err
+	}
+	pageIDs, err := keys.Array()
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +55,7 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 	for _, id := range pageIDs {
 		ids = append(ids, id.Int64())
 	}
-	items, err := diagnosticItems(ctx, tenantID, ids, listfilter.Order(ctx, "taskDiagnostic", "d.", diagnosticListOrder))
+	items, err := diagnosticItems(ctx, tenantID, ids, order)
 	if err != nil {
 		return nil, err
 	}

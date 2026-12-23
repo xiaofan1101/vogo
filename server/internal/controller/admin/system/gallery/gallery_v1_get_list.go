@@ -12,6 +12,7 @@ import (
 // GetList 获取图库图片列表
 func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (res *v1.GetListRes, err error) {
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
+	ctx = pgmodel.WithListPosition(ctx, pgmodel.ListPosition{KnownTotal: req.KnownTotal, AnchorId: req.AnchorId, AnchorIndex: req.AnchorIndex})
 	output, err := c.gallerySvc.List(ctx, &model.GalleryListInput{
 		Source: req.Source, Name: req.Name, Status: req.Status, Page: req.Page, PageSize: req.PageSize,
 	})

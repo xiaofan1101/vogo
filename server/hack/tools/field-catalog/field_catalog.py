@@ -54,7 +54,7 @@ SECRET = {'password','passwordHash','secretHash','token','accessToken','refreshT
 AUDIT = {'createdAt','updatedAt','deletedAt','createdBy','updatedBy','deletedBy','createdByName','updatedByName','deletedByName'}
 # Transport parameters are not business field writes/queries.
 # Operator confirmation belongs to the request, never to an editable resource.
-CONTROL = {'originalIds','operatorCode','filters','keyword','query','search','sortBy','sortDirection','sortOrder','orderBy','order','limit','offset','cursor','format','strategy','force','action','mode','nameLike','file','confirm','requestId','operation','pendingOnly','waitSeconds','reprovision','within','exactTotal','disposition'}
+CONTROL = {'originalIds','operatorCode','filters','keyword','query','search','sortBy','sortDirection','sortOrder','orderBy','order','limit','offset','cursor','format','strategy','force','action','mode','nameLike','file','confirm','requestId','operation','pendingOnly','waitSeconds','reprovision','within','exactTotal','knownTotal','anchorId','anchorIndex','disposition'}
 COLUMN_ALIAS = {'emailVerified':'email_verified_at','enabled':'status','environmentId':'runtime_environment_id','avatarAttachmentId':'avatar_attachment_id','triggerType':'schedule_type','until':'silenced_until','draining':'drain_requested'}
 FIELD_DEFAULTS = {('system:user','email'):'hidden',('system:user','phone'):'hidden'}
 SENSITIVE = {'email','phone','realName','birthday','balance','points','address','registerIp','ip','clientIp','userAgent','requestBody','responseBody','content','payload','handlerParams','configurations','snapshot','diff','beforeData','afterData'}

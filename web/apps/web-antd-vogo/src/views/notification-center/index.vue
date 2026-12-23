@@ -109,15 +109,15 @@ async function load() {
       ...applied.value.filters,
       ...times,
     };
-    const data = await getNotificationDeliveriesApi(listParams);
+    const data = await getNotificationDeliveriesApi({
+      ...listParams,
+      ...listTotal.position(listParams),
+    });
     if (!sortRequest.accept()) return;
     setListExport('delivery', listParams, data);
 
     items.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getNotificationDeliveriesApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getNotificationDeliveriesApi);
   } finally {
     if (sortRequest.finish()) loading.value = false;
   }

@@ -75,15 +75,12 @@ async function loadData() {
       pageSize: pagination.pageSize,
       success: applied.value.searchForm.success,
     };
-    const data = await getMemberLoginLogApi(listParams);
+    const data = await getMemberLoginLogApi({ ...listParams, ...listTotal.position(listParams) });
     if (!sortRequest.accept()) return;
     setListExport('member_login_log', listParams, data);
 
     dataSource.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getMemberLoginLogApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getMemberLoginLogApi);
   } finally {
     if (sortRequest.finish()) loading.value = false;
   }

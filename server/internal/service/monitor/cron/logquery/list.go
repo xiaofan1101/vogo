@@ -34,11 +34,8 @@ func (row Row) Item(ctx context.Context) model.CronLogItem {
 }
 
 func List(ctx context.Context, req *model.CronLogListInput) (*model.CronLogListOutput, error) {
-	// 页面列表：总数只数到上限，只能翻看前面这些。
+	// 页面列表：总数先数到上限，真实总数由页面再请求一次。
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
-		return nil, err
-	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 
 	buildModel := func() *gdb.Model {
@@ -64,13 +61,12 @@ func List(ctx context.Context, req *model.CronLogListInput) (*model.CronLogListO
 	if err != nil {
 		return nil, err
 	}
-	offset := (req.Page - 1) * req.PageSize
+	page, err := pgmodel.LargePage(buildModel(), "id", listfilter.Order(ctx, "cronLog", "", "created_at DESC, id DESC"), pgmodel.ListPage{Page: req.Page, Size: req.PageSize, Total: total, TotalCapped: totalCapped})
+	if err != nil {
+		return nil, err
+	}
 	var rows []Row
-	if err := buildModel().
-		Fields(ItemFields).
-		Order(listfilter.Order(ctx, "cronLog", "", "created_at DESC, id DESC")).
-		Limit(offset, req.PageSize).
-		Scan(&rows); err != nil {
+	if err := page.Fields(ItemFields).Scan(&rows); err != nil {
 		return nil, err
 	}
 	items := make([]model.CronLogItem, 0, len(rows))

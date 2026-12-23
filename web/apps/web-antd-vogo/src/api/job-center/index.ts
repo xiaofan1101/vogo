@@ -1,5 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
-import type { ListOrder } from '#/api/core/list';
+import type { LargeListQuery, ListOrder } from '#/api/core/list';
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
@@ -259,7 +259,7 @@ export namespace JobCenterApi {
     triggerType: ExecutionTriggerType;
   }
 
-  export interface ExecutionListParams extends PageParams {
+  export interface ExecutionListParams extends LargeListQuery, PageParams {
     createdFrom?: string;
     createdTo?: string;
     executionId?: string;
@@ -268,8 +268,6 @@ export namespace JobCenterApi {
     startedTo?: string;
     status?: 'abnormal' | 'active' | ExecutionStatus;
     triggerType?: ExecutionTriggerType;
-    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
-    exactTotal?: boolean;
   }
 
   export interface ExecutionShard {
@@ -380,14 +378,12 @@ export namespace JobCenterApi {
     status: AlertDeliveryStatus;
   }
 
-  export interface AlertEventListParams extends PageParams {
+  export interface AlertEventListParams extends LargeListQuery, PageParams {
     channel?: AlertChannel;
     executionId?: string;
     jobId?: string;
     ruleId?: string;
     status?: AlertDeliveryStatus;
-    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
-    exactTotal?: boolean;
   }
 }
 

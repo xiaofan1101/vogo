@@ -1,3 +1,4 @@
+import type { LargeListQuery } from '#/api/core/list';
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
 import { requestClient } from '#/api/request';
@@ -203,12 +204,10 @@ export interface APICallLog {
   traceId: string;
   createdAt: string;
 }
-export interface APICallLogParams {
+export interface APICallLogParams extends LargeListQuery {
   apiCode?: string;
   appId?: string;
   clientIp?: string;
-  /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
-  exactTotal?: boolean;
   /** RFC 3339 时间；不传时默认查最近 24 小时。 */
   from?: string;
   page: number;

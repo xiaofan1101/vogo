@@ -27,8 +27,7 @@
     "scrollColumns": "横向滚动表格",
     "nextColumns": "向后查看列",
     "total": "共 {total} 条",
-    "totalCapped": "{total}+ 条，只能翻看前 {total} 条，请用筛选条件缩小范围",
-    "totalCounting": "{total}+ 条，正在统计总数…",
-    "totalExact": "共 {total} 条，只能翻看前 {cap} 条，请用筛选条件缩小范围"
+    "totalCounting": "正在统计总数…",
+    "totalUnavailable": "总数没有统计完，请刷新重试或用筛选条件缩小范围"
   }
 }

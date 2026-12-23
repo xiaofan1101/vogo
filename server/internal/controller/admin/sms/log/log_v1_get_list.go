@@ -15,6 +15,7 @@ func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (*v1.Get
 		return nil, sortErr
 	}
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
+	ctx = pgmodel.WithListPosition(ctx, pgmodel.ListPosition{KnownTotal: req.KnownTotal, AnchorId: req.AnchorId, AnchorIndex: req.AnchorIndex})
 	output, err := c.smsSvc.LogList(ctx, &model.SmsLogListInput{Filters: req.Filters, RequestId: req.RequestId, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
 		TemplateCode: req.TemplateCode, Status: req.Status, Phone: req.Phone})
 	if err != nil {

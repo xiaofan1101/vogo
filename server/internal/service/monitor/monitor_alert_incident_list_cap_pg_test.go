@@ -11,8 +11,8 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// 告警事件只增不减，一个租户能有几百万条：页面列表的总数只数到 pgmodel.ListTotalCap 条，超过时停在上限并标「已封顶」，
-// 翻到上限以后的页拒绝；页面带 exactTotal 再请求一次时数全。
+// 告警事件只增不减，一个租户能有几百万条：页面列表的总数先数到 pgmodel.ListTotalCap 条，超过时停在上限并标「已封顶」，
+// 后面的页照常能翻；页面带 exactTotal 再请求一次时数全。
 func TestAlertIncidentListTotalStopsAtTheCapAndCountsAllOnRequestPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
 	rows := pgmodel.ListTotalCap + 1
@@ -32,8 +32,9 @@ func TestAlertIncidentListTotalStopsAtTheCapAndCountsAllOnRequestPostgres(t *tes
 	if list.Total != pgmodel.ListTotalCap || !list.TotalCapped || len(list.Items) != 20 {
 		t.Fatalf("the total must stop at the cap %d, got total=%d capped=%v items=%d", pgmodel.ListTotalCap, list.Total, list.TotalCapped, len(list.Items))
 	}
-	if _, err = Default().AlertIncidentList(tenant.ctx, &model.MonitorAlertIncidentListInput{Page: pgmodel.ListTotalCap/20 + 1, PageSize: 20}); err == nil {
-		t.Fatal("a page beyond the cap must be rejected")
+	deep, err := Default().AlertIncidentList(tenant.ctx, &model.MonitorAlertIncidentListInput{Page: pgmodel.ListTotalCap/20 + 1, PageSize: 20})
+	if err != nil || len(deep.Items) != 1 {
+		t.Fatalf("the incident past the capped total must stay reachable, got %+v err=%v", deep, err)
 	}
 	exact, err := Default().AlertIncidentList(pgmodel.WithExactListTotal(tenant.ctx, true), &model.MonitorAlertIncidentListInput{Page: 1, PageSize: 20})
 	if err != nil {

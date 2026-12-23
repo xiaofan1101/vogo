@@ -12,6 +12,7 @@ import (
 
 func (c *ControllerV1) GetList(ctx context.Context, req *v1.GetListReq) (*v1.GetListRes, error) {
 	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
+	ctx = pgmodel.WithListPosition(ctx, pgmodel.ListPosition{KnownTotal: req.KnownTotal, AnchorId: req.AnchorId, AnchorIndex: req.AnchorIndex})
 	rows, total, capped, err := c.botSvc.Messages(ctx, botservice.MessageListInput{Page: req.Page, PageSize: req.PageSize, Platform: req.Platform,
 		Status: req.Status, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo})
 	if err != nil {

@@ -144,22 +144,16 @@ func (s *Service) Instances(ctx context.Context, q fm.Query) (items []fm.Instanc
 			return e
 		}
 		p, n := bounds(q)
-		if e = pgmodel.CheckListPage(ctx, p, n); e != nil {
-			return e
-		}
-		pageModel, e := keywordPageModel(ctx, tx, m, q.Keyword, total, totalCapped)
-		if e != nil || pageModel == nil {
-			return e
-		}
+		order := "i.created_at DESC, i.id DESC"
 		if q.View == "todo" {
-			pageModel = pageModel.Order(myDueOrder(ctx))
-		} else {
-			pageModel = pageModel.OrderDesc("i.created_at").OrderDesc("i.id")
+			order = string(myDueOrder(ctx))
+		}
+		pageModel, e := pgmodel.LargePage(m, "i.id", order, pgmodel.ListPage{Page: p, Size: n, Total: total, TotalCapped: totalCapped})
+		if e != nil {
+			return e
 		}
 		var rows []instanceRow
-		// 两列分开写倒序：OrderDesc("i.created_at,i.id") 只给最后一列加 DESC，创建时间会变成正序，也用不上
-		// flow_instance_list_idx (tenant_id, created_at DESC, id DESC)，只能把命中的实例全部取出来排序。
-		if e = pageModel.Fields(instanceFields+","+overdue+" AS overdue").Page(p, n).Scan(&rows); e != nil {
+		if e = pageModel.Fields(instanceFields + "," + overdue + " AS overdue").Scan(&rows); e != nil {
 			return e
 		}
 		for _, r := range rows {
@@ -168,26 +162,6 @@ func (s *Service) Instances(ctx context.Context, q fm.Query) (items []fm.Instanc
 		return fillHandlersTx(ctx, tx, items, q.View == "todo")
 	})
 	return
-}
-
-// keywordPageModel 返回取这一页用的查询。带关键字、命中不超过列表上限（ListTotal 已经数准了）时，先不排序地取出全部
-// 命中的编号（按 trigram 索引找），再在这些编号里按时间倒序取一页；没有命中时返回 nil。
-// 直接带关键字按时间倒序取一页时，规划器按 trigram 的估算（统计信息抽样粗，稀有的词也估成约 1%）顺着
-// flow_instance_list_idx 往下找、边找边比关键字，命中少时几乎要把这个租户的实例全扫一遍（100 万行要几十秒）。
-// 命中超过上限时照常查：命中多，顺着时间索引往下找很快就能凑够前面的页。
-func keywordPageModel(ctx context.Context, tx gdb.TX, m *gdb.Model, keyword string, total int, totalCapped bool) (*gdb.Model, error) {
-	if keyword == "" || totalCapped || total > pgmodel.ListTotalCap {
-		return m, nil
-	}
-	values, e := m.Clone().Fields("i.id").Array()
-	if e != nil || len(values) == 0 {
-		return nil, e
-	}
-	ids := make([]int64, 0, len(values))
-	for _, value := range values {
-		ids = append(ids, value.Int64())
-	}
-	return dao.FlowInstance.Ctx(ctx).TX(tx).As("i").Where("i.tenant_id", bizctx.TenantID(ctx)).WhereIn("i.id", ids), nil
 }
 
 const taskFields = "id,step_index,step_name,round,assignee_id,assignee_name,original_user_id,kind,status,due_at,completed_at"

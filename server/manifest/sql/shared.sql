@@ -1694,7 +1694,7 @@ CREATE INDEX idx_job_execution_job_succeeded ON shared.job_execution USING btree
 CREATE INDEX idx_job_execution_status_created ON shared.job_execution USING btree (tenant_id, status, created_at DESC);
 CREATE INDEX idx_job_execution_terminal_finished ON shared.job_execution USING btree (tenant_id, finished_at) WHERE (status IN ('succeeded', 'failed', 'timed_out', 'cancelled', 'skipped'));
 CREATE INDEX idx_job_execution_parent ON shared.job_execution USING btree (tenant_id, parent_execution_id) WHERE (parent_execution_id IS NOT NULL);
-CREATE INDEX idx_job_execution_created ON shared.job_execution USING btree (tenant_id, created_at);
+CREATE INDEX idx_job_execution_created ON shared.job_execution USING btree (tenant_id, created_at DESC, id DESC);
 -- shared.job_execution_shard indexes
 CREATE UNIQUE INDEX uk_job_execution_shard ON shared.job_execution_shard USING btree (tenant_id, execution_id, shard_index);
 CREATE INDEX idx_job_execution_shard_status ON shared.job_execution_shard USING btree (tenant_id, status, updated_at);
@@ -1794,7 +1794,7 @@ CREATE INDEX idx_cms_article_list ON shared.cms_article USING btree (tenant_id, 
 -- 门户最新内容、站点地图按更新时间取已发布、有路径的内容（portalContentLatestTx、portalSitemapRowsTx），带上类型、路径、分类只扫索引。
 CREATE INDEX idx_cms_article_portal ON shared.cms_article USING btree (tenant_id, updated_at DESC NULLS LAST, id DESC) INCLUDE (type, slug, category_id) WHERE ((deleted_at IS NULL) AND (status = 1) AND ((slug)::text <> ''::text));
 -- 文章、文档按标题、摘要、正文搜索（OR），三列都要有 trigram 索引才能合并位图，缺一列就要全扫。
-CREATE INDEX idx_cms_article_title_trgm ON shared.cms_article USING gin (title gin_trgm_ops);
+CREATE INDEX idx_cms_article_title_trgm ON shared.cms_article USING gin (title gin_trgm_ops, slug gin_trgm_ops);
 CREATE INDEX idx_cms_article_summary_trgm ON shared.cms_article USING gin (summary gin_trgm_ops);
 CREATE INDEX idx_cms_article_content_trgm ON shared.cms_article USING gin (content gin_trgm_ops) WHERE (type = 'doc' AND deleted_at IS NULL);
 -- shared.cms_category indexes
@@ -1805,11 +1805,11 @@ CREATE INDEX idx_cms_category_parent ON shared.cms_category USING btree (tenant_
 -- shared.gen_codes indexes
 CREATE UNIQUE INDEX uk_gen_codes_table ON shared.gen_codes USING btree (tenant_id, table_name) WHERE (deleted_at IS NULL);
 -- shared.sys_attachment indexes
-CREATE INDEX idx_sys_attachment_created_at ON shared.sys_attachment USING btree (tenant_id, created_at);
+CREATE INDEX idx_sys_attachment_created_at ON shared.sys_attachment USING btree (tenant_id, created_at DESC, id DESC) INCLUDE (deleted_at, deleted_by);
 CREATE INDEX idx_sys_attachment_storage ON shared.sys_attachment USING btree (tenant_id, storage_config_id, id);
 CREATE INDEX idx_sys_attachment_deleted_at ON shared.sys_attachment USING btree (tenant_id, deleted_at) WHERE (deleted_at IS NOT NULL);
 -- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
-CREATE INDEX idx_sys_attachment_name_trgm ON shared.sys_attachment USING gin (name gin_trgm_ops);
+CREATE INDEX idx_sys_attachment_name_trgm ON shared.sys_attachment USING gin (name gin_trgm_ops, ext gin_trgm_ops, driver gin_trgm_ops);
 CREATE INDEX idx_sys_attachment_creator ON shared.sys_attachment USING btree (tenant_id, created_by, created_at DESC, id DESC) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_sys_attachment_ext ON shared.sys_attachment USING btree (tenant_id, ext, created_at DESC, id DESC) WHERE (deleted_at IS NULL);
 -- shared.sys_attachment_delete_queue indexes
@@ -1838,7 +1838,7 @@ CREATE INDEX idx_sys_cron_due ON shared.sys_cron (tenant_id, next_trigger_at, id
 CREATE INDEX idx_sys_cron_log_queue ON shared.sys_cron_log (tenant_id, status, created_at, id) WHERE status IN (0, 3);
 CREATE INDEX idx_sys_cron_log_task_status ON shared.sys_cron_log (tenant_id, task_id, status);
 CREATE INDEX idx_sys_cron_log_lease ON shared.sys_cron_log (tenant_id, lease_until, id) WHERE status = 0;
-CREATE INDEX idx_sys_cron_log_tenant_created ON shared.sys_cron_log USING btree (tenant_id, created_at);
+CREATE INDEX idx_sys_cron_log_tenant_created ON shared.sys_cron_log USING btree (tenant_id, created_at DESC, id DESC);
 CREATE INDEX idx_sys_cron_log_finished ON shared.sys_cron_log USING btree (tenant_id, finished_at, id) WHERE (finished_at IS NOT NULL);
 -- shared.sys_dict_data indexes
 CREATE UNIQUE INDEX uk_sys_dict_data_value ON shared.sys_dict_data USING btree (tenant_id, dict_type, value) WHERE (deleted_at IS NULL);
@@ -1848,7 +1848,9 @@ CREATE UNIQUE INDEX uk_sys_dict_type ON shared.sys_dict_type USING btree (tenant
 CREATE UNIQUE INDEX uk_log_forward_target_name ON shared.log_forward_target USING btree (tenant_id, name);
 -- shared.log_forward_cursor indexes
 -- shared.sys_log indexes
-CREATE INDEX idx_sys_log_tenant_created ON shared.sys_log USING btree (tenant_id, created_at);
+-- 大表列表按时间倒序翻到第几页都要快：跳过前面的行只读索引。INCLUDE 带上列表常用的筛选列和数据范围列，筛选时也不用回表。
+-- 其他大表列表的「时间、编号」索引同理（见 docs/vogo/development/database.md 的大表列表）。
+CREATE INDEX idx_sys_log_tenant_created ON shared.sys_log USING btree (tenant_id, created_at DESC, id DESC) INCLUDE (status, user_id, username);
 CREATE INDEX idx_sys_log_tenant_user_created ON shared.sys_log USING btree (tenant_id, user_id, created_at DESC);
 CREATE INDEX idx_sys_log_target_ids ON shared.sys_log USING gin (target_ids);
 CREATE INDEX idx_sys_log_finished ON shared.sys_log USING btree (tenant_id, finished_at, id) WHERE (finished_at IS NOT NULL);
@@ -1859,7 +1861,7 @@ CREATE INDEX idx_sys_log_username_trgm ON shared.sys_log USING gin (username gin
 -- 监控页数慢请求（duration >= 后台配置的阈值），阈值可调所以不做成部分索引。
 CREATE INDEX idx_sys_log_duration ON shared.sys_log USING btree (tenant_id, duration);
 -- shared.sys_login_log indexes
-CREATE INDEX idx_sys_login_log_tenant_login_time ON shared.sys_login_log USING btree (tenant_id, login_time);
+CREATE INDEX idx_sys_login_log_tenant_login_time ON shared.sys_login_log USING btree (tenant_id, login_time DESC, id DESC) INCLUDE (status, user_id, username, ip);
 CREATE INDEX idx_sys_login_log_alerts ON shared.sys_login_log (tenant_id, login_time DESC, id DESC) WHERE alert_reason <> '';
 CREATE INDEX idx_sys_login_log_failure_window ON shared.sys_login_log USING btree (tenant_id, username, login_time DESC) WHERE (status = 2);
 CREATE INDEX idx_sys_login_log_failure_ip_window ON shared.sys_login_log USING btree (tenant_id, ip, login_time DESC) WHERE (status = 2);
@@ -1910,7 +1912,7 @@ CREATE INDEX idx_tenant_member_deleted_id ON shared.tenant_member USING btree (t
 -- shared.tenant_member_level indexes
 CREATE UNIQUE INDEX uk_tenant_member_level_code ON shared.tenant_member_level USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.tenant_member_login_log indexes
-CREATE INDEX idx_tenant_member_login_log_retention ON shared.tenant_member_login_log USING btree (tenant_id, created_at, id);
+CREATE INDEX idx_tenant_member_login_log_retention ON shared.tenant_member_login_log USING btree (tenant_id, created_at, id) INCLUDE (success, member_id, username, ip);
 CREATE INDEX idx_tenant_member_login_log_alerts ON shared.tenant_member_login_log (tenant_id, created_at DESC, id DESC) WHERE alert_reason <> '';
 CREATE INDEX idx_tenant_member_login_log_failure_window ON shared.tenant_member_login_log USING btree (tenant_id, username, created_at DESC) WHERE (NOT success);
 CREATE INDEX idx_tenant_member_login_log_failure_ip_window ON shared.tenant_member_login_log USING btree (tenant_id, ip, created_at DESC) WHERE (NOT success);
@@ -1922,7 +1924,7 @@ CREATE INDEX idx_tenant_member_login_log_ip_trgm ON shared.tenant_member_login_l
 -- shared.tenant_member_points_log indexes
 CREATE INDEX idx_tenant_member_points_log_member ON shared.tenant_member_points_log USING btree (tenant_id, member_id, created_at DESC);
 CREATE UNIQUE INDEX uk_member_points_request ON shared.tenant_member_points_log (tenant_id, request_id) WHERE request_id IS NOT NULL;
-CREATE INDEX idx_tenant_member_points_log_created ON shared.tenant_member_points_log USING btree (tenant_id, created_at, id);
+CREATE INDEX idx_tenant_member_points_log_created ON shared.tenant_member_points_log USING btree (tenant_id, created_at, id) INCLUDE (member_id, change_type);
 -- shared.tenant_member_group indexes
 CREATE UNIQUE INDEX uk_tenant_member_group_code ON shared.tenant_member_group USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_tenant_member_group_status ON shared.tenant_member_group USING btree (tenant_id, status, id) WHERE (deleted_at IS NULL);
@@ -1934,7 +1936,7 @@ CREATE INDEX idx_tenant_member_group_menu_menu ON shared.tenant_member_group_men
 -- shared.tenant_member_balance_log indexes
 CREATE UNIQUE INDEX uk_tenant_member_balance_biz_no ON shared.tenant_member_balance_log USING btree (tenant_id, biz_no);
 CREATE INDEX idx_tenant_member_balance_log_member ON shared.tenant_member_balance_log USING btree (tenant_id, member_id, created_at DESC);
-CREATE INDEX idx_tenant_member_balance_log_created ON shared.tenant_member_balance_log USING btree (tenant_id, created_at, id);
+CREATE INDEX idx_tenant_member_balance_log_created ON shared.tenant_member_balance_log USING btree (tenant_id, created_at, id) INCLUDE (member_id, change_type);
 -- shared.tenant_member_checkin indexes
 CREATE UNIQUE INDEX uk_tenant_member_checkin_day ON shared.tenant_member_checkin USING btree (tenant_id, member_id, checkin_date);
 -- 签到列表按日期倒序翻页；带上 member_id，排除已删除会员时只扫索引。
@@ -1952,7 +1954,7 @@ CREATE UNIQUE INDEX uk_sms_template_code ON shared.sms_template USING btree (ten
 CREATE INDEX idx_sms_template_status ON shared.sms_template USING btree (tenant_id, status) WHERE (deleted_at IS NULL);
 -- shared.sms_send_log indexes
 CREATE UNIQUE INDEX uk_sms_send_log_request ON shared.sms_send_log USING btree (tenant_id, request_id);
-CREATE INDEX idx_sms_send_log_created ON shared.sms_send_log USING btree (tenant_id, created_at DESC);
+CREATE INDEX idx_sms_send_log_created ON shared.sms_send_log USING btree (tenant_id, created_at DESC, id DESC);
 CREATE INDEX idx_sms_send_log_finished ON shared.sms_send_log USING btree (tenant_id, finished_at, id) WHERE (finished_at IS NOT NULL);
 CREATE INDEX idx_sms_send_log_status ON shared.sms_send_log USING btree (tenant_id, status, created_at DESC);
 CREATE INDEX idx_sms_send_log_phone ON shared.sms_send_log USING btree (tenant_id, phone_hash, created_at DESC);

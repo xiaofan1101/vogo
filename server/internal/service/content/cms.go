@@ -346,12 +346,17 @@ func (s *Service) PortalArticleDetail(ctx context.Context, input *model.CmsPorta
 	return &item, nil
 }
 
+// publishedOrder 是文章、文档列表的顺序（别名 a），走 idx_cms_article_list。
+const publishedOrder = "a.sort ASC, a.published_at DESC NULLS LAST, a.id DESC"
+
 func (s *Service) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId string, page, pageSize int, keyword, articleType string, categoryId int64, status int, publicOnly bool, createdRange listfilter.ListCreatedRange, advanced ...string) (*model.CmsArticleListOutput, error) {
-	// 后台和门户的文章、文档列表都是页面列表：总数只数到 pgmodel.ListTotalCap 条，只能翻看前面这些，
+	// 后台和门户的文章、文档列表都是页面列表：总数先数到 pgmodel.ListTotalCap 条，门户只能翻看前面这些，
 	// 不把这一类的全部文章数一遍（门户列表是匿名接口，每次请求都数）。
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, page, pageSize); err != nil {
-		return nil, err
+	if publicOnly {
+		if err := pgmodel.CheckPortalListPage(page, pageSize); err != nil {
+			return nil, err
+		}
 	}
 	dataScope := systemaccess.DataScopeContext{Scope: systemaccess.DataScopeAll}
 	if !publicOnly {
@@ -403,13 +408,12 @@ func (s *Service) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId 
 	if err != nil {
 		return nil, err
 	}
-	offset := (page - 1) * pageSize
+	pageModel, err := pgmodel.LargePage(buildModel(), "a.id", publishedOrder, pgmodel.ListPage{Page: page, Size: pageSize, Total: total, TotalCapped: totalCapped})
+	if err != nil {
+		return nil, err
+	}
 	var items []model.CmsArticleItem
-	if err := buildModel().
-		Fields(cmsArticleListFields(!publicOnly)).
-		Order("a.sort ASC, a.published_at DESC NULLS LAST, a.id DESC").
-		Limit(offset, pageSize).
-		Scan(&items); err != nil {
+	if err := pageModel.Fields(cmsArticleListFields(!publicOnly)).Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {

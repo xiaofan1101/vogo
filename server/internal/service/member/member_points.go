@@ -105,11 +105,8 @@ func memberAdjustPointsUpdateSQL() string {
 }
 
 func (s *MemberService) PointsLogList(ctx context.Context, req *model.MemberPointsLogListInput) (*model.MemberPointsLogListOutput, error) {
-	// 页面列表：总数只数到上限，只能翻看前面这些。
+	// 页面列表：总数先数到上限，真实总数由页面再请求一次。
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
-		return nil, err
-	}
 	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -144,7 +141,7 @@ func (s *MemberService) PointsLogList(ctx context.Context, req *model.MemberPoin
 		return nil, err
 	}
 	order := listfilter.Order(ctx, "memberPointsLog", "l.", "l.created_at DESC, l.id DESC")
-	ids, err := memberChildPageIDs(buildModel(), "l", order, req.Page, req.PageSize)
+	ids, err := memberChildPageIDs(buildModel(), "l", order, pgmodel.ListPage{Page: req.Page, Size: req.PageSize, Total: total, TotalCapped: totalCapped})
 	if err != nil {
 		return nil, err
 	}

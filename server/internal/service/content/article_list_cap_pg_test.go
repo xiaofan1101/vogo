@@ -18,7 +18,7 @@ import (
 )
 
 // 后台文章列表：已删除的文章不列；分类已删除的文章照常列出、分类名为空（连表的「未删除」写在连接条件里）。
-// 列表是页面列表：总数只数到 pgmodel.ListTotalCap 条，翻到上限以后的页直接拒绝。
+// 列表是页面列表：总数先数到 pgmodel.ListTotalCap 条，后面的页照常能翻。
 func TestArticleListSkipsDeletedArticlesAndCapsTheTotalPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		prefix := fmt.Sprintf("cap%d", snowflake.GenID())
@@ -64,8 +64,9 @@ func TestArticleListSkipsDeletedArticlesAndCapsTheTotalPostgres(t *testing.T) {
 		if list.Total != pgmodel.ListTotalCap || len(list.Items) != 10 {
 			return fmt.Errorf("the total must stop at the list cap %d, got total=%d items=%d", pgmodel.ListTotalCap, list.Total, len(list.Items))
 		}
-		if _, err := New().ArticleList(ctx, &model.CmsArticleListInput{Page: pgmodel.ListTotalCap/10 + 1, PageSize: 10, Status: -1}); err == nil {
-			return fmt.Errorf("a page beyond the list cap must be rejected")
+		deep, err := New().ArticleList(ctx, &model.CmsArticleListInput{Page: pgmodel.ListTotalCap/10 + 1, PageSize: 10, Status: -1})
+		if err != nil || len(deep.Items) == 0 {
+			return fmt.Errorf("rows past the capped total must stay reachable, got %+v err=%v", deep, err)
 		}
 		return nil
 	})

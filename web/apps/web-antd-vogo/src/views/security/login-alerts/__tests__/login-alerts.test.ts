@@ -69,7 +69,6 @@ async function mountPage(...codes: string[]) {
 function page(username: string) {
   return {
     accountCount: 1,
-    totalCapped: false,
     deviceCount: 0,
     locationCount: 0,
     bothCount: 6,

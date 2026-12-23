@@ -18,7 +18,7 @@ import ListSearchActions from '#/components/list-search-actions.vue';
 import TableRowActions from '#/components/table-row-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useListQuery } from '#/composables/use-list-query';
-import { formatListCount, formatListTotal } from '#/composables/use-list-total';
+import { formatListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { createActionColumn } from '#/utils/action-column';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
@@ -147,14 +147,6 @@ watch(
   },
   { immediate: true },
 );
-function showTotal(total: number) {
-  const page = result.value;
-  if (!page?.totalCapped) return formatListTotal(total);
-  return $t('page.list.totalExact', {
-    cap: formatListCount(total),
-    total: formatListCount(page.deviceCount + page.locationCount + page.bothCount),
-  });
-}
 function changePage(page: TablePaginationConfig) {
   pagination.current = page.current ?? 1;
   pagination.pageSize = page.pageSize ?? 10;
@@ -252,7 +244,7 @@ function label(reason: LoginLogApi.Reason) {
       :loading="loading"
       :data-source="result?.items ?? []"
       :scroll="{ x: 'max-content' }"
-      :pagination="{ ...pagination, showSizeChanger: true, showTotal }"
+      :pagination="{ ...pagination, showSizeChanger: true, showTotal: formatListTotal }"
       @change="changePage"
     >
       <template #bodyCell="{ column, record }">

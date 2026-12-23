@@ -208,13 +208,10 @@ async function loadData(silent = false) {
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
-    const data = await getExportTaskListApi(listParams);
+    const data = await getExportTaskListApi({ ...listParams, ...listTotal.position(listParams) });
     if (request !== latestRequest || (silent && batchIds.value.length > 0)) return;
     rows.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getExportTaskListApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getExportTaskListApi);
     sortRequest.accept();
     isLoaded = true;
   } finally {

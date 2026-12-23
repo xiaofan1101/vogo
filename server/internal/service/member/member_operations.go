@@ -368,11 +368,8 @@ func (s *MemberService) AdjustBalance(ctx context.Context, input *model.MemberBa
 }
 
 func (s *MemberService) BalanceLogList(ctx context.Context, input *model.MemberBalanceLogListInput) (*model.MemberBalanceLogListOutput, error) {
-	// 页面列表：总数只数到上限，只能翻看前面这些。
+	// 页面列表：总数先数到上限，真实总数由页面再请求一次。
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
-		return nil, err
-	}
 	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -410,7 +407,7 @@ func (s *MemberService) BalanceLogList(ctx context.Context, input *model.MemberB
 		}
 		output.Total, output.TotalCapped = total, totalCapped
 		order := listfilter.Order(ctx, "memberBalanceLog", "b.", "b.created_at DESC, b.id DESC")
-		ids, err := memberChildPageIDs(query, "b", order, input.Page, input.PageSize)
+		ids, err := memberChildPageIDs(query, "b", order, pgmodel.ListPage{Page: input.Page, Size: input.PageSize, Total: total, TotalCapped: totalCapped})
 		if err != nil || len(ids) == 0 {
 			return err
 		}
@@ -422,11 +419,8 @@ func (s *MemberService) BalanceLogList(ctx context.Context, input *model.MemberB
 }
 
 func (s *MemberService) CheckinList(ctx context.Context, input *model.MemberCheckinListInput) (*model.MemberCheckinListOutput, error) {
-	// 页面列表：总数只数到上限，只能翻看前面这些。
+	// 页面列表：总数先数到上限，真实总数由页面再请求一次。
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
-		return nil, err
-	}
 	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -461,7 +455,7 @@ func (s *MemberService) CheckinList(ctx context.Context, input *model.MemberChec
 		}
 		output.Total, output.TotalCapped = total, totalCapped
 		order := listfilter.Order(ctx, "memberCheckin", "c.", "c.checkin_date DESC, c.id DESC")
-		ids, err := memberChildPageIDs(query, "c", order, input.Page, input.PageSize)
+		ids, err := memberChildPageIDs(query, "c", order, pgmodel.ListPage{Page: input.Page, Size: input.PageSize, Total: total, TotalCapped: totalCapped})
 		if err != nil || len(ids) == 0 {
 			return err
 		}

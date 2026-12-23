@@ -27,8 +27,7 @@
     "scrollColumns": "Scorri la tabella orizzontalmente",
     "nextColumns": "Colonne successive",
     "total": "{total} record in totale",
-    "totalCapped": "{total}+ record; è possibile scorrere solo i primi {total}. Restringere con i filtri.",
-    "totalCounting": "{total}+ record; calcolo del totale in corso…",
-    "totalExact": "{total} record in totale; è possibile scorrere solo i primi {cap}. Restringere con i filtri."
+    "totalCounting": "Calcolo del totale in corso…",
+    "totalUnavailable": "Impossibile calcolare il totale in tempo. Aggiornare per riprovare o restringere con i filtri."
   }
 }

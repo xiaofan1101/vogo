@@ -14,7 +14,7 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// 图库列表是页面列表：总数只数到 pgmodel.ListTotalCap 条，超过时停在上限；翻到上限以后的页直接拒绝。
+// 图库列表是页面列表：总数先数到 pgmodel.ListTotalCap 条，超过时停在上限；后面的页照常能翻。
 func TestGalleryListTotalStopsAtTheListCapPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
 	stubGallerySigning(t)
@@ -41,7 +41,8 @@ func TestGalleryListTotalStopsAtTheListCapPostgres(t *testing.T) {
 	if exact.Total != pgmodel.ListTotalCap+1 || exact.TotalCapped || len(exact.Items) != 10 {
 		t.Fatalf("an exact total must count every image, got total=%d capped=%v items=%d", exact.Total, exact.TotalCapped, len(exact.Items))
 	}
-	if _, err := NewGalleryService().List(ctx, &model.GalleryListInput{Page: pgmodel.ListTotalCap/10 + 1, PageSize: 10}); err == nil {
-		t.Fatal("a page beyond the list cap must be rejected")
+	deep, err := NewGalleryService().List(ctx, &model.GalleryListInput{Page: pgmodel.ListTotalCap/10 + 1, PageSize: 10})
+	if err != nil || len(deep.Items) != 1 {
+		t.Fatalf("the row past the capped total must stay reachable, got %+v err=%v", deep, err)
 	}
 }

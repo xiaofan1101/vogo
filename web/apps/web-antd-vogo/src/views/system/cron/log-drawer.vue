@@ -175,14 +175,11 @@ async function loadData() {
       taskId: props.task?.id,
       taskName: props.task ? undefined : applied.value.taskName.trim() || undefined,
     };
-    const data = await getCronLogApi(listParams);
+    const data = await getCronLogApi({ ...listParams, ...listTotal.position(listParams) });
     if (!sortRequest.accept()) return;
     setListExport('cron_log', listParams, data, ['taskId']);
     dataSource.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getCronLogApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getCronLogApi);
   } finally {
     if (sortRequest.finish()) loading.value = false;
   }

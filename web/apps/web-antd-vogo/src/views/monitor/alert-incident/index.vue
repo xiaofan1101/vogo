@@ -125,15 +125,15 @@ async function loadData() {
       page: pagination.current,
       pageSize: pagination.pageSize,
     };
-    const data = await getAlertIncidentListApi(listParams);
+    const data = await getAlertIncidentListApi({
+      ...listParams,
+      ...listTotal.position(listParams),
+    });
     if (!isCurrent()) return;
     setListExport('alert_incident', listParams, data);
 
     rows.value = data.items;
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getAlertIncidentListApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getAlertIncidentListApi);
   } finally {
     if (isCurrent()) loading.value = false;
   }

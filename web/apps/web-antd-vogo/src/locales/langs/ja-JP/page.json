@@ -27,8 +27,7 @@
     "scrollColumns": "表を横にスクロール",
     "nextColumns": "次の列",
     "total": "全 {total} 件",
-    "totalCapped": "{total}+ 件。閲覧できるのは先頭の {total} 件までです。条件で絞り込んでください",
-    "totalCounting": "{total}+ 件。総件数を集計しています…",
-    "totalExact": "全 {total} 件。閲覧できるのは先頭の {cap} 件までです。条件で絞り込んでください"
+    "totalCounting": "総件数を集計しています…",
+    "totalUnavailable": "総件数を時間内に集計できませんでした。更新して再試行するか、条件で絞り込んでください"
   }
 }

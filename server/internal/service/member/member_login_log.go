@@ -110,11 +110,8 @@ func recordMemberSecurityNoticeTx(ctx context.Context, tx gdb.TX, tenantId strin
 const memberNoticeSourceSystem = "system"
 
 func (s *MemberService) LoginLogList(ctx context.Context, req *model.MemberLoginLogListInput) (*model.MemberLoginLogListOutput, error) {
-	// 页面列表：总数只数到上限，只能翻看前面这些。
+	// 页面列表：总数先数到上限，真实总数由页面再请求一次。
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
-		return nil, err
-	}
 	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -148,12 +145,12 @@ func (s *MemberService) LoginLogList(ctx context.Context, req *model.MemberLogin
 	if err != nil {
 		return nil, err
 	}
-	offset := (req.Page - 1) * req.PageSize
+	page, err := pgmodel.LargePage(buildModel(), "id", listfilter.Order(ctx, "memberLoginLog", "", "created_at DESC, id DESC"), pgmodel.ListPage{Page: req.Page, Size: req.PageSize, Total: total, TotalCapped: totalCapped})
+	if err != nil {
+		return nil, err
+	}
 	var items []model.MemberLoginLogItem
-	if err := buildModel().
-		Fields("id, COALESCE(member_id, 0) AS member_id, username, ip, user_agent, success, message, created_at").
-		Order(listfilter.Order(ctx, "memberLoginLog", "", "created_at DESC, id DESC")).
-		Limit(offset, req.PageSize).
+	if err := page.Fields("id, COALESCE(member_id, 0) AS member_id, username, ip, user_agent, success, message, created_at").
 		Scan(&items); err != nil {
 		return nil, err
 	}

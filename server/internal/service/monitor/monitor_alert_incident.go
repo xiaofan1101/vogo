@@ -19,11 +19,8 @@ import (
 )
 
 func (s *MonitorService) AlertIncidentList(ctx context.Context, input *model.MonitorAlertIncidentListInput) (*model.MonitorAlertIncidentListOutput, error) {
-	// 页面列表：总数只数到 pgmodel.ListTotalCap 条，只能翻看前面这些（告警事件只增不减，一个租户能有几百万条）。
+	// 页面列表：总数先数到 pgmodel.ListTotalCap 条，真实总数由页面再请求一次（告警事件只增不减，一个租户能有几百万条）。
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
-		return nil, err
-	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorAlertIncidentListOutput{Items: []model.MonitorAlertIncidentItem{}}
 	err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -47,8 +44,11 @@ func (s *MonitorService) AlertIncidentList(ctx context.Context, input *model.Mon
 			entity.MonitorAlertIncident
 			RuleName string `json:"rule_name"`
 		}
-		if err = query.Fields("i.*,COALESCE(r.name,'') AS rule_name").Order("i.created_at DESC,i.id DESC").
-			Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
+		page, err := pgmodel.LargePage(query, "i.id", "i.created_at DESC, i.id DESC", pgmodel.ListPage{Page: input.Page, Size: input.PageSize, Total: total, TotalCapped: totalCapped})
+		if err != nil {
+			return err
+		}
+		if err = page.Fields("i.*,COALESCE(r.name,'') AS rule_name").Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {

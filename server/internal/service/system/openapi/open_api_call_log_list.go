@@ -63,9 +63,6 @@ func callLogs(ctx context.Context, tenant string, in model.OpenAPICallLogListInp
 	if err != nil {
 		return nil, err
 	}
-	if err := pgmodel.CheckListPage(ctx, in.Page, in.PageSize); err != nil {
-		return nil, err
-	}
 	out := &model.OpenAPICallLogListOutput{Items: []model.OpenAPICallLogItem{}}
 	err = tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.OpenApiCallLog.Ctx(ctx).TX(tx).Where(do.OpenApiCallLog{TenantId: tenant}).
@@ -89,7 +86,11 @@ func callLogs(ctx context.Context, tenant string, in model.OpenAPICallLogListInp
 			return err
 		}
 		rows := []entity.OpenApiCallLog{}
-		if err = query.Fields(callLogFields).OrderDesc("created_at").OrderDesc("id").Page(in.Page, in.PageSize).Scan(&rows); err != nil {
+		page, err := pgmodel.LargePage(query, "id", "created_at DESC, id DESC", pgmodel.ListPage{Page: in.Page, Size: in.PageSize, Total: out.Total, TotalCapped: out.TotalCapped})
+		if err != nil {
+			return err
+		}
+		if err = page.Fields(callLogFields).Scan(&rows); err != nil {
 			return err
 		}
 		out.Items, err = callLogItemsTx(ctx, tx, tenant, rows)

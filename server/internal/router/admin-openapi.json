@@ -813,6 +813,17 @@
             ],
             "type": "string"
           },
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "collectedFrom": {
             "maxLength": 40,
             "type": "string"
@@ -825,8 +836,14 @@
             "type": "string"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "nodeId": {
             "type": "string"
@@ -868,7 +885,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -2566,6 +2583,17 @@
       },
       "vogo.api.admin.bot.message.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "createdFrom": {
             "maxLength": 40,
             "type": "string"
@@ -2575,8 +2603,14 @@
             "type": "string"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒）",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "page": {
             "default": 1,
@@ -4367,6 +4401,17 @@
       },
       "vogo.api.admin.common.attachment.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "createdFrom": {
             "maxLength": 40,
             "type": "string"
@@ -4380,12 +4425,18 @@
             "type": "string"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "ext": {
             "maxLength": 32,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "name": {
             "maxLength": 255,
@@ -4432,7 +4483,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -5267,6 +5318,17 @@
       },
       "vogo.api.admin.content.article.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "createdFrom": {
             "maxLength": 40,
             "type": "string"
@@ -5276,7 +5338,7 @@
             "type": "string"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "filters": {
@@ -5287,6 +5349,12 @@
           "keyword": {
             "maxLength": 100,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "page": {
             "default": 1,
@@ -5322,7 +5390,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -5745,17 +5813,34 @@
       },
       "vogo.api.admin.content.doc.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "categoryId": {
             "format": "int64",
             "type": "integer"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "keyword": {
             "maxLength": 100,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "page": {
             "default": 1,
@@ -5797,7 +5882,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -7522,6 +7607,17 @@
       },
       "vogo.api.admin.flowcenter.instances.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "category": {
             "maxLength": 80,
             "type": "string"
@@ -7543,7 +7639,7 @@
             "type": "integer"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "initiatorId": {
@@ -7553,6 +7649,12 @@
           "keyword": {
             "maxLength": 100,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "overdue": {
             "type": "boolean"
@@ -7598,7 +7700,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -8186,6 +8288,17 @@
       },
       "vogo.api.admin.jobcenter.alertevent.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "channel": {
             "enum": [
               "inbox",
@@ -8195,7 +8308,7 @@
             "type": "string"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "executionId": {
@@ -8203,6 +8316,12 @@
           },
           "jobId": {
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "page": {
             "default": 1,
@@ -8246,7 +8365,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -8719,6 +8838,17 @@
       },
       "vogo.api.admin.jobcenter.execution.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "createdFrom": {
             "description": "创建时间下界，包含",
             "maxLength": 40,
@@ -8730,7 +8860,7 @@
             "type": "string"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "executionId": {
@@ -8739,6 +8869,12 @@
           },
           "jobId": {
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "page": {
             "default": 1,
@@ -8806,7 +8942,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -10361,6 +10497,17 @@
       },
       "vogo.api.admin.member.balancelog.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "bizNo": {
             "maxLength": 200,
             "type": "string"
@@ -10378,13 +10525,19 @@
             "type": "string"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "filters": {
             "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
             "maxLength": 8192,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "memberId": {
             "format": "int64",
@@ -10431,7 +10584,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -10480,6 +10633,17 @@
       },
       "vogo.api.admin.member.checkin.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "beginDate": {
             "maxLength": 40,
             "type": "string"
@@ -10499,13 +10663,19 @@
             "type": "string"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "filters": {
             "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
             "maxLength": 8192,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "memberId": {
             "format": "int64",
@@ -10548,7 +10718,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -11226,16 +11396,23 @@
           "total": {
             "format": "int32",
             "type": "integer"
-          },
-          "totalCapped": {
-            "description": "总数超过 10000 条时为 true，仅限制翻页范围，统计仍覆盖全部筛选结果",
-            "type": "boolean"
           }
         },
         "type": "object"
       },
       "vogo.api.admin.member.loginlog.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "createdFrom": {
             "maxLength": 40,
             "type": "string"
@@ -11245,7 +11422,7 @@
             "type": "string"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "filters": {
@@ -11260,6 +11437,12 @@
           "keyword": {
             "maxLength": 100,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "page": {
             "default": 1,
@@ -11302,7 +11485,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -11484,8 +11667,19 @@
       },
       "vogo.api.admin.member.member.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "filters": {
@@ -11500,6 +11694,12 @@
           "keyword": {
             "maxLength": 100,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "levelId": {
             "format": "int64",
@@ -11553,7 +11753,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -12524,6 +12724,9 @@
           "createdAt": {
             "type": "string"
           },
+          "id": {
+            "type": "string"
+          },
           "isRead": {
             "type": "boolean"
           },
@@ -12541,12 +12744,30 @@
       },
       "vogo.api.admin.member.notice.v1.RecipientListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "exactTotal": {
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "isRead": {
             "maxLength": 8,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "noticeId": {
             "format": "int64",
@@ -12971,6 +13192,17 @@
       },
       "vogo.api.admin.member.pointslog.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "changeType": {
             "maxLength": 200,
             "type": "string"
@@ -12984,13 +13216,19 @@
             "type": "string"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "filters": {
             "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
             "maxLength": 8192,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "memberId": {
             "format": "int64",
@@ -13041,7 +13279,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -13504,9 +13742,26 @@
       },
       "vogo.api.admin.monitor.alertincident.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "metric": {
             "maxLength": 64,
@@ -13549,7 +13804,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -14530,13 +14785,30 @@
       },
       "vogo.api.admin.monitor.cronlog.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "invokeTarget": {
             "maxLength": 512,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "page": {
             "default": 1,
@@ -14589,7 +14861,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -15233,10 +15505,6 @@
           "total": {
             "format": "int32",
             "type": "integer"
-          },
-          "totalCapped": {
-            "description": "总数超过 10000 条时为 true，仅限制翻页范围，统计仍覆盖全部筛选结果",
-            "type": "boolean"
           }
         },
         "type": "object"
@@ -15251,6 +15519,17 @@
             ],
             "type": "string"
           },
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "beginTime": {
             "maxLength": 40,
             "type": "string"
@@ -15260,12 +15539,18 @@
             "type": "string"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "ip": {
             "maxLength": 64,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "page": {
             "default": 1,
@@ -15312,7 +15597,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -15941,6 +16226,17 @@
       },
       "vogo.api.admin.monitor.operlog.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "beginTime": {
             "maxLength": 40,
             "type": "string"
@@ -15950,8 +16246,14 @@
             "type": "string"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "module": {
             "description": "模块编码，取值见模块列表接口；空表示不限",
@@ -16015,7 +16317,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -17123,6 +17425,17 @@
       },
       "vogo.api.admin.sms.log.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "createdFrom": {
             "maxLength": 40,
             "type": "string"
@@ -17132,13 +17445,19 @@
             "type": "string"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "filters": {
             "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
             "maxLength": 8192,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "page": {
             "default": 1,
@@ -17193,7 +17512,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -18287,6 +18606,17 @@
       },
       "vogo.api.admin.system.calllogs.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "apiCode": {
             "maxLength": 128,
             "type": "string"
@@ -18301,11 +18631,18 @@
             "type": "string"
           },
           "exactTotal": {
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "from": {
             "maxLength": 40,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "page": {
             "default": 1,
@@ -19447,6 +19784,17 @@
       },
       "vogo.api.admin.system.deliveries.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "channel": {
             "enum": [
               "email",
@@ -19469,12 +19817,18 @@
             "type": "string"
           },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "keyword": {
             "maxLength": 128,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "noticeId": {
             "format": "int64",
@@ -19529,7 +19883,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -20886,13 +21240,30 @@
           "all": {
             "type": "boolean"
           },
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
           },
           "exportType": {
             "maxLength": 64,
             "type": "string"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "page": {
             "default": 1,
@@ -20935,7 +21306,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -21129,9 +21500,26 @@
       },
       "vogo.api.admin.system.gallery.v1.GetListReq": {
         "properties": {
+          "anchorId": {
+            "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+            "minimum": 0,
+            "type": "string"
+          },
+          "anchorIndex": {
+            "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "exactTotal": {
-            "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+            "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
             "type": "boolean"
+          },
+          "knownTotal": {
+            "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
           },
           "name": {
             "maxLength": 64,
@@ -21182,7 +21570,7 @@
             "type": "integer"
           },
           "totalCapped": {
-            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "description": "总数超过 10000 条时为 true：total 停在 10000，页面再带 exactTotal 请求真实总数",
             "type": "boolean"
           }
         },
@@ -34369,6 +34757,47 @@
         "parameters": [
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "sortBy",
             "required": false,
             "schema": {
@@ -34451,15 +34880,6 @@
             "schema": {
               "maxLength": 40,
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -37716,6 +38136,47 @@
         "parameters": [
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "sortBy",
             "required": false,
             "schema": {
@@ -37807,15 +38268,6 @@
             "schema": {
               "maxLength": 40,
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -40338,6 +40790,47 @@
         "parameters": [
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -40405,15 +40898,6 @@
             "schema": {
               "maxLength": 40,
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒）",
-              "type": "boolean"
             }
           }
         ],
@@ -40835,6 +41319,47 @@
           },
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -40873,15 +41398,6 @@
               "default": -1,
               "format": "int32",
               "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -41933,6 +42449,47 @@
         "parameters": [
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -41986,15 +42543,6 @@
               ],
               "format": "int32",
               "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -44008,6 +44556,47 @@
           },
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -44055,15 +44644,6 @@
             "schema": {
               "maxLength": 512,
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -48410,6 +48990,47 @@
         "parameters": [
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "sortBy",
             "required": false,
             "schema": {
@@ -48472,15 +49093,6 @@
             "name": "all",
             "required": false,
             "schema": {
-              "type": "boolean"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
               "type": "boolean"
             }
           }
@@ -49970,6 +50582,47 @@
         "parameters": [
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -50086,15 +50739,6 @@
             "name": "overdue",
             "required": false,
             "schema": {
-              "type": "boolean"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
               "type": "boolean"
             }
           }
@@ -50860,6 +51504,47 @@
         "parameters": [
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "source",
             "required": false,
             "schema": {
@@ -50914,15 +51599,6 @@
               "maximum": 100,
               "minimum": 1,
               "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -53188,6 +53864,47 @@
         "parameters": [
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -53259,15 +53976,6 @@
                 "cancelled"
               ],
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -54274,6 +54982,47 @@
         "parameters": [
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -54387,15 +55136,6 @@
             "schema": {
               "maxLength": 40,
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -57707,6 +58447,47 @@
         "parameters": [
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "sortBy",
             "required": false,
             "schema": {
@@ -57802,15 +58583,6 @@
                 "both"
               ],
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -58064,6 +58836,47 @@
           },
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -58101,15 +58914,6 @@
             "schema": {
               "maxLength": 32,
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -58347,6 +59151,47 @@
           },
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -58393,15 +59238,6 @@
             "schema": {
               "maxLength": 40,
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -60083,6 +60919,47 @@
           },
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -60139,15 +61016,6 @@
             "schema": {
               "format": "int64",
               "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -60446,6 +61314,47 @@
           },
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -60483,15 +61392,6 @@
             "schema": {
               "maxLength": 8,
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -61557,7 +62457,40 @@
             "name": "exactTotal",
             "required": false,
             "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
             }
           },
           {
@@ -62899,6 +63832,47 @@
           },
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -62927,15 +63901,6 @@
             "schema": {
               "format": "int64",
               "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -64775,6 +65740,47 @@
         "parameters": [
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -64821,15 +65827,6 @@
             "schema": {
               "format": "int64",
               "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -68589,6 +69586,47 @@
         "parameters": [
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "sortBy",
             "required": false,
             "schema": {
@@ -68697,15 +69735,6 @@
               "format": "int64",
               "minimum": 0,
               "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -71346,6 +72375,47 @@
         "parameters": [
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -71441,14 +72511,6 @@
             "schema": {
               "maxLength": 128,
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "type": "boolean"
             }
           }
         ],
@@ -71749,6 +72811,47 @@
         "parameters": [
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "sortBy",
             "required": false,
             "schema": {
@@ -71849,15 +72952,6 @@
             "schema": {
               "maxLength": 40,
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],
@@ -83791,6 +84885,47 @@
           },
           {
             "in": "query",
+            "name": "exactTotal",
+            "required": false,
+            "schema": {
+              "description": "为 true 时总数数全（最多 30 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "knownTotal",
+            "required": false,
+            "schema": {
+              "description": "上一次查询数出的真实总数；要看的页离末尾更近时从末尾倒着取",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorId",
+            "required": false,
+            "schema": {
+              "description": "当前页首行（往前翻）或末行（往后翻）的 ID；从这一行接着取",
+              "minimum": 0,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "anchorIndex",
+            "required": false,
+            "schema": {
+              "description": "anchorId 那一行在整个列表里的序号，从 0 起",
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -83837,15 +84972,6 @@
             "schema": {
               "maxLength": 32,
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "exactTotal",
-            "required": false,
-            "schema": {
-              "description": "为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数",
-              "type": "boolean"
             }
           }
         ],

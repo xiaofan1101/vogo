@@ -1,5 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
-import type { ListOrder } from '#/api/core/list';
+import type { LargeListQuery, ListOrder } from '#/api/core/list';
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
@@ -268,14 +268,12 @@ export namespace AgentManagerApi {
     websocketRttMs: null | string;
   }
 
-  export interface DiagnosticListParams extends ListOrder, PageParams {
+  export interface DiagnosticListParams extends LargeListQuery, ListOrder, PageParams {
     agentType?: AgentType;
     collectedFrom?: string;
     collectedTo?: string;
     environmentId?: string;
     nodeId?: string;
-    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
-    exactTotal?: boolean;
   }
 
   export interface DiagnosticAnalysisParams {

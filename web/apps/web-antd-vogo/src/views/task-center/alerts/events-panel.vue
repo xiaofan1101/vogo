@@ -139,15 +139,12 @@ async function loadData() {
       ruleId: applied.value.ruleId,
       status: applied.value.status,
     };
-    const result = await getAlertEventsApi(listParams);
+    const result = await getAlertEventsApi({ ...listParams, ...listTotal.position(listParams) });
     if (!isCurrent()) return;
     setListExport('alert_event', listParams, result);
 
     events.value = result.items;
-    pagination.total = result.total;
-    listTotal.update(result, (options) =>
-      getAlertEventsApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, result, getAlertEventsApi);
   } catch {
     if (!isCurrent()) return;
     errorMessage.value = $t('task-center.common.loadFailed');

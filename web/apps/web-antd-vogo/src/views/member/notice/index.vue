@@ -68,8 +68,7 @@ const saving = ref(false);
 const open = ref(false);
 const previewOpen = ref(false);
 const recipientCount = useListTotal();
-const recipientPage = ref(1);
-const recipientPageSize = ref(10);
+const recipientPagination = reactive({ current: 1, pageSize: 10, total: 0 });
 let recipientRequest = 0;
 const recipientsOpen = ref(false);
 const rows = ref<MemberApi.NoticeItem[]>([]);
@@ -78,7 +77,6 @@ const recipients = ref<MemberApi.NoticeRecipientItem[]>([]);
 const recipientSelection = useTableExportSelection(() =>
   recipients.value.map((row) => row.memberId),
 );
-const recipientTotal = ref(0);
 const recipientNoticeId = ref('');
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const search = reactive({
@@ -296,22 +294,22 @@ function showPreview(record: MemberApi.NoticeItem) {
   previewOpen.value = true;
 }
 
-async function loadRecipients(page = 1, pageSize = recipientPageSize.value) {
+async function loadRecipients(page = 1, pageSize = recipientPagination.pageSize) {
   const seq = ++recipientRequest;
   const params = {
     noticeId: recipientNoticeId.value,
     page,
     pageSize,
   };
-  const data = await getMemberNoticeRecipientsApi(params);
+  const data = await getMemberNoticeRecipientsApi({
+    ...params,
+    ...recipientCount.position(params),
+  });
   if (seq !== recipientRequest) return false;
-  recipientPage.value = page;
-  recipientPageSize.value = pageSize;
+  recipientPagination.current = page;
+  recipientPagination.pageSize = pageSize;
   recipients.value = data.items;
-  recipientTotal.value = data.total;
-  recipientCount.update(data, (options) =>
-    getMemberNoticeRecipientsApi({ ...params, exactTotal: true }, options),
-  );
+  recipientCount.update(recipientPagination, params, data, getMemberNoticeRecipientsApi);
   return true;
 }
 
@@ -588,12 +586,7 @@ function moreActions(record: MemberApi.NoticeItem) {
             :scroll="{ x: 'max-content' }"
             :columns="recipientColumns"
             :data-source="recipients"
-            :pagination="{
-              current: recipientPage,
-              pageSize: recipientPageSize,
-              total: recipientTotal,
-              showTotal: recipientCount.text,
-            }"
+            :pagination="{ ...recipientPagination, showTotal: recipientCount.text }"
             row-key="memberId"
             @change="
               (page: TablePaginationConfig) => loadRecipients(page.current ?? 1, page.pageSize)

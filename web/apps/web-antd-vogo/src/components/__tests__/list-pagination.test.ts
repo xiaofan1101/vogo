@@ -32,6 +32,11 @@ it('keeps the total when a standalone pager hides its controls and forwards page
     expect(host.querySelector('.ant-pagination-options-size-changer')).not.toBeNull();
     host.querySelector<HTMLElement>('.ant-pagination-item-2')!.click();
     expect(onChange).toHaveBeenCalledWith(2, 10);
+    // 页码条放不下全部页码时才给「跳至某页」。
+    expect(host.querySelector('.ant-pagination-options-quick-jumper')).toBeNull();
+    state.total = 101;
+    await nextTick();
+    expect(host.querySelector('.ant-pagination-options-quick-jumper')).not.toBeNull();
   } finally {
     app.unmount();
   }

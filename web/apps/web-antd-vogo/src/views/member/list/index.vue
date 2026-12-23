@@ -142,16 +142,13 @@ async function loadData() {
       pageSize: pagination.pageSize,
       status: applied.value.searchForm.status,
     };
-    const data = await getMemberListApi(listParams);
+    const data = await getMemberListApi({ ...listParams, ...listTotal.position(listParams) });
     if (!sortRequest.accept()) return;
     setListExport('member', listParams, data);
 
     dataSource.value = data.items;
     searchableFields.value = data.searchableFields ?? [];
-    pagination.total = data.total;
-    listTotal.update(data, (options) =>
-      getMemberListApi({ ...listParams, exactTotal: true }, options),
-    );
+    listTotal.update(pagination, listParams, data, getMemberListApi);
   } finally {
     if (sortRequest.finish()) loading.value = false;
   }

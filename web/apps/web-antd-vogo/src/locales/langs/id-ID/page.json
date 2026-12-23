@@ -27,8 +27,7 @@
     "scrollColumns": "Gulir tabel secara horizontal",
     "nextColumns": "Kolom berikutnya",
     "total": "Total {total} catatan",
-    "totalCapped": "{total}+ catatan; hanya {total} catatan pertama yang dapat dijelajahi. Gunakan filter untuk mempersempit hasil.",
-    "totalCounting": "{total}+ catatan; sedang menghitung total…",
-    "totalExact": "Total {total} catatan; hanya {cap} catatan pertama yang dapat dijelajahi. Gunakan filter untuk mempersempit hasil."
+    "totalCounting": "Sedang menghitung total…",
+    "totalUnavailable": "Total tidak selesai dihitung tepat waktu. Muat ulang untuk mencoba lagi atau gunakan filter untuk mempersempit hasil."
   }
 }

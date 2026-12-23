@@ -92,11 +92,8 @@ func (s *GalleryService) List(ctx context.Context, in *model.GalleryListInput) (
 		owner, source = consts.DefaultTenantId, model.GallerySourcePlatform
 	}
 	editable := owner == tenant
-	// 页面列表：总数只数到 pgmodel.ListTotalCap 条，只能翻看前面这些，不把整个租户的图片数一遍。
+	// 页面列表：总数先数到 pgmodel.ListTotalCap 条，真实总数由页面再请求一次，不把整个租户的图片数一遍。
 	ctx = pgmodel.WithCappedListTotal(ctx)
-	if err := pgmodel.CheckListPage(ctx, in.Page, in.PageSize); err != nil {
-		return nil, err
-	}
 
 	var rows []galleryRow
 	var total int
@@ -118,8 +115,11 @@ func (s *GalleryService) List(ctx context.Context, in *model.GalleryListInput) (
 		if total, totalCapped, err = pgmodel.ListTotal(ctx, query()); err != nil {
 			return err
 		}
-		if err := query().Fields("id,name,attachment_id,status,sort,created_by,updated_by,created_at,updated_at").
-			Order("sort ASC, id ASC").Limit((in.Page-1)*in.PageSize, in.PageSize).Scan(&rows); err != nil {
+		page, err := pgmodel.LargePage(query(), "id", "sort ASC, id ASC", pgmodel.ListPage{Page: in.Page, Size: in.PageSize, Total: total, TotalCapped: totalCapped})
+		if err != nil {
+			return err
+		}
+		if err := page.Fields("id,name,attachment_id,status,sort,created_by,updated_by,created_at,updated_at").Scan(&rows); err != nil {
 			return err
 		}
 		// 平台内置图片的操作人属于平台，不向租户展示。

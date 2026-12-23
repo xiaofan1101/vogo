@@ -196,7 +196,7 @@
     "privateKeyKeepPlaceholder": "Leave blank to retain the existing encrypted private key",
     "privateKeyPem": "CA Private Key PEM",
     "privateKeyPlaceholder": "Paste a PKCS#8, EC, or RSA private key PEM",
-    "securityWarning": "CA private keys are highly sensitive. They are AES-GCM encrypted with the Agent Manager bootstrap key supplied only to the Server process and are never returned by the API.",
+    "securityWarning": "CA private keys are highly sensitive. They are encrypted with the platform master key when saved and are never returned by the API.",
     "tab": "mTLS CAs"
   },
   "diagnostics": {

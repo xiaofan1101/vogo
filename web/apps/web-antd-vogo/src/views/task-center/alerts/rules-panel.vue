@@ -359,6 +359,7 @@ useFieldAccess('job-center:alert');
           >
             <a-select
               v-model:value="formState.eventTypes"
+              option-filter-prop="label"
               :options="[
                 { label: $t('task-center.status.failed'), value: 'failed' },
                 { label: $t('task-center.status.timed_out'), value: 'timed_out' },

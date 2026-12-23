@@ -41,6 +41,7 @@
   "flow.datetime_invalid": "Das Format von Datum und Uhrzeit ist ungültig.",
   "flow.definition_code_exists": "Der Ablaufcode ist bereits vorhanden",
   "flow.definition_invalid": "Die Basisinformationen des Workflows sind ungültig.",
+  "flow.delegate_required": "Bitte wählen Sie eine Vertretung aus.",
   "flow.delegate_self": "Sie können nicht an sich selbst delegieren.",
   "flow.delegation_end_invalid": "Das Format des Endzeitpunkts der Delegierung ist ungültig.",
   "flow.delegation_range_invalid": "Der Delegierungszeitraum ist ungültig oder länger als ein Jahr.",

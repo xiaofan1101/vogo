@@ -45,6 +45,23 @@ func TestAccountGuardRejectsTokensFromAnOlderSessionVersionPostgres(t *testing.T
 	assertSessionExpired(t, requestWithIdentity(t, url, session.token, ""))
 }
 
+// 查账号时数据库出错按内部错误返回，不能回 401：前端收到 401 会清掉登录状态，数据库抖动一次在线的人就全部退出。
+func TestAccountGuardKeepsSessionsWhenTheDatabaseFailsPostgres(t *testing.T) {
+	configureAdminAuth(t)
+	account := newAdminAccount(t)
+	session := account.login(t, account.sessionVersion(t, false))
+	url := serveMiddlewares(t, func(r *ghttp.Request) { r.Response.Write("ok") }, ResponseHandler, AdminAuth, TenantResolver, func(r *ghttp.Request) {
+		ctx, cancel := context.WithCancel(r.GetCtx())
+		cancel()
+		r.SetCtx(ctx)
+		r.Middleware.Next()
+	}, AccountGuard)
+
+	if got := requestWithIdentity(t, url, session.token, ""); got.status != http.StatusInternalServerError || got.Code == consts.CodeNotLoggedIn {
+		t.Fatalf("a database failure must not end the session: %d %q", got.status, got.body)
+	}
+}
+
 func TestAccountGuardAppliesManualChangeOnlyToMatchingSessionsPostgres(t *testing.T) {
 	configureAdminAuth(t)
 	account := newAdminAccount(t)
@@ -81,10 +98,10 @@ func TestStaleSessionVersionRemovesOnlyItsOwnMarkerPostgres(t *testing.T) {
 
 	assertSessionExpired(t, requestWithIdentity(t, url, stale.token, ""))
 	ctx := context.Background()
-	if systemsession.New().MatchSession(ctx, account.tenant.ID, account.tenant.Actor, stale.id) {
+	if active, err := systemsession.New().MatchSession(ctx, account.tenant.ID, account.tenant.Actor, stale.id); err != nil || active {
 		t.Error("the stale session kept its online marker")
 	}
-	if !systemsession.New().MatchSession(ctx, account.tenant.ID, account.tenant.Actor, fresh.id) {
+	if active, err := systemsession.New().MatchSession(ctx, account.tenant.ID, account.tenant.Actor, fresh.id); err != nil || !active {
 		t.Error("rejecting the stale session removed the new session's online marker")
 	}
 	if got := requestWithIdentity(t, url, fresh.token, ""); got.status != http.StatusOK || got.body != "ok" {

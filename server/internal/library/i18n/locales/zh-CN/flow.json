@@ -41,6 +41,7 @@
   "flow.datetime_invalid": "日期时间格式无效",
   "flow.definition_code_exists": "流程编码已存在",
   "flow.definition_invalid": "流程基本信息无效",
+  "flow.delegate_required": "请选择受托人",
   "flow.delegate_self": "不能委托给自己",
   "flow.delegation_end_invalid": "委托结束时间格式无效",
   "flow.delegation_range_invalid": "委托时间范围无效或超过一年",

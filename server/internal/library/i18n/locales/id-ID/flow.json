@@ -41,6 +41,7 @@
   "flow.datetime_invalid": "Format tanggal dan waktu tidak valid.",
   "flow.definition_code_exists": "Kode alur sudah ada",
   "flow.definition_invalid": "Informasi dasar alur kerja tidak valid.",
+  "flow.delegate_required": "Pilih penerima delegasi.",
   "flow.delegate_self": "Anda tidak dapat mendelegasikan kepada diri sendiri.",
   "flow.delegation_end_invalid": "Format waktu berakhir delegasi tidak valid.",
   "flow.delegation_range_invalid": "Periode delegasi tidak valid atau lebih dari satu tahun.",

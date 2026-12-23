@@ -196,7 +196,7 @@
     "privateKeyKeepPlaceholder": "Leer lassen, um den vorhandenen verschlüsselten privaten Schlüssel beizubehalten",
     "privateKeyPem": "Privater CA-Schlüssel (PEM)",
     "privateKeyPlaceholder": "Privaten PKCS#8-, EC- oder RSA-Schlüssel als PEM einfügen",
-    "securityWarning": "Der private CA-Schlüssel ist ein hochvertrauliches Anmeldedatum. Nach dem Speichern wird er per AES-GCM mit dem Agent-Manager-Root-Schlüssel verschlüsselt, der ausschließlich über die Startkonfiguration des Servers bereitgestellt wird; die Schnittstelle gibt den Klartext nie wieder zurück.",
+    "securityWarning": "Der private CA-Schlüssel ist ein hochvertrauliches Anmeldedatum. Nach dem Speichern wird er mit dem Hauptschlüssel der Plattform verschlüsselt; die Schnittstelle gibt den Klartext nie wieder zurück.",
     "tab": "mTLS-CA"
   },
   "diagnostics": {

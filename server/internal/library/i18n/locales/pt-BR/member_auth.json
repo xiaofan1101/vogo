@@ -1,4 +1,5 @@
 {
+  "member_auth.admin_login_origin_required": "\"Endereço do site de login de membros\" ainda não foi configurado. Um administrador da plataforma deve preenchê-lo primeiro em Gerenciamento do sistema → Configurações do sistema → Configurações de membros.",
   "member_auth.application_migration_required": "Antes de alterar o aplicativo de login ou o espaço de identidade, é preciso migrar as identidades de login dos membros existentes.",
   "member_auth.auth_rate_limited": "Muitas solicitações. Tente novamente mais tarde.",
   "member_auth.authorization_expired": "A autorização expirou. Inicie o login novamente.",

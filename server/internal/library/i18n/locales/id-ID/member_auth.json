@@ -1,4 +1,5 @@
 {
+  "member_auth.admin_login_origin_required": "\"Situs masuk anggota\" belum dikonfigurasi. Administrator platform harus mengisinya terlebih dahulu di Manajemen sistem → Konfigurasi sistem → Pengaturan anggota.",
   "member_auth.application_migration_required": "Identitas anggota yang ada harus dimigrasikan sebelum mengubah aplikasi masuk atau namespace identitas.",
   "member_auth.auth_rate_limited": "Terlalu banyak permintaan. Silakan coba lagi nanti.",
   "member_auth.authorization_expired": "Otorisasi telah kedaluwarsa. Silakan mulai lagi.",

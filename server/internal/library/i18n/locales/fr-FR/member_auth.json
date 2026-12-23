@@ -1,4 +1,5 @@
 {
+  "member_auth.admin_login_origin_required": "« Site de connexion des membres » n'est pas configuré. Un administrateur de la plateforme doit d'abord le renseigner dans « Gestion du système → Paramètres système → Configuration des membres ».",
   "member_auth.application_migration_required": "Les identités de connexion des membres existants doivent être migrées avant de modifier l'application de connexion ou l'espace d'identité.",
   "member_auth.auth_rate_limited": "Trop de requêtes. Réessayez plus tard.",
   "member_auth.authorization_expired": "L'autorisation a expiré. Recommencez la connexion.",

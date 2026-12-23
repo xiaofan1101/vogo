@@ -14,11 +14,24 @@ import (
 
 func TestCommerceOrderNoIsDeterministicAndTenantAware(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		now := time.Date(2026, 5, 17, 10, 11, 12, 0, time.UTC)
+		now := time.Date(2026, 5, 17, 10, 11, 12, 0, time.Local)
 
 		t.Assert(buildCommerceOrderNo("tenant_a", now, 42), "ORD20260517101112TENANTA42")
 		t.Assert(buildCommerceOrderNo("tenant-a", now, 7), "ORD20260517101112TENANTA7")
 	})
+}
+
+// 修复前订单号里的时间按 UTC 生成，北京时间早上 8 点前建的订单，编号显示成前一天。
+func TestCommerceOrderNoUsesTheSystemTimezone(t *testing.T) {
+	previous := time.Local
+	t.Cleanup(func() { time.Local = previous })
+	time.Local = time.FixedZone("UTC+8", 8*60*60)
+
+	got := buildCommerceOrderNo("tenant_a", time.Date(2026, 5, 16, 23, 30, 0, 0, time.UTC), 42)
+
+	if want := "ORD20260517073000TENANTA42"; got != want {
+		t.Fatalf("order number = %q, want %q", got, want)
+	}
 }
 
 func TestNormalizePaymentCallbackKey(t *testing.T) {

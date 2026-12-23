@@ -208,6 +208,9 @@ const {
 - 打开状态用 `const open = defineModel<boolean>('open', { default: false })`，父页面写 `<PostEdit v-model:open="editOpen" :record="editRecord" @success="loadData" />`；不用 `defineExpose({ open })` 再由父页面调方法。组件在 `watch(open)` 里按 `props.record` 填表单、取数据。
 - 打开前要检查的条件（如必须先选的上级记录还没选）放在父页面的打开函数里，不满足就不把 `open` 设成 `true`；不在组件里打开后再关掉，否则弹窗会闪一下。
 - 初值：列表项包含全部可编辑字段时直接用列表行；不包含时按 id 调后端的 `detail` 接口，并丢弃表单已换成别的记录后才回来的结果（见代码生成器模板 `edit.vue.tpl` 的 `openCount`）。取不到数据就关闭表单，不能拿空表单提交。
+- 能搜索的 `a-select`（`show-search` 或 `mode="multiple"`）写 `option-filter-prop="label"`，选项用 `:options` 传；默认是拿输入的文字和选项的值比较，值是编号时按名称搜不到。按关键字到后端搜的写 `:filter-option="false"`（`utils/__tests__/searchable-select.test.ts` 检查）。
+- 后端用编号 0 表示没选时，表单里换成 `undefined`，否则下拉框显示「0」、必填校验也拦不住；提交时再换回 0。
+- 下拉框和日期面板展开时按 Esc 只收起面板，由 [popup-escape.ts](../../../web/apps/web-antd-vogo/src/utils/popup-escape.ts) 统一处理（bootstrap 安装），页面不用管。
 - 校验规则写成 `computed`，提示文字来自本模块语言包。
 - 底栏提交用 `validateEditorForm(formRef.value)`，校验失败时定位首个错误并停止保存。分标签页时可传入显示错误字段所在页签的回调。单独校验某个字段时要捕获校验失败。
 
@@ -304,8 +307,9 @@ async function handleOk() {
 ## 11. 报错与提示
 
 - 接口失败由请求层统一提示，页面不 catch 后重复提示；需要失败后恢复界面状态时 catch 并留空注释说明。
+- 服务端当场连接外部系统的接口（测试连通性、企业登录、发短信、关闭渠道订单等）加 `{ timeout: EXTERNAL_REQUEST_TIMEOUT }`（[external-request.ts](../../../web/apps/web-antd-vogo/src/api/external-request.ts)）：默认 10 秒会先断开，看不到服务端给的原因。
 - 成功提示用 `message.success`，文案来自语言包。
-- 删除、清除等不可恢复的操作用 `Modal.confirm` 二次确认。
+- 删除、清除等不可恢复的操作，以及停用租户这种让很多人立即不能使用的操作，用 `Modal.confirm` 二次确认。
 - 页面和组件外代码直接使用 antd 的 `message`、`Modal.confirm` 和 `notification`。静态提示的主题和文字方向由 [app.vue](../../../web/apps/web-antd-vogo/src/app.vue) 统一同步，[bootstrap.ts](../../../web/apps/web-antd-vogo/src/bootstrap.ts) 在安装路由前先初始化一次。页面不单独调用全局配置方法。
 - 新增局部 `ConfigProvider` 时也要传入 [antdDirection](../../../web/apps/web-antd-vogo/src/adapter/antd-config.ts)，避免局部配置的默认方向覆盖阿拉伯语提示的方向。
 

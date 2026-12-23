@@ -45,6 +45,7 @@
   "commerce.contract_transition_invalid": "Ce changement de statut du contrat n'est pas autorisé.",
   "commerce.currency_too_long": "La devise ne peut pas dépasser 8 caractères.",
   "commerce.gateway_url_too_long": "L'URL de la passerelle ne peut pas dépasser 2048 caractères.",
+  "commerce.hmac_config_incomplete": "La clé de signature du rappel du paiement HMAC générique n'est pas configurée.",
   "commerce.inbox_renewal_requested_content": "Le locataire « {tenantName} » ({tenantId}) a demandé un renouvellement de {months} mois. Numéro de commande : {orderNo}. Montant : {amount} CNY. Après avoir vérifié la réception du paiement hors ligne, enregistrez le justificatif d'encaissement de la commande dans « Gestion des locataires → Commandes d'abonnement ».",
   "commerce.inbox_renewal_requested_title": "Demande de renouvellement d'un locataire",
   "commerce.invoice_amount_exhausted": "La commande n'a plus de montant restant à facturer.",

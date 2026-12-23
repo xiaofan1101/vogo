@@ -1,5 +1,6 @@
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
+import { EXTERNAL_REQUEST_TIMEOUT } from '#/api/external-request';
 import { requestClient } from '#/api/request';
 import { stepUpPost } from '#/api/step-up';
 export type IdentityKind =
@@ -159,7 +160,9 @@ export const deleteIdentitySourceApi = (id: string) => requestClient.post(`${bas
 export const setIdentitySourceStatusApi = (id: string, version: number, status: number) =>
   stepUpPost(`${base}/status`, { id, status, version });
 export const testIdentitySourceApi = (data: { id: string; password?: string; username?: string }) =>
-  requestClient.post<{ message: string }>(`${base}/test`, data);
+  requestClient.post<{ message: string }>(`${base}/test`, data, {
+    timeout: EXTERNAL_REQUEST_TIMEOUT,
+  });
 export const previewIdentitySourceApi = (id: string) =>
   requestClient.post<{ id: string }>(`${base}/preview`, { id });
 export const applyIdentitySyncApi = (id: string) => requestClient.post(`${base}/apply`, { id });
@@ -175,7 +178,11 @@ export const getIdentityItemsApi = (params: Record<string, unknown>) =>
 export const getIdentityProvidersApi = () =>
   requestClient.get<IdentityProvider[]>('/admin/auth/identity/providers');
 export const authorizeIdentityApi = (id: string) =>
-  requestClient.post<{ url: string }>('/admin/auth/identity/authorize', { id });
+  requestClient.post<{ url: string }>(
+    '/admin/auth/identity/authorize',
+    { id },
+    { timeout: EXTERNAL_REQUEST_TIMEOUT },
+  );
 
 export const getIdentityMetadataApi = (id: string) =>
   requestClient.get<{ xml: string }>(`${base}/metadata`, { params: { id } });

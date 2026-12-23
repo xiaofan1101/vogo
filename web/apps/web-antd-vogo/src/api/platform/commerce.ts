@@ -1,6 +1,7 @@
 import type { ListOrder } from '#/api/core/list';
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
+import { EXTERNAL_REQUEST_TIMEOUT } from '#/api/external-request';
 import { requestClient } from '#/api/request';
 
 export namespace CommerceApi {
@@ -21,6 +22,10 @@ export namespace CommerceApi {
     payMethodTypeName: string;
     /** platform 平台建单，renewal 租户在「我的套餐」申请的续费 */
     orderType: 'platform' | 'renewal';
+    /** 已支付且还有可开票金额 */
+    canInvoice: boolean;
+    /** 已支付且还有未退款金额；已开票的部分要先驳回或作废发票才能退 */
+    canRefund: boolean;
     paidAt: string;
     createdAt: string;
   }
@@ -190,6 +195,7 @@ export async function closeCommerceOrderApi(orderId: string) {
   return requestClient.post<{ expireAt: string; orderId: string; status: number }>(
     '/admin/platform/commerce/order/close',
     { orderId },
+    { timeout: EXTERNAL_REQUEST_TIMEOUT },
   );
 }
 
@@ -244,6 +250,7 @@ export async function createCommerceRefundApi(data: CommerceApi.RefundCreatePara
   return requestClient.post<{ id: string; status: CommerceApi.RefundStatus }>(
     '/admin/platform/commerce/refund/create',
     data,
+    { timeout: EXTERNAL_REQUEST_TIMEOUT },
   );
 }
 

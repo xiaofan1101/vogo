@@ -143,9 +143,15 @@ func memberLoginOrigin(ctx context.Context) (string, error) {
 	}
 	return origin, nil
 }
+
+// memberCallbackURL 是后台保存登录应用时登记的回调地址。还没填登录站点地址时告诉管理员去哪里填
+// （会员登录时看到的是「请联系商家」）。
 func memberCallbackURL(ctx context.Context, provider string, id int64) (string, error) {
 	origin, err := memberLoginOrigin(ctx)
 	if err != nil {
+		if message, _ := inputerror.Message(err); message.Key == "member_auth.login_origin_not_configured" {
+			return "", memberAuthError("member_auth.admin_login_origin_required")
+		}
 		return "", err
 	}
 	return origin + "/api/v1/member/oauth/callback/" + provider + "/" + strconv.FormatInt(id, 10), nil

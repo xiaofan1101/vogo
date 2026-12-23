@@ -101,9 +101,14 @@ func (s *Service) PaymentConfigUpdate(ctx context.Context, req *model.CommercePa
 	}
 	after := before
 	for field, value := range values {
-		if !paymentConfigSecretFields[field] {
-			applyPaymentProviderConfigValue(&after, field, strings.TrimSpace(value))
+		value = strings.TrimSpace(value)
+		// 密钥留空表示保留已保存的值。
+		if value != "" || !paymentConfigSecretFields[field] {
+			applyPaymentProviderConfigValue(&after, field, value)
 		}
+	}
+	if err := requirePaymentProviderCredentials(after); err != nil {
+		return nil, err
 	}
 
 	userId := bizctx.UserID(ctx)
@@ -126,6 +131,29 @@ func (s *Service) PaymentConfigUpdate(ctx context.Context, req *model.CommercePa
 	afterAudit["replacedFields"] = paymentConfigReplacedSecrets(values)
 	operlog.Record(ctx, "commerce_payment_config", "save", code, paymentConfigAuditFields(before), afterAudit)
 	return &model.CommercePaymentConfigUpdateOutput{}, nil
+}
+
+// requirePaymentProviderCredentials 启用渠道前要先配齐下单、关单和验签用的密钥。缺了也能启用的话，
+// 客户付不了款，关闭订单时还会因为没法先关渠道交易而失败。
+func requirePaymentProviderCredentials(cfg paymentProviderConfig) error {
+	if !cfg.Enabled {
+		return nil
+	}
+	switch cfg.Code {
+	case "alipay":
+		if cfg.AppId == "" || cfg.PrivateKey == "" || cfg.AlipayPublicKey == "" {
+			return paymentConfigError("commerce.alipay_config_incomplete")
+		}
+	case "wechat_pay":
+		if cfg.MchId == "" || cfg.MerchantSerialNo == "" || cfg.MerchantPrivateKey == "" || cfg.ApiV3Key == "" || cfg.PlatformPublicKey == "" {
+			return paymentConfigError("commerce.wechat_pay_config_incomplete")
+		}
+	case "generic_hmac":
+		if cfg.CallbackSecret == "" {
+			return paymentConfigError("commerce.hmac_config_incomplete")
+		}
+	}
+	return nil
 }
 
 func buildPaymentProviderConfigItem(cfg paymentProviderConfig) model.CommercePaymentProviderConfigItem {

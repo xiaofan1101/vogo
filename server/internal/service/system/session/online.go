@@ -360,19 +360,15 @@ func onlineSessionValueMatches(value string, sessionId string) bool {
 }
 
 // MatchSession 校验 Redis 在线会话标记；数据库权威版本由后续 AccountGuard 在现有账号事务中校验。
-func (s *Service) MatchSession(ctx context.Context, tenantId string, userId int64, sessionId string) bool {
+func (s *Service) MatchSession(ctx context.Context, tenantId string, userId int64, sessionId string) (bool, error) {
 	if sessionId == "" {
-		return false
+		return false, nil
 	}
-
-	currentValue := ""
 	val, err := g.Redis().Get(ctx, onlineSessionKey(tenantId, userId, sessionId))
-	if err == nil && !val.IsEmpty() {
-		currentValue = val.String()
-	} else if err != nil {
-		g.Log().Warningf(ctx, "读取后台在线会话失败 key=session error=%s", safelog.DiagnosticError(err))
+	if err != nil {
+		return false, err
 	}
-	return onlineSessionValueMatches(currentValue, sessionId)
+	return onlineSessionValueMatches(val.String(), sessionId), nil
 }
 
 // List 获取在线用户列表

@@ -41,6 +41,7 @@
   "flow.datetime_invalid": "Định dạng ngày giờ không hợp lệ.",
   "flow.definition_code_exists": "Mã quy trình đã tồn tại",
   "flow.definition_invalid": "Thông tin cơ bản của quy trình không hợp lệ.",
+  "flow.delegate_required": "Vui lòng chọn người được ủy quyền.",
   "flow.delegate_self": "Không thể ủy quyền cho chính mình.",
   "flow.delegation_end_invalid": "Định dạng thời gian kết thúc ủy quyền không hợp lệ.",
   "flow.delegation_range_invalid": "Khoảng thời gian ủy quyền không hợp lệ hoặc dài hơn một năm.",

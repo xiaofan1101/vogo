@@ -186,7 +186,7 @@ func tokenKeyOf(identity model.OpenAPIAccess) string {
 	return identity.Key
 }
 
-// openAPICallStatus 是这次调用回给调用方的 HTTP 状态：出错时按错误码换算（统一响应还没写出状态）。
+// openAPICallStatus 是这次调用回给调用方的 HTTP 状态：出错时和统一响应用同一套换算（这时响应还没写出）。
 func openAPICallStatus(r *ghttp.Request, err error) int {
 	if err == nil {
 		if status := r.Response.Status; status > 0 {
@@ -194,9 +194,6 @@ func openAPICallStatus(r *ghttp.Request, err error) int {
 		}
 		return http.StatusOK
 	}
-	code := gerror.Code(err).Code()
-	if code == consts.CodeTooManyRequests {
-		return http.StatusTooManyRequests
-	}
-	return httpStatusForErrorCode(code)
+	_, _, _, status := secureErrorResponse(r.GetCtx(), err)
+	return status
 }

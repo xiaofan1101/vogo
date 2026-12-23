@@ -87,6 +87,17 @@ describe('resolveResponseErrorMessage', () => {
     expect(message).toBe('接口不存在或请求方法错误');
   });
 
+  // 断网和超时没有响应，错误对象里是请求库的英文原文，要显示翻译好的提示。
+  it('shows the translated message when no response was received', () => {
+    const message = resolveResponseErrorMessage('请求超时，请稍后再试。', {
+      code: 'ECONNABORTED',
+      message: 'timeout of 10000ms exceeded',
+      request: {},
+    });
+
+    expect(message).toBe('请求超时，请稍后再试。');
+  });
+
   it('keeps business error messages for non-404 responses', () => {
     const message = resolveResponseErrorMessage('Request failed', {
       response: {

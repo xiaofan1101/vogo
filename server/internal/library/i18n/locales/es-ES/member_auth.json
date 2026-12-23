@@ -1,4 +1,5 @@
 {
+  "member_auth.admin_login_origin_required": "«Dirección del sitio de inicio de sesión de miembros» todavía no está configurado. Un administrador de la plataforma debe rellenarlo primero en «Gestión del sistema → Configuración del sistema → Configuración de miembros».",
   "member_auth.application_migration_required": "Antes de cambiar la aplicación de inicio de sesión o el espacio de identidades, migre las identidades de inicio de sesión de los miembros existentes.",
   "member_auth.auth_rate_limited": "Está realizando operaciones con demasiada frecuencia. Inténtelo de nuevo más tarde.",
   "member_auth.authorization_expired": "La autorización ha caducado. Vuelva a iniciar sesión.",

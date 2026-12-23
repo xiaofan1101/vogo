@@ -41,6 +41,7 @@
   "flow.datetime_invalid": "Il formato di data e ora non è valido.",
   "flow.definition_code_exists": "Il codice del flusso esiste già",
   "flow.definition_invalid": "Le informazioni di base del flusso non sono valide.",
+  "flow.delegate_required": "Selezionare un delegato.",
   "flow.delegate_self": "Impossibile delegare a se stessi.",
   "flow.delegation_end_invalid": "Il formato dell'ora di fine della delega non è valido.",
   "flow.delegation_range_invalid": "Il periodo di delega non è valido o supera un anno.",

@@ -1,4 +1,5 @@
 {
+  "member_auth.admin_login_origin_required": "\"Üye giriş sitesi adresi\" henüz yapılandırılmamış. Önce bir platform yöneticisi Sistem yönetimi → Sistem ayarları → Üye ayarları bölümünde doldurmalıdır.",
   "member_auth.application_migration_required": "Giriş uygulamasını veya kimlik ad alanını değiştirmeden önce mevcut üyelerin giriş kimlikleri taşınmalıdır.",
   "member_auth.auth_rate_limited": "Çok fazla istek var. Lütfen daha sonra tekrar deneyin.",
   "member_auth.authorization_expired": "Yetkilendirmenin süresi doldu. Lütfen girişi yeniden başlatın.",

@@ -29,6 +29,9 @@ type CommerceOrderItem struct {
 	OrderType   string `json:"order_type"`
 	PaidAt      string `json:"paid_at"`
 	CreatedAt   string `json:"created_at"`
+	// CanInvoice、CanRefund 由列表查询按发票和退款算出，不是订单表的列。
+	CanInvoice bool `json:"-"`
+	CanRefund  bool `json:"-"`
 }
 
 type CommerceOrderCreateInput struct {

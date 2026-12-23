@@ -5,6 +5,8 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { getTenantPublicConfigApi } from '#/api/core/tenant';
+
 import IdentityCallback from '../identity-callback.vue';
 import Login from '../login.vue';
 
@@ -125,6 +127,43 @@ function typeInto(host: HTMLElement, testId: string, value: string) {
   input.value = value;
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
+
+describe('login tenant detection', () => {
+  // 在租户域名上很快提交（浏览器自动填好密码）时，租户还没识别出来，不能登录到平台租户。
+  it('waits for the tenant of the domain before logging in', async () => {
+    const pending = Promise.withResolvers<never>();
+    vi.mocked(getTenantPublicConfigApi).mockReturnValueOnce(pending.promise);
+    auth.authLogin.mockResolvedValueOnce({ userInfo: {} });
+    const host = await mountLogin();
+    state.formValues = { password: 'secret', username: 'admin' };
+    click(host, 'login-submit');
+    await settle();
+    expect(auth.authLogin).not.toHaveBeenCalled();
+
+    pending.resolve({ tenantId: 't_site' } as never);
+    await settle();
+    expect(auth.authLogin).toHaveBeenCalledTimes(1);
+    expect(auth.authLogin).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 't_site' }));
+  });
+
+  // 租户停用时查询失败：不登录到平台租户，下次提交重新识别。
+  it('does not fall back to the platform tenant when detection fails', async () => {
+    vi.mocked(getTenantPublicConfigApi)
+      .mockRejectedValueOnce(new Error('tenant disabled'))
+      .mockRejectedValueOnce(new Error('tenant disabled'))
+      .mockResolvedValueOnce({ tenantId: 't_site' } as never);
+    auth.authLogin.mockResolvedValueOnce({ userInfo: {} });
+    const host = await mountLogin();
+    state.formValues = { password: 'secret', username: 'admin' };
+    click(host, 'login-submit');
+    await settle();
+    expect(auth.authLogin).not.toHaveBeenCalled();
+
+    click(host, 'login-submit');
+    await settle();
+    expect(auth.authLogin).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 't_site' }));
+  });
+});
 
 describe('login captcha and two-factor step', () => {
   // 租户把后台登录图形验证码设为「每次都要求」：登录页一打开就显示验证码，第一次提交就带上。

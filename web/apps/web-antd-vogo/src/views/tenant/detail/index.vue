@@ -7,7 +7,7 @@ import { computed, ref, watch } from 'vue';
 import { useAccess } from '@vben/access';
 import { formatDateTime } from '@vben/utils';
 
-import { message } from 'ant-design-vue';
+import { message, Modal } from 'ant-design-vue';
 
 import { getTenantActivitiesApi } from '#/api/system/oper-log';
 import {
@@ -199,9 +199,23 @@ function handleEdit() {
   }
 }
 
-async function handleToggleStatus() {
+/** 停用会让整个租户的后台、官网和开放接口都不能访问，先确认；启用直接生效。 */
+function handleToggleStatus() {
   if (!detail.value) return;
-  const newStatus = detail.value.status === 1 ? 2 : 1;
+  if (detail.value.status !== 1) {
+    void changeStatus(1);
+    return;
+  }
+  Modal.confirm({
+    content: $t('tenant.list.disableConfirm', { name: detail.value.name }),
+    okButtonProps: { danger: true },
+    title: $t('tenant.common.disabled'),
+    onOk: () => changeStatus(2),
+  });
+}
+
+async function changeStatus(newStatus: number) {
+  if (!detail.value) return;
   const label = newStatus === 1 ? $t('tenant.common.enabled') : $t('tenant.common.disabled');
   try {
     await setTenantStatusApi(detail.value.id, newStatus);

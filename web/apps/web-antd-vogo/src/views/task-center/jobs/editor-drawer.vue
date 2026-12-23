@@ -727,6 +727,7 @@ async function submit() {
                   >
                     <a-select
                       v-model:value="dependency.jobId"
+                      option-filter-prop="label"
                       :options="dependencyJobOptions(index)"
                       :placeholder="$t('task-center.jobs.dependencyJob')"
                       allow-clear

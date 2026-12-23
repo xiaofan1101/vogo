@@ -45,6 +45,7 @@
   "commerce.contract_transition_invalid": "Este cambio de estado del contrato no está permitido.",
   "commerce.currency_too_long": "La moneda no puede superar los 8 caracteres.",
   "commerce.gateway_url_too_long": "La URL de la pasarela no puede superar los 2048 caracteres.",
+  "commerce.hmac_config_incomplete": "No se ha configurado la clave de firma de la notificación del pago HMAC genérico.",
   "commerce.inbox_renewal_requested_content": "El inquilino «{tenantName}» ({tenantId}) ha solicitado una renovación de {months} meses. Número de pedido: {orderNo}. Importe: {amount} CNY. Tras comprobar que se ha recibido el pago fuera de línea, registre el justificante de cobro del pedido en «Gestión de inquilinos → Pedidos de suscripción».",
   "commerce.inbox_renewal_requested_title": "Solicitud de renovación de inquilino",
   "commerce.invoice_amount_exhausted": "El pedido no tiene ningún importe pendiente de facturar.",

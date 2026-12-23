@@ -54,7 +54,7 @@ func newPortalOrder(c *caseCtx) portalOrder {
 	return portalOrder{id: dataString(data, "id"), no: dataString(data, "orderNo"), amount: amount}
 }
 
-// savePaymentConfig 由平台保存支付渠道配置并启用。
+// savePaymentConfig 由平台保存支付渠道配置并启用；启用要求配齐该渠道的全部密钥。
 func savePaymentConfig(c *caseCtx, config map[string]any) {
 	config["enabled"] = true
 	c.call("POST /admin/platform/commerce/payment/config/update", c.env().platform, request{body: config})
@@ -79,7 +79,7 @@ func caseGenericPaymentCallback(c *caseCtx, req *request) {
 func caseAlipayPaymentCallback(c *caseCtx, req *request) {
 	key := newRSAKey()
 	savePaymentConfig(c, map[string]any{"code": "alipay", "name": "接口巡检-支付宝", "appId": portalPayAlipayApp,
-		"alipayPublicKey": publicPEM(key)})
+		"privateKey": privatePEM(key), "alipayPublicKey": publicPEM(key)})
 	order := newPortalOrder(c)
 	form := map[string]any{"app_id": portalPayAlipayApp, "out_trade_no": order.no, "trade_no": newPortalUsername("alipay_trade"),
 		"total_amount": fmt.Sprintf("%d.%02d", order.amount/centsPerYuan, order.amount%centsPerYuan), "trade_status": "TRADE_SUCCESS",
@@ -95,7 +95,7 @@ func caseAlipayPaymentCallback(c *caseCtx, req *request) {
 func caseWechatPayCallback(c *caseCtx, req *request) {
 	key := newRSAKey()
 	savePaymentConfig(c, map[string]any{"code": "wechat_pay", "name": "接口巡检-微信支付", "mchId": portalWechatMchID,
-		"apiV3Key": portalWechatAPIv3Key, "platformPublicKey": publicPEM(key)})
+		"merchantSerialNo": "apisweep", "merchantPrivateKey": privatePEM(key), "apiV3Key": portalWechatAPIv3Key, "platformPublicKey": publicPEM(key)})
 	order := newPortalOrder(c)
 	trade, err := json.Marshal(map[string]any{"out_trade_no": order.no, "transaction_id": newPortalUsername("wechat_trade"),
 		"trade_state": "SUCCESS", "amount": map[string]any{"total": order.amount}})

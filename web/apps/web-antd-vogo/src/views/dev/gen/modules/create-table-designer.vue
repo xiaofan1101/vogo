@@ -354,6 +354,7 @@ useFieldAccess('dev:gen');
           <a-select
             v-model:value="record.sqlType"
             :disabled="record.locked"
+            option-filter-prop="label"
             :options="sqlTypeOptions"
             show-search
           />

@@ -38,9 +38,14 @@ var commerceReservingRefundStatuses = []string{commerceRefundPending, commerceRe
 
 // orderReservedRefundCentsTx 返回订单上占用金额的退款之和。调用方要先锁住订单行，让退款与开票串行。
 func orderReservedRefundCentsTx(ctx context.Context, tx gdb.TX, tenantId, orderId string) (int64, error) {
-	value, err := pgmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: tenantId, OrderId: orderId}).
-		WhereIn("status", commerceReservingRefundStatuses).Fields("COALESCE(SUM(amount_cents),0)").Value()
+	value, err := onlyReservingRefunds(pgmodel.PublicTX(ctx, tx, dao.TenantRefund)).Where(do.TenantRefund{TenantId: tenantId, OrderId: orderId}).
+		Fields("COALESCE(SUM(amount_cents),0)").Value()
 	return value.Int64(), err
+}
+
+// onlyReservingRefunds 只留占用订单金额的退款。
+func onlyReservingRefunds(query *gdb.Model) *gdb.Model {
+	return query.WhereIn("status", commerceReservingRefundStatuses)
 }
 
 func validateRefundRequestID(requestID string) error {

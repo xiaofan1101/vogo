@@ -472,7 +472,7 @@ useFieldAccess('tenant:order');
                   key: 'openInvoice',
                   label: $t('tenant.commerce.applyInvoice'),
                   access: 'tenant:commerce:invoice',
-                  visible: Boolean(record.status === 2),
+                  visible: Boolean(record.canInvoice),
                   run: () => openOrderDialog('invoice', record),
                 },
                 {
@@ -485,7 +485,7 @@ useFieldAccess('tenant:order');
                   key: 'openRefund',
                   label: $t('tenant.commerce.refunds'),
                   access: 'tenant:commerce:pay',
-                  visible: Boolean(record.status === 2),
+                  visible: Boolean(record.canRefund),
                   run: () => openRefund(record),
                 },
               ]"

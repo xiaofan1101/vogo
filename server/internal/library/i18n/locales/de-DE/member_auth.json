@@ -1,4 +1,5 @@
 {
+  "member_auth.admin_login_origin_required": "„Anmelde-Website für Mitglieder“ ist noch nicht konfiguriert. Ein Plattformadministrator muss die Einstellung zuerst unter „Systemverwaltung → Systemeinstellungen → Mitgliedereinstellungen“ ausfüllen.",
   "member_auth.application_migration_required": "Bevor Sie die Anmeldeanwendung oder den Identitäts-Namespace ändern, müssen die Anmeldeidentitäten bestehender Mitglieder migriert werden.",
   "member_auth.auth_rate_limited": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
   "member_auth.authorization_expired": "Die Autorisierung ist abgelaufen. Bitte starten Sie die Anmeldung erneut.",

@@ -41,6 +41,7 @@
   "flow.datetime_invalid": "日時の形式が無効です",
   "flow.definition_code_exists": "フローコードは既に存在します",
   "flow.definition_invalid": "フローの基本情報が無効です",
+  "flow.delegate_required": "委任先を選択してください",
   "flow.delegate_self": "自分自身に委任することはできません",
   "flow.delegation_end_invalid": "委任の終了日時の形式が無効です",
   "flow.delegation_range_invalid": "委任期間が無効か、1 年を超えています",

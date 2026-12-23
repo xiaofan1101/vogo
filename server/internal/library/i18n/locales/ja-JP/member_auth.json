@@ -1,4 +1,5 @@
 {
+  "member_auth.admin_login_origin_required": "「会員ログインサイトのアドレス」が設定されていません。先にプラットフォーム管理者が「システム管理 → システム設定 → 会員設定」で入力してください",
   "member_auth.application_migration_required": "ログインアプリケーションまたは ID 空間を変更する前に、既存会員のログイン ID を移行する必要があります。",
   "member_auth.auth_rate_limited": "操作が頻繁すぎます。しばらくしてからもう一度お試しください。",
   "member_auth.authorization_expired": "認可の有効期限が切れました。もう一度ログインからやり直してください。",

@@ -1,4 +1,5 @@
 {
+  "member_auth.admin_login_origin_required": "\"Member login site\" is not configured. A platform administrator must fill it in first in System Management → System Settings → Members.",
   "member_auth.application_migration_required": "Existing member identities must be migrated before changing the sign-in application or identity namespace.",
   "member_auth.auth_rate_limited": "Too many requests. Please try again later.",
   "member_auth.authorization_expired": "Authorization expired. Please start again.",

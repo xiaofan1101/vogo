@@ -284,6 +284,7 @@
     "daysExpired": "Scaduto da {days} giorni",
     "daysRemaining": "{days} giorni rimanenti",
     "detail": "Dettagli",
+    "disableConfirm": "Disabilitare il tenant \"{name}\"? La console di amministrazione, il sito web e le API aperte non saranno accessibili finché non verrà riabilitato.",
     "domain": "Dominio",
     "domainHint": "Dopo l'associazione occorre aggiungere nel DNS un record CNAME che punti al dominio della piattaforma",
     "domainPlaceholder": "Ad esempio tenant.example.com",

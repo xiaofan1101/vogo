@@ -41,6 +41,7 @@
   "flow.datetime_invalid": "تنسيق التاريخ والوقت غير صالح",
   "flow.definition_code_exists": "رمز سير العمل موجود بالفعل",
   "flow.definition_invalid": "المعلومات الأساسية لسير العمل غير صالحة",
+  "flow.delegate_required": "يرجى اختيار المفوَّض إليه",
   "flow.delegate_self": "لا يمكن التفويض إلى نفسك",
   "flow.delegation_end_invalid": "تنسيق وقت انتهاء التفويض غير صالح",
   "flow.delegation_range_invalid": "فترة التفويض غير صالحة أو تتجاوز سنة واحدة",

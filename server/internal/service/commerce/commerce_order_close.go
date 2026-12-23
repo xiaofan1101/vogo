@@ -12,7 +12,6 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
@@ -104,14 +103,14 @@ func (s *Service) closeOrder(ctx context.Context, orderId string, configs []paym
 		trade, err := closeAndConfirmRemoteTrade(ctx, cfg, order.OrderNo)
 		if err != nil {
 			g.Log().Warningf(ctx, "关闭渠道订单失败 provider=%s order=%s error=%s", cfg.Code, order.Id, safelog.DiagnosticError(err))
-			return nil, inputerror.New(consts.CodeError, "commerce.order_close_remote_failed")
+			return nil, commerceInputError("commerce.order_close_remote_failed")
 		}
 		switch trade.State {
 		case remoteTradeOpen:
-			return nil, inputerror.New(consts.CodeError, "commerce.order_close_remote_open")
+			return nil, commerceInputError("commerce.order_close_remote_open")
 		case remoteTradePaid:
 			if trade.AmountCents != order.AmountCents {
-				return nil, inputerror.New(consts.CodeError, "commerce.order_close_amount_mismatch")
+				return nil, commerceInputError("commerce.order_close_amount_mismatch")
 			}
 			tradeNo := strings.TrimSpace(trade.ProviderTradeNo)
 			if tradeNo == "" {

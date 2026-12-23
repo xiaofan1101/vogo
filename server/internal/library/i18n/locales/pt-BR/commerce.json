@@ -45,6 +45,7 @@
   "commerce.contract_transition_invalid": "Esta mudança de status do contrato não é permitida.",
   "commerce.currency_too_long": "A moeda não pode exceder 8 caracteres.",
   "commerce.gateway_url_too_long": "A URL do gateway não pode exceder 2048 caracteres.",
+  "commerce.hmac_config_incomplete": "A chave de assinatura do callback do pagamento HMAC genérico não está configurada.",
   "commerce.inbox_renewal_requested_content": "O locatário “{tenantName}” ({tenantId}) solicitou uma renovação de {months} meses. Número do pedido: {orderNo}. Valor: CNY {amount}. Depois de confirmar o recebimento do pagamento offline, registre o comprovante de recebimento em “Gerenciamento de locatários → Pedidos de assinatura”.",
   "commerce.inbox_renewal_requested_title": "Solicitação de renovação do locatário",
   "commerce.invoice_amount_exhausted": "O pedido não tem mais valor disponível para faturar.",

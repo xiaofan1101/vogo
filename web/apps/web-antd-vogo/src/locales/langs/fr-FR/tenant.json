@@ -284,6 +284,7 @@
     "daysExpired": "Expiré depuis {days} jours",
     "daysRemaining": "{days} jours restants",
     "detail": "Détails",
+    "disableConfirm": "Désactiver le locataire « {name} » ? Sa console d'administration, son site web et ses API ouvertes seront inaccessibles jusqu'à sa réactivation.",
     "domain": "Domaine",
     "domainHint": "Après l'association, ajoutez dans le DNS un enregistrement CNAME pointant vers le domaine de la plateforme",
     "domainPlaceholder": "Par exemple tenant.example.com",

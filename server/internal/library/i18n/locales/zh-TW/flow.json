@@ -41,6 +41,7 @@
   "flow.datetime_invalid": "日期時間格式無效",
   "flow.definition_code_exists": "流程編碼已存在",
   "flow.definition_invalid": "流程基本資訊無效",
+  "flow.delegate_required": "請選擇受託人",
   "flow.delegate_self": "不能委託給自己",
   "flow.delegation_end_invalid": "委託結束時間格式無效",
   "flow.delegation_range_invalid": "委託時間範圍無效或超過一年",

@@ -45,6 +45,7 @@
   "commerce.contract_transition_invalid": "Questo cambio di stato del contratto non è consentito.",
   "commerce.currency_too_long": "La valuta non può superare 8 caratteri.",
   "commerce.gateway_url_too_long": "L'URL del gateway non può superare 2048 caratteri.",
+  "commerce.hmac_config_incomplete": "La chiave di firma della callback del pagamento HMAC generico non è configurata.",
   "commerce.inbox_renewal_requested_content": "Il tenant «{tenantName}» ({tenantId}) ha richiesto un rinnovo di {months} mese/i. Numero d'ordine: {orderNo}. Importo: {amount} CNY. Dopo aver verificato l'arrivo del pagamento offline, registrare la ricevuta di incasso dell'ordine in «Gestione tenant → Ordini di abbonamento».",
   "commerce.inbox_renewal_requested_title": "Richiesta di rinnovo del tenant",
   "commerce.invoice_amount_exhausted": "L'ordine non ha più importo da fatturare.",

@@ -3,6 +3,7 @@ import type { ListDateParams, ListOrder } from '#/api/core/list';
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
+import { EXTERNAL_REQUEST_TIMEOUT } from '#/api/external-request';
 import { requestClient } from '#/api/request';
 
 export namespace SmsApi {
@@ -91,12 +92,16 @@ export function sendSmsApi(
   phone: string,
   variables: Record<string, string>,
 ) {
-  return requestClient.post<{ logId: string; status: SmsApi.SendStatus }>('/admin/sms/send', {
-    phone,
-    requestId,
-    templateId,
-    variables,
-  });
+  return requestClient.post<{ logId: string; status: SmsApi.SendStatus }>(
+    '/admin/sms/send',
+    {
+      phone,
+      requestId,
+      templateId,
+      variables,
+    },
+    { timeout: EXTERNAL_REQUEST_TIMEOUT },
+  );
 }
 
 export function getSmsLogListApi(params: SmsApi.LogListParams, options?: ListRequestOptions) {

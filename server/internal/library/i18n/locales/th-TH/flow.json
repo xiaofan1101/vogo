@@ -41,6 +41,7 @@
   "flow.datetime_invalid": "รูปแบบวันที่และเวลาไม่ถูกต้อง",
   "flow.definition_code_exists": "รหัสโฟลว์นี้มีอยู่แล้ว",
   "flow.definition_invalid": "ข้อมูลพื้นฐานของเวิร์กโฟลว์ไม่ถูกต้อง",
+  "flow.delegate_required": "กรุณาเลือกผู้รับมอบหมาย",
   "flow.delegate_self": "ไม่สามารถมอบหมายแทนให้ตนเองได้",
   "flow.delegation_end_invalid": "รูปแบบเวลาสิ้นสุดการมอบหมายแทนไม่ถูกต้อง",
   "flow.delegation_range_invalid": "ช่วงเวลาการมอบหมายแทนไม่ถูกต้องหรือเกินหนึ่งปี",

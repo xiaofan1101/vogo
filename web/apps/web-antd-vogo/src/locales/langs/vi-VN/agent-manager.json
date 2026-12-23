@@ -196,7 +196,7 @@
     "privateKeyKeepPlaceholder": "Để trống để giữ khóa riêng đã mã hóa hiện có",
     "privateKeyPem": "Khóa riêng CA PEM",
     "privateKeyPlaceholder": "Dán khóa riêng PEM dạng PKCS#8, EC hoặc RSA",
-    "securityWarning": "Khóa riêng CA là thông tin xác thực có độ nhạy cảm cao. Sau khi lưu sẽ được mã hóa AES-GCM bằng khóa gốc Agent Manager chỉ do cấu hình khởi động của Server cung cấp, API sẽ không trả về bản rõ nữa.",
+    "securityWarning": "Khóa riêng CA là thông tin xác thực có độ nhạy cảm cao. Sau khi lưu sẽ được mã hóa bằng khóa chính của nền tảng, API sẽ không trả về bản rõ nữa.",
     "tab": "CA mTLS"
   },
   "diagnostics": {

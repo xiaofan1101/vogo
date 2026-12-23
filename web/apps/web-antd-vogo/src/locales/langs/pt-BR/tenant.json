@@ -284,6 +284,7 @@
     "daysExpired": "Expirou há {days} dias",
     "daysRemaining": "{days} dias restantes",
     "detail": "Detalhes",
+    "disableConfirm": "Desativar o locatário \"{name}\"? O console de administração, o site e as APIs abertas dele ficarão indisponíveis até que seja ativado novamente.",
     "domain": "Domínio",
     "domainHint": "Após vincular, adicione um registro DNS CNAME apontando para o domínio da plataforma",
     "domainPlaceholder": "Por exemplo, tenant.example.com",

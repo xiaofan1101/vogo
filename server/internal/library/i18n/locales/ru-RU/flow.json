@@ -41,6 +41,7 @@
   "flow.datetime_invalid": "Недопустимый формат даты и времени.",
   "flow.definition_code_exists": "Такой код процесса уже существует",
   "flow.definition_invalid": "Недопустимые основные сведения о процессе.",
+  "flow.delegate_required": "Выберите заместителя.",
   "flow.delegate_self": "Нельзя делегировать самому себе.",
   "flow.delegation_end_invalid": "Недопустимый формат времени окончания делегирования.",
   "flow.delegation_range_invalid": "Период делегирования недопустим или превышает один год.",

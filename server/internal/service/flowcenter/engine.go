@@ -102,7 +102,7 @@ func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64
 			return e
 		}
 		id = snowflake.GenID()
-		i := entity.FlowInstance{Id: id, TenantId: tenant, DefinitionId: d.Id, VersionId: v.Id, Version: v.Version, FlowName: v.Name, Number: "FLOW" + time.Now().UTC().Format("20060102") + "-" + strconv.FormatInt(id, 10), Title: strings.TrimSpace(in.Title), InitiatorId: actor, InitiatorName: userName(u), DeptId: u.DeptId, BusinessKey: in.BusinessKey, Priority: in.Priority, Status: "running", Round: 1, Revision: 1, ConfigSnapshot: v.Config, FormData: gjson.New(in.FormData)}
+		i := entity.FlowInstance{Id: id, TenantId: tenant, DefinitionId: d.Id, VersionId: v.Id, Version: v.Version, FlowName: v.Name, Number: buildFlowNumber(time.Now(), id), Title: strings.TrimSpace(in.Title), InitiatorId: actor, InitiatorName: userName(u), DeptId: u.DeptId, BusinessKey: in.BusinessKey, Priority: in.Priority, Status: "running", Round: 1, Revision: 1, ConfigSnapshot: v.Config, FormData: gjson.New(in.FormData)}
 		_, e = dao.FlowInstance.Ctx(ctx).TX(tx).Data(do.FlowInstance{Id: i.Id, TenantId: tenant, DefinitionId: i.DefinitionId, VersionId: i.VersionId, Version: i.Version, FlowName: i.FlowName, Number: i.Number, Title: i.Title, InitiatorId: actor, InitiatorName: i.InitiatorName, DeptId: i.DeptId, BusinessKey: i.BusinessKey, RequestKey: in.RequestKey, RequestHash: hash, Priority: i.Priority, FormData: i.FormData, ConfigSnapshot: i.ConfigSnapshot}).Insert()
 		if e != nil {
 			// 两个人同时为同一业务编号发起：前面的检查都看不到对方，后写入的一方撞上「进行中业务编号唯一」索引。
@@ -117,6 +117,11 @@ func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64
 		return advanceTx(ctx, tx, &i, c, 0, runtime)
 	})
 	return
+}
+
+// buildFlowNumber 生成流程编号，日期取系统时区（time.Local 随 system.timezone 更新）。
+func buildFlowNumber(now time.Time, id int64) string {
+	return "FLOW" + now.In(time.Local).Format("20060102") + "-" + strconv.FormatInt(id, 10)
 }
 
 func advanceTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, c fm.Config, start int, runtime fm.Runtime) error {

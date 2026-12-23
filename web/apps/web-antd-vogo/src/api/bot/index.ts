@@ -1,6 +1,7 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListRequestOptions } from '#/api/request';
 
+import { EXTERNAL_REQUEST_TIMEOUT } from '#/api/external-request';
 import { requestClient } from '#/api/request';
 
 /** 机器人平台，编码与后端一致。飞书和 Lark 的应用互相独立。 */
@@ -67,19 +68,24 @@ export interface BotTestResult {
 const configUrl = '/admin/bot/config';
 
 export function checkBotApi(data: BotToolTarget) {
-  return requestClient.post(`${configUrl}/check`, data);
+  return requestClient.post(`${configUrl}/check`, data, { timeout: EXTERNAL_REQUEST_TIMEOUT });
 }
 export function getBotGroupsApi(data: BotToolTarget) {
-  return requestClient.post<{ items: BotGroup[] }>(`${configUrl}/groups`, data);
+  return requestClient.post<{ items: BotGroup[] }>(`${configUrl}/groups`, data, {
+    timeout: EXTERNAL_REQUEST_TIMEOUT,
+  });
 }
 export function createBotGroupApi(data: BotToolTarget & { name: string; userIds: string[] }) {
   return requestClient.post<{ group: BotGroup; skipped: number }>(
     `${configUrl}/create-group`,
     data,
+    { timeout: EXTERNAL_REQUEST_TIMEOUT },
   );
 }
 export function testBotApi(data: BotToolTarget) {
-  return requestClient.post<{ items: BotTestResult[] }>(`${configUrl}/test`, data);
+  return requestClient.post<{ items: BotTestResult[] }>(`${configUrl}/test`, data, {
+    timeout: EXTERNAL_REQUEST_TIMEOUT,
+  });
 }
 export function resetBotLookupsApi(data: BotToolTarget) {
   return requestClient.post(`${configUrl}/reset-lookups`, data);
@@ -88,6 +94,7 @@ export function startBotBindApi(data: BotToolTarget) {
   return requestClient.post<{ code: string; expiresAt: string; id: string }>(
     `${configUrl}/bind-group`,
     data,
+    { timeout: EXTERNAL_REQUEST_TIMEOUT },
   );
 }
 export function getBotBindStatusApi(id: string) {

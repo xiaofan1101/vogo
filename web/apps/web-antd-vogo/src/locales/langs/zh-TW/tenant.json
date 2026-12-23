@@ -284,6 +284,7 @@
     "daysExpired": "已過期 {days} 天",
     "daysRemaining": "剩餘 {days} 天",
     "detail": "詳情",
+    "disableConfirm": "停用租戶「{name}」？停用後，這個租戶的後台、官網和開放介面都無法存取，重新啟用後恢復。",
     "domain": "網域",
     "domainHint": "綁定後需在 DNS 中新增指向平台網域的 CNAME 紀錄",
     "domainPlaceholder": "例如 tenant.example.com",

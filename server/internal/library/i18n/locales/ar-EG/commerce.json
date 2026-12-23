@@ -45,6 +45,7 @@
   "commerce.contract_transition_invalid": "انتقال حالة العقد هذا غير مسموح",
   "commerce.currency_too_long": "لا يمكن أن تتجاوز العملة 8 أحرف",
   "commerce.gateway_url_too_long": "لا يمكن أن يتجاوز عنوان البوابة 2048 حرفًا",
+  "commerce.hmac_config_incomplete": "لم يُعدّ مفتاح توقيع رد النداء لدفع HMAC العام",
   "commerce.inbox_renewal_requested_content": "قدّم المستأجر «{tenantName}» ({tenantId}) طلب تجديد لمدة {months} شهر، رقم الطلب {orderNo}، المبلغ CNY {amount}. يرجى التحقق من وصول الدفعة خارج الإنترنت ثم تسجيل إيصال الاستلام في «إدارة المستأجرين ← طلبات الاشتراك».",
   "commerce.inbox_renewal_requested_title": "طلب تجديد اشتراك المستأجر",
   "commerce.invoice_amount_exhausted": "لم يعد في الطلب مبلغ متبقٍ لإصدار فاتورة",

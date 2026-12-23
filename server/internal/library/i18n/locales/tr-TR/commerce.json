@@ -45,6 +45,7 @@
   "commerce.contract_transition_invalid": "Bu sözleşme durumu değişikliğine izin verilmiyor.",
   "commerce.currency_too_long": "Para birimi en fazla 8 karakter olabilir.",
   "commerce.gateway_url_too_long": "Ağ geçidi URL'si en fazla 2048 karakter olabilir.",
+  "commerce.hmac_config_incomplete": "Genel HMAC ödemesinin geri çağırma imza anahtarı yapılandırılmamış.",
   "commerce.inbox_renewal_requested_content": "“{tenantName}” kiracısı ({tenantId}) {months} aylık yenileme talep etti. Sipariş numarası: {orderNo}. Tutar: {amount} CNY. Çevrimdışı ödemenin hesaba geçtiğini doğruladıktan sonra “Kiracı yönetimi → Abonelik siparişleri” bölümünde tahsilat belgesini kaydedin.",
   "commerce.inbox_renewal_requested_title": "Kiracı yenileme talebi",
   "commerce.invoice_amount_exhausted": "Siparişin faturalandırılabilecek tutarı kalmadı.",

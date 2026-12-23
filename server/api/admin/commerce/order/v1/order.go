@@ -20,6 +20,9 @@ type Item struct {
 	OrderType string `json:"orderType"`
 	PaidAt    string `json:"paidAt"`
 	CreatedAt string `json:"createdAt"`
+	// CanInvoice 是还有可开票金额的已支付订单；CanRefund 是还有未退款金额的已支付订单，已开票的部分要先驳回或作废发票才能退。
+	CanInvoice bool `json:"canInvoice"`
+	CanRefund  bool `json:"canRefund"`
 }
 
 type BatchCloseItem struct {

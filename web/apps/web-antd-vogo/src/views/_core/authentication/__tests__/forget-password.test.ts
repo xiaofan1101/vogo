@@ -156,13 +156,21 @@ describe('admin forget password page', () => {
     expect(api.replace).toHaveBeenCalledWith('/auth/login');
   });
 
+  // 租户停用或查询失败时不能改用平台租户找回密码。
+  it('is unavailable when the tenant cannot be detected', async () => {
+    api.tenant.mockRejectedValue(new Error('tenant disabled'));
+    await mountPage();
+    expect(api.options).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-test="reset-unavailable"]')).not.toBeNull();
+  });
+
   it('keeps the form when sending is throttled', async () => {
-    api.tenant.mockRejectedValue(new Error('offline'));
+    api.tenant.mockResolvedValue({ tenantId: 't_site' });
     api.options.mockResolvedValue({ email: true, sms: false });
     api.send.mockRejectedValue(new Error('操作过于频繁，请稍后再试'));
     await mountPage();
 
-    expect(api.options).toHaveBeenCalledWith('default');
+    expect(api.options).toHaveBeenCalledWith('t_site');
     await type('reset-username', 'bob');
     await type('captcha-answer', 'abcde');
     button('reset-send').click();
@@ -171,7 +179,7 @@ describe('admin forget password page', () => {
       captchaAnswer: 'abcde',
       captchaId: 'c-1',
       channel: 'email',
-      tenantId: 'default',
+      tenantId: 't_site',
       username: 'bob',
     });
     expect(document.querySelector('[data-test="reset-code"]')).toBeNull();

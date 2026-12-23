@@ -55,10 +55,57 @@ func (s *Service) OrderList(ctx context.Context, req *model.CommerceOrderListInp
 		Scan(&items); err != nil {
 		return nil, err
 	}
-	if items == nil {
-		items = []model.CommerceOrderItem{}
+	if items, err = withOrderActions(ctx, items); err != nil {
+		return nil, err
 	}
 	return &model.CommerceOrderListOutput{Items: items, Total: total}, nil
+}
+
+// withOrderActions 标出每张订单还能不能开票、退款，列表据此显示按钮。只看金额是否还有剩余；提交时仍在订单行锁内重新核对。
+func withOrderActions(ctx context.Context, items []model.CommerceOrderItem) ([]model.CommerceOrderItem, error) {
+	marked := append([]model.CommerceOrderItem{}, items...)
+	var paidIds []string
+	for _, item := range marked {
+		if item.Status == commerceOrderStatusPaid {
+			paidIds = append(paidIds, item.Id)
+		}
+	}
+	if len(paidIds) == 0 {
+		return marked, nil
+	}
+	invoiced, err := sumCentsByOrder(onlyValidInvoices(pgmodel.Public(ctx, dao.TenantInvoice)), paidIds)
+	if err != nil {
+		return nil, err
+	}
+	refunded, err := sumCentsByOrder(onlyReservingRefunds(pgmodel.Public(ctx, dao.TenantRefund)), paidIds)
+	if err != nil {
+		return nil, err
+	}
+	for i, item := range marked {
+		if item.Status != commerceOrderStatusPaid {
+			continue
+		}
+		unrefunded := item.AmountCents - refunded[item.Id]
+		marked[i].CanInvoice = unrefunded-invoiced[item.Id] > 0
+		// 不扣发票：已开票的订单点退款时，要让用户看到「先驳回或作废发票」的提示。
+		marked[i].CanRefund = unrefunded > 0
+	}
+	return marked, nil
+}
+
+func sumCentsByOrder(query *gdb.Model, orderIds []string) (map[string]int64, error) {
+	var rows []struct {
+		OrderId string `json:"order_id"`
+		Cents   int64  `json:"cents"`
+	}
+	if err := query.WhereIn("order_id", orderIds).Fields("order_id, SUM(amount_cents) AS cents").Group("order_id").Scan(&rows); err != nil {
+		return nil, err
+	}
+	totals := make(map[string]int64, len(rows))
+	for _, row := range rows {
+		totals[row.OrderId] = row.Cents
+	}
+	return totals, nil
 }
 
 func (s *Service) OrderCreate(ctx context.Context, req *model.CommerceOrderCreateInput) (*model.CommerceOrderCreateOutput, error) {
@@ -83,9 +130,8 @@ func (s *Service) OrderCreate(ctx context.Context, req *model.CommerceOrderCreat
 		return nil, inputerror.New(consts.CodeParamInvalid, "commerce.tenant_or_package_not_found")
 	}
 
-	now := time.Now().UTC()
 	id := fmt.Sprintf("%d", snowflake.GenID())
-	orderNo := buildCommerceOrderNo(req.TenantId, now, snowflake.GenID()%1000000)
+	orderNo := buildCommerceOrderNo(req.TenantId, time.Now(), snowflake.GenID()%1000000)
 	var amount int64
 	// 套餐行加共享锁直到订单写入提交：删除套餐先加排他锁再检查待支付订单，不会在检查之后又冒出指向它的订单。
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {

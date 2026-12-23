@@ -196,7 +196,7 @@
     "privateKeyKeepPlaceholder": "Lasciare vuoto per mantenere la chiave privata cifrata esistente",
     "privateKeyPem": "Chiave privata CA PEM",
     "privateKeyPlaceholder": "Incollare una chiave privata PEM PKCS#8, EC o RSA",
-    "securityWarning": "La chiave privata della CA è una credenziale altamente sensibile. Dopo il salvataggio viene cifrata AES-GCM con la chiave radice di Agent Manager fornita solo dalla configurazione di avvio del Server e l'API non la restituisce più in chiaro.",
+    "securityWarning": "La chiave privata della CA è una credenziale altamente sensibile. Dopo il salvataggio viene cifrata con la chiave master della piattaforma e l'API non la restituisce più in chiaro.",
     "tab": "CA mTLS"
   },
   "diagnostics": {

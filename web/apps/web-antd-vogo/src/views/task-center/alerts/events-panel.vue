@@ -254,6 +254,7 @@ onMounted(async () => {
         <a-form layout="inline" @submit.prevent="search">
           <a-form-item :label="$t('task-center.alertEvents.rule')">
             <a-select
+              option-filter-prop="label"
               v-model:value="filters.ruleId"
               :options="rules.map((item) => ({ label: item.name, value: item.id }))"
               allow-clear
@@ -263,6 +264,7 @@ onMounted(async () => {
           </a-form-item>
           <a-form-item :label="$t('task-center.alertEvents.job')">
             <a-select
+              option-filter-prop="label"
               v-model:value="filters.jobId"
               :options="props.jobs.map((item) => ({ label: item.name, value: item.id }))"
               allow-clear

@@ -196,7 +196,7 @@
     "privateKeyKeepPlaceholder": "Deixe em branco para manter a chave privada criptografada existente",
     "privateKeyPem": "PEM da chave privada da CA",
     "privateKeyPlaceholder": "Cole um PEM de chave privada PKCS#8, EC ou RSA",
-    "securityWarning": "As chaves privadas de CA são altamente sensíveis. Elas são criptografadas com AES-GCM usando a chave de inicialização do Agent Manager, fornecida apenas ao processo do Server, e nunca são retornadas pela API.",
+    "securityWarning": "As chaves privadas de CA são altamente sensíveis. Ao salvar, elas são criptografadas com a chave mestra da plataforma e nunca são retornadas pela API.",
     "tab": "mTLS CA"
   },
   "diagnostics": {

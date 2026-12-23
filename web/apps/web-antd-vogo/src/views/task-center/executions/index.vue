@@ -292,6 +292,7 @@ useFieldAccess('job-center:execution');
         </a-form-item>
         <a-form-item :label="$t('task-center.executions.job')" data-field="jobId" data-field-query>
           <a-select
+            option-filter-prop="label"
             v-model:value="filters.jobId"
             :options="
               jobs.map((item) => ({ label: `${item.name} (${item.code})`, value: item.id }))

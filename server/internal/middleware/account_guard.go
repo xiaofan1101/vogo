@@ -67,6 +67,11 @@ func AccountGuard(r *ghttp.Request) {
 		}
 		return systemsession.ValidateAdminIdentityTx(ctx, tx, tenantId, userId, row.IdentitySourceId)
 	}); err != nil {
+		// 数据库出错不等于账号失效：回 401 会让前端清掉登录状态，数据库抖动一次就把在线的人全部退出。
+		if !inputerror.IsClientError(err) {
+			r.SetError(err)
+			return
+		}
 		r.SetError(inputerror.New(consts.CodeNotLoggedIn, "access.account_inactive"))
 		return
 	}

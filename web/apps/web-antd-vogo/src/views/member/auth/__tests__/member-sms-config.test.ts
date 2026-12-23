@@ -140,6 +140,16 @@ describe('member SMS rules configuration', () => {
     });
   });
 
+  // 还没选模板时后端返回 0：显示为空，不能把 0 当成记录去查名称。
+  it('shows an unselected template as empty', async () => {
+    api.config.mockResolvedValue({ ...savedConfig, templateId: '0' });
+    const host = await mount();
+    expect(field(host, labels.template).value).toBe('');
+    button(host, labels.save)!.click();
+    await flush();
+    expect(api.save).toHaveBeenCalledWith({ ...savedConfig, templateId: '0' });
+  });
+
   it('uses tenant values in the rules help instead of fixed defaults', async () => {
     const host = await mount();
     button(host, labels.smsHelp)!.click();

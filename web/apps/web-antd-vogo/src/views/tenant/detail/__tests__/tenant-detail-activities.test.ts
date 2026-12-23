@@ -113,6 +113,30 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+describe('tenant detail status', () => {
+  // 停用会让整个租户都进不来，点一下不能直接生效。
+  it('asks before disabling the tenant and enables it directly', async () => {
+    api.status.mockResolvedValue({});
+    const button = (text: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+        (item) => item.textContent?.replaceAll(/\s/g, '') === text,
+      )!;
+    await openDetail();
+    button('tenant.common.disabled').click();
+    await flush();
+    expect(api.status).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('tenant.list.disableConfirm');
+
+    document.querySelector<HTMLButtonElement>('.ant-modal-confirm .ant-btn-dangerous')!.click();
+    await flush();
+    expect(api.status).toHaveBeenCalledWith('acme', 2);
+
+    button('tenant.common.enabled').click();
+    await flush();
+    expect(api.status).toHaveBeenLastCalledWith('acme', 1);
+  });
+});
+
 describe('tenant detail recent activities', () => {
   it('lists what the platform did to the tenant, newest first, for operation log viewers', async () => {
     granted.value = ['security:oper-log:list'];

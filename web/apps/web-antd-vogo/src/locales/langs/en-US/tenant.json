@@ -284,6 +284,7 @@
     "daysExpired": "Expired {days} days ago",
     "daysRemaining": "{days} days remaining",
     "detail": "Details",
+    "disableConfirm": "Disable tenant \"{name}\"? Its admin console, website and open APIs become unavailable until it is enabled again.",
     "domain": "Domain",
     "domainHint": "Add a DNS CNAME record pointing to the platform domain after binding",
     "domainPlaceholder": "For example, tenant.example.com",

@@ -520,6 +520,17 @@ func monitoredCommand(line string) (name string, fromScript bool) {
 	return strings.ToUpper(name), strings.HasSuffix(source, " lua")
 }
 
+// 读不到 Redis 时返回报错，不能当成会话已失效：否则 Redis 抖动一次，在线的人全部被退出登录。
+func TestMatchSessionReportsRedisFailures(t *testing.T) {
+	f := newOnlineRedisFixture(t)
+	f.save(t, 1001, "live", false, time.Now())
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if active, err := New().MatchSession(ctx, f.tenant, 1001, "live"); err == nil || active {
+		t.Fatalf("active=%v err=%v, want the redis error", active, err)
+	}
+}
+
 // 在线会话的保存（含单会话撤销和超出上限的淘汰）、校验、登出、整号下线、统计和列表都按账号、租户索引定位：
 // Redis 服务端（包括 Lua 脚本内部）不执行 SCAN 或 KEYS。Redis 键很多时扫描会长时间阻塞整个 Redis，
 // 会员会话缓存那套按模式扫描删除的办法不能用在后台在线会话上。
@@ -534,7 +545,9 @@ func TestOnlineSessionOperationsNeverScanRedis(t *testing.T) {
 	f.save(t, 1001, "single", true, start.Add(time.Second))
 	f.save(t, 2002, "stale", false, start)
 	f.save(t, 2002, "current", false, start.Add(time.Millisecond))
-	New().MatchSession(ctx, f.tenant, 1001, "single")
+	if active, err := New().MatchSession(ctx, f.tenant, 1001, "single"); err != nil || !active {
+		t.Fatalf("active=%v err=%v", active, err)
+	}
 	if err := New().RemoveStaleSession(ctx, f.tenant, 2002, "stale"); err != nil {
 		t.Fatal(err)
 	}

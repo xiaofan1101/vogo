@@ -336,6 +336,9 @@ func (s *Service) UpdateDelegation(ctx context.Context, in fm.Delegation) error 
 	if e1 != nil || e2 != nil || !end.After(start) || end.Sub(start) > 366*24*time.Hour {
 		return invalid("flow.delegation_range_invalid")
 	}
+	if in.DelegateID <= 0 {
+		return invalid("flow.delegate_required")
+	}
 	if in.DelegateID == bizctx.UserID(ctx) {
 		return invalid("flow.delegate_self")
 	}

@@ -102,7 +102,7 @@ func TestRestoreKeepsAdminCredentialsAndSignsAdminsOutPostgres(t *testing.T) {
 	if versionAfter := adminSessionVersion(t, ctx, tenantID, adminID); versionAfter <= versionBefore {
 		t.Errorf("the restore must renew the administrator's session version, before=%d after=%d", versionBefore, versionAfter)
 	}
-	if systemsession.New().MatchSession(ctx, tenantID, adminID, sessionID) {
+	if active, err := systemsession.New().MatchSession(ctx, tenantID, adminID, sessionID); err != nil || active {
 		t.Error("an administrator signed in before the restore must sign in again")
 	}
 	removed, err := g.DB().GetOne(ctx, "SELECT password, must_change_password FROM shared.admin_user WHERE tenant_id=$1 AND id=$2", tenantID, removedID)

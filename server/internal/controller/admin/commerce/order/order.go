@@ -18,6 +18,7 @@ func OrderListResponse(ctx context.Context, output *model.CommerceOrderListOutpu
 			AmountCents: item.AmountCents, Currency: item.Currency, Months: item.Months, Status: item.Status,
 			PayMethod: item.PayMethod, PayMethodTypeName: commerceservice.PaymentProviderTypeName(ctx, item.PayMethod),
 			OrderType: item.OrderType, PaidAt: item.PaidAt, CreatedAt: item.CreatedAt,
+			CanInvoice: item.CanInvoice, CanRefund: item.CanRefund,
 		})
 	}
 	return &orderv1.GetListRes{Items: items, Total: output.Total}

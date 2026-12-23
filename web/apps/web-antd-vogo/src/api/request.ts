@@ -55,6 +55,7 @@ interface ResponseErrorBody {
 interface ResponseErrorLike extends ResponseErrorBody {
   code?: unknown;
   config?: { url?: unknown };
+  request?: unknown;
   response?: {
     config?: { url?: unknown };
     data?: ResponseErrorBody;
@@ -85,6 +86,8 @@ export function resolveResponseErrorMessage(
   translate: typeof $t = $t,
 ): string {
   const error = asResponseError(rawError);
+  // 没有收到响应（断网、超时）时，错误对象里只有请求库的英文原文，显示请求层翻译好的提示。
+  if (!error.response && error.request !== undefined) return msg;
   const status = error.response?.status ?? 0;
   const responseData: ResponseErrorBody =
     error.response?.data ??

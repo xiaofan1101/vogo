@@ -277,6 +277,7 @@ onMounted(async () => {
             v-model:value="filters.nodeId"
             :options="nodeOptions"
             allow-clear
+            option-filter-prop="label"
             show-search
             style="width: 280px"
           />
@@ -487,6 +488,7 @@ onMounted(async () => {
               v-model:value="comparisonNodeIds"
               class="min-w-80 flex-1"
               mode="multiple"
+              option-filter-prop="label"
               :options="comparisonNodeOptions"
               :placeholder="
                 $t('agent-manager.diagnostics.comparisonPlaceholder', {

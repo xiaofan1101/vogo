@@ -46,10 +46,10 @@ func TestLogoutAdvancesTheSessionVersionOnlyForTheCurrentTokenPostgres(t *testin
 		if err := assertVersion(2, "after the stale token logged out"); err != nil {
 			return err
 		}
-		if New().MatchSession(ctx, tenant, f.User, "stale") {
+		if active, err := New().MatchSession(ctx, tenant, f.User, "stale"); err != nil || active {
 			t.Error("the stale token's own online marker must be removed")
 		}
-		if !New().MatchSession(ctx, tenant, f.User, "current") {
+		if active, err := New().MatchSession(ctx, tenant, f.User, "current"); err != nil || !active {
 			t.Error("a stale token logging out must not revoke the current session")
 		}
 
@@ -59,7 +59,7 @@ func TestLogoutAdvancesTheSessionVersionOnlyForTheCurrentTokenPostgres(t *testin
 		if err := assertVersion(3, "after the current token logged out"); err != nil {
 			return err
 		}
-		if New().MatchSession(ctx, tenant, f.User, "current") {
+		if active, err := New().MatchSession(ctx, tenant, f.User, "current"); err != nil || active {
 			t.Error("the current token logging out must clear the account's online sessions")
 		}
 		return nil

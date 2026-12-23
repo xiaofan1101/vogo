@@ -61,12 +61,13 @@ func requireSingleCommerceRow(result sql.Result, message string) error {
 	return nil
 }
 
+// buildCommerceOrderNo 生成订单号，时间取系统时区（time.Local 随 system.timezone 更新）。
 func buildCommerceOrderNo(tenantId string, now time.Time, seq int64) string {
 	tenantPart := strings.ToUpper(orderNoTenantSanitizer.ReplaceAllString(tenantId, ""))
 	if tenantPart == "" {
 		tenantPart = "TENANT"
 	}
-	return fmt.Sprintf("ORD%s%s%d", now.UTC().Format("20060102150405"), tenantPart, seq)
+	return fmt.Sprintf("ORD%s%s%d", now.In(time.Local).Format("20060102150405"), tenantPart, seq)
 }
 
 func calculateOrderAmountCents(unitAmountCents int64, months int) (int64, error) {

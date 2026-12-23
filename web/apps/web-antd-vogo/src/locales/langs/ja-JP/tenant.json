@@ -284,6 +284,7 @@
     "daysExpired": "期限切れから {days} 日",
     "daysRemaining": "残り {days} 日",
     "detail": "詳細",
+    "disableConfirm": "テナント「{name}」を無効にしますか？無効にすると、再び有効にするまで、このテナントの管理画面、公式サイト、オープン API は利用できません。",
     "domain": "ドメイン",
     "domainHint": "紐付け後、プラットフォームのドメインを指す CNAME レコードを DNS に追加する必要があります",
     "domainPlaceholder": "例: tenant.example.com",

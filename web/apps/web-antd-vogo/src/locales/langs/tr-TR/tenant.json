@@ -284,6 +284,7 @@
     "daysExpired": "{days} gün önce süresi doldu",
     "daysRemaining": "{days} gün kaldı",
     "detail": "Ayrıntılar",
+    "disableConfirm": "\"{name}\" kiracısı devre dışı bırakılsın mı? Yeniden etkinleştirilene kadar yönetim paneline, web sitesine ve açık API'lerine erişilemez.",
     "domain": "Alan adı",
     "domainHint": "Bağladıktan sonra DNS'te platform alan adını gösteren bir CNAME kaydı ekleyin",
     "domainPlaceholder": "Örneğin tenant.example.com",

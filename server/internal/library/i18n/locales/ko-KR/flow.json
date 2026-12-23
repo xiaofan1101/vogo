@@ -41,6 +41,7 @@
   "flow.datetime_invalid": "날짜 및 시간 형식이 유효하지 않습니다.",
   "flow.definition_code_exists": "흐름 코드가 이미 있습니다",
   "flow.definition_invalid": "워크플로 기본 정보가 유효하지 않습니다.",
+  "flow.delegate_required": "위임 대상자를 선택하세요.",
   "flow.delegate_self": "자기 자신에게 위임할 수 없습니다.",
   "flow.delegation_end_invalid": "위임 종료 시간 형식이 유효하지 않습니다.",
   "flow.delegation_range_invalid": "위임 기간이 유효하지 않거나 1년을 초과합니다.",

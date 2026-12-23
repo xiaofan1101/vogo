@@ -3387,6 +3387,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "canInvoice": {
+            "type": "boolean"
+          },
+          "canRefund": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string"
           },

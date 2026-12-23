@@ -196,7 +196,7 @@
     "privateKeyKeepPlaceholder": "Kosongkan untuk mempertahankan kunci privat terenkripsi yang ada",
     "privateKeyPem": "PEM kunci privat CA",
     "privateKeyPlaceholder": "Tempel PEM kunci privat PKCS#8, EC, atau RSA",
-    "securityWarning": "Kunci privat CA adalah kredensial yang sangat sensitif. Setelah disimpan, kunci dienkripsi AES-GCM dengan kunci akar Agent Manager yang hanya disediakan oleh konfigurasi startup Server, dan API tidak akan mengembalikan teks aslinya lagi.",
+    "securityWarning": "Kunci privat CA adalah kredensial yang sangat sensitif. Setelah disimpan, kunci dienkripsi dengan kunci master platform, dan API tidak akan mengembalikan teks aslinya lagi.",
     "tab": "CA mTLS"
   },
   "diagnostics": {

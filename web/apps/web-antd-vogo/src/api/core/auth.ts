@@ -1,3 +1,4 @@
+import { EXTERNAL_REQUEST_TIMEOUT } from '#/api/external-request';
 import { requestClient } from '#/api/request';
 
 export namespace AuthApi {
@@ -117,11 +118,13 @@ export async function getAccessCodesApi() {
 
 export function identityPasswordLoginApi(data: { id: string; password: string; username: string }) {
   return requestClient.post<AuthApi.LoginResult>('/admin/auth/identity/password', data, {
+    timeout: EXTERNAL_REQUEST_TIMEOUT,
     withCredentials: true,
   });
 }
 export function identityCallbackLoginApi(data: { code: string; state: string }) {
   return requestClient.post<AuthApi.LoginResult>('/admin/auth/identity/callback', data, {
+    timeout: EXTERNAL_REQUEST_TIMEOUT,
     withCredentials: true,
   });
 }

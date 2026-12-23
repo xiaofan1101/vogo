@@ -370,6 +370,7 @@ Input、Output 放 `internal/model`，按指针传入。
 - 接口响应里的时间一律是字符串，由 `viewtime.Format` 转成 UTC RFC 3339（`2026-12-03T08:04:05Z`）；API 响应结构里不放 `gtime` 字段，ORM 扫描目标的时间字段用 `*gtime.Time`（repocheck 检查）。
 - 请求里的时间按带时区偏移的 RFC 3339 接收；列表的创建时间范围用 `listfilter.ParseListCreatedRange`，`createdFrom` 包含、`createdTo` 不包含。
 - 按天统计、到期等业务日界线按租户时区计算，不用服务器本地时区。
+- 订单号、流程编号里的日期取系统时区：`now.In(time.Local)`（`time.Local` 随平台配置 `system.timezone` 更新），不用 UTC，否则北京时间早上 8 点前的编号会显示成前一天。
 - 前端按界面时区显示，见[前端开发规范](frontend.md)第 10 节。
 
 ## 8. 日志

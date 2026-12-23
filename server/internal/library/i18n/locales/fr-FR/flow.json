@@ -41,6 +41,7 @@
   "flow.datetime_invalid": "Le format de date et d'heure est invalide.",
   "flow.definition_code_exists": "Ce code de flux existe déjà",
   "flow.definition_invalid": "Les informations de base du workflow sont invalides.",
+  "flow.delegate_required": "Sélectionnez un délégataire.",
   "flow.delegate_self": "Vous ne pouvez pas vous déléguer à vous-même.",
   "flow.delegation_end_invalid": "Le format de l'heure de fin de délégation est invalide.",
   "flow.delegation_range_invalid": "La période de délégation est invalide ou dépasse un an.",

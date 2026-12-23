@@ -286,6 +286,7 @@ useFieldAccess('agent-manager:environment');
       >
         <a-form-item v-if="isPlatformTenant" :label="$t('agent-manager.common.tenant')">
           <a-select
+            option-filter-prop="label"
             v-model:value="selectedTenantId"
             :options="
               tenantOptions.map((item) => ({
@@ -436,6 +437,7 @@ useFieldAccess('agent-manager:environment');
             :rules="[{ required: true, message: $t('agent-manager.environments.selectTenant') }]"
           >
             <a-select
+              option-filter-prop="label"
               v-model:value="formState.tenantId"
               :disabled="Boolean(editing)"
               :options="

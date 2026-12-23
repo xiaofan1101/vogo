@@ -3,6 +3,7 @@ package commerce
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -73,6 +74,54 @@ func TestInvoiceWaitsForInFlightRefundReservationPostgres(t *testing.T) {
 	if reserved != refund.AmountCents || invoiced+reserved > amount {
 		t.Fatalf("invoiced %d + reserved refunds %d must not exceed the order amount %d", invoiced, reserved, amount)
 	}
+}
+
+// 订单列表标出还能不能开票、退款，规则与提交时一致：修复前全额退款或已全额开票的订单仍显示「申请发票」，点了才被拒绝。
+// 已开票但没退款的订单仍可点退款：提交时会提示先驳回或作废发票。
+func TestOrderListMarksWhatCanStillBeInvoicedOrRefundedPostgres(t *testing.T) {
+	ctx, tenant, pkg, order := commercePaidOrderFixture(t)
+	assertActions := func(step, id string, canInvoice, canRefund bool) {
+		t.Helper()
+		list, err := New().OrderList(ctx, &model.CommerceOrderListInput{Page: 1, PageSize: 20, TenantId: tenant})
+		if err != nil {
+			t.Fatal(err)
+		}
+		index := slices.IndexFunc(list.Items, func(item model.CommerceOrderItem) bool { return item.Id == id })
+		if index < 0 {
+			t.Fatalf("%s: order %s is missing from the list", step, id)
+		}
+		if item := list.Items[index]; item.CanInvoice != canInvoice || item.CanRefund != canRefund {
+			t.Fatalf("%s: canInvoice=%t canRefund=%t, want %t and %t", step, item.CanInvoice, item.CanRefund, canInvoice, canRefund)
+		}
+	}
+	addRefund := func(cents int64, status string) {
+		t.Helper()
+		if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_refund (id,tenant_id,order_id,amount_cents,status) VALUES ($1,$2,$3,$4,$5)",
+			fmt.Sprintf("r%d", snowflake.GenID()), tenant, order, cents, status); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	assertActions("unpaid order", insertPendingOrder(t, tenant, pkg), false, false)
+	assertActions("paid order", order, true, true)
+
+	invoice, err := New().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertActions("fully invoiced order", order, false, true)
+
+	if _, err = New().InvoiceStatus(ctx, &model.CommerceInvoiceStatusInput{Id: invoice.Id, Status: commerceInvoiceStatusRejected}); err != nil {
+		t.Fatal(err)
+	}
+	assertActions("order whose invoice was rejected", order, true, true)
+
+	addRefund(1000, commerceRefundClosed)
+	assertActions("order whose refund was closed", order, true, true)
+	addRefund(400, commerceRefundSuccess)
+	assertActions("partly refunded order", order, true, true)
+	addRefund(600, commerceRefundProcessing)
+	assertActions("fully refunded order", order, false, false)
 }
 
 // tenantSubscription 返回租户当前的套餐和到期时间，用来比较付款前后是否变化。

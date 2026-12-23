@@ -158,6 +158,16 @@ const postIdList = computed<string[]>({
     formState.value.postIds = ids.join(',');
   },
 });
+/** 目录同步的账号不能直接选内置角色，平台超级管理员只能由平台超级管理员授予。 */
+const roleOptions = computed(() =>
+  roleList.value.map((role) => ({
+    disabled:
+      (directoryManaged.value && role.isBuiltin) ||
+      (role.code === 'superadmin' && !currentIsPlatformSuperAdmin.value),
+    label: role.name,
+    value: role.id,
+  })),
+);
 const { hasAccessByCodes } = useAccess();
 const emptyPage = { items: [], total: 0 };
 
@@ -357,32 +367,20 @@ async function handleOk() {
           <a-select
             v-model:value="postIdList"
             mode="multiple"
+            option-filter-prop="label"
+            :options="postList.map((post) => ({ label: post.name, value: String(post.id) }))"
             :placeholder="$t('system.texts.selectAPost')"
-          >
-            <a-select-option v-for="post in postList" :key="post.id" :value="String(post.id)">
-              {{ post.name }}
-            </a-select-option>
-          </a-select>
+          />
         </a-form-item>
         <a-form-item :label="$t('system.texts.role')" name="roleIds">
           <a-select
             v-model:value="formState.roleIds"
             :disabled="isPlatformSuperAdminLocked"
             mode="multiple"
+            option-filter-prop="label"
+            :options="roleOptions"
             :placeholder="$t('system.texts.selectARole')"
-          >
-            <a-select-option
-              v-for="role in roleList"
-              :key="role.id"
-              :disabled="
-                (directoryManaged && role.isBuiltin) ||
-                (role.code === 'superadmin' && !currentIsPlatformSuperAdmin)
-              "
-              :value="role.id"
-            >
-              {{ role.name }}
-            </a-select-option>
-          </a-select>
+          />
         </a-form-item>
         <a-form-item
           :tooltip="

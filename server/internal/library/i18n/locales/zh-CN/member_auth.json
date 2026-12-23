@@ -1,4 +1,5 @@
 {
+  "member_auth.admin_login_origin_required": "「会员登录站点地址」还没有填写，请先由平台管理员在「系统管理 → 系统配置 → 会员配置」里填写",
   "member_auth.application_migration_required": "修改登录应用或身份空间前，需要先迁移已有会员的登录身份。",
   "member_auth.auth_rate_limited": "操作过于频繁，请稍后重试。",
   "member_auth.authorization_expired": "授权已过期，请重新发起登录。",

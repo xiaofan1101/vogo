@@ -89,8 +89,8 @@ func (p *versionProbeRedis) Do(ctx context.Context, command string, args ...any)
 func assertKickTargetSessions(t *testing.T, tenant string, target int64, wantPresent bool) {
 	t.Helper()
 	for _, sessionId := range kickTargetSessions {
-		if present := New().MatchSession(context.Background(), tenant, target, sessionId); present != wantPresent {
-			t.Errorf("online session %s present=%v, want %v", sessionId, present, wantPresent)
+		if present, err := New().MatchSession(context.Background(), tenant, target, sessionId); err != nil || present != wantPresent {
+			t.Errorf("online session %s present=%v, want %v (%v)", sessionId, present, wantPresent, err)
 		}
 	}
 }

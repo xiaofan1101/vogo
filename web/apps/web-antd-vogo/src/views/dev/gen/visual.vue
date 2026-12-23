@@ -706,12 +706,13 @@ useFieldAccess('dev:gen');
               <div class="grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-3">
                 <a-form-item :label="$t('dev.texts.parentMenu')">
                   <a-tree-select
-                    v-model:value="options.menu.pid"
+                    :value="options.menu.pid === '0' ? undefined : options.menu.pid"
                     :tree-data="menuTree"
                     allow-clear
                     :placeholder="$t('dev.texts.selectAParentMenu')"
                     show-search
                     tree-node-filter-prop="title"
+                    @update:value="(pid: string | undefined) => (options.menu.pid = pid || '0')"
                   />
                 </a-form-item>
                 <a-form-item :label="$t('dev.texts.menuName')">
@@ -754,6 +755,7 @@ useFieldAccess('dev:gen');
                 >
                   <a-select
                     v-model:value="options.tree.titleColumn"
+                    option-filter-prop="label"
                     :options="treeFields(fields, false)"
                     allow-clear
                     show-search

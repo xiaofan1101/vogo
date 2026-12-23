@@ -45,6 +45,7 @@
   "commerce.contract_transition_invalid": "Không được phép chuyển trạng thái hợp đồng như vậy.",
   "commerce.currency_too_long": "Loại tiền tệ không được vượt quá 8 ký tự.",
   "commerce.gateway_url_too_long": "Địa chỉ gateway không được vượt quá 2048 ký tự.",
+  "commerce.hmac_config_incomplete": "Chưa cấu hình khóa ký callback cho thanh toán HMAC chung.",
   "commerce.inbox_renewal_requested_content": "Tenant “{tenantName}” ({tenantId}) yêu cầu gia hạn {months} tháng, mã đơn hàng {orderNo}, số tiền {amount} CNY. Vui lòng xác minh khoản thanh toán ngoại tuyến đã về rồi ghi nhận chứng từ thu tiền tại “Quản lý tenant → Đơn hàng đăng ký gói”.",
   "commerce.inbox_renewal_requested_title": "Yêu cầu gia hạn của tenant",
   "commerce.invoice_amount_exhausted": "Đơn hàng không còn số tiền có thể xuất hóa đơn.",

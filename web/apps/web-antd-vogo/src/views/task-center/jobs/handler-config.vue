@@ -271,6 +271,7 @@ defineExpose({ collect });
         v-model:value="scriptName"
         :loading="scriptsLoading"
         :not-found-content="$t('task-center.jobs.noScripts')"
+        option-filter-prop="label"
         :options="scriptOptions"
         :placeholder="$t('task-center.jobs.scriptPlaceholder')"
         show-search

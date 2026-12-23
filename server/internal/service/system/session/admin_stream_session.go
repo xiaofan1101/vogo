@@ -12,7 +12,11 @@ import (
 // sessionId、sessionVersion 取自建立连接时鉴权中间件写入请求上下文的值。
 func ValidateAdminStreamSession(ctx context.Context, sessionId string, sessionVersion int64) error {
 	tenantId, userId := bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx)
-	if !onlineSvc.MatchSession(ctx, tenantId, userId, sessionId) {
+	active, err := onlineSvc.MatchSession(ctx, tenantId, userId, sessionId)
+	if err != nil {
+		return err
+	}
+	if !active {
 		return systemaccess.AuthSessionExpiredError()
 	}
 	return ValidateAdminCSVExportActor(ctx, tenantId, userId, sessionVersion)

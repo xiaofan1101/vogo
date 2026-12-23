@@ -196,7 +196,7 @@
     "privateKeyKeepPlaceholder": "Laissez vide pour conserver la clé privée chiffrée existante",
     "privateKeyPem": "Clé privée CA PEM",
     "privateKeyPlaceholder": "Collez une clé privée PEM PKCS#8, EC ou RSA",
-    "securityWarning": "La clé privée de la CA est un identifiant hautement sensible. Après l'enregistrement, elle est chiffrée en AES-GCM avec la clé racine de l'Agent Manager, fournie uniquement par la configuration de démarrage du Server ; l'API ne renvoie plus jamais le texte en clair.",
+    "securityWarning": "La clé privée de la CA est un identifiant hautement sensible. Après l'enregistrement, elle est chiffrée avec la clé maîtresse de la plateforme ; l'API ne renvoie plus jamais le texte en clair.",
     "tab": "CA mTLS"
   },
   "diagnostics": {

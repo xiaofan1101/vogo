@@ -284,6 +284,7 @@
     "daysExpired": "{days}일 지남",
     "daysRemaining": "{days}일 남음",
     "detail": "상세",
+    "disableConfirm": "테넌트 '{name}'을(를) 비활성화하시겠습니까? 다시 활성화할 때까지 이 테넌트의 관리 콘솔, 웹사이트, 오픈 API에 접근할 수 없습니다.",
     "domain": "도메인",
     "domainHint": "연결한 후 DNS에 플랫폼 도메인을 가리키는 CNAME 레코드를 추가해야 합니다",
     "domainPlaceholder": "예: tenant.example.com",

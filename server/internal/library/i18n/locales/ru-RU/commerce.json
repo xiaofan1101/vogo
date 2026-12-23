@@ -45,6 +45,7 @@
   "commerce.contract_transition_invalid": "Такое изменение статуса договора не допускается.",
   "commerce.currency_too_long": "Валюта не может быть длиннее 8 символов.",
   "commerce.gateway_url_too_long": "URL шлюза не может быть длиннее 2048 символов.",
+  "commerce.hmac_config_incomplete": "Не настроен ключ подписи обратного вызова для универсальной оплаты HMAC.",
   "commerce.inbox_renewal_requested_content": "Арендатор «{tenantName}» ({tenantId}) запросил продление на {months} мес. Номер заказа: {orderNo}. Сумма: {amount} CNY. Убедившись, что офлайн-платёж поступил, зарегистрируйте платёжный документ по заказу в разделе «Управление арендаторами → Заказы подписок».",
   "commerce.inbox_renewal_requested_title": "Запрос на продление арендатора",
   "commerce.invoice_amount_exhausted": "По заказу не осталось суммы для выставления счёта-фактуры.",

@@ -39,7 +39,13 @@ func AdminAuth(r *ghttp.Request) {
 	})
 
 	// 检查 token 绑定的会话是否仍然有效。
-	if !onlineSvc.MatchSession(ctx, claims.TenantId, claims.UserId, claims.SessionId) {
+	active, err := onlineSvc.MatchSession(ctx, claims.TenantId, claims.UserId, claims.SessionId)
+	if err != nil {
+		// 读不到 Redis 不等于会话失效，按内部错误返回，前端保留登录状态。
+		r.SetError(err)
+		return
+	}
+	if !active {
 		r.SetError(inputerror.New(consts.CodeNotLoggedIn, "auth.session_expired"))
 		return
 	}

@@ -1,5 +1,6 @@
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
+import { EXTERNAL_REQUEST_TIMEOUT } from '#/api/external-request';
 import { requestClient } from '#/api/request';
 
 export namespace LogForwardApi {
@@ -126,7 +127,11 @@ export async function deleteLogForwardApi(id: string) {
 
 /** 用保存的配置发一条测试日志 */
 export async function testLogForwardApi(id: string) {
-  return requestClient.post('/admin/log-forward/test', { id });
+  return requestClient.post(
+    '/admin/log-forward/test',
+    { id },
+    { timeout: EXTERNAL_REQUEST_TIMEOUT },
+  );
 }
 
 /** 从指定时间重新发送 */

@@ -135,10 +135,6 @@ onMounted(async () => {
   try {
     const config = await getTenantPublicConfigApi({ host: window.location.host });
     tenantId.value = config.tenantId || 'default';
-  } catch {
-    tenantId.value = 'default';
-  }
-  try {
     options.value = await getPasswordResetOptionsApi(tenantId.value);
     const first = channelOptions.value[0];
     if (first) form.channel = first.value;

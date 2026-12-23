@@ -243,8 +243,13 @@ func TestFlowReceiverProblemsAreNamedPostgres(t *testing.T) {
 				"reassign":   func() error { return New().Act(asUser(ctx, f.second), reassignInput(mine, transfer.TaskID, target)) },
 				"delegation": func() error { return New().UpdateDelegation(asUser(ctx, f.reviewer), delegation) },
 			} {
-				if got, e := refusedKey(tx, act); e != nil || got != want {
-					return fmt.Errorf("%s to %d: %q %v, want %s", name, target, got, e, want)
+				expected := want
+				if name == "delegation" && target == 0 {
+					// 委托页的字段叫「受托人」，提示用同一个词。
+					expected = "flow.delegate_required"
+				}
+				if got, e := refusedKey(tx, act); e != nil || got != expected {
+					return fmt.Errorf("%s to %d: %q %v, want %s", name, target, got, e, expected)
 				}
 			}
 		}

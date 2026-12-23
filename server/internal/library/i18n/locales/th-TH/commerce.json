@@ -45,6 +45,7 @@
   "commerce.contract_transition_invalid": "ไม่อนุญาตให้เปลี่ยนสถานะสัญญาในลักษณะนี้",
   "commerce.currency_too_long": "สกุลเงินต้องไม่เกิน 8 อักขระ",
   "commerce.gateway_url_too_long": "URL เกตเวย์ต้องไม่เกิน 2048 อักขระ",
+  "commerce.hmac_config_incomplete": "ยังไม่ได้ตั้งค่าคีย์ลงนาม callback ของการชำระเงินแบบ HMAC ทั่วไป",
   "commerce.inbox_renewal_requested_content": "ผู้เช่า “{tenantName}” ({tenantId}) ขอต่ออายุ {months} เดือน หมายเลขคำสั่งซื้อ {orderNo} จำนวนเงิน {amount} CNY กรุณาตรวจสอบว่าได้รับชำระเงินแบบออฟไลน์แล้ว จากนั้นบันทึกหลักฐานการรับชำระเงินใน “การจัดการผู้เช่า → คำสั่งซื้อการสมัครใช้งาน”",
   "commerce.inbox_renewal_requested_title": "คำขอต่ออายุของผู้เช่า",
   "commerce.invoice_amount_exhausted": "คำสั่งซื้อนี้ไม่มีจำนวนเงินคงเหลือให้ออกใบแจ้งหนี้แล้ว",

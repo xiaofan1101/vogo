@@ -1,5 +1,6 @@
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 
+import { EXTERNAL_REQUEST_TIMEOUT } from '#/api/external-request';
 import { requestClient } from '#/api/request';
 
 export namespace StorageConfigApi {
@@ -91,7 +92,11 @@ export async function deleteStorageConfigApi(id: string) {
 
 /** 写入并删除探测文件，检查存储是否可用 */
 export async function testStorageConfigApi(id: string) {
-  return requestClient.post('/admin/storage-config/test', { id });
+  return requestClient.post(
+    '/admin/storage-config/test',
+    { id },
+    { timeout: EXTERNAL_REQUEST_TIMEOUT },
+  );
 }
 
 /** 按存储配置统计文件 */

@@ -1,4 +1,5 @@
 {
+  "member_auth.admin_login_origin_required": "Chưa cấu hình \"Địa chỉ trang đăng nhập thành viên\". Quản trị viên nền tảng cần điền trước tại \"Quản lý hệ thống → Cài đặt hệ thống → Cấu hình thành viên\".",
   "member_auth.application_migration_required": "Trước khi thay đổi ứng dụng đăng nhập hoặc không gian danh tính, cần di chuyển danh tính đăng nhập của các thành viên hiện có.",
   "member_auth.auth_rate_limited": "Thao tác quá thường xuyên. Vui lòng thử lại sau.",
   "member_auth.authorization_expired": "Ủy quyền đã hết hạn. Vui lòng đăng nhập lại từ đầu.",

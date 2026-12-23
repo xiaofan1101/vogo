@@ -284,6 +284,7 @@
     "daysExpired": "Caducado hace {days} días",
     "daysRemaining": "Quedan {days} días",
     "detail": "Detalles",
+    "disableConfirm": "¿Desactivar el inquilino «{name}»? Su consola de administración, su sitio web y sus API abiertas dejarán de estar disponibles hasta que se vuelva a activar.",
     "domain": "Dominio",
     "domainHint": "Tras vincularlo, añada un registro DNS CNAME que apunte al dominio de la plataforma",
     "domainPlaceholder": "Por ejemplo, tenant.example.com",

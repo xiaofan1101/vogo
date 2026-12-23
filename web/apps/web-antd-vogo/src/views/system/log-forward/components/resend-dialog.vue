@@ -103,6 +103,7 @@ async function submit() {
           v-model:value="logTypes"
           allow-clear
           mode="multiple"
+          option-filter-prop="label"
           :options="logTypeOptions"
           :placeholder="t('allTargetLogTypes')"
         />

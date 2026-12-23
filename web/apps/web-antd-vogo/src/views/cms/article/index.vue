@@ -164,7 +164,19 @@ function handleAdd() {
 }
 
 function handleEdit(record: CmsApi.ArticleItem) {
-  Object.assign(form, record);
+  Object.assign(form, {
+    content: record.content,
+    cover: record.cover,
+    id: record.id,
+    seoDescription: record.seoDescription,
+    seoKeywords: record.seoKeywords,
+    seoTitle: record.seoTitle,
+    slug: record.slug,
+    sort: record.sort,
+    status: record.status,
+    summary: record.summary,
+    title: record.title,
+  });
   editOpen.value = true;
 }
 

@@ -284,6 +284,7 @@
     "daysExpired": "Đã hết hạn {days} ngày",
     "daysRemaining": "Còn {days} ngày",
     "detail": "Chi tiết",
+    "disableConfirm": "Vô hiệu hóa đối tượng thuê \"{name}\"? Trang quản trị, website và API mở của đối tượng thuê này sẽ không truy cập được cho đến khi được kích hoạt lại.",
     "domain": "Tên miền",
     "domainHint": "Sau khi gắn, cần thêm bản ghi CNAME trong DNS trỏ đến tên miền của nền tảng",
     "domainPlaceholder": "Ví dụ: tenant.example.com",

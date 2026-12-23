@@ -101,10 +101,9 @@ func (s *Service) TenantRenewalCreate(ctx context.Context, months int) (*model.T
 	if !slices.Contains(RenewalMonthOptions, months) {
 		return nil, inputerror.Invalid("commerce.renewal_months_invalid")
 	}
-	now := time.Now().UTC()
 	output := &model.TenantRenewalCreateOutput{
 		OrderId: strconv.FormatInt(snowflake.GenID(), 10),
-		OrderNo: buildCommerceOrderNo(tenantId, now, snowflake.GenID()%1000000),
+		OrderNo: buildCommerceOrderNo(tenantId, time.Now(), snowflake.GenID()%1000000),
 		Months:  months,
 	}
 	var tenantName string

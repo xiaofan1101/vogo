@@ -270,8 +270,10 @@ func TestIndividualDeviceDoesNotExposeSessionOrSignOutOtherDevicesPostgres(t *te
 		if err = Apply(ctx, cmd); err != nil {
 			return err
 		}
-		if online.MatchSession(ctx, tenant, f.User, "alpha-session") || !online.MatchSession(ctx, tenant, f.User, "beta-session") {
-			t.Fatal("selective logout failed")
+		for session, want := range map[string]bool{"alpha-session": false, "beta-session": true} {
+			if active, err := online.MatchSession(ctx, tenant, f.User, session); err != nil || active != want {
+				t.Fatalf("selective logout failed: %s active=%v (%v)", session, active, err)
+			}
 		}
 		return nil
 	})

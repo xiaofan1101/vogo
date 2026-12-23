@@ -643,6 +643,7 @@ useFieldAccess('gencheck:gen-control-matrix');
           <a-select
             v-model:value="searchForm.states"
             mode="multiple"
+            option-filter-prop="label"
             allow-clear
             :max-tag-count="2"
             :options="statesDictOptions.map((item) => ({ label: item.label, value: item.value }))"
@@ -658,6 +659,7 @@ useFieldAccess('gencheck:gen-control-matrix');
           <a-select
             v-model:value="searchForm.choices"
             mode="multiple"
+            option-filter-prop="label"
             allow-clear
             :max-tag-count="2"
             :options="choicesDictOptions.map((item) => ({ label: item.label, value: item.value }))"

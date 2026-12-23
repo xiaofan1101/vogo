@@ -25,10 +25,14 @@ import (
 
 // orderValidInvoiceCentsTx 返回订单上有效发票（已申请、已开具）的金额之和。调用方要先锁住订单行，让退款与开票串行。
 func orderValidInvoiceCentsTx(ctx context.Context, tx gdb.TX, tenantId, orderId string) (int64, error) {
-	value, err := pgmodel.PublicTX(ctx, tx, dao.TenantInvoice).Where(do.TenantInvoice{TenantId: tenantId, OrderId: orderId}).
-		WhereIn("status", []string{commerceInvoiceStatusApplied, commerceInvoiceStatusIssued}).WhereNull("deleted_at").
+	value, err := onlyValidInvoices(pgmodel.PublicTX(ctx, tx, dao.TenantInvoice)).Where(do.TenantInvoice{TenantId: tenantId, OrderId: orderId}).
 		Fields("COALESCE(SUM(amount_cents),0)").Value()
 	return value.Int64(), err
+}
+
+// onlyValidInvoices 只留有效发票：已申请、已开具。
+func onlyValidInvoices(query *gdb.Model) *gdb.Model {
+	return query.WhereIn("status", []string{commerceInvoiceStatusApplied, commerceInvoiceStatusIssued}).WhereNull("deleted_at")
 }
 
 func normalizeCommerceInvoiceStatus(status string) (string, error) {

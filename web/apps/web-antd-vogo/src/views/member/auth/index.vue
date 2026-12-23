@@ -79,8 +79,15 @@ const tenantSearch = useRemoteOptions(async (keyword) => {
   const r = await getTenantListApi({ name: keyword || undefined, page: 1, pageSize: 100 });
   return r.items.map((x) => ({ value: x.id, label: `${x.name} (${x.id})` }));
 });
+/** 还没选短信模板时后端存的是 0，界面按未选择显示。 */
+const selectedTemplateId = computed({
+  get: () => (sms.value?.templateId === '0' ? undefined : sms.value?.templateId),
+  set: (id) => {
+    if (sms.value) sms.value.templateId = id || '0';
+  },
+});
 const templates = computed(() =>
-  templateSearch.optionsWith(sms.value?.templateId ? [sms.value.templateId] : []),
+  templateSearch.optionsWith(selectedTemplateId.value ? [selectedTemplateId.value] : []),
 );
 const tenants = computed(() =>
   tenantSearch.optionsWith(appGrant.tenantId ? [appGrant.tenantId] : []),
@@ -149,8 +156,8 @@ async function load() {
           sms.value = r;
           prefixes.value = r.allowedPrefixes.join(', ');
           // 已选的模板可能不在下拉第一页（只列前 100 个启用的）：补上名称，不只显示编号。
-          if (r.templateId && hasAccessByCodes(['sms:template:list']))
-            void templateSearch.resolve([r.templateId]);
+          if (selectedTemplateId.value && hasAccessByCodes(['sms:template:list']))
+            void templateSearch.resolve([selectedTemplateId.value]);
         }),
       );
     if (!platform.value && can('list'))
@@ -354,14 +361,15 @@ onMounted(() => {
           <a-form-item :label="t('template')" :tooltip="t('smsTemplateHint')">
             <a-select
               v-if="templateSearch.hasOptions.value"
-              v-model:value="sms.templateId"
+              v-model:value="selectedTemplateId"
+              allow-clear
               :filter-option="false"
               :loading="templateSearch.loading.value"
               :options="templates"
               show-search
               @search="templateSearch.search"
             />
-            <a-input v-else v-model:value="sms.templateId" :placeholder="t('templateId')" />
+            <a-input v-else v-model:value="selectedTemplateId" :placeholder="t('templateId')" />
           </a-form-item>
           <a-form-item :label="t('prefixes')">
             <a-input v-model:value="prefixes" />
@@ -445,7 +453,7 @@ onMounted(() => {
     </section>
     <FormDrawer
       v-model:open="open"
-      :title="t('edit')"
+      :title="form.id ? t('edit') : t('add')"
       :confirm-loading="busy"
       @ok="save"
       icon="lucide:shield-check"

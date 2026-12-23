@@ -45,6 +45,7 @@
   "commerce.contract_transition_invalid": "契約書のステータス遷移が不正です",
   "commerce.currency_too_long": "通貨は8文字以内で指定してください",
   "commerce.gateway_url_too_long": "ゲートウェイアドレスは2048文字以内で入力してください",
+  "commerce.hmac_config_incomplete": "汎用 HMAC 支払いのコールバック署名キーが設定されていません",
   "commerce.inbox_renewal_requested_content": "テナント「{tenantName}」（{tenantId}）が {months} か月分の更新を申請しました。注文番号 {orderNo}、金額 {amount} 元。オフラインでの入金を確認した後、「テナント管理 → サブスクリプション注文」で入金証憑を登録してください。",
   "commerce.inbox_renewal_requested_title": "テナントの更新申請",
   "commerce.invoice_amount_exhausted": "注文に請求書を発行できる金額が残っていません",

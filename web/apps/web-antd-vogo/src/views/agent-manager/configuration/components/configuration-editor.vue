@@ -70,7 +70,9 @@ watch(configurationEditorOpen, async (value) => {
   if (!value || !item) return;
   Object.assign(configurationForm, {
     agentType: 'task',
-    certificateAuthorityId: item.certificateAuthorityId,
+    // 还没选 CA 时后端返回 0：显示为空，保存前必须选。
+    certificateAuthorityId:
+      item.certificateAuthorityId === '0' ? undefined : item.certificateAuthorityId,
     certificateValidityDays: item.certificateValidityDays,
     enabled: item.status === 'enabled',
     environmentId: item.environmentId,

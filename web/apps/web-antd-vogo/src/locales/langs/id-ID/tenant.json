@@ -284,6 +284,7 @@
     "daysExpired": "Kedaluwarsa {days} hari",
     "daysRemaining": "Tersisa {days} hari",
     "detail": "Detail",
+    "disableConfirm": "Nonaktifkan tenant \"{name}\"? Konsol admin, situs web, dan API terbuka tenant ini tidak dapat diakses sampai diaktifkan kembali.",
     "domain": "Domain",
     "domainHint": "Setelah diikat, tambahkan catatan CNAME di DNS yang mengarah ke domain platform",
     "domainPlaceholder": "Contoh: tenant.example.com",

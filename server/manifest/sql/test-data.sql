@@ -1695,7 +1695,7 @@ VALUES
    '', '{}', '', 0, '', 1024, 1, now() - interval '10 hours' + interval '300 seconds', now() - interval '10 hours' + interval '3 seconds', NULL,
    9000000000106000001, now() - interval '10 hours', now() - interval '10 hours' + interval '70 seconds'),
   (9000000000308000004, 'vogo_test', 'agent', '9000000000304000001', '租户测试-离线节点', '["heap"]', 0, 'failed',
-   'diagnostics.error_too_large', '{}', '', 0, '', 0, 0, now() - interval '5 hours' + interval '240 seconds',
+   'diagnostics.error_too_large', '{"limit": 32}', '', 0, '', 0, 0, now() - interval '5 hours' + interval '240 seconds',
    now() - interval '5 hours' + interval '2 seconds', now() - interval '5 hours' + interval '20 seconds',
    9000000000106000001, now() - interval '5 hours', now() - interval '5 hours' + interval '20 seconds');
 -- 采集中断的记录已收到 1 片（1024 字节的占位内容）

@@ -17,6 +17,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/library/memberoauth"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/token"
@@ -46,6 +47,21 @@ func memberAuthTestEnvironment(t *testing.T) {
 	save(model.ConfigUpdateInput{Values: map[string]string{systemconfig.MemberLoginOriginKey: "https://login.member-test.invalid"}})
 	t.Cleanup(func() { save(model.ConfigUpdateInput{Reset: []string{systemconfig.MemberLoginOriginKey}}) })
 }
+
+// 还没填会员登录站点地址时，后台保存登录应用要告诉管理员去哪里填；会员登录看到的仍是「请联系商家」。
+func TestMemberLoginOriginMessageDependsOnTheReaderPostgres(t *testing.T) {
+	pgtest.RequireDB(t)
+	ctx := context.Background()
+	_, memberErr := memberLoginOrigin(ctx)
+	if message, _ := inputerror.Message(memberErr); message.Key != "member_auth.login_origin_not_configured" {
+		t.Fatalf("member message = %v", memberErr)
+	}
+	_, adminErr := memberCallbackURL(ctx, "github", 1)
+	if message, _ := inputerror.Message(adminErr); message.Key != "member_auth.admin_login_origin_required" {
+		t.Fatalf("admin message = %v", adminErr)
+	}
+}
+
 func memberAuthTestProvider(ctx context.Context, tx gdb.TX, provider string) (memberResolvedProvider, error) {
 	id := snowflake.GenID()
 	cfg := memberoauth.Config{Provider: provider, ClientID: fmt.Sprintf("test-%d", id), ClientSecret: "test-private-secret", CallbackURL: fmt.Sprintf("https://login.member-test.invalid/api/v1/member/oauth/callback/%s/%d", provider, id)}

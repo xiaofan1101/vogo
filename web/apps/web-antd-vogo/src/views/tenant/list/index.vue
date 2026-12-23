@@ -266,8 +266,18 @@ function handleDetailEdit(detail: TenantApi.Detail) {
   editOpen.value = true;
 }
 
-async function handleToggleStatus(record: TenantApi.Item) {
-  const newStatus = record.status === 1 ? 2 : 1;
+/** 停用会让整个租户的后台、官网和开放接口都不能访问，先确认；启用直接生效。 */
+function handleToggleStatus(record: TenantApi.Item) {
+  if (record.status !== 1) return changeStatus(record, 1);
+  Modal.confirm({
+    content: $t('tenant.list.disableConfirm', { name: record.name }),
+    okButtonProps: { danger: true },
+    title: $t('tenant.common.disabled'),
+    onOk: () => changeStatus(record, 2),
+  });
+}
+
+async function changeStatus(record: TenantApi.Item, newStatus: number) {
   const label = newStatus === 1 ? $t('tenant.common.enabled') : $t('tenant.common.disabled');
   try {
     await setTenantStatusApi(record.id, newStatus);

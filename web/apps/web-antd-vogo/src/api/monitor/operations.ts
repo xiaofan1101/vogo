@@ -2,6 +2,7 @@ import type { AuditInfo } from '#/api/core/audit';
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
 import type { ListRequestOptions } from '#/api/request';
 
+import { EXTERNAL_REQUEST_TIMEOUT } from '#/api/external-request';
 import { requestClient } from '#/api/request';
 
 export namespace MonitorOperationsApi {
@@ -191,10 +192,14 @@ export function silenceAlertRuleApi(ids: string[], until = '') {
 }
 
 export function testAlertChannelApi(channel: string, receiver: string) {
-  return requestClient.post<{ receiverMasked: string }>('/admin/monitor/alert-rules/test-channel', {
-    channel,
-    receiver,
-  });
+  return requestClient.post<{ receiverMasked: string }>(
+    '/admin/monitor/alert-rules/test-channel',
+    {
+      channel,
+      receiver,
+    },
+    { timeout: EXTERNAL_REQUEST_TIMEOUT },
+  );
 }
 
 export function getAlertIncidentListApi(params: Record<string, any>, options?: ListRequestOptions) {

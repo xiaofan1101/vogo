@@ -45,6 +45,7 @@
   "commerce.contract_transition_invalid": "Perubahan status kontrak ini tidak diizinkan.",
   "commerce.currency_too_long": "Mata uang tidak boleh lebih dari 8 karakter.",
   "commerce.gateway_url_too_long": "URL gateway tidak boleh lebih dari 2048 karakter.",
+  "commerce.hmac_config_incomplete": "Kunci tanda tangan callback untuk pembayaran HMAC generik belum dikonfigurasi.",
   "commerce.inbox_renewal_requested_content": "Tenant “{tenantName}” ({tenantId}) mengajukan perpanjangan {months} bulan. Nomor pesanan: {orderNo}. Jumlah: CNY {amount}. Setelah memastikan pembayaran offline telah diterima, daftarkan bukti penerimaan untuk pesanan tersebut di “Manajemen tenant → Pesanan langganan”.",
   "commerce.inbox_renewal_requested_title": "Pengajuan perpanjangan tenant",
   "commerce.invoice_amount_exhausted": "Pesanan tidak memiliki sisa jumlah yang dapat ditagihkan dalam faktur.",

@@ -196,7 +196,7 @@
     "privateKeyKeepPlaceholder": "Mevcut şifreli özel anahtarı korumak için boş bırakın",
     "privateKeyPem": "CA özel anahtarı PEM",
     "privateKeyPlaceholder": "PKCS#8, EC veya RSA özel anahtar PEM'ini yapıştırın",
-    "securityWarning": "CA özel anahtarları son derece hassas kimlik bilgileridir. Kaydedildikten sonra yalnızca Server başlangıç yapılandırmasının sağladığı Agent Manager kök anahtarıyla AES-GCM ile şifrelenir; API düz metni bir daha döndürmez.",
+    "securityWarning": "CA özel anahtarları son derece hassas kimlik bilgileridir. Kaydedildikten sonra platform ana anahtarıyla şifrelenir; API düz metni bir daha döndürmez.",
     "tab": "mTLS CA"
   },
   "diagnostics": {

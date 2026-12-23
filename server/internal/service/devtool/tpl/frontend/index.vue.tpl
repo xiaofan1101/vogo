@@ -223,6 +223,7 @@ onMounted(loadData);
           <a-select
             v-model:value="searchForm.{{.Param}}"
             mode="multiple"
+            option-filter-prop="label"
             allow-clear
             :max-tag-count="2"
             :options="{{.Col.TsName}}DictOptions.map((item) => ({ label: item.label, value: {{if and (eq .Kind "number") (ne .Col.GoType "int64")}}Number(item.value){{else}}item.value{{end}} }))"

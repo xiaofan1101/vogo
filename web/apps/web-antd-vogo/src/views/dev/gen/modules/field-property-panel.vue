@@ -143,6 +143,7 @@ function selectReference(field: VisualField, value?: string) {
             :options="referenceTableOptions(field, tableName, selects.refTables, genType)"
             allow-clear
             data-test="ref-table"
+            option-filter-prop="label"
             show-search
             @update:value="selectReference(field, $event)"
           />

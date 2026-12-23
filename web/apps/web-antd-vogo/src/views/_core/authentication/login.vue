@@ -50,7 +50,7 @@ onMounted(async () => {
   }
 });
 
-const detectedTenantId = ref('default');
+let tenantRequest: Promise<string> | undefined;
 const rememberAccountEnabled = ref(true);
 const systemName = ref('');
 
@@ -100,14 +100,46 @@ const formSchema = computed<VbenFormSchema[]>(() => {
   return schema;
 });
 
+/**
+ * 按访问域名识别租户，登录要等它的结果：还没返回就提交、或者租户停用而查询失败时，不能当成平台租户去登录。
+ * 失败原因由请求层提示，下次提交重新查询。
+ */
+function resolveTenantId() {
+  tenantRequest ??= loadTenantConfig().catch((error) => {
+    tenantRequest = undefined;
+    throw error;
+  });
+  return tenantRequest;
+}
+
+async function loadTenantConfig() {
+  const config = await getTenantPublicConfigApi({ host: window.location.host });
+  if (config.systemName) {
+    systemName.value = config.systemName;
+  }
+  rememberAccountEnabled.value = config.rememberAccountEnabled !== false;
+  applyTenantBrand(config);
+  // 租户要求每次后台登录都填图形验证码（系统配置 → 安全策略 → 后台登录图形验证码）。
+  if (config.loginCaptchaRequired) {
+    await captcha.requireUpfront();
+  }
+  return config.tenantId || 'default';
+}
+
 async function handleLogin(values: Recordable<unknown>) {
   const local = providerId.value === 'local';
+  let tenantId = '';
+  try {
+    if (local) tenantId = await resolveTenantId();
+  } catch {
+    return;
+  }
   try {
     const result = local
       ? await authStore.authLogin({
           ...values,
           ...captcha.captchaParams(values.captchaAnswer),
-          tenantId: detectedTenantId.value,
+          tenantId,
         })
       : await authStore.authIdentityLogin({
           id: providerId.value,
@@ -131,22 +163,8 @@ function backToPassword() {
   }
 }
 
-onMounted(async () => {
-  try {
-    const config = await getTenantPublicConfigApi({ host: window.location.host });
-    detectedTenantId.value = config.tenantId || 'default';
-    if (config.systemName) {
-      systemName.value = config.systemName;
-    }
-    rememberAccountEnabled.value = config.rememberAccountEnabled !== false;
-    applyTenantBrand(config);
-    // 租户要求每次后台登录都填图形验证码（系统配置 → 安全策略 → 后台登录图形验证码）。
-    if (config.loginCaptchaRequired) {
-      await captcha.requireUpfront();
-    }
-  } catch {
-    detectedTenantId.value = 'default';
-  }
+onMounted(() => {
+  void resolveTenantId().catch(() => {});
 });
 </script>
 

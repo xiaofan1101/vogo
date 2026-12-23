@@ -367,6 +367,7 @@ useFieldAccess('gencheck:admin-role');
           <a-select
             v-model:value="searchForm.level"
             mode="multiple"
+            option-filter-prop="label"
             allow-clear
             :max-tag-count="2"
             :options="

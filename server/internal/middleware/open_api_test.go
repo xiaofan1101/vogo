@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -19,10 +20,29 @@ import (
 	"github.com/gogf/gf/v2/util/guid"
 
 	"vogo/internal/consts"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/library/ratelimit"
 	"vogo/internal/model"
 	systemopenapi "vogo/internal/service/system/openapi"
 )
+
+// 调用日志记的状态要和调用方收到的一致：参数校验不通过回 400，不能记成 500。
+func TestOpenAPICallStatusMatchesTheResponse(t *testing.T) {
+	request := &ghttp.Request{Request: httptest.NewRequest(http.MethodPost, "/api/v1/job/trigger", nil)}
+	for name, tc := range map[string]struct {
+		err  error
+		want int
+	}{
+		"validation": {gerror.NewCode(gcode.CodeValidationFailed, "job.request_id_required"), http.StatusBadRequest},
+		"limited":    {inputerror.New(consts.CodeTooManyRequests, "access.too_many_requests"), http.StatusTooManyRequests},
+		"forbidden":  {inputerror.New(consts.CodeNoPermission, "access.open_api_forbidden"), http.StatusForbidden},
+		"internal":   {errors.New("connection refused"), http.StatusInternalServerError},
+	} {
+		if got := openAPICallStatus(request, tc.err); got != tc.want {
+			t.Errorf("%s: status=%d, want %d", name, got, tc.want)
+		}
+	}
+}
 
 func TestManagedAPIBoundaryDeniesUndeclaredAndAnonymousRoutes(t *testing.T) {
 	// 门禁拒绝凭据时会记一次鉴权失败；换成桩计数，不写共享 Redis。

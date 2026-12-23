@@ -41,6 +41,7 @@
   "flow.datetime_invalid": "Tarih ve saat biçimi geçersiz.",
   "flow.definition_code_exists": "Akış kodu zaten var",
   "flow.definition_invalid": "İş akışının temel bilgileri geçersiz.",
+  "flow.delegate_required": "Bir vekil seçin.",
   "flow.delegate_self": "Kendinize vekâlet veremezsiniz.",
   "flow.delegation_end_invalid": "Vekâlet bitiş zamanının biçimi geçersiz.",
   "flow.delegation_range_invalid": "Vekâlet süresi geçersiz veya bir yıldan uzun.",

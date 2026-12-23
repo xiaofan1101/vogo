@@ -180,6 +180,7 @@ async function handleOk() {
           <a-select
             v-model:value="formState.invokeTarget"
             :not-found-content="$t('system.texts.noCronHandlers')"
+            option-filter-prop="label"
             :options="handlerOptions"
             :placeholder="$t('system.texts.enterAnInvocationTarget')"
             show-search

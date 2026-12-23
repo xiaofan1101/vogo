@@ -166,6 +166,8 @@ function tableRows() {
 function order(overrides: Record<string, unknown> = {}) {
   return {
     amountCents: 9900,
+    canInvoice: overrides.status === 2,
+    canRefund: overrides.status === 2,
     createdAt: '2026-12-01 10:00:00',
     currency: 'CNY',
     tenantId: 'acme',
@@ -288,6 +290,22 @@ describe('submitting commerce forms', () => {
       expect(save === api.updateInvoice ? api.invoices : api.orders).toHaveBeenCalledTimes(2);
     },
   );
+});
+
+describe('order row actions', () => {
+  it.each([
+    ['a paid order', { canInvoice: true, canRefund: true }, 1, 1],
+    ['a fully invoiced order', { canInvoice: false, canRefund: true }, 0, 1],
+    ['a fully refunded order', { canInvoice: false, canRefund: false }, 0, 0],
+  ])('offers only the actions %s still allows', async (_, flags, invoiceButtons, refundButtons) => {
+    api.orders.mockResolvedValue({ items: [order({ status: 2, ...flags })], total: 1 });
+
+    await mountPage();
+
+    const row = tableRows()[0];
+    expect(buttons('tenant.commerce.applyInvoice', row)).toHaveLength(invoiceButtons);
+    expect(buttons('tenant.commerce.refunds', row)).toHaveLength(refundButtons);
+  });
 });
 
 describe('confirming an offline payment', () => {

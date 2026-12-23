@@ -22,6 +22,7 @@ import { setupAccountTimezone } from './composables/account-timezone';
 import { router } from './router';
 import { createMenuTitleSource } from './router/menu-titles';
 import { syncAccessAcrossTabs } from './store/cross-tab-session';
+import { installPopupEscapeGuard } from './utils/popup-escape';
 import { warnInsecureContext } from './utils/secure-context';
 
 async function bootstrap(namespace: string) {
@@ -43,6 +44,7 @@ async function bootstrap(namespace: string) {
   const app = createApp(App);
 
   registerAntdComponents(app);
+  installPopupEscapeGuard();
 
   // 注册v-loading指令
   registerLoadingDirective(app, {

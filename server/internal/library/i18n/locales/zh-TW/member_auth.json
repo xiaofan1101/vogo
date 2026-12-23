@@ -1,4 +1,5 @@
 {
+  "member_auth.admin_login_origin_required": "「會員登入站點網址」尚未填寫，請先由平台管理員在「系統管理 → 系統設定 → 會員設定」填寫",
   "member_auth.application_migration_required": "修改登入應用或身分空間前，需要先遷移已有會員的登入身分。",
   "member_auth.auth_rate_limited": "操作過於頻繁，請稍後重試。",
   "member_auth.authorization_expired": "授權已過期，請重新發起登入。",

@@ -196,7 +196,7 @@
     "privateKeyKeepPlaceholder": "留空表示保留现有加密私钥",
     "privateKeyPem": "CA 私钥 PEM",
     "privateKeyPlaceholder": "粘贴 PKCS#8、EC 或 RSA 私钥 PEM",
-    "securityWarning": "CA 私钥属于高敏感凭据。保存后使用仅由 Server 启动配置提供的 Agent Manager 根密钥进行 AES-GCM 加密，接口不会再次返回明文。",
+    "securityWarning": "CA 私钥属于高敏感凭据。保存后用平台的加密主密钥加密，接口不会再次返回明文。",
     "tab": "mTLS CA"
   },
   "diagnostics": {

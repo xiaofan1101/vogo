@@ -284,6 +284,7 @@
     "daysExpired": "Seit {days} Tagen abgelaufen",
     "daysRemaining": "Noch {days} Tage",
     "detail": "Details",
+    "disableConfirm": "Mandant „{name}“ deaktivieren? Danach sind Verwaltung, Website und offene Schnittstellen dieses Mandanten nicht erreichbar, bis er wieder aktiviert wird.",
     "domain": "Domain",
     "domainHint": "Nach dem Binden müssen Sie im DNS einen CNAME-Eintrag hinzufügen, der auf die Plattformdomain verweist",
     "domainPlaceholder": "Beispiel: tenant.example.com",

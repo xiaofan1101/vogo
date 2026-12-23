@@ -12,6 +12,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/library/operlog"
 	"vogo/internal/model"
 	"vogo/internal/test/pgtest"
@@ -176,8 +177,10 @@ func TestClosingAnOrderPaidAtTheChannelFulfilsItPostgres(t *testing.T) {
 func TestClosingAnOrderKeepsItPendingWhenTheChannelFailsPostgres(t *testing.T) {
 	ctx, _, order := pendingOrderFixture(t)
 	cfg, _ := wechatCloseTestChannel(t, http.StatusServiceUnavailable, http.StatusOK, `{}`)
-	if _, err := (New()).closeOrder(ctx, order, []paymentProviderConfig{cfg}); err == nil {
-		t.Fatal("the order must stay pending while the channel trade cannot be closed")
+	_, err := (New()).closeOrder(ctx, order, []paymentProviderConfig{cfg})
+	// 要让管理员看到关不掉的原因，不能变成「系统内部错误」。
+	if message, _ := inputerror.Message(err); message.Key != "commerce.order_close_remote_failed" || !inputerror.IsClientError(err) {
+		t.Fatalf("the order must stay pending while the channel trade cannot be closed, with a reason the operator can read, got %v", err)
 	}
 	if orderStatus(t, order) != commerceOrderStatusPending {
 		t.Fatal("the local order must not be closed")

@@ -1,4 +1,5 @@
 {
+  "member_auth.admin_login_origin_required": "\"Indirizzo del sito di accesso dei membri\" non è ancora configurato. Un amministratore della piattaforma deve prima compilarlo in Gestione di sistema → Impostazioni di sistema → Membri.",
   "member_auth.application_migration_required": "Prima di modificare l'app di accesso o il namespace delle identità, è necessario migrare le identità di accesso dei membri esistenti.",
   "member_auth.auth_rate_limited": "Operazioni troppo frequenti. Riprovare più tardi.",
   "member_auth.authorization_expired": "L'autorizzazione è scaduta. Avviare di nuovo l'accesso.",

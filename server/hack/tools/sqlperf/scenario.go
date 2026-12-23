@@ -83,6 +83,22 @@ type scenarioEnv struct {
 	out    *scenarioOutput
 }
 
+// rollbackSteps 是不留下数据改动的几步：混合并发执行完就回滚，大租户压小租户只读。
+var rollbackSteps = map[string]bool{"mixed": true, "isolation": true}
+
+// changesData 判断选中的几步里有没有会改数据的（only 为空时全跑）。有才复制大库，在副本上跑；没有就直接用大库，省下复制的几分钟。
+func changesData(only string) bool {
+	if only == "" {
+		return true
+	}
+	for _, step := range strings.Split(only, ",") {
+		if !rollbackSteps[step] {
+			return true
+		}
+	}
+	return false
+}
+
 func runScenario(ctx context.Context, opt options, args []string) error {
 	fs := flag.NewFlagSet("scenario", flag.ExitOnError)
 	mixedFor := fs.Duration("mixed", 5*time.Minute, "混合并发每档跑多久")
@@ -91,16 +107,20 @@ func runScenario(ctx context.Context, opt options, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	dropClone, err := cloneBigDB(ctx, opt)
-	if err != nil {
-		return err
+	target := bigDB
+	if changesData(*only) {
+		dropClone, err := cloneBigDB(ctx, opt)
+		if err != nil {
+			return err
+		}
+		defer dropClone()
+		target = scenarioDB
 	}
-	defer dropClone()
 	big, err := benchItems(ctx, opt, 0)
 	if err != nil {
 		return err
 	}
-	db, err := openDB(opt, scenarioDB, 80)
+	db, err := openDB(opt, target, 80)
 	if err != nil {
 		return err
 	}
@@ -279,7 +299,8 @@ func (e *scenarioEnv) isolation(ctx context.Context) error {
 	}
 	var heavy []benchItem
 	for _, it := range e.big {
-		if it.result.Kind == "SELECT" && (it.p.hasLike || offsetRe.MatchString(it.p.sql)) {
+		// 两个字的关键字命中远超 1 万条，代码不会先取全部命中行，那种写法不算重查询。
+		if it.result.Kind == "SELECT" && !isMatchedKeys(it.p.sql) && (it.p.hasLike || offsetRe.MatchString(it.p.sql)) {
 			heavy = append(heavy, it)
 		}
 	}

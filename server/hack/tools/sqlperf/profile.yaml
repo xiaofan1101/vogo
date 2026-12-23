@@ -65,7 +65,11 @@ tables:
   diagnostic_capture: {class: log}
   diagnostic_capture_chunk: {class: log}
   flow_instance: {class: log}
-  flow_task: {class: log}
+  flow_task:
+    class: log
+    columns:
+      # 每个实例一条待办，按唯一索引推断处理人时会全派给同一个人：照其他人员列的偏态分给 10 万名员工，最多的约占 2%
+      assignee_id: "sqlperf_seed.ref(g, 3, 4000019000000000000, 100000)"
   flow_event: {class: log}
   tenant_member_identity_event: {class: log}
   admin_identity_sync_run:
@@ -84,8 +88,18 @@ tables:
   sys_attachment_chunk_upload: {class: log}
   sys_attachment_chunk_part: {class: log}
   admin_identity_ticket: {class: log}
-  admin_notice_recipient: {class: log}
-  tenant_member_notice_recipient: {class: log}
+  admin_notice_recipient:
+    class: log
+    columns:
+      # 每条通知发给 10 万人：按唯一索引推断时会变成 10 个人各收 10 万条
+      notice_id: "4000013000000000000 + 1 + (g - 1) / 100000"
+      user_id: "4000019000000000000 + 1 + (g - 1) % 100000"
+  tenant_member_notice_recipient:
+    class: log
+    columns:
+      # 每条通知发给 10 万人：按唯一索引推断时会变成 10 个人各收 10 万条
+      notice_id: "4000113000000000000 + 1 + (g - 1) / 100000"
+      member_id: "4000103000000000000 + 1 + (g - 1) % 100000"
   monitor_host_sample: {class: log}
 
   # 丙·业务主体

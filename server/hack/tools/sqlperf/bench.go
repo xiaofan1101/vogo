@@ -85,7 +85,8 @@ func runBench(ctx context.Context, opt options, args []string) error {
 			it.result.Error = err.Error()
 		}
 	}
-	for i, it := range items {
+	// 写语句执行完回滚，会在表里留下死行、把表撑大。先测完全部查询再测写入，查询才不会被前面的写入拖慢。
+	for i, it := range readsFirst(items) {
 		if it.result.Error == "" {
 			for _, level := range benchLevels {
 				it.result.Levels = append(it.result.Levels, runLevel(ctx, db, it, level.workers, level.runs))
@@ -98,6 +99,19 @@ func runBench(ctx context.Context, opt options, args []string) error {
 	}
 	out.Seconds = time.Since(out.StartedAt).Seconds()
 	return writeJSON(opt.path("bench.json"), out)
+}
+
+// readsFirst 把查询排在写入前面，两类内部的先后不变。
+func readsFirst(items []benchItem) []benchItem {
+	ordered := make([]benchItem, 0, len(items))
+	for _, isRead := range []bool{true, false} {
+		for _, it := range items {
+			if (it.result.Kind == "SELECT") == isRead {
+				ordered = append(ordered, it)
+			}
+		}
+	}
+	return ordered
 }
 
 // benchItems 从第一层结果里挑前台热点：落在甲、乙、丙类表上、没出错的语句，按第一层耗时从高到低取 limit 种；

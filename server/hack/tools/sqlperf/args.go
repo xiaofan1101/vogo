@@ -27,7 +27,6 @@ const (
 
 const (
 	poolSize     = 64
-	deepOffset   = 9980 // 列表封顶在 1 万条，最深一页从第 9981 条开始
 	narrowWindow = 24 * time.Hour
 )
 
@@ -55,6 +54,8 @@ type prepared struct {
 	args    []argPlan
 	hasLike bool
 	problem string
+	// deepOffset 是 deep-page 变体跳过的行数。
+	deepOffset int64
 	// insertIDs 是 INSERT 里编号列的参数位置；第三层提交写入时要换成新编号。
 	insertIDs []int
 }
@@ -64,19 +65,20 @@ func (p *prepared) variants() []string {
 	if p.hasLike {
 		names = append(names, "kw-rare", "kw-common")
 	}
-	if offsetRe.MatchString(p.sql) {
+	// 「先取全部命中行」只用在 1 万条以内，没有几百万行处的页。
+	if offsetRe.MatchString(p.sql) && !isMatchedKeys(p.sql) {
 		names = append(names, "deep-page")
 	}
 	return names
 }
 
-var keywordOf = map[string]string{"base": "kwmid", "kw-rare": "kwrare", "kw-common": "kwcom", "deep-page": "kwmid", "short": "ab"}
+var keywordOf = map[string]string{"base": "kwmid", "kw-rare": "kwrare", "kw-common": "kwcom", "deep-page": "kwcom", "short": "ab"}
 
 // build 生成一个变体的 SQL 和参数；rnd 为空时取每个池的第一个值（第一层），否则随机取（第二层）。
 func (p *prepared) build(variant string, rnd *rand.Rand) (string, []any) {
 	statement := p.sql
 	if variant == "deep-page" {
-		statement = offsetRe.ReplaceAllString(statement, "OFFSET "+strconv.Itoa(deepOffset))
+		statement = offsetRe.ReplaceAllString(statement, "OFFSET "+strconv.FormatInt(p.deepOffset, 10))
 	}
 	args := make([]any, len(p.args))
 	for i, a := range p.args {
@@ -106,10 +108,31 @@ type binder struct {
 	tenant  string
 	mu      sync.Mutex
 	pools   map[string][]any
+	sizes   map[string]int64 // 各表的行数，第一次用到时读
 }
 
 func newBinder(db *sql.DB, catalog map[string]*table, tenant string) *binder {
 	return &binder{db: db, catalog: catalog, tenant: tenant, pools: map[string][]any{}}
+}
+
+// middleOffset 是翻页最慢的位置：列表翻页不限深度，从开头、末尾里近的一头开始数，最多跳过一半的行。
+// 带关键字时 deep-page 用命中约一半行的词，再减半。
+func (b *binder) middleOffset(ctx context.Context, statement string) (int64, error) {
+	if b.sizes == nil && b.db != nil {
+		sizes, err := relationSizes(ctx, b.db)
+		if err != nil {
+			return 0, err
+		}
+		b.sizes = sizes
+	}
+	var rows int64
+	for _, name := range tablesIn(statement) {
+		rows = max(rows, b.sizes[name])
+	}
+	if strings.Contains(strings.ToUpper(statement), "LIKE") {
+		return rows / 4, nil
+	}
+	return rows / 2, nil
 }
 
 func (b *binder) prepare(ctx context.Context, s *sqlrecord.Shape) *prepared {
@@ -121,6 +144,11 @@ func (b *binder) prepare(ctx context.Context, s *sqlrecord.Shape) *prepared {
 	sample := s.Samples[0]
 	if want := maxPlaceholder(s.SQL); want != len(sample) {
 		p.problem = fmt.Sprintf("参数个数对不上（语句 %d 个，采到 %d 个）", want, len(sample))
+		return p
+	}
+	var err error
+	if p.deepOffset, err = b.middleOffset(ctx, s.SQL); err != nil {
+		p.problem = "读不到各表的行数：" + err.Error()
 		return p
 	}
 	bindings := bindPlaceholders(s.SQL, b.catalog)

@@ -116,7 +116,7 @@ func runCheck(ctx context.Context, opt options, args []string) error {
 		return err
 	}
 	b := newBinder(db, catalog, bigTenant)
-	c := &checker{db: db, opt: opt, sizes: sizes, touched: map[string]bool{}, planDir: planDir}
+	c := &checker{db: db, opt: opt, sizes: sizes, touched: map[string]bool{}, planDir: planDir, largePage: largePageCallers(shapes)}
 	tested := 0
 	for i, s := range shapes {
 		for name := range s.Callers {
@@ -168,6 +168,8 @@ type checker struct {
 	touched map[string]bool
 	planSeq int
 	planDir string
+	// largePage 是用 pgmodel.LargePage 取页的函数。
+	largePage map[string]bool
 }
 
 func (c *checker) checkShape(ctx context.Context, p *prepared) []*checkResult {
@@ -222,6 +224,10 @@ func (c *checker) measure(ctx context.Context, p *prepared, r *checkResult) {
 		r.ExecMS = (number(plans[1]["Execution Time"]) + number(plans[2]["Execution Time"])) / 2
 	}
 	r.PlanMS = number(last["Planning Time"])
+	if reason := unusedLargePageForm(statement, r.Variant, c.largePage[r.Caller], last["Plan"].(map[string]any)); reason != "" {
+		r.Verdict, r.Error = "skip", reason
+		return
+	}
 	c.judge(r, last["Plan"].(map[string]any))
 	if r.Kind != "SELECT" {
 		c.afterDML(ctx, r.Tables)

@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -30,6 +31,11 @@ const (
 	defaultWriteTimeout    = 10 * time.Second
 	// responseSuffix marks a response: its type is the request type plus this suffix.
 	responseSuffix = ".result"
+	// rttChannel is the only channel whose Pongs are measured. The gateway handles
+	// one message at a time per connection and answers a Ping only after the
+	// current message, so a task long poll would be counted as network latency.
+	// control carries nothing but short acknowledgements.
+	rttChannel = protocol.ChannelControl
 )
 
 // IsResponseType reports whether messageType names a response. Call refuses to
@@ -288,15 +294,9 @@ func (s *channelState) serve(ctx context.Context, connection *websocket.Conn, cl
 	config := client.config
 	connection.SetReadLimit(config.MaxMessageBytes)
 	_ = connection.SetReadDeadline(time.Now().Add(config.PongTimeout))
-	var pingSentAt atomic.Int64
-	connection.SetPongHandler(func(string) error {
-		if started := pingSentAt.Load(); started > 0 {
-			rtt := time.Since(time.Unix(0, started)).Milliseconds()
-			if rtt < 0 {
-				rtt = 0
-			}
-			client.websocketRTTMs.Store(rtt)
-			client.websocketRTTSet.Store(true)
+	connection.SetPongHandler(func(payload string) error {
+		if s.channel == rttChannel {
+			client.recordRTT(payload)
 		}
 		return connection.SetReadDeadline(time.Now().Add(config.PongTimeout))
 	})
@@ -384,12 +384,24 @@ func (s *channelState) serve(ctx context.Context, connection *websocket.Conn, cl
 			}
 			s.pending.Store(int64(len(pending)))
 			deadline := time.Now().Add(config.WriteTimeout)
-			pingSentAt.Store(time.Now().UnixNano())
-			if err := connection.WriteControl(websocket.PingMessage, nil, deadline); err != nil {
+			sentAt := strconv.AppendInt(nil, time.Now().UnixNano(), 10)
+			if err := connection.WriteControl(websocket.PingMessage, sentAt, deadline); err != nil {
 				return err
 			}
 		}
 	}
+}
+
+// recordRTT measures the Ping whose send time the Pong echoes, so a reply that
+// arrives after the next Ping was sent still counts in full.
+func (c *Client) recordRTT(payload string) {
+	sentAt, err := strconv.ParseInt(payload, 10, 64)
+	if err != nil {
+		// An unsolicited Pong is legal, echoes no send time and measures nothing.
+		return
+	}
+	c.websocketRTTMs.Store(max(0, time.Since(time.Unix(0, sentAt)).Milliseconds()))
+	c.websocketRTTSet.Store(true)
 }
 
 func readLoop(ctx context.Context, connection *websocket.Conn, output chan<- readResult) {

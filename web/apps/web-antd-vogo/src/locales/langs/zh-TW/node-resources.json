@@ -1,0 +1,33 @@
+{
+  "detailTitle": "節點詳情：{name}",
+  "host": "所在機器",
+  "hostHint": "程式在容器裡執行時，這裡是宿主機的數字，不是容器的限額。",
+  "process": "本行程",
+  "cpu": "CPU 使用率",
+  "memory": "記憶體",
+  "disks": "磁碟分割區",
+  "mountPoint": "掛載點",
+  "device": "裝置",
+  "fsType": "檔案系統",
+  "used": "已用",
+  "total": "總量",
+  "usedPercent": "使用率",
+  "sampledAt": "取樣時間",
+  "stale": "取樣已過期",
+  "noReport": "這個節點還沒有上報過資源資料",
+  "noDisks": "還沒有採集到磁碟分割區",
+  "runningTasks": "執行中任務",
+  "noRunningTasks": "現在沒有執行中的任務",
+  "hiddenTasks": "另有 {count} 個無權查看",
+  "executionId": "執行 ID",
+  "elapsed": "已執行",
+  "scheduledTask": "定時任務",
+  "triggerKind": "觸發方式",
+  "triggerKinds": {
+    "scheduled": "定時",
+    "manual": "手動",
+    "retry": "重試"
+  },
+  "trendHint": "圖上每個點是這段時間裡的最高值，斷開的地方是沒有採到資料。",
+  "searchTask": "任務名稱或執行 ID"
+}

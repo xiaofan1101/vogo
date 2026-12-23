@@ -42,7 +42,7 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { LIST_WIDTH } from '#/utils/list-column-width';
 import { joinList } from '#/utils/list-text';
 
-import { ALERT_METRICS } from './metrics';
+import { ALERT_METRICS, comparatorsOf, DURATION_METRICS, usesWindow } from './metrics';
 
 defineOptions({ name: 'MonitorAlertRule' });
 
@@ -78,6 +78,8 @@ const form = reactive({
   threshold: 5,
   windowMinutes: 5,
 });
+/** 时长类规则默认的冷却时间，和后端建表的默认值一致。 */
+const DURATION_COOLDOWN_SECONDS = 1800;
 const testForm = reactive({ channel: 'email', receiver: '' });
 
 const columns = computed(() => [
@@ -172,6 +174,15 @@ async function loadData() {
   }
 }
 
+// 换成时长类指标时，原来的比较方式和阈值多半不适用，带出默认值。
+function applyMetricDefaults() {
+  const duration = DURATION_METRICS[form.metric];
+  if (!duration) return;
+  form.comparator = '>=';
+  form.threshold = duration.threshold;
+  form.cooldownSeconds = DURATION_COOLDOWN_SECONDS;
+}
+
 function addRule() {
   resetForm();
   editOpen.value = true;
@@ -197,6 +208,16 @@ function editRule(record: MonitorOperationsApi.AlertRuleItem) {
   });
   editOpen.value = true;
 }
+
+const metricHint = computed(() => {
+  const duration = DURATION_METRICS[form.metric];
+  return duration
+    ? $t(`operations.alert.${duration.hint}`, {
+        drain: $t('agent-manager.nodes.drain'),
+        menu: `${$t('navigation.AgentManager')} → ${$t('navigation.AgentNodes')}`,
+      })
+    : '';
+});
 
 // 机器人渠道的接收方另外选；只选了机器人时不用填接收人。
 const needsReceivers = computed(() => form.channels.some((channel) => channel !== 'bot'));
@@ -462,7 +483,7 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
               <a-input v-model:value="form.name" />
             </a-form-item>
             <a-form-item :label="$t('operations.alert.metric')" required data-field="metric">
-              <a-select v-model:value="form.metric">
+              <a-select v-model:value="form.metric" @change="applyMetricDefaults">
                 <a-select-option v-for="metric in ALERT_METRICS" :key="metric" :value="metric">
                   {{ alertMetricLabel(metric) }}
                 </a-select-option>
@@ -477,7 +498,7 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
                   style="width: 90px"
                 >
                   <a-select-option
-                    v-for="item in ['>', '>=', '<', '<=', '=', '!=']"
+                    v-for="item in comparatorsOf(form.metric)"
                     :key="item"
                     :value="item"
                   >
@@ -491,8 +512,15 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
                   style="width: 180px"
                 />
               </a-space>
+              <div v-if="metricHint" class="mt-2 text-sm text-muted-foreground">
+                {{ metricHint }}
+              </div>
             </a-form-item>
-            <a-form-item :label="$t('operations.alert.windowMinutes')" data-field="windowMinutes">
+            <a-form-item
+              v-if="usesWindow(form.metric)"
+              :label="$t('operations.alert.windowMinutes')"
+              data-field="windowMinutes"
+            >
               <a-input-number v-model:value="form.windowMinutes" :min="1" :max="1440" />
             </a-form-item>
             <a-form-item

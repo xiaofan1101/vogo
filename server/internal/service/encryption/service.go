@@ -68,7 +68,7 @@ type Status struct {
 	SigningKeyState string
 	// NodeProbes 是在线节点最近的主密钥探测结果。
 	NodeProbes []NodeProbe
-	// OnlineNodes 是在线 Server 节点数；MasterKeys 是每把本地主密钥在在线节点上的持有情况，缺的在「Server中心 → 节点管理」同步。
+	// OnlineNodes 是在线 Server 节点数；MasterKeys 是每把本地主密钥在在线节点上的持有情况，缺的在「Server中心 → Server节点」同步。
 	OnlineNodes int
 	MasterKeys  []LocalKeyHolding
 	LocalKeys   []envelope.LocalKey
@@ -368,7 +368,7 @@ func notifyLocalKeySynced(ctx context.Context, fingerprint, requestID, nodes, op
 }
 
 // GeneratedLocalKey 是新生成的本地主密钥：已按 FileName（指纹加生成时间）写进处理请求的节点的主密钥目录 Dir。
-// 主密钥内容不返回给页面，只在 Server 节点的主密钥目录里；别的节点要用时在「Server中心 → 节点管理」同步。
+// 主密钥内容不返回给页面，只在 Server 节点的主密钥目录里；别的节点要用时在「Server中心 → Server节点」同步。
 type GeneratedLocalKey struct {
 	Fingerprint string
 	FileName    string

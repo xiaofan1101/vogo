@@ -1,4 +1,4 @@
-// Package diagnostic 定时采集 Agent 进程的运行指标，经 diagnostic 通道上报。
+// Package diagnostic 定时采集 Agent 进程和所在机器的运行指标，经 diagnostic 通道上报。
 package diagnostic
 
 import (
@@ -8,6 +8,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"vogo-agent-hostdisk"
 
 	"vogo-agent-client/logging"
 	"vogo-agent-client/protocol"
@@ -36,6 +38,7 @@ type Fill func(protocol.DiagnosticReport) (protocol.DiagnosticReport, error)
 type Reporter struct {
 	api     API
 	dataDir string
+	disks   *hostdisk.Collector
 	fill    Fill
 	logger  logging.Logger
 
@@ -45,9 +48,9 @@ type Reporter struct {
 	sampledCPU time.Duration
 }
 
-// NewReporter 返回上报器；dataDir 是要报告剩余空间的数据目录。
+// NewReporter 返回上报器；dataDir 是要报告剩余空间的数据目录，它所在的磁盘分区一定会上报。
 func NewReporter(api API, dataDir string, fill Fill, logger logging.Logger) *Reporter {
-	reporter := &Reporter{api: api, dataDir: dataDir, fill: fill, logger: logger}
+	reporter := &Reporter{api: api, dataDir: dataDir, disks: hostdisk.NewCollector(dataDir), fill: fill, logger: logger}
 	reporter.SetInterval(DefaultInterval)
 	return reporter
 }
@@ -76,10 +79,7 @@ func (r *Reporter) Interval() time.Duration {
 // Run 立即上报一次，之后按间隔上报，直到 ctx 结束。
 func (r *Reporter) Run(ctx context.Context) {
 	for {
-		requestCtx, cancel := context.WithTimeout(ctx, min(requestTimeout, r.Interval()))
-		err := r.Send(requestCtx)
-		cancel()
-		if err != nil {
+		if err := r.Send(ctx); err != nil {
 			r.logger.Warn("Agent diagnostic report failed", "error", err)
 		}
 		timer := time.NewTimer(r.Interval())
@@ -92,16 +92,19 @@ func (r *Reporter) Run(ctx context.Context) {
 	}
 }
 
+// Send 采集并上报一次。上报时限从采集完开始算：磁盘读不动时采集要等几秒，不能占掉上报的时间。
 func (r *Reporter) Send(ctx context.Context) error {
-	report, err := r.Collect()
+	report, err := r.Collect(ctx)
 	if err != nil {
 		return err
 	}
-	return r.api.ReportDiagnostic(ctx, report)
+	requestCtx, cancel := context.WithTimeout(ctx, min(requestTimeout, r.Interval()))
+	defer cancel()
+	return r.api.ReportDiagnostic(requestCtx, report)
 }
 
 // Collect 采集一份报告。平台或当前时刻取不到的指标留空，并把名字列进 UnavailableMetrics，不填假的零值。
-func (r *Reporter) Collect() (protocol.DiagnosticReport, error) {
+func (r *Reporter) Collect(ctx context.Context) (protocol.DiagnosticReport, error) {
 	now := time.Now().UTC()
 	var memory runtime.MemStats
 	runtime.ReadMemStats(&memory)
@@ -118,19 +121,21 @@ func (r *Reporter) Collect() (protocol.DiagnosticReport, error) {
 		QueueDepth: transport.QueueDepth, ReconnectCount: transport.ReconnectCount, WebsocketRttMs: transport.WebsocketRTTMs,
 		HandlerMetrics: map[string]any{},
 	}
+	r.collectHost(ctx, &report)
 	report.UnavailableMetrics = unavailableMetrics(report)
 	return r.fill(report)
 }
 
 func unavailableMetrics(report protocol.DiagnosticReport) []string {
-	unavailable := make([]string, 0, 5)
+	unavailable := make([]string, 0, 8)
 	for _, metric := range []struct {
 		name      string
 		available bool
 	}{
 		{"cpuPercent", report.CpuPercent != nil}, {"memoryBytes", report.MemoryBytes != nil},
 		{"diskFreeBytes", report.DiskFreeBytes != nil}, {"openFds", report.OpenFds != nil},
-		{"websocketRttMs", report.WebsocketRttMs != nil},
+		{"websocketRttMs", report.WebsocketRttMs != nil}, {"hostCpuPercent", report.HostCpuPercent != nil},
+		{"hostMemory", report.HostMemoryTotal != nil}, {"hostDisks", len(report.HostDisks) > 0},
 	} {
 		if !metric.available {
 			unavailable = append(unavailable, metric.name)

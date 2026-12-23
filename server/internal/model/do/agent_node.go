@@ -45,4 +45,6 @@ type AgentNode struct {
 	CreatedAt              *gtime.Time //
 	UpdatedAt              *gtime.Time //
 	DeletedAt              *gtime.Time //
+	HostDisks              *gjson.Json // 所在机器最近一次上报的磁盘分区：[{mountPoint, device, fsType, total, used, usedPercent, own}]，own 是程序目录所在的分区，不留历史
+	HostDisksAt            *gtime.Time // host_disks 的采集时间，从未采到时为空
 }

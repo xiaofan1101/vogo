@@ -198,7 +198,7 @@ func renewWithin(ctx context.Context, limit time.Duration, renew func(context.Co
 	return result.ok, result.err
 }
 
-// releaseSnowflakeNodeLease 在正常停止的最后让本进程的节点号租约立即过期：节点管理页马上显示它离线，
+// releaseSnowflakeNodeLease 在正常停止的最后让本进程的节点号租约立即过期：「Server中心 → Server节点」页马上显示它离线，
 // 换主密钥前的检查和主密钥同步也不再把它算作在线节点。先停续约并等正在进行的那次结束，免得续约又把租约延长。
 // 节点号随后可被新进程领走：雪花 ID 带时间戳，新进程只会生成更晚的 ID。失败只打日志，60 秒后租约照常过期。
 func releaseSnowflakeNodeLease(ctx context.Context) {
@@ -323,6 +323,8 @@ func buildAcquireSnowflakeNodeLeaseSQL() string {
 		              master_key_sync_signature = '',
 		              master_keys_reported_at = NULL,
 		              master_key_probe = NULL,
+		              host_disks = '[]'::jsonb,
+		              host_disks_at = NULL,
 		              master_key_probed_at = NULL,
 		              lease_until = EXCLUDED.lease_until,
 		              last_renew_at = NOW(),

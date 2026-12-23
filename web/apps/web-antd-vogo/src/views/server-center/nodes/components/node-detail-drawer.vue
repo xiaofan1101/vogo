@@ -8,6 +8,9 @@ import { useRouter } from 'vue-router';
 import { useAccess } from '@vben/access';
 
 import { getServerNodeMetricsApi } from '#/api/server-center';
+import HostDisks from '#/components/node-resources/host-disks.vue';
+import NodeTrendChart from '#/components/node-resources/trend-chart.vue';
+import { usageColor } from '#/components/node-resources/usage';
 import { $t } from '#/locales';
 import { formatFileSize } from '#/utils/format-file-size';
 import { LIST_WIDTH } from '#/utils/list-column-width';
@@ -15,9 +18,9 @@ import { formatUptime } from '#/views/monitor/format-uptime';
 
 import { masterKeyRoleText, PROBE_COLORS, probeText } from '../../encryption/options';
 import { formatTime, gatewayStatus, nodeKeyStateText, nodeKeyStatus, t } from '../options';
-import NodeTrendChart from './node-trend-chart.vue';
+import RunningTasks from './running-tasks.vue';
 
-/** 「Server中心 → 节点管理」的节点详情：登记信息、Agent 网关、主密钥，以及这台节点自己采的资源样本。 */
+/** 「Server中心 → Server节点」的节点详情：登记信息、Agent 网关、主密钥，以及这台节点自己采的资源样本。 */
 defineOptions({ name: 'ServerNodeDetailDrawer' });
 
 const props = defineProps<{
@@ -28,6 +31,7 @@ const emit = defineEmits<{ refresh: [] }>();
 const open = defineModel<boolean>('open', { default: false });
 
 const PROFILING_CODE = 'server-center:profiling:list';
+const RUNNING_TASKS_CODE = 'system:cron:log-list';
 const MIB = 1024 * 1024;
 const RANGES: MonitorOperationsApi.TimeRange[] = ['1h', '24h', '7d', '30d'];
 
@@ -36,6 +40,7 @@ const { hasAccessByCodes } = useAccess();
 const range = ref<MonitorOperationsApi.TimeRange>('24h');
 const loading = ref(false);
 const metrics = ref<ServerCenterApi.NodeMetrics>();
+const runningRef = ref<{ load: () => Promise<void> }>();
 let requestNumber = 0;
 
 const gateway = computed(() => props.node && gatewayStatus(props.node));
@@ -127,7 +132,7 @@ async function loadMetrics() {
 
 function refresh() {
   emit('refresh');
-  return loadMetrics();
+  return Promise.all([loadMetrics(), runningRef.value?.load()]);
 }
 
 function openProfiling() {
@@ -145,6 +150,7 @@ watch([open, () => props.node?.nodeId, () => props.node?.instanceId], ([visible]
   <a-drawer
     v-model:open="open"
     :title="t('detail.title', { node: `${node?.name} #${node?.nodeId}` })"
+    destroy-on-close
     width="min(1060px, 100vw)"
   >
     <template #extra>
@@ -251,10 +257,12 @@ watch([open, () => props.node?.nodeId, () => props.node?.instanceId], ([visible]
               size="small"
             >
               <a-descriptions-item label="CPU">
-                {{ percent(metrics.latest.cpuPercent) }}
+                <span dir="ltr" :style="{ color: usageColor(metrics.latest.cpuPercent) }">
+                  {{ percent(metrics.latest.cpuPercent) }}
+                </span>
               </a-descriptions-item>
               <a-descriptions-item :label="$t('monitor-dashboard.memory')">
-                <span dir="ltr">{{
+                <span dir="ltr" :style="{ color: usageColor(metrics.latest.memoryPercent) }">{{
                   usage(
                     metrics.latest.memoryUsed,
                     metrics.latest.memoryTotal,
@@ -301,6 +309,14 @@ watch([open, () => props.node?.nodeId, () => props.node?.instanceId], ([visible]
               </a-descriptions-item>
               <a-descriptions-item :label="t('detail.sampledAt')">
                 {{ formatTime(metrics.latest.at) }}
+                <a-tag
+                  v-if="metrics.stale"
+                  class="ms-2"
+                  color="orange"
+                  data-test="server-node-detail-stale"
+                >
+                  {{ $t('node-resources.stale') }}
+                </a-tag>
               </a-descriptions-item>
             </a-descriptions>
             <p class="my-3 text-sm text-muted-foreground">{{ t('detail.trendHint') }}</p>
@@ -323,6 +339,15 @@ watch([open, () => props.node?.nodeId, () => props.node?.instanceId], ([visible]
           <div v-else class="h-24"></div>
         </a-spin>
       </section>
+
+      <HostDisks v-if="metrics" :disks="metrics.disks" :sampled-at="metrics.disksAt" />
+
+      <RunningTasks
+        v-if="hasAccessByCodes([RUNNING_TASKS_CODE])"
+        ref="runningRef"
+        :instance-id="node.instanceId"
+        :node-id="node.nodeId"
+      />
 
       <section>
         <h3 class="mb-3 mt-0 text-base font-medium">{{ t('masterKeys') }}</h3>

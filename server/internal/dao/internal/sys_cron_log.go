@@ -45,6 +45,7 @@ type SysCronLogColumns struct {
 	ConfirmedBy       string // 人工确认结果未知执行的用户；0 表示未人工确认
 	ConfirmedAt       string //
 	ConfirmRemark     string // 人工确认结果时填写的核对说明
+	ServerNodeId      string // 领取本次执行的 Server 节点号（server_node.node_id），节点号会被后来的进程复用，不作强关系
 }
 
 // sysCronLogColumns holds the columns for the table sys_cron_log.
@@ -73,6 +74,7 @@ var sysCronLogColumns = SysCronLogColumns{
 	ConfirmedBy:       "confirmed_by",
 	ConfirmedAt:       "confirmed_at",
 	ConfirmRemark:     "confirm_remark",
+	ServerNodeId:      "server_node_id",
 }
 
 // NewSysCronLogDao creates and returns a new DAO object for table data access.

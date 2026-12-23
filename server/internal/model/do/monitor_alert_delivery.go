@@ -28,4 +28,5 @@ type MonitorAlertDelivery struct {
 	TextParams         *gjson.Json // error 的参数：系统写的原因和失败原因存翻译编码，读出时按查看人的语言渲染
 	CreatedAt          *gtime.Time //
 	UpdatedAt          *gtime.Time //
+	Kind               any         // 通知内容：firing 告警，resolved 恢复
 }

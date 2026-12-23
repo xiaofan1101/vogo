@@ -1,6 +1,6 @@
 {
   "nodes": {
-    "title": "Gestión de nodos",
+    "title": "Nodos Server",
     "description": "Procesos Server en ejecución. Cada proceso se registra al arrancar y se renueva cada 15 segundos; si no se renueva en 60 segundos, queda desconectado. Un proceso que terminó se muestra desconectado hasta que un proceso nuevo reutiliza su número de nodo.",
     "refresh": "Actualizar",
     "action": "Acciones",
@@ -150,7 +150,7 @@
     "fingerprint": "Huella de la clave maestra local",
     "fingerprintPlaceholder": "Seleccione una clave maestra local",
     "fingerprintRequired": "Seleccione una clave maestra local",
-    "fingerprintHint": "Muestra las claves maestras locales que el nodo Server que atiende esta solicitud tiene en su directorio {dir}, con su función y fecha de generación (la más antigua entre la hora del nombre de archivo y la de modificación). Antes de elegir una, comprueba en Centro de Server → Gestión de nodos que todos los nodos Server en línea la tienen.",
+    "fingerprintHint": "Muestra las claves maestras locales que el nodo Server que atiende esta solicitud tiene en su directorio {dir}, con su función y fecha de generación (la más antigua entre la hora del nombre de archivo y la de modificación). Antes de elegir una, comprueba en Centro de Server → Nodos Server que todos los nodos Server en línea la tienen.",
     "noLocalKeys": "El servidor que ha atendido esta solicitud aún no tiene ninguna clave maestra local. Genere una clave maestra, colóquela en el directorio de claves maestras locales de cada servidor y, después, actualice esta página y selecciónela.",
     "generateKey": "Generar clave maestra",
     "dataKeyTitle": "Reutilización de claves de datos y caché de descifrado",
@@ -237,9 +237,9 @@
     "pendingFirst": "Ha seleccionado {selected}. Se aplicará cuando haga clic en «{button}» arriba a la derecha.",
     "generatedAdopt": "Cambiar a esta clave",
     "generatedLater": "Cambiar más tarde",
-    "generatedStepSync": "No hace falta con un solo nodo Server. Con varios, sincroniza esta clave a los demás nodos en línea en Centro de Server → Gestión de nodos.",
+    "generatedStepSync": "No hace falta con un solo nodo Server. Con varios, sincroniza esta clave a los demás nodos en línea en Centro de Server → Nodos Server.",
     "refresh": "Actualizar",
-    "openServerNodes": "Sincronizar en Centro de Server → Gestión de nodos",
+    "openServerNodes": "Sincronizar en Centro de Server → Nodos Server",
     "localKeys": {
       "title": "Claves maestras locales",
       "description": "Con claves maestras locales, cada nodo Server en línea necesita la clave actual y las anteriores. Las claves solo están en los directorios de claves de los nodos Server; a un nodo que no la tiene se la puede enviar uno que la tenga, sin pasar por el navegador.",

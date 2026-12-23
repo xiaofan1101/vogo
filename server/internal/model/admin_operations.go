@@ -638,6 +638,14 @@ type CronLogItem struct {
 	ConfirmRemark string
 }
 
+// CronRunningItem 是一个正在执行的定时任务。
+type CronRunningItem struct {
+	Id          int64
+	TaskName    string
+	TriggerKind string
+	StartedAt   *gtime.Time
+}
+
 type CronLogListOutput struct {
 	Items       []CronLogItem
 	Total       int

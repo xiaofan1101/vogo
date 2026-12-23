@@ -1,0 +1,33 @@
+{
+  "detailTitle": "Node details: {name}",
+  "host": "Host machine",
+  "hostHint": "When the program runs in a container, these are the host’s figures, not the container limits.",
+  "process": "This process",
+  "cpu": "CPU usage",
+  "memory": "Memory",
+  "disks": "Disk partitions",
+  "mountPoint": "Mount point",
+  "device": "Device",
+  "fsType": "File system",
+  "used": "Used",
+  "total": "Total",
+  "usedPercent": "Usage",
+  "sampledAt": "Sampled at",
+  "stale": "Outdated sample",
+  "noReport": "This node has not reported any resource data yet",
+  "noDisks": "No disk partitions collected yet",
+  "runningTasks": "Running tasks",
+  "noRunningTasks": "Nothing is running right now",
+  "hiddenTasks": "{count} more you cannot view",
+  "executionId": "Execution ID",
+  "elapsed": "Elapsed",
+  "scheduledTask": "Scheduled task",
+  "triggerKind": "Trigger",
+  "triggerKinds": {
+    "scheduled": "Scheduled",
+    "manual": "Manual",
+    "retry": "Retry"
+  },
+  "trendHint": "Each point is the highest value in that stretch; gaps mean no data was collected.",
+  "searchTask": "Job name or execution ID"
+}

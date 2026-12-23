@@ -71,7 +71,7 @@
     "resumed": "Agent กลับมารับงานแล้ว",
     "runStatus": "สถานะการทำงาน",
     "serverNode": "โหนด Server ที่ให้บริการ",
-    "title": "จัดการโหนด"
+    "title": "โหนด Agent"
   },
   "configuration": {
     "activation": "วิธีลงทะเบียนครั้งแรก",
@@ -207,7 +207,7 @@
     "comparisonLoadFailed": "โหลดข้อมูลเปรียบเทียบโหนดไม่สำเร็จ กรุณาตรวจสอบช่วงเวลาที่กรองแล้วลองอีกครั้ง",
     "comparisonPlaceholder": "เลือกโหนดที่จะเปรียบเทียบ สูงสุด {count} โหนด",
     "comparisonTitle": "เปรียบเทียบโหนด",
-    "cpu": "การใช้ CPU",
+    "cpu": "CPU ของโปรเซส",
     "deadLetters": "รายการ Dead Letter",
     "description": "ดูตัวชี้วัดการทำงานที่ Agent รายงาน หรือเก็บโปรไฟล์ประสิทธิภาพ pprof ตามต้องการ",
     "diskFree": "พื้นที่ดิสก์ว่าง",
@@ -247,13 +247,15 @@
       "unavailable": "ไม่มีตัวอย่าง",
       "warning": "คำเตือน"
     },
-    "title": "การวินิจฉัยประสิทธิภาพ",
+    "title": "วินิจฉัย Agent",
     "to": "เวลาสิ้นสุด",
     "trendMetrics": {
-      "cpuPercent": "การใช้ CPU",
+      "cpuPercent": "CPU ของโปรเซส",
       "memoryBytes": "หน่วยความจำของโปรเซส",
       "queueDepth": "ความลึกของคิว",
-      "websocketRttMs": "WebSocket RTT"
+      "websocketRttMs": "WebSocket RTT",
+      "hostCpuPercent": "CPU ของโฮสต์",
+      "hostMemoryPercent": "หน่วยความจำของโฮสต์"
     },
     "trendTitle": "แนวโน้มในช่วงเวลาที่เลือก",
     "unavailableMetrics": "ตัวชี้วัดที่ไม่พร้อมใช้งาน",

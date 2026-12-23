@@ -71,7 +71,7 @@
     "resumed": "Agent yeniden iş almaya başladı",
     "runStatus": "Çalışma durumu",
     "serverNode": "Barındıran Server düğümü",
-    "title": "Düğüm yönetimi"
+    "title": "Agent düğümleri"
   },
   "configuration": {
     "activation": "İlk kayıt yöntemi",
@@ -207,7 +207,7 @@
     "comparisonLoadFailed": "Düğüm karşılaştırma verileri yüklenemedi, lütfen zaman filtresini kontrol edip yeniden deneyin",
     "comparisonPlaceholder": "Karşılaştırılacak düğümleri seçin, en fazla {count}",
     "comparisonTitle": "Düğüm karşılaştırması",
-    "cpu": "CPU kullanımı",
+    "cpu": "İşlem CPU'su",
     "deadLetters": "Ölü mektup öğeleri",
     "description": "Agent'ların bildirdiği çalışma metriklerini görüntüleyin veya isteğe bağlı olarak pprof performans profili toplayın",
     "diskFree": "Kullanılabilir disk alanı",
@@ -247,13 +247,15 @@
       "unavailable": "Örnek yok",
       "warning": "Uyarı"
     },
-    "title": "Performans tanılama",
+    "title": "Agent tanılama",
     "to": "Bitiş zamanı",
     "trendMetrics": {
-      "cpuPercent": "CPU kullanımı",
+      "cpuPercent": "İşlem CPU'su",
       "memoryBytes": "İşlem belleği",
       "queueDepth": "Kuyruk derinliği",
-      "websocketRttMs": "WebSocket RTT"
+      "websocketRttMs": "WebSocket RTT",
+      "hostCpuPercent": "Ana makine CPU kullanımı",
+      "hostMemoryPercent": "Ana makine bellek kullanımı"
     },
     "trendTitle": "Seçilen zaman aralığının eğilimi",
     "unavailableMetrics": "Kullanılamayan metrikler",

@@ -200,6 +200,7 @@
   "job.name_required": "Görev adını girin.",
   "job.name_too_long": "Görev adı en fazla 128 karakter olabilir.",
   "job.no_owner_department": "Görevlerin ait olabileceği bir departmanınız yok.",
+  "job.node_not_task_agent": "Bu düğüm bir Task Agent değildir; görev merkezinin görevlerini çalıştırmaz.",
   "job.not_completable": "Görev tamamlanabilecek bir durumda değil.",
   "job.not_startable": "Görev başlatılabilecek bir durumda değil.",
   "job.reason_agent_lease_expired": "Agent kiralamasının süresi doldu.",

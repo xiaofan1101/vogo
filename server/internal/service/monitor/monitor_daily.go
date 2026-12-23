@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/library/trendrange"
 )
 
 // 请求统计按天汇总（monitor_request_daily）：「统计汇总刷新」任务每小时把已结束超过 monitorDailySettle 的 UTC 日子从
@@ -109,7 +111,7 @@ type monitorRequestSource struct {
 }
 
 // loadMonitorRequestSourceTx 只在 30 天档用按天汇总；其余档位的点间隔不到一天，全读一分钟聚合桶。
-func loadMonitorRequestSourceTx(ctx context.Context, tx gdb.TX, tenantID string, spec monitorRangeSpec) (monitorRequestSource, error) {
+func loadMonitorRequestSourceTx(ctx context.Context, tx gdb.TX, tenantID string, spec trendrange.Range) (monitorRequestSource, error) {
 	firstDay, endDay := ceilMonitorDay(spec.Since), spec.Until.UTC().Truncate(monitorDay)
 	source := monitorRequestSource{lo1: spec.Since, hi1: spec.Until, lo2: spec.Until, hi2: spec.Until}
 	source.dayFrom, source.dayTo = firstDay.Format(monitorDateLayout), firstDay.Format(monitorDateLayout)

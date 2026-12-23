@@ -51,6 +51,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/agent-manager/environments/status": {codes: []string{"agent-manager:environment:manage"}},
 	"POST /admin/agent-manager/environments/delete": {codes: []string{"agent-manager:environment:manage"}},
 	"GET /admin/agent-manager/nodes":                {codes: []string{"agent-manager:node:list", "agent-manager:diagnostic:list"}},
+	"GET /admin/agent-manager/nodes/resources":      {codes: []string{"agent-manager:node:list"}},
 	"POST /admin/agent-manager/nodes/approve":       {codes: []string{"agent-manager:node:approve"}},
 	"POST /admin/agent-manager/nodes/status":        {codes: []string{"agent-manager:node:status"}},
 	"POST /admin/agent-manager/nodes/drain":         {codes: []string{"agent-manager:node:drain"}},
@@ -291,6 +292,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/job-center/jobs/trigger":             {codes: []string{"job-center:job:trigger"}},
 	"GET /admin/job-center/executions":                {codes: []string{"job-center:execution:list"}},
 	"GET /admin/job-center/executions/detail":         {codes: []string{"job-center:execution:list"}},
+	"GET /admin/job-center/executions/running":        {codes: []string{"job-center:execution:list"}},
 	"GET /admin/job-center/executions/shard-attempts": {codes: []string{"job-center:execution:list"}},
 	"GET /admin/job-center/executions/shard-result":   {codes: []string{"job-center:execution:list"}},
 	"GET /admin/job-center/executions/logs":           {codes: []string{"job-center:execution:list"}},
@@ -313,6 +315,7 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/attachment/download":                   {codes: []string{"system:attachment:list"}},
 	"GET /admin/server-center/nodes":                   {codes: []string{"server-center:node:list"}},
 	"GET /admin/server-center/nodes/metrics":           {codes: []string{"server-center:node:list"}},
+	"GET /admin/server-center/nodes/running-tasks":     {codes: []string{"system:cron:log-list"}},
 	"POST /admin/server-center/nodes/sync-master-keys": {codes: []string{"server-center:node:sync-master-key"}},
 	"GET /admin/server-center/encryption/status":       {codes: []string{"server-center:encryption:list"}},
 

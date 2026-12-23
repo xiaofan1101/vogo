@@ -1,6 +1,6 @@
 {
   "nodes": {
-    "title": "Gestão de nós",
+    "title": "Nós Server",
     "description": "Processos Server em execução. Cada processo se registra ao iniciar e renova a cada 15 segundos; sem renovar por 60 segundos, fica offline. Um processo encerrado continua listado como offline até um novo processo reutilizar o número do nó.",
     "refresh": "Atualizar",
     "action": "Ações",
@@ -150,7 +150,7 @@
     "fingerprint": "Impressão digital da chave mestra local",
     "fingerprintPlaceholder": "Selecione uma chave mestra local",
     "fingerprintRequired": "Selecione uma chave mestra local",
-    "fingerprintHint": "Lista as chaves mestras locais que o nó Server que atende esta solicitação tem no diretório {dir}, com a função e a data de geração (a mais antiga entre o horário do nome do arquivo e o de modificação). Antes de escolher, confira em Central de Server → Gestão de nós que todos os nós Server online a têm.",
+    "fingerprintHint": "Lista as chaves mestras locais que o nó Server que atende esta solicitação tem no diretório {dir}, com a função e a data de geração (a mais antiga entre o horário do nome do arquivo e o de modificação). Antes de escolher, confira em Central de Server → Nós Server que todos os nós Server online a têm.",
     "noLocalKeys": "O servidor que atendeu esta requisição ainda não tem chave mestra local. Gere uma chave mestra, coloque-a no diretório de chaves mestras locais de todos os servidores e, em seguida, atualize esta página e selecione-a.",
     "generateKey": "Gerar chave mestra",
     "dataKeyTitle": "Reutilização de chaves de dados e cache de descriptografia",
@@ -237,9 +237,9 @@
     "pendingFirst": "{selected} está selecionada. Ela entra em vigor depois que você clicar em “{button}” no canto superior direito.",
     "generatedAdopt": "Mudar para esta chave",
     "generatedLater": "Mudar depois",
-    "generatedStepSync": "Dispensável com um só nó Server. Com vários, sincronize esta chave para os outros nós online em Central de Server → Gestão de nós.",
+    "generatedStepSync": "Dispensável com um só nó Server. Com vários, sincronize esta chave para os outros nós online em Central de Server → Nós Server.",
     "refresh": "Atualizar",
-    "openServerNodes": "Sincronizar em Central de Server → Gestão de nós",
+    "openServerNodes": "Sincronizar em Central de Server → Nós Server",
     "localKeys": {
       "title": "Chaves mestras locais",
       "description": "Com chaves mestras locais, todo nó Server online precisa da chave atual e das anteriores. As chaves ficam só nos diretórios de chaves dos nós Server; um nó sem a chave pode recebê-la de um nó que a tenha, sem passar pelo navegador.",

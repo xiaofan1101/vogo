@@ -35,6 +35,12 @@ const i18n = vi.hoisted(() => {
   }
   return { state, translate };
 });
+const route = vi.hoisted(() => ({
+  fullPath: '/agent-manager/diagnostics',
+  path: '/agent-manager/diagnostics',
+  query: {} as Record<string, string>,
+}));
+vi.mock('vue-router', () => ({ useRoute: () => route }));
 vi.mock('#/api/request', () => ({ requestClient: {} }));
 vi.mock('#/api/agent-manager', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/api/agent-manager')>()),
@@ -135,7 +141,13 @@ function analysis(
   recent: AgentManagerApi.DiagnosticSample[],
   sampleCount: number,
 ): AgentManagerApi.DiagnosticAnalysis {
-  const point = { memoryBytes: '512', queueDepth: 0, websocketRttMs: '10' };
+  const point = {
+    hostCpuPercent: 80,
+    hostMemoryPercent: 25,
+    memoryBytes: '512',
+    queueDepth: 0,
+    websocketRttMs: '10',
+  };
   return {
     bucketSeconds: 60,
     firstReconnectCount: '0',
@@ -300,6 +312,23 @@ describe('agent diagnostics page', () => {
     expect(partial?.unavailableMetrics).toContain('diskFreeBytes');
     await clickButton('agent-manager.diagnostics.viewDetails');
     expect(document.querySelector('.ant-popover pre')?.textContent).toContain('"task.run"');
+  });
+
+  // 从节点详情点「查看趋势」进来：直接看那个节点，不用再选一次。
+  it('analyses the node it was opened for', async () => {
+    route.query = { nodeId: 'node-1' };
+    try {
+      await mountPage();
+    } finally {
+      route.query = {};
+    }
+
+    expect(api.analysis).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ nodeId: 'node-1' }),
+    );
+    expect(api.samples).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ nodeId: 'node-1' }),
+    );
   });
 
   it('compares at most five nodes, each summarised by the backend', async () => {

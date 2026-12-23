@@ -1,0 +1,33 @@
+{
+  "detailTitle": "Détails du nœud : {name}",
+  "host": "Machine hôte",
+  "hostHint": "Si le programme tourne dans un conteneur, ces valeurs sont celles de l’hôte, pas les limites du conteneur.",
+  "process": "Ce processus",
+  "cpu": "Utilisation du CPU",
+  "memory": "Mémoire",
+  "disks": "Partitions de disque",
+  "mountPoint": "Point de montage",
+  "device": "Périphérique",
+  "fsType": "Système de fichiers",
+  "used": "Utilisé",
+  "total": "Total",
+  "usedPercent": "Utilisation",
+  "sampledAt": "Mesuré le",
+  "stale": "Mesure périmée",
+  "noReport": "Ce nœud n’a encore envoyé aucune donnée de ressources",
+  "noDisks": "Aucune partition collectée pour l’instant",
+  "runningTasks": "Tâches en cours",
+  "noRunningTasks": "Rien ne tourne actuellement",
+  "hiddenTasks": "{count} autres non visibles pour vous",
+  "executionId": "ID d’exécution",
+  "elapsed": "Écoulé",
+  "scheduledTask": "Tâche planifiée",
+  "triggerKind": "Déclencheur",
+  "triggerKinds": {
+    "scheduled": "Planifié",
+    "manual": "Manuel",
+    "retry": "Nouvelle tentative"
+  },
+  "trendHint": "Chaque point est le maximum de la période ; les interruptions indiquent l’absence de données.",
+  "searchTask": "Nom de la tâche ou ID d’exécution"
+}

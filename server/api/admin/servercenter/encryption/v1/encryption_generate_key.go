@@ -10,7 +10,7 @@ type GenerateKeyReq struct {
 }
 
 // GenerateKeyRes 生成的本地主密钥已写进处理请求的 Server 节点的主密钥目录；主密钥内容不返回，
-// 别的节点在「Server中心 → 节点管理」同步。
+// 别的节点在「Server中心 → Server节点」同步。
 type GenerateKeyRes struct {
 	Fingerprint string `json:"fingerprint"`
 	// FileName 是主密钥文件名：指纹加生成时间（UTC），例如 3125dc1777fc320b-20261207T002159Z.key。

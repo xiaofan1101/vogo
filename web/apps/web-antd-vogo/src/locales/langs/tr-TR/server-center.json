@@ -1,6 +1,6 @@
 {
   "nodes": {
-    "title": "Düğüm yönetimi",
+    "title": "Server düğümleri",
     "description": "Çalışan Server süreçleri. Her süreç başlarken kendini kaydeder ve 15 saniyede bir yeniler; 60 saniye yenilemeyen süreç çevrimdışı sayılır. Biten bir süreç, düğüm numarası yeni bir süreç tarafından yeniden kullanılana kadar çevrimdışı görünür.",
     "refresh": "Yenile",
     "action": "İşlemler",
@@ -150,7 +150,7 @@
     "fingerprint": "Yerel ana anahtar parmak izi",
     "fingerprintPlaceholder": "Lütfen yerel ana anahtarı seçin",
     "fingerprintRequired": "Lütfen yerel ana anahtarı seçin",
-    "fingerprintHint": "Bu isteği işleyen Server düğümünün {dir} anahtar dizininde tuttuğu yerel ana anahtarlar; her biri rolü ve oluşturulma zamanıyla (dosya adındaki zaman ile değiştirilme zamanından erken olanı) gösterilir. Seçmeden önce Server Merkezi → Düğüm yönetimi bölümünde her çevrimiçi Server düğümünde bulunduğunu kontrol edin.",
+    "fingerprintHint": "Bu isteği işleyen Server düğümünün {dir} anahtar dizininde tuttuğu yerel ana anahtarlar; her biri rolü ve oluşturulma zamanıyla (dosya adındaki zaman ile değiştirilme zamanından erken olanı) gösterilir. Seçmeden önce Server Merkezi → Server düğümleri bölümünde her çevrimiçi Server düğümünde bulunduğunu kontrol edin.",
     "noLocalKeys": "Bu isteği işleyen sunucuda henüz yerel ana anahtar yok. Lütfen önce bir ana anahtar oluşturun, her sunucunun yerel ana anahtar dizinine koyun, ardından bu sayfayı yenileyip seçin.",
     "generateKey": "Ana anahtar oluştur",
     "dataKeyTitle": "Veri anahtarı yeniden kullanımı ve şifre çözme önbelleği",
@@ -237,9 +237,9 @@
     "pendingFirst": "{selected} seçildi; sağ üstteki “{button}” düğmesine tıkladıktan sonra geçerli olur.",
     "generatedAdopt": "Bu ana anahtara geç",
     "generatedLater": "Daha sonra geç",
-    "generatedStepSync": "Tek Server düğümü varsa gerekmez. Birden fazlaysa bu anahtarı Server Merkezi → Düğüm yönetimi bölümünden diğer çevrimiçi düğümlere eşitleyin.",
+    "generatedStepSync": "Tek Server düğümü varsa gerekmez. Birden fazlaysa bu anahtarı Server Merkezi → Server düğümleri bölümünden diğer çevrimiçi düğümlere eşitleyin.",
     "refresh": "Yenile",
-    "openServerNodes": "Server Merkezi → Düğüm yönetimi sayfasında eşitle",
+    "openServerNodes": "Server Merkezi → Server düğümleri sayfasında eşitle",
     "localKeys": {
       "title": "Yerel ana anahtarlar",
       "description": "Yerel ana anahtar kullanılırken her çevrimiçi Server düğümünde geçerli ve tüm önceki ana anahtarlar bulunmalıdır. Anahtarlar yalnızca Server düğümlerinin anahtar dizinlerindedir; anahtarı olmayan düğüm onu tutan bir düğümden alabilir, anahtar tarayıcıdan geçmez.",

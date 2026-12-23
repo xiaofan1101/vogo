@@ -1,6 +1,6 @@
 {
   "nodes": {
-    "title": "Manajemen node",
+    "title": "Node Server",
     "description": "Proses Server yang sedang berjalan. Setiap proses mendaftar sendiri saat mulai dan memperpanjang setiap 15 detik; yang tidak memperpanjang selama 60 detik dianggap offline. Proses yang sudah berhenti tetap tampil offline sampai nomor node-nya dipakai ulang proses baru.",
     "refresh": "Muat ulang",
     "action": "Tindakan",
@@ -150,7 +150,7 @@
     "fingerprint": "Sidik jari kunci master lokal",
     "fingerprintPlaceholder": "Pilih kunci master lokal",
     "fingerprintRequired": "Pilih kunci master lokal",
-    "fingerprintHint": "Kunci master lokal yang dimiliki node Server penangan permintaan ini di direktori kunci {dir}, masing-masing dengan peran dan waktu pembuatannya (yang lebih awal antara waktu di nama file dan waktu modifikasi). Sebelum memilih, pastikan di Pusat Server → Manajemen node bahwa setiap node Server online memilikinya.",
+    "fingerprintHint": "Kunci master lokal yang dimiliki node Server penangan permintaan ini di direktori kunci {dir}, masing-masing dengan peran dan waktu pembuatannya (yang lebih awal antara waktu di nama file dan waktu modifikasi). Sebelum memilih, pastikan di Pusat Server → Node Server bahwa setiap node Server online memilikinya.",
     "noLocalKeys": "Server yang menangani permintaan ini belum memiliki kunci master lokal. Buat kunci master terlebih dahulu, letakkan di direktori kunci master lokal setiap server, lalu muat ulang halaman ini dan pilih.",
     "generateKey": "Buat kunci master",
     "dataKeyTitle": "Penggunaan ulang kunci data dan cache dekripsi",
@@ -237,9 +237,9 @@
     "pendingFirst": "{selected} telah dipilih, dan berlaku setelah Anda mengklik “{button}” di kanan atas.",
     "generatedAdopt": "Ganti ke kunci master ini",
     "generatedLater": "Ganti nanti",
-    "generatedStepSync": "Lewati jika hanya ada satu node Server. Jika ada beberapa, sinkronkan kunci ini ke node online lain di Pusat Server → Manajemen node.",
+    "generatedStepSync": "Lewati jika hanya ada satu node Server. Jika ada beberapa, sinkronkan kunci ini ke node online lain di Pusat Server → Node Server.",
     "refresh": "Muat ulang",
-    "openServerNodes": "Sinkronkan di Pusat Server → Manajemen node",
+    "openServerNodes": "Sinkronkan di Pusat Server → Node Server",
     "localKeys": {
       "title": "Kunci master lokal",
       "description": "Dengan kunci master lokal, setiap node Server online memerlukan kunci saat ini dan semua kunci sebelumnya. Kunci hanya ada di direktori kunci node Server; node yang belum memilikinya dapat menerimanya dari node yang memiliki, tanpa melewati browser.",

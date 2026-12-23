@@ -174,9 +174,18 @@
       "redis_available": "Redis khả dụng (1 khả dụng / 0 không khả dụng)",
       "telemetry_dropped": "Số mẫu bị loại bỏ",
       "cron_failed_count": "Số lần tác vụ hệ thống thất bại",
-      "queue_backlog_seconds": "Thời gian tồn đọng hàng đợi (giây)"
+      "queue_backlog_seconds": "Thời gian tồn đọng hàng đợi (giây)",
+      "agent_offline_seconds": "Thời gian Agent ngoại tuyến (giây)",
+      "job_queue_wait_seconds": "Thời gian tác vụ chờ (giây)"
     },
-    "receiverKeepHint": "Để trống để giữ người nhận hiện tại; muốn đổi thì nhập lại toàn bộ người nhận, mỗi dòng một người hoặc cách nhau bằng dấu phẩy"
+    "receiverKeepHint": "Để trống để giữ người nhận hiện tại; muốn đổi thì nhập lại toàn bộ người nhận, mỗi dòng một người hoặc cách nhau bằng dấu phẩy",
+    "deliveryKind": "Loại thông báo",
+    "agentOfflineHint": "Thông báo khi nút mất liên lạc đủ thời gian ngưỡng; nếu thêm nút khác mất liên lạc thì không phải chờ thời gian nghỉ. Trước khi dừng theo kế hoạch, chọn “{drain}” tại {menu}.",
+    "jobQueueHint": "Thông báo khi tác vụ chờ lâu nhất đạt ngưỡng, kèm lý do: không có Agent nhận được hoặc đang chờ chỗ trống.",
+    "deliveryKinds": {
+      "firing": "Cảnh báo",
+      "resolved": "Khôi phục"
+    }
   },
   "logForward": {
     "title": "Chuyển tiếp nhật ký",
@@ -297,8 +306,8 @@
     "noticesEmpty": "Chưa thông báo cho tenant nào"
   },
   "profiling": {
-    "serverTitle": "Chẩn đoán hiệu năng",
-    "serverDescription": "Thu thập phân tích hiệu năng (pprof) của thực thể Server khi cần: CPU, bộ nhớ heap, goroutine, tranh chấp khóa và chặn, có thể chọn nhiều loại cùng lúc, đóng gói thành một tệp zip. Tệp được lưu trong cơ sở dữ liệu, nút Server nào cũng xem và tải được, tự động dọn sau 7 ngày; có thể xem trực tuyến flame graph và xếp hạng hàm, hoặc tải xuống rồi mở bằng go tool pprof. Việc thu thập cho Agent nằm ở Trung tâm Agent → Chẩn đoán hiệu năng.",
+    "serverTitle": "Chẩn đoán Server",
+    "serverDescription": "Thu thập phân tích hiệu năng (pprof) của thực thể Server khi cần: CPU, bộ nhớ heap, goroutine, tranh chấp khóa và chặn, có thể chọn nhiều loại cùng lúc, đóng gói thành một tệp zip. Tệp được lưu trong cơ sở dữ liệu, nút Server nào cũng xem và tải được, tự động dọn sau 7 ngày; có thể xem trực tuyến flame graph và xếp hạng hàm, hoặc tải xuống rồi mở bằng go tool pprof. Việc thu thập cho Agent nằm ở Trung tâm Agent → Chẩn đoán Agent.",
     "collect": "Thu thập",
     "collectTitle": {
       "server": "Thu thập phân tích hiệu năng của thực thể Server",
@@ -496,7 +505,7 @@
       "release": "Bản phát hành",
       "job": "Tác vụ",
       "execution": "Lần thực thi",
-      "alert_event": "Quy tắc cảnh báo",
+      "alert_event": "Cảnh báo tác vụ",
       "delivery": "Lịch sử gửi",
       "employee": "Phòng ban"
     },

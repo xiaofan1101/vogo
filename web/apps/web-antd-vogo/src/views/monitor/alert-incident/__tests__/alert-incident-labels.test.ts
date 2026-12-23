@@ -37,6 +37,7 @@ const incident = {
     receiverMasked: '***',
     retryCount: 0,
     sentAt: '',
+    kind: index === 3 ? 'resolved' : 'firing',
     status: ['sent', 'queued', 'failed', 'cancelled'][index],
   })),
   id: '1',
@@ -81,6 +82,12 @@ describe('告警事件页的状态和渠道', () => {
     await flush();
     expect(texts('.ant-drawer .ant-descriptions .ant-tag')).toEqual(['operations.alert.firing']);
     expect(texts('.ant-drawer tbody tr.ant-table-row td:first-child')).toEqual([
+      'operations.alert.deliveryKinds.firing',
+      'operations.alert.deliveryKinds.firing',
+      'operations.alert.deliveryKinds.firing',
+      'operations.alert.deliveryKinds.resolved',
+    ]);
+    expect(texts('.ant-drawer tbody tr.ant-table-row td:nth-child(2)')).toEqual([
       'notification-center.inbox',
       'notification-center.email',
       'Webhook',

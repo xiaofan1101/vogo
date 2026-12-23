@@ -71,7 +71,7 @@
     "resumed": "L'Agent ha ripreso ad accettare attività",
     "runStatus": "Stato di esecuzione",
     "serverNode": "Nodo Server di appoggio",
-    "title": "Gestione nodi"
+    "title": "Nodi Agent"
   },
   "configuration": {
     "activation": "Modalità di prima registrazione",
@@ -207,7 +207,7 @@
     "comparisonLoadFailed": "Caricamento dei dati di confronto dei nodi non riuscito. Controllare l'intervallo di tempo del filtro e riprovare",
     "comparisonPlaceholder": "Selezionare i nodi da confrontare, al massimo {count}",
     "comparisonTitle": "Confronto tra nodi",
-    "cpu": "Utilizzo CPU",
+    "cpu": "CPU del processo",
     "deadLetters": "Elementi dead-letter",
     "description": "Visualizzare le metriche di esecuzione inviate dall'Agent o raccogliere su richiesta profili delle prestazioni pprof",
     "diskFree": "Spazio libero su disco",
@@ -247,13 +247,15 @@
       "unavailable": "Nessun campione",
       "warning": "Attenzione"
     },
-    "title": "Diagnostica delle prestazioni",
+    "title": "Diagnostica Agent",
     "to": "Data di fine",
     "trendMetrics": {
-      "cpuPercent": "Utilizzo CPU",
+      "cpuPercent": "CPU del processo",
       "memoryBytes": "Memoria del processo",
       "queueDepth": "Profondità della coda",
-      "websocketRttMs": "RTT WebSocket"
+      "websocketRttMs": "RTT WebSocket",
+      "hostCpuPercent": "CPU dell’host",
+      "hostMemoryPercent": "Memoria dell’host"
     },
     "trendTitle": "Andamento nell'intervallo selezionato",
     "unavailableMetrics": "Metriche non disponibili",

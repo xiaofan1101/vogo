@@ -37,4 +37,5 @@ type SysCronLog struct {
 	ConfirmedBy       any         // 人工确认结果未知执行的用户；0 表示未人工确认
 	ConfirmedAt       *gtime.Time //
 	ConfirmRemark     any         // 人工确认结果时填写的核对说明
+	ServerNodeId      any         // 领取本次执行的 Server 节点号（server_node.node_id），节点号会被后来的进程复用，不作强关系
 }

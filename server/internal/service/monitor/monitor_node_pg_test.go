@@ -105,3 +105,33 @@ func TestHostSampleRecordsTheNodeNumberPostgres(t *testing.T) {
 		t.Fatalf("latest = %+v, want the sample this process just collected", metrics.Latest)
 	}
 }
+
+// 每次采样顺便把本机的磁盘分区写进自己的节点记录；没领节点号时不写，也不报错。
+func TestHostSamplingReportsTheDisksPostgres(t *testing.T) {
+	pgtest.RequireDB(t)
+	host := testHostNodes(t, "node-disks", 1)[0]
+	const nodeID = 1013
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.server_node WHERE node_id=$1", nodeID)
+	})
+	if _, err := g.DB().Exec(context.Background(), "INSERT INTO public.server_node(node_id,instance_id,hostname,lease_until) VALUES($1,$2,$2,NOW()+interval '1 minute')", nodeID, host); err != nil {
+		t.Fatal(err)
+	}
+	servernode.Set(servernode.Identity{NodeID: nodeID, InstanceID: host})
+
+	Default().collectHostSampleOnce(context.Background(), host)
+
+	nodes, err := servernode.List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, node := range nodes {
+		if node.NodeID == nodeID {
+			if node.HostDisksAt == nil || len(node.HostDisks) == 0 || node.HostDisks[0].Total <= 0 {
+				t.Fatalf("disks = %+v at %v", node.HostDisks, node.HostDisksAt)
+			}
+			return
+		}
+	}
+	t.Fatal("the node is missing")
+}

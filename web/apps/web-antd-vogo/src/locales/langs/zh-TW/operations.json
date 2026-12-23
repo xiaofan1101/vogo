@@ -174,9 +174,18 @@
       "redis_available": "Redis 可用（1 可用 / 0 無法使用）",
       "telemetry_dropped": "捨棄的取樣數",
       "cron_failed_count": "系統任務失敗次數",
-      "queue_backlog_seconds": "佇列積壓時長（秒）"
+      "queue_backlog_seconds": "佇列積壓時長（秒）",
+      "agent_offline_seconds": "Agent 離線時長（秒）",
+      "job_queue_wait_seconds": "任務排隊時長（秒）"
     },
-    "receiverKeepHint": "留空沿用現有接收人；要換的話按每行或逗號分隔重新填寫全部接收人"
+    "receiverKeepHint": "留空沿用現有接收人；要換的話按每行或逗號分隔重新填寫全部接收人",
+    "deliveryKind": "通知類型",
+    "agentOfflineHint": "失聯時間達到閾值就通知，又有節點失聯時不等冷卻。計劃停機前先在「{menu}」點「{drain}」，就不會通知。",
+    "jobQueueHint": "等待最久的任務排隊時間達到閾值就通知，並寫明是沒有能接的 Agent，還是在等空閒名額。",
+    "deliveryKinds": {
+      "firing": "告警",
+      "resolved": "恢復"
+    }
   },
   "logForward": {
     "title": "日誌轉送",
@@ -297,8 +306,8 @@
     "noticesEmpty": "尚未通知過任何租戶"
   },
   "profiling": {
-    "serverTitle": "效能診斷",
-    "serverDescription": "視需要採集 Server 實例的效能剖析（pprof）：CPU、堆積記憶體、協程、鎖定競爭和阻塞，可以一次選擇多種，打包成一個 zip。檔案存放在資料庫裡，任何一台 Server 節點都能檢視和下載，保留 7 天後自動清理；可以線上檢視火焰圖和函式排行，也可以下載後用 go tool pprof 開啟。Agent 的採集請至 Agent中心 → 效能診斷。",
+    "serverTitle": "Server診斷",
+    "serverDescription": "視需要採集 Server 實例的效能剖析（pprof）：CPU、堆積記憶體、協程、鎖定競爭和阻塞，可以一次選擇多種，打包成一個 zip。檔案存放在資料庫裡，任何一台 Server 節點都能檢視和下載，保留 7 天後自動清理；可以線上檢視火焰圖和函式排行，也可以下載後用 go tool pprof 開啟。Agent 的採集請至 Agent中心 → Agent診斷。",
     "collect": "採集",
     "collectTitle": {
       "server": "採集 Server 實例的效能剖析",
@@ -496,7 +505,7 @@
       "release": "發布管理",
       "job": "任務管理",
       "execution": "執行紀錄",
-      "alert_event": "告警規則",
+      "alert_event": "任務告警",
       "delivery": "投遞紀錄",
       "employee": "部門管理"
     },

@@ -5,6 +5,7 @@ toolchain go1.26.12
 use (
 	./bundle
 	./client
+	./hostdisk
 	./scriptspec
 	./task
 )

@@ -61,7 +61,7 @@ func TestAcquiringANodeNumberClearsThePreviousProcessReportPostgres(t *testing.T
 	}
 }
 
-// 正常停止的进程马上让出节点号：租约立即过期，节点管理页显示离线，换主密钥前的检查不再等一个已经停掉的节点；
+// 正常停止的进程马上让出节点号：租约立即过期，「Server中心 → Server节点」页显示离线，换主密钥前的检查不再等一个已经停掉的节点；
 // 修复前要等 60 秒租约自然过期，期间这台节点一直算在线、缺主密钥。
 func TestStoppedProcessReleasesItsNodeNumberPostgres(t *testing.T) {
 	pgtest.RequireDB(t)

@@ -71,7 +71,7 @@
     "resumed": "Agent 已恢复接单",
     "runStatus": "运行状态",
     "serverNode": "承载 Server 节点",
-    "title": "节点管理"
+    "title": "Agent节点"
   },
   "configuration": {
     "activation": "首次接入方式",
@@ -207,7 +207,7 @@
     "comparisonLoadFailed": "节点对比数据加载失败，请检查筛选时间后重试",
     "comparisonPlaceholder": "选择要对比的节点，最多 {count} 个",
     "comparisonTitle": "节点对比",
-    "cpu": "CPU 使用率",
+    "cpu": "进程 CPU",
     "deadLetters": "死信项",
     "description": "查看 Agent 上报的运行指标，或按需采集 pprof 性能剖析",
     "diskFree": "磁盘可用空间",
@@ -247,13 +247,15 @@
       "unavailable": "无样本",
       "warning": "警告"
     },
-    "title": "性能诊断",
+    "title": "Agent诊断",
     "to": "结束时间",
     "trendMetrics": {
-      "cpuPercent": "CPU 使用率",
+      "cpuPercent": "进程 CPU",
       "memoryBytes": "进程内存",
       "queueDepth": "队列深度",
-      "websocketRttMs": "WebSocket RTT"
+      "websocketRttMs": "WebSocket RTT",
+      "hostCpuPercent": "机器 CPU 使用率",
+      "hostMemoryPercent": "机器内存使用率"
     },
     "trendTitle": "所选时间范围趋势",
     "unavailableMetrics": "不可用指标",

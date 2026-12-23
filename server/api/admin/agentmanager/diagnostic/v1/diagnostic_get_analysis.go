@@ -22,9 +22,11 @@ type GetAnalysisRes struct {
 }
 
 type TrendPoint struct {
-	At             string   `json:"at" dc:"这一段的开始时间"`
-	CpuPercent     *float64 `json:"cpuPercent" dc:"这一段里的最大值，采不到时为空"`
-	MemoryBytes    *int64   `json:"memoryBytes,string" dc:"这一段里的最大值，采不到时为空"`
-	QueueDepth     int      `json:"queueDepth" dc:"这一段里的最大值"`
-	WebsocketRttMs *int64   `json:"websocketRttMs,string" dc:"这一段里的最大值，采不到时为空"`
+	At                string   `json:"at" dc:"这一段的开始时间"`
+	CpuPercent        *float64 `json:"cpuPercent" dc:"这一段里的最大值，采不到时为空"`
+	MemoryBytes       *int64   `json:"memoryBytes,string" dc:"这一段里的最大值，采不到时为空"`
+	QueueDepth        int      `json:"queueDepth" dc:"这一段里的最大值"`
+	WebsocketRttMs    *int64   `json:"websocketRttMs,string" dc:"这一段里的最大值，采不到时为空"`
+	HostCpuPercent    *float64 `json:"hostCpuPercent" dc:"所在机器的 CPU 使用率，这一段里的最大值，采不到时为空"`
+	HostMemoryPercent *float64 `json:"hostMemoryPercent" dc:"所在机器的内存使用率，这一段里的最大值，采不到时为空"`
 }

@@ -15,18 +15,11 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/tenancy"
+	"vogo/internal/library/trendrange"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility/viewtime"
 )
-
-type monitorRangeSpec struct {
-	Name      string
-	Since     time.Time
-	Until     time.Time
-	Interval  string
-	MaxPoints int
-}
 
 type monitorAggregateRow struct {
 	RequestCount int64 `json:"request_count"`
@@ -38,31 +31,8 @@ type monitorAggregateRow struct {
 	Histogram string `json:"histogram"`
 }
 
-func resolveMonitorRange(value string, now time.Time) monitorRangeSpec {
-	now = now.UTC()
-	spec := monitorRangeSpec{Name: "24h", Since: now.Add(-24 * time.Hour), Until: now, Interval: "1 hour", MaxPoints: 24}
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "1h":
-		spec = monitorRangeSpec{Name: "1h", Since: now.Add(-time.Hour), Until: now, Interval: "5 minutes", MaxPoints: 12}
-	case "7d":
-		spec = monitorRangeSpec{Name: "7d", Since: now.Add(-7 * 24 * time.Hour), Until: now, Interval: "6 hours", MaxPoints: 28}
-	case "30d":
-		// 点间隔写成小时：趋势按「起点 + 间隔」逐点推，'1 day' 在有夏令时的时区里会是 23 或 25 小时，和 date_bin 的分段对不上。
-		spec = monitorRangeSpec{Name: "30d", Since: now.Add(-30 * 24 * time.Hour), Until: now, Interval: "24 hours", MaxPoints: 30}
-	}
-	return spec
-}
-
-// monitorPointsSQL 是趋势的时间段 points(at, lo, hi)：按 date_bin 对齐，首尾两段截到查询范围内。since、until 是起止时间的参数序号。
-func monitorPointsSQL(interval string, since, until int) string {
-	return fmt.Sprintf(`WITH points AS (
-				SELECT at, GREATEST(at, $%[2]d::timestamptz) AS lo, LEAST(at + INTERVAL '%[1]s', $%[3]d::timestamptz) AS hi
-				  FROM generate_series(date_bin(INTERVAL '%[1]s', $%[2]d::timestamptz, TIMESTAMPTZ '1970-01-01'), $%[3]d::timestamptz, INTERVAL '%[1]s') AS at
-			)`, interval, since, until)
-}
-
 func (s *MonitorService) Overview(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorOverviewOutput, error) {
-	spec := resolveMonitorRange(input.Range, time.Now())
+	spec := trendrange.Resolve(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorOverviewOutput{
 		Range: spec.Name,
@@ -128,7 +98,7 @@ func (s *MonitorService) Overview(ctx context.Context, input *model.MonitorRange
 }
 
 func (s *MonitorService) RequestTrend(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorRequestTrendOutput, error) {
-	spec := resolveMonitorRange(input.Range, time.Now())
+	spec := trendrange.Resolve(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorRequestTrendOutput{Range: spec.Name, Items: []model.MonitorRequestTrendItem{}}
 	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -153,7 +123,7 @@ func (s *MonitorService) RequestTrend(ctx context.Context, input *model.MonitorR
 				 WHERE tenant_id = $1 AND bucket_at >= p.lo AND bucket_at < p.hi
 			 ) s
 			 WHERE s.bucket_rows > 0
-			 ORDER BY p.at`, monitorPointsSQL(spec.Interval, 2, 3), telemetryHistogramSQL("duration_buckets"))
+			 ORDER BY p.at`, trendrange.PointsSQL(spec.Interval, 2, 3), telemetryHistogramSQL("duration_buckets"))
 		args := []any{tenantId, spec.Since, spec.Until}
 		source, err := loadMonitorRequestSourceTx(ctx, tx, tenantId, spec)
 		if err != nil {
@@ -190,7 +160,7 @@ func (s *MonitorService) RequestTrend(ctx context.Context, input *model.MonitorR
 }
 
 func (s *MonitorService) RequestModules(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorModuleOutput, error) {
-	spec := resolveMonitorRange(input.Range, time.Now())
+	spec := trendrange.Resolve(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorModuleOutput{Items: []model.MonitorModuleItem{}}
 	moduleExpression := "CASE WHEN route LIKE '/admin/%' THEN COALESCE(NULLIF(split_part(route,'/',3),''),'admin') WHEN route LIKE '/api/%' THEN COALESCE(NULLIF(split_part(route,'/',3),''),'api') ELSE COALESCE(NULLIF(split_part(route,'/',2),''),'root') END"
@@ -230,7 +200,7 @@ func (s *MonitorService) RequestModules(ctx context.Context, input *model.Monito
 }
 
 func (s *MonitorService) SlowRoutes(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorSlowRouteOutput, error) {
-	spec := resolveMonitorRange(input.Range, time.Now())
+	spec := trendrange.Resolve(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorSlowRouteOutput{Items: []model.MonitorSlowRouteItem{}}
 	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -289,7 +259,7 @@ func (s *MonitorService) SlowRoutes(ctx context.Context, input *model.MonitorRan
 // 数据库、Redis 有一次不可用就记为不可用，说明取最近一条有说明的样本。不按「最新若干条样本」截断：每台 Server
 // 每分钟各采一条，节点一多，截断后「24 小时」只剩最近几十分钟。
 func (s *MonitorService) HostTrend(ctx context.Context, input *model.MonitorRangeInput) (*model.MonitorHostTrendOutput, error) {
-	spec := resolveMonitorRange(input.Range, time.Now())
+	spec := trendrange.Resolve(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorHostTrendOutput{Range: spec.Name, Items: []model.MonitorHostTrendItem{}}
 	if err := tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -315,7 +285,7 @@ func (s *MonitorService) HostTrend(ctx context.Context, input *model.MonitorRang
 				 WHERE sampled_at >= p.lo AND sampled_at < p.hi
 				 GROUP BY instance_id
 			 ) s
-			 ORDER BY p.at, s.instance_id`, monitorPointsSQL(spec.Interval, 1, 2))
+			 ORDER BY p.at, s.instance_id`, trendrange.PointsSQL(spec.Interval, 1, 2))
 		if err := tx.Ctx(ctx).Raw(query, spec.Since, spec.Until).Scan(&rows); err != nil {
 			return err
 		}

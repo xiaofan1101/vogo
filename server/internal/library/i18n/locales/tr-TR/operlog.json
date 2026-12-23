@@ -293,5 +293,8 @@
   "operlog.actions.doc": "API belgesi",
   "operlog.actions.groups": "Grupları yükle",
   "operlog.actions.reset-lookups": "Kişileri yeniden ara",
-  "operlog.actions.update-bot": "Bot kanalını kaydet"
+  "operlog.actions.update-bot": "Bot kanalını kaydet",
+  "operlog.actions.resources": "Kaynak kullanımını görüntüle",
+  "operlog.actions.running": "Çalışan görevleri görüntüle",
+  "operlog.actions.running-tasks": "Çalışan görevleri görüntüle"
 }

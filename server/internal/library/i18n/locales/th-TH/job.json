@@ -200,6 +200,7 @@
   "job.name_required": "กรุณากรอกชื่องาน",
   "job.name_too_long": "ชื่องานต้องไม่เกิน 128 อักขระ",
   "job.no_owner_department": "ผู้ใช้ปัจจุบันไม่มีแผนกที่ใช้เป็นเจ้าของงานได้",
+  "job.node_not_task_agent": "โหนดนี้ไม่ใช่ Task Agent จึงไม่ได้รันงานของศูนย์งาน",
   "job.not_completable": "งานไม่อยู่ในสถานะที่ทำให้เสร็จได้",
   "job.not_startable": "งานไม่อยู่ในสถานะที่เริ่มได้",
   "job.reason_agent_lease_expired": "ลีสของ Agent หมดอายุแล้ว",

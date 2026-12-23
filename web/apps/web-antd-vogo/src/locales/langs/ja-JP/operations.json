@@ -174,9 +174,18 @@
       "redis_available": "Redis の可用性（1 利用可能 / 0 利用不可）",
       "telemetry_dropped": "破棄されたサンプル数",
       "cron_failed_count": "システムタスクの失敗回数",
-      "queue_backlog_seconds": "キューの滞留時間（秒）"
+      "queue_backlog_seconds": "キューの滞留時間（秒）",
+      "agent_offline_seconds": "Agent のオフライン時間（秒）",
+      "job_queue_wait_seconds": "タスクの待機時間（秒）"
     },
-    "receiverKeepHint": "空欄のままなら現在の受信者を使います。変更する場合は、すべての受信者を改行またはカンマ区切りで入力し直してください"
+    "receiverKeepHint": "空欄のままなら現在の受信者を使います。変更する場合は、すべての受信者を改行またはカンマ区切りで入力し直してください",
+    "deliveryKind": "通知の種類",
+    "agentOfflineHint": "しきい値の時間だけ応答がないと通知します。ほかのノードの応答が新たに途絶えた場合はクールダウンを待ちません。計画停止の前に「{menu}」で「{drain}」を選ぶと通知されません。",
+    "jobQueueHint": "最も長く待っているタスクがしきい値に達すると通知し、受け取れる Agent がないのか空き枠待ちなのかを示します。",
+    "deliveryKinds": {
+      "firing": "アラート",
+      "resolved": "回復"
+    }
   },
   "logForward": {
     "title": "ログ転送",
@@ -297,8 +306,8 @@
     "noticesEmpty": "まだテナントに通知していません"
   },
   "profiling": {
-    "serverTitle": "パフォーマンス診断",
-    "serverDescription": "Server インスタンスのパフォーマンスプロファイル（pprof）を必要に応じて収集します。CPU、ヒープメモリ、Goroutine、ロック競合、ブロッキングから複数を選択でき、1 つの zip にまとめます。ファイルはデータベースに保存されてどの Server ノードからでも利用でき、7 日後に自動でクリーンアップされます。フレームグラフや関数ランキングをオンラインで確認できるほか、ダウンロードして go tool pprof で開くこともできます。Agent の収集は Agent センター → パフォーマンス診断で行います。",
+    "serverTitle": "Server 診断",
+    "serverDescription": "Server インスタンスのパフォーマンスプロファイル（pprof）を必要に応じて収集します。CPU、ヒープメモリ、Goroutine、ロック競合、ブロッキングから複数を選択でき、1 つの zip にまとめます。ファイルはデータベースに保存されてどの Server ノードからでも利用でき、7 日後に自動でクリーンアップされます。フレームグラフや関数ランキングをオンラインで確認できるほか、ダウンロードして go tool pprof で開くこともできます。Agent の収集は Agent センター → Agent 診断で行います。",
     "collect": "収集",
     "collectTitle": {
       "server": "Server インスタンスのパフォーマンスプロファイルを収集",
@@ -496,7 +505,7 @@
       "release": "リリース管理",
       "job": "タスク管理",
       "execution": "実行履歴",
-      "alert_event": "アラートルール",
+      "alert_event": "タスクアラート",
       "delivery": "配信履歴",
       "employee": "部署管理"
     },

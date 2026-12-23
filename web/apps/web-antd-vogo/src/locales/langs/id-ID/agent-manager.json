@@ -71,7 +71,7 @@
     "resumed": "Agent kembali menerima tugas",
     "runStatus": "Status berjalan",
     "serverNode": "Node Server yang melayani",
-    "title": "Manajemen node"
+    "title": "Node Agent"
   },
   "configuration": {
     "activation": "Cara akses pertama",
@@ -207,7 +207,7 @@
     "comparisonLoadFailed": "Gagal memuat data perbandingan node, periksa filter waktu lalu coba lagi",
     "comparisonPlaceholder": "Pilih node yang akan dibandingkan, maksimal {count}",
     "comparisonTitle": "Perbandingan node",
-    "cpu": "Penggunaan CPU",
+    "cpu": "CPU proses",
     "deadLetters": "Item dead-letter",
     "description": "Lihat metrik runtime yang dilaporkan Agent, atau kumpulkan profil performa pprof sesuai kebutuhan",
     "diskFree": "Ruang disk tersedia",
@@ -247,13 +247,15 @@
       "unavailable": "Tidak ada sampel",
       "warning": "Peringatan"
     },
-    "title": "Diagnostik performa",
+    "title": "Diagnostik Agent",
     "to": "Waktu selesai",
     "trendMetrics": {
-      "cpuPercent": "Penggunaan CPU",
+      "cpuPercent": "CPU proses",
       "memoryBytes": "Memori proses",
       "queueDepth": "Kedalaman antrean",
-      "websocketRttMs": "RTT WebSocket"
+      "websocketRttMs": "RTT WebSocket",
+      "hostCpuPercent": "CPU host",
+      "hostMemoryPercent": "Memori host"
     },
     "trendTitle": "Tren rentang waktu yang dipilih",
     "unavailableMetrics": "Metrik tidak tersedia",

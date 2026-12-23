@@ -1,6 +1,10 @@
 package agentmanager
 
-import "vogo/internal/model"
+import (
+	"vogo-agent-hostdisk"
+
+	"vogo/internal/model"
+)
 
 type PageInput struct {
 	Page     int
@@ -311,6 +315,10 @@ type DiagnosticItem struct {
 	WebsocketRttMs       *int64
 	UnavailableMetrics   []string
 	HandlerMetrics       map[string]any
+	// 所在机器的数字；上面的 CPU、内存是 Agent 进程自己的。
+	HostCpuPercent  *float64
+	HostMemoryTotal *int64
+	HostMemoryUsed  *int64
 }
 
 type DiagnosticListOutput struct {
@@ -333,6 +341,9 @@ type DiagnosticTrendPoint struct {
 	MemoryBytes    *int64
 	QueueDepth     int
 	WebsocketRttMs *int64
+	// 所在机器的 CPU 和内存使用率。
+	HostCpuPercent    *float64
+	HostMemoryPercent *float64
 }
 
 // DiagnosticAnalysisOutput 是一个节点的诊断汇总；范围内没有采样时 Recent 和 Points 都为空。
@@ -364,6 +375,33 @@ type DiagnosticReport struct {
 	WebsocketRttMs     *int64         `json:"websocketRttMs,omitempty"`
 	UnavailableMetrics []string       `json:"unavailableMetrics,omitempty"`
 	HandlerMetrics     map[string]any `json:"handlerMetrics"`
+	// 所在机器的数字；上面的 CPU、内存是 Agent 进程自己的。
+	HostCpuPercent  *float64        `json:"hostCpuPercent,omitempty"`
+	HostMemoryTotal *int64          `json:"hostMemoryTotal,omitempty"`
+	HostMemoryUsed  *int64          `json:"hostMemoryUsed,omitempty"`
+	HostDisks       []hostdisk.Disk `json:"hostDisks,omitempty"`
+}
+
+// NodeTrendPoint 是一个时间段的峰值；这一段没有采到的指标为空。Host 开头的是所在机器的，其余是 Agent 进程自己的。
+type NodeTrendPoint struct {
+	At                string
+	HostCpuPercent    *float64
+	HostMemoryPercent *float64
+	HostDiskPercent   *float64
+	CpuPercent        *float64
+	MemoryBytes       *int64
+	Goroutines        *int
+}
+
+// NodeResources 是一个 Agent 节点最近一次上报的资源情况和一段时间的趋势；从来没有上报过时 Latest 为空。
+type NodeResources struct {
+	Range  string
+	Points []NodeTrendPoint
+	Latest *DiagnosticItem
+	// Stale 为 true 表示节点不在线，或者最近一次上报已经过去太久，数字不代表现在。
+	Stale   bool
+	Disks   []hostdisk.Disk
+	DisksAt string
 }
 
 type ConfigGetRequest struct {

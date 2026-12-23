@@ -51,7 +51,7 @@ func TestMonitorAlertsReachBotsPostgres(t *testing.T) {
 			return err
 		}
 		incident := entity.MonitorAlertIncident{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, RuleId: ruleID}
-		if err = createMonitorAlertDeliveriesTx(ctx, tx, rule, incident); err != nil {
+		if err = createMonitorAlertDeliveriesTx(ctx, tx, rule, incident.Id, monitorDeliveryFiring); err != nil {
 			return err
 		}
 		deliveries := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{TenantId: consts.DefaultTenantId, IncidentId: incident.Id})

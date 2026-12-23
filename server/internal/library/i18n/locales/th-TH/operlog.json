@@ -293,5 +293,8 @@
   "operlog.actions.doc": "เอกสาร API",
   "operlog.actions.groups": "โหลดรายการกลุ่ม",
   "operlog.actions.reset-lookups": "ค้นหาบุคคลใหม่",
-  "operlog.actions.update-bot": "บันทึกช่องทางบอท"
+  "operlog.actions.update-bot": "บันทึกช่องทางบอท",
+  "operlog.actions.resources": "ดูการใช้ทรัพยากร",
+  "operlog.actions.running": "ดูงานที่กำลังรัน",
+  "operlog.actions.running-tasks": "ดูงานที่กำลังรัน"
 }

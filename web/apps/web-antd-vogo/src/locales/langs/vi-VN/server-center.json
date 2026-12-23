@@ -1,6 +1,6 @@
 {
   "nodes": {
-    "title": "Quản lý nút",
+    "title": "Nút Server",
     "description": "Các tiến trình Server đang chạy. Mỗi tiến trình tự đăng ký khi khởi động và gia hạn mỗi 15 giây; không gia hạn trong 60 giây thì coi là ngoại tuyến. Tiến trình đã dừng vẫn hiện là ngoại tuyến cho đến khi số nút được tiến trình mới dùng lại.",
     "refresh": "Làm mới",
     "action": "Thao tác",
@@ -150,7 +150,7 @@
     "fingerprint": "Dấu vân tay khóa chính cục bộ",
     "fingerprintPlaceholder": "Chọn khóa chính cục bộ",
     "fingerprintRequired": "Chọn khóa chính cục bộ",
-    "fingerprintHint": "Các khóa chính cục bộ mà nút Server xử lý yêu cầu này giữ trong thư mục khóa {dir}, kèm vai trò và thời điểm tạo (thời điểm sớm hơn giữa thời gian trong tên tệp và thời gian sửa tệp). Trước khi chọn, hãy kiểm tra tại Trung tâm Server → Quản lý nút rằng mọi nút Server trực tuyến đều có khóa này.",
+    "fingerprintHint": "Các khóa chính cục bộ mà nút Server xử lý yêu cầu này giữ trong thư mục khóa {dir}, kèm vai trò và thời điểm tạo (thời điểm sớm hơn giữa thời gian trong tên tệp và thời gian sửa tệp). Trước khi chọn, hãy kiểm tra tại Trung tâm Server → Nút Server rằng mọi nút Server trực tuyến đều có khóa này.",
     "noLocalKeys": "Máy chủ xử lý yêu cầu này chưa có khóa chính cục bộ. Hãy tạo khóa chính, đặt vào thư mục khóa chính cục bộ của mọi máy chủ, sau đó làm mới trang này rồi chọn.",
     "generateKey": "Tạo khóa chính",
     "dataKeyTitle": "Tái sử dụng khóa dữ liệu và bộ nhớ đệm giải mã",
@@ -237,9 +237,9 @@
     "pendingFirst": "Đã chọn {selected}, có hiệu lực sau khi nhấp “{button}” ở góc trên bên phải.",
     "generatedAdopt": "Chuyển sang khóa chính này",
     "generatedLater": "Chuyển sau",
-    "generatedStepSync": "Có thể bỏ qua nếu chỉ có một nút Server. Nếu có nhiều nút, hãy đồng bộ khóa này sang các nút trực tuyến khác tại Trung tâm Server → Quản lý nút.",
+    "generatedStepSync": "Có thể bỏ qua nếu chỉ có một nút Server. Nếu có nhiều nút, hãy đồng bộ khóa này sang các nút trực tuyến khác tại Trung tâm Server → Nút Server.",
     "refresh": "Làm mới",
-    "openServerNodes": "Đồng bộ tại Trung tâm Server → Quản lý nút",
+    "openServerNodes": "Đồng bộ tại Trung tâm Server → Nút Server",
     "localKeys": {
       "title": "Khóa chính cục bộ",
       "description": "Khi dùng khóa chính cục bộ, mọi nút Server trực tuyến đều cần khóa chính hiện tại và tất cả khóa trước đây. Khóa chỉ nằm trong thư mục khóa của các nút Server; nút thiếu khóa có thể nhận từ nút đang giữ, khóa không đi qua trình duyệt.",

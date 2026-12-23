@@ -174,9 +174,18 @@
       "redis_available": "Redis verfügbar (1 verfügbar / 0 nicht verfügbar)",
       "telemetry_dropped": "Verworfene Stichproben",
       "cron_failed_count": "Fehlgeschlagene Systemaufgaben",
-      "queue_backlog_seconds": "Rückstandsdauer der Warteschlange (Sekunden)"
+      "queue_backlog_seconds": "Rückstandsdauer der Warteschlange (Sekunden)",
+      "agent_offline_seconds": "Agent-Offlinezeit (Sekunden)",
+      "job_queue_wait_seconds": "Wartezeit der Aufgaben (Sekunden)"
     },
-    "receiverKeepHint": "Leer lassen, um die aktuellen Empfänger zu behalten; zum Ändern alle Empfänger neu eingeben, je Zeile oder durch Kommas getrennt"
+    "receiverKeepHint": "Leer lassen, um die aktuellen Empfänger zu behalten; zum Ändern alle Empfänger neu eingeben, je Zeile oder durch Kommas getrennt",
+    "deliveryKind": "Benachrichtigungstyp",
+    "agentOfflineHint": "Sie werden benachrichtigt, sobald ein Knoten für die Dauer der Schwelle nicht erreichbar ist; fällt ein weiterer aus, wird die Abkühlzeit nicht abgewartet. Wählen Sie vor geplanter Auszeit „{drain}“ unter {menu}.",
+    "jobQueueHint": "Sie werden benachrichtigt, sobald die am längsten wartende Aufgabe die Schwelle erreicht, mit Grund: kein passender Agent oder kein freier Platz.",
+    "deliveryKinds": {
+      "firing": "Alarm",
+      "resolved": "Behoben"
+    }
   },
   "logForward": {
     "title": "Protokollweiterleitung",
@@ -297,8 +306,8 @@
     "noticesEmpty": "Bisher wurden keine Mandanten benachrichtigt"
   },
   "profiling": {
-    "serverTitle": "Leistungsdiagnose",
-    "serverDescription": "Erfassen Sie bei Bedarf Leistungsprofile (pprof) von Server-Instanzen: CPU, Heap, Goroutinen, Lock-Konflikte und Blockierungen. Mehrere Arten können gleichzeitig gewählt und in einer ZIP-Datei gebündelt werden. Die Dateien liegen in der Datenbank, sind über jeden Server-Knoten abrufbar und werden nach 7 Tagen automatisch bereinigt; Flame Graphs und Funktionsranglisten können online angezeigt oder nach dem Herunterladen mit go tool pprof geöffnet werden. Agents werden unter „Agent-Center → Leistungsdiagnose“ erfasst.",
+    "serverTitle": "Server-Diagnose",
+    "serverDescription": "Erfassen Sie bei Bedarf Leistungsprofile (pprof) von Server-Instanzen: CPU, Heap, Goroutinen, Lock-Konflikte und Blockierungen. Mehrere Arten können gleichzeitig gewählt und in einer ZIP-Datei gebündelt werden. Die Dateien liegen in der Datenbank, sind über jeden Server-Knoten abrufbar und werden nach 7 Tagen automatisch bereinigt; Flame Graphs und Funktionsranglisten können online angezeigt oder nach dem Herunterladen mit go tool pprof geöffnet werden. Agents werden unter „Agent-Center → Agent-Diagnose“ erfasst.",
     "collect": "Erfassen",
     "collectTitle": {
       "server": "Leistungsprofil einer Server-Instanz erfassen",
@@ -496,7 +505,7 @@
       "release": "Veröffentlichungen",
       "job": "Aufgaben",
       "execution": "Ausführungen",
-      "alert_event": "Alarmregeln",
+      "alert_event": "Aufgabenalarme",
       "delivery": "Zustellverlauf",
       "employee": "Abteilungen"
     },

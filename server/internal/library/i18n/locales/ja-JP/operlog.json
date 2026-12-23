@@ -293,5 +293,8 @@
   "operlog.actions.doc": "API ドキュメント",
   "operlog.actions.groups": "グループ一覧を取得",
   "operlog.actions.reset-lookups": "人員を再検索",
-  "operlog.actions.update-bot": "ボットチャネルを保存"
+  "operlog.actions.update-bot": "ボットチャネルを保存",
+  "operlog.actions.resources": "リソース状況の表示",
+  "operlog.actions.running": "実行中のタスクを表示",
+  "operlog.actions.running-tasks": "実行中のタスクを表示"
 }

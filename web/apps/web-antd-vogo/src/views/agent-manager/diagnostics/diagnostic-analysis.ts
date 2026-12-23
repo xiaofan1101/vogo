@@ -9,7 +9,13 @@ export type DiagnosticThresholdReason =
   | 'reconnectIncreasing'
   | 'rttHigh';
 export type DiagnosticThresholdStatus = 'critical' | 'healthy' | 'warning';
-export type TrendMetric = 'cpuPercent' | 'memoryBytes' | 'queueDepth' | 'websocketRttMs';
+export type TrendMetric =
+  | 'cpuPercent'
+  | 'hostCpuPercent'
+  | 'hostMemoryPercent'
+  | 'memoryBytes'
+  | 'queueDepth'
+  | 'websocketRttMs';
 
 /** 趋势线上的一个点，x、y 是图里的百分比坐标。 */
 export interface TrendLinePoint {

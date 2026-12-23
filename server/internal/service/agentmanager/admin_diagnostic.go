@@ -146,6 +146,9 @@ func diagnosticItems(ctx context.Context, tenantID string, ids []int64, order st
 			DeadLetterItems: row.DeadLetterItems, ReconnectCount: row.ReconnectCount,
 			WebsocketRttMs:     optionalInt64(row.WebsocketRttMs, unavailableSet, "websocketRttMs"),
 			UnavailableMetrics: unavailable, HandlerMetrics: metrics,
+			HostCpuPercent:  optionalFloat64(row.HostCpuPercent, unavailableSet, "hostCpuPercent"),
+			HostMemoryTotal: optionalInt64(row.HostMemoryTotal, unavailableSet, "hostMemory"),
+			HostMemoryUsed:  optionalInt64(row.HostMemoryUsed, unavailableSet, "hostMemory"),
 		})
 	}
 	return items, nil
@@ -255,15 +258,25 @@ func (s *Service) AgentDiagnostic(ctx context.Context, identity agentmodel.Ident
 			OpenFds: diagnosticInt(report.OpenFds), RunningTasks: report.RunningTasks, QueueDepth: report.QueueDepth,
 			SpoolBytes: report.SpoolBytes, OutboxItems: report.OutboxItems, DeadLetterItems: report.DeadLetterItems,
 			ReconnectCount: report.ReconnectCount, WebsocketRttMs: diagnosticInt64(report.WebsocketRttMs),
-			HandlerMetrics: gjson.New(metrics),
+			HandlerMetrics: gjson.New(metrics), HostCpuPercent: diagnosticFloat64(report.HostCpuPercent),
+			HostMemoryTotal: diagnosticInt64(report.HostMemoryTotal), HostMemoryUsed: diagnosticInt64(report.HostMemoryUsed),
+			HostDiskPercent: ownDiskPercent(report.HostDisks),
 		}).Insert()
+		if err != nil || len(report.HostDisks) == 0 {
+			return err
+		}
+		// 磁盘分区只留最近一次；这次没采到时保留上一次的，页面按采集时间显示。
+		_, err = tx.Model(dao.AgentNode.Table()).Ctx(txCtx).Where(do.AgentNode{Id: node.Id, TenantId: identity.TenantId}).
+			Data(do.AgentNode{HostDisks: gjson.New(report.HostDisks), HostDisksAt: gtime.New(collectedAt)}).Update()
 		return err
 	})
 }
 
 const diagnosticUnavailableMetricsKey = "__vogoUnavailableMetrics"
 
-var diagnosticOptionalMetrics = []string{"cpuPercent", "diskFreeBytes", "memoryBytes", "openFds", "websocketRttMs"}
+var diagnosticOptionalMetrics = []string{
+	"cpuPercent", "diskFreeBytes", "hostCpuPercent", "hostDisks", "hostMemory", "memoryBytes", "openFds", "websocketRttMs",
+}
 
 func diagnosticMetricsForStorage(report agentmodel.DiagnosticReport) (map[string]any, error) {
 	if (report.CpuPercent != nil && (*report.CpuPercent < 0 || *report.CpuPercent > 100)) ||
@@ -271,7 +284,8 @@ func diagnosticMetricsForStorage(report agentmodel.DiagnosticReport) (map[string
 		(report.DiskFreeBytes != nil && *report.DiskFreeBytes < 0) || report.Goroutines < 0 || report.GcPauseNs < 0 ||
 		(report.OpenFds != nil && *report.OpenFds < 0) ||
 		report.RunningTasks < 0 || report.QueueDepth < 0 || report.SpoolBytes < 0 || report.OutboxItems < 0 ||
-		report.DeadLetterItems < 0 || report.ReconnectCount < 0 || (report.WebsocketRttMs != nil && *report.WebsocketRttMs < 0) {
+		report.DeadLetterItems < 0 || report.ReconnectCount < 0 || (report.WebsocketRttMs != nil && *report.WebsocketRttMs < 0) ||
+		!validHostFigures(report) {
 		return nil, publicInputError("agent.diagnostic_metrics_out_of_range")
 	}
 	unavailable := make(map[string]struct{}, len(report.UnavailableMetrics))
@@ -288,7 +302,8 @@ func diagnosticMetricsForStorage(report agentmodel.DiagnosticReport) (map[string
 	availability := map[string]bool{
 		"cpuPercent": report.CpuPercent != nil, "memoryBytes": report.MemoryBytes != nil,
 		"diskFreeBytes": report.DiskFreeBytes != nil, "openFds": report.OpenFds != nil,
-		"websocketRttMs": report.WebsocketRttMs != nil,
+		"websocketRttMs": report.WebsocketRttMs != nil, "hostCpuPercent": report.HostCpuPercent != nil,
+		"hostMemory": report.HostMemoryTotal != nil, "hostDisks": len(report.HostDisks) > 0,
 	}
 	for _, name := range diagnosticOptionalMetrics {
 		_, markedUnavailable := unavailable[name]

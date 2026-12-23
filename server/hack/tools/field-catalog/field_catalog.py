@@ -39,7 +39,7 @@ OVERRIDES = {
  '/admin/agent-manager/nodes':'agent-manager:node','/admin/agent-manager/environments':'agent-manager:environment','/admin/agent-manager/certificate-authorities':'agent-manager:ca',
  '/admin/job-center/environments/options':'agent-manager:environment','/admin/job-center/jobs':'job-center:job','/admin/job-center/alert-events':'job-center:alert-event','/admin/member/level':'member:level','/admin/platform/agent-manager/tenants/options':'tenant',
  '/admin/agent-manager/connections':'agent-manager:node','/admin/job-center/agent-configurations':'agent-manager:configuration','/admin/member/balance-log':'member:balance-log','/admin/monitor/alert-incidents':'monitor:alert-incident','/admin/monitor/hosts/trend':'monitor:server','/admin/monitor/alert-rules/silence':'monitor:alert-rule','/admin/notice/inbox':'system:notice','/admin/platform/backup/list':'tenant:backup',
- '/admin/cron/log':'system:cron-log','/admin/cron/log-list':'system:cron-log',
+ '/admin/cron/log':'system:cron-log','/admin/server-center/nodes/running-tasks':'system:cron-log','/admin/cron/log-list':'system:cron-log',
  '/admin/job-center/alerts/events':'job-center:alert-event','/admin/job-center/executions/logs':'job-center:log','/admin/job-center/configurations':'agent-manager:configuration',
  '/admin/member/balance/log':'member:balance-log', '/admin/member/balance/adjust':'member:tenant-member', '/admin/member/points/adjust':'member:tenant-member',
  '/admin/platform/commerce/order':'tenant:order','/admin/platform/commerce/payment':'tenant:payment','/admin/platform/commerce/refund':'tenant:refund','/admin/platform/commerce/invoice':'tenant:invoice','/admin/platform/commerce/contract':'tenant:contract',
@@ -128,7 +128,7 @@ RESOURCE_LABELS = {
  'agent-manager:node': ('Agent 节点', 'Agent nodes'),
  'agent-manager:ca': ('证书颁发机构', 'Certificate authorities'),
  'agent-manager:certificate': ('节点证书', 'Node certificates'),
- 'agent-manager:diagnostic': ('性能诊断', 'Performance diagnostics'),
+ 'agent-manager:diagnostic': ('Agent诊断', 'Agent diagnostics'),
  'job-center:job': ('任务定义', 'Job definitions'), 'job-center:execution': ('执行记录', 'Executions'),
  'job-center:shard': ('执行分片', 'Execution shards'), 'job-center:attempt': ('执行尝试', 'Execution attempts'),
  'job-center:log': ('执行日志', 'Execution logs'), 'job-center:alert': ('任务告警规则', 'Job alert rules'),
@@ -156,7 +156,7 @@ for code in ('system:notice','sms:template','sms:log'):
 ROUTES={}; EXCLUSIONS={}
 
 # Column names shared with other tables (e.g. notice target_ids) carry a different meaning in the operation log.
-FIELD_NAMES={('security:oper-log','targetIds'):('操作对象编号','Target IDs'),('security:oper-log','targetType'):('操作对象类型','Target type'),('security:oper-log','traceId'):('链路编号','Trace ID'),('dev:gen','comment'):('字段说明','Comment')}
+FIELD_NAMES={('security:oper-log','targetIds'):('操作对象编号','Target IDs'),('security:oper-log','targetType'):('操作对象类型','Target type'),('security:oper-log','traceId'):('链路编号','Trace ID'),('dev:gen','comment'):('字段说明','Comment'),('monitor:alert-incident','deliveries.kind'):('通知类型','Notification type')}
 
 def add_field(resource,key,output=False,writable=False):
  info=RESOURCES[resource]; cols=TABLEINFO[info['table']]['columns']; col=snake(key)

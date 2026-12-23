@@ -18,6 +18,7 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/utility/snowflake"
 )
 
@@ -77,88 +78,96 @@ func monitorAlertNotificationDue(newIncident, silenced bool, lastNotifiedAt *tim
 	return now.Sub(*lastNotifiedAt) >= time.Duration(cooldownSeconds)*time.Second
 }
 
-// evaluateMonitorAlertRuleTx 在 now 时刻评估一条规则：取指标值、累计连续命中，命中够了建告警事件或更新已有事件并按冷却时间通知。
+// evaluateMonitorAlertRuleTx 在 now 时刻评估一条规则：取指标值、累计连续命中；命中够了建告警事件或更新已有事件并通知，
+// 不再命中时关闭事件并通知恢复。
 func evaluateMonitorAlertRuleTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule, now time.Time) error {
+	rule.ObservedSince = gtime.NewFromTime(monitorObservedSince(rule, now))
 	observations, err := monitorAlertObservationsTx(ctx, tx, rule, now)
 	if err != nil {
 		return err
 	}
+	evaluated := do.MonitorAlertRule{LastEvaluatedAt: gtime.NewFromTime(now), ObservedSince: rule.ObservedSince}
 	if len(observations) == 0 {
-		_, err = dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: rule.Id, TenantId: rule.TenantId}).
-			Data(do.MonitorAlertRule{LastEvaluatedAt: gtime.NewFromTime(now)}).Update()
-		return err
+		return updateMonitorAlertRuleTx(ctx, tx, rule, evaluated)
 	}
 	observation, matched := pickMonitorAlertObservation(observations, rule.Threshold, rule.Comparator)
-	value := observation.Value
 	hits, ready := nextMonitorAlertHits(rule.CurrentHits, rule.ConsecutiveHits, matched)
-	if !matched {
-		if _, err = dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: rule.Id, TenantId: rule.TenantId}).
-			Data(do.MonitorAlertRule{CurrentHits: 0, LastEvaluatedAt: gtime.NewFromTime(now)}).Update(); err != nil {
-			return err
-		}
-		_, err = dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Where(do.MonitorAlertIncident{TenantId: rule.TenantId, RuleId: rule.Id}).
-			WhereIn("status", []string{"firing", "acknowledged"}).Data(do.MonitorAlertIncident{Status: "resolved", ResolvedAt: gtime.NewFromTime(now)}).Update()
+	evaluated.CurrentHits = hits
+	if err = updateMonitorAlertRuleTx(ctx, tx, rule, evaluated); err != nil {
 		return err
 	}
-
-	if _, err = dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: rule.Id, TenantId: rule.TenantId}).
-		Data(do.MonitorAlertRule{CurrentHits: hits, LastEvaluatedAt: gtime.NewFromTime(now)}).Update(); err != nil {
-		return err
+	if !matched {
+		return resolveMonitorIncidentsTx(ctx, tx, rule, observations, now)
 	}
 	if !ready {
 		return nil
 	}
+	return fireMonitorAlertTx(ctx, tx, rule, observation, now)
+}
+
+func updateMonitorAlertRuleTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule, data do.MonitorAlertRule) error {
+	_, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: rule.Id, TenantId: rule.TenantId}).Data(data).Update()
+	return err
+}
+
+// fireMonitorAlertTx 建告警事件或更新进行中的事件，到了该通知的时候给接收人排投递。
+func fireMonitorAlertTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule, observation monitorAlertObservation, now time.Time) error {
 	dedupeKey := fmt.Sprintf("%d:%s", rule.Id, rule.Metric)
 	var incident entity.MonitorAlertIncident
-	if err = dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Where(do.MonitorAlertIncident{TenantId: rule.TenantId, RuleId: rule.Id, DedupeKey: dedupeKey}).
+	if err := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Where(do.MonitorAlertIncident{TenantId: rule.TenantId, RuleId: rule.Id, DedupeKey: dedupeKey}).
 		WhereIn("status", []string{"firing", "acknowledged"}).Order("created_at DESC").Limit(1).Scan(&incident); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	newIncident := incident.Id == 0
-	summaryKey, summaryParams := monitorAlertSummary(rule, observation, !newIncident)
-	if newIncident {
-		incident = entity.MonitorAlertIncident{Id: snowflake.GenID(), TenantId: rule.TenantId, RuleId: rule.Id, DedupeKey: dedupeKey,
-			Metric: rule.Metric, Status: "firing", CurrentValue: value, ThresholdValue: rule.Threshold,
-			StartedAt: gtime.NewFromTime(now), LastSeenAt: gtime.NewFromTime(now), OccurrenceCount: 1,
-			Summary: summaryKey, TextParams: i18n.ParamsJSON(summaryParams)}
-		if _, err = dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Data(do.MonitorAlertIncident{Id: incident.Id, TenantId: incident.TenantId,
-			RuleId: incident.RuleId, DedupeKey: incident.DedupeKey, Metric: incident.Metric, Status: incident.Status,
-			CurrentValue: incident.CurrentValue, ThresholdValue: incident.ThresholdValue, StartedAt: incident.StartedAt,
-			LastSeenAt: incident.LastSeenAt, OccurrenceCount: incident.OccurrenceCount, Summary: incident.Summary, TextParams: incident.TextParams,
-			Detail: gjson.New(map[string]any{"metric": rule.Metric, "value": value, "instance_id": observation.InstanceId})}).Insert(); err != nil {
-			return err
-		}
-	} else {
-		status := incident.Status
-		if status == "acknowledged" {
-			status = "firing"
-		}
-		if _, err = dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Where(do.MonitorAlertIncident{Id: incident.Id, TenantId: rule.TenantId}).
-			Data(do.MonitorAlertIncident{Status: status, CurrentValue: value, LastSeenAt: gtime.NewFromTime(now),
-				OccurrenceCount: incident.OccurrenceCount + 1, Summary: summaryKey, TextParams: i18n.ParamsJSON(summaryParams)}).Update(); err != nil {
-			return err
-		}
-	}
+	cooldown := time.Duration(rule.CooldownSeconds) * time.Second
+	notified := notifiedAgents(incident.Detail)
 	silenced := rule.SilencedUntil != nil && rule.SilencedUntil.Time.After(now)
 	var lastNotifiedAt *time.Time
 	if rule.LastNotifiedAt != nil {
 		lastNotifiedAt = &rule.LastNotifiedAt.Time
 	}
-	if !monitorAlertNotificationDue(newIncident, silenced, lastNotifiedAt, rule.CooldownSeconds, now) {
-		return nil
-	}
-	if err = createMonitorAlertDeliveriesTx(ctx, tx, rule, incident); err != nil {
+	urgent := newIncident || hasNewlyOfflineAgent(observation.Agents, notified, cooldown, now)
+	due := monitorAlertNotificationDue(urgent, silenced, lastNotifiedAt, rule.CooldownSeconds, now)
+	summaryKey, summaryParams := monitorAlertSummary(rule, observation, !newIncident)
+	changes := do.MonitorAlertIncident{Status: "firing", CurrentValue: observation.Value, LastSeenAt: gtime.NewFromTime(now),
+		OccurrenceCount: incident.OccurrenceCount + 1, Summary: summaryKey, TextParams: i18n.ParamsJSON(summaryParams),
+		Detail: monitorIncidentDetail(rule, observation, nextNotifiedAgents(observation.Agents, notified, due, cooldown, now))}
+	if newIncident {
+		incident.Id = snowflake.GenID()
+		changes.Id, changes.TenantId, changes.RuleId, changes.DedupeKey = incident.Id, rule.TenantId, rule.Id, dedupeKey
+		changes.Metric, changes.ThresholdValue, changes.StartedAt = rule.Metric, rule.Threshold, gtime.NewFromTime(now)
+		if _, err := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Data(changes).Insert(); err != nil {
+			return err
+		}
+	} else if _, err := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Where(do.MonitorAlertIncident{Id: incident.Id, TenantId: rule.TenantId}).
+		Data(changes).Update(); err != nil {
 		return err
 	}
-	_, err = dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: rule.Id, TenantId: rule.TenantId}).
-		Data(do.MonitorAlertRule{LastNotifiedAt: gtime.NewFromTime(now)}).Update()
-	return err
+	if !due {
+		return nil
+	}
+	if err := createMonitorAlertDeliveriesTx(ctx, tx, rule, incident.Id, monitorDeliveryFiring); err != nil {
+		return err
+	}
+	return updateMonitorAlertRuleTx(ctx, tx, rule, do.MonitorAlertRule{LastNotifiedAt: gtime.NewFromTime(now)})
+}
+
+// monitorIncidentDetail 是事件里给程序用的数据：命中的节点，以及 Agent 离线时每个节点上次触发通知的时间。
+func monitorIncidentDetail(rule entity.MonitorAlertRule, observation monitorAlertObservation, notified map[string]time.Time) *gjson.Json {
+	detail := map[string]any{"metric": rule.Metric, "value": observation.Value, monitorDetailInstanceKey: observation.InstanceId}
+	if len(notified) > 0 {
+		detail[monitorDetailNotifiedKey] = notified
+	}
+	return gjson.New(detail)
 }
 
 // monitorAlertSummary 返回告警事件摘要的编码和参数：新事件写明规则条件和当前值，再次命中只更新当前值。
 // 按节点取值的指标（主机类、数据库、Redis）写明是哪个节点，几个节点同时命中时是最严重的那个。
 // 指标存名称的编码，读出时按查看人的语言显示；阈值和当前值保留 4 位小数，存成文字，渲染时原样代入。
 func monitorAlertSummary(rule entity.MonitorAlertRule, observation monitorAlertObservation, repeated bool) (string, i18n.Params) {
+	if observation.Summary.Key != "" {
+		return observation.Summary.Key, observation.Summary.Params
+	}
 	params := i18n.Params{"metric": i18n.M(monitorAlertMetrics[rule.Metric]), "value": fmt.Sprintf("%.4f", observation.Value)}
 	if observation.InstanceId != "" {
 		params["node"] = observation.InstanceId
@@ -182,6 +191,10 @@ func monitorAlertSummary(rule entity.MonitorAlertRule, observation monitorAlertO
 type monitorAlertObservation struct {
 	InstanceId string
 	Value      float64
+	// Summary 是指标自己写的摘要，不为空时代替通用的「指标 比较 阈值」。
+	Summary i18n.Message
+	// Agents 是离线时长达到阈值的 Agent，只有 Agent 离线时长这个指标有。
+	Agents []jobmodel.OfflineAgent
 }
 
 // monitorHostAlertMinLookback 是主机类、依赖类指标至少要看的样本时长：两个采集间隔。规则窗口设成 1 分钟时，采样时刻和评估时刻
@@ -208,6 +221,12 @@ func monitorAlertObservationsTx(ctx context.Context, tx gdb.TX, rule entity.Moni
 			CASE WHEN %s THEN 1 ELSE 0 END::float8 AS value
 			FROM public.monitor_host_sample WHERE sampled_at >= $1
 			ORDER BY instance_id, sampled_at DESC`, field), monitorHostAlertSince(rule, now))
+	}
+	switch rule.Metric {
+	case monitorAgentOfflineMetric:
+		return agentOfflineObservationsTx(ctx, tx, rule, now)
+	case monitorJobQueueMetric:
+		return jobQueueObservationsTx(ctx, tx, rule, now)
 	}
 	value, available, err := monitorAlertMetricValueTx(ctx, tx, rule, now)
 	if err != nil || !available {

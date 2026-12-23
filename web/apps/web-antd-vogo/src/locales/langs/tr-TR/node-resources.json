@@ -1,0 +1,33 @@
+{
+  "detailTitle": "Düğüm ayrıntıları: {name}",
+  "host": "Ana makine",
+  "hostHint": "Program bir kapsayıcıda çalışıyorsa bunlar kapsayıcı sınırları değil, ana makinenin değerleridir.",
+  "process": "Bu işlem",
+  "cpu": "CPU kullanımı",
+  "memory": "Bellek",
+  "disks": "Disk bölümleri",
+  "mountPoint": "Bağlama noktası",
+  "device": "Aygıt",
+  "fsType": "Dosya sistemi",
+  "used": "Kullanılan",
+  "total": "Toplam",
+  "usedPercent": "Kullanım",
+  "sampledAt": "Örnekleme zamanı",
+  "stale": "Eski örnek",
+  "noReport": "Bu düğüm henüz kaynak verisi göndermedi",
+  "noDisks": "Henüz disk bölümü toplanmadı",
+  "runningTasks": "Çalışan görevler",
+  "noRunningTasks": "Şu anda çalışan görev yok",
+  "hiddenTasks": "Görüntüleme izniniz olmayan {count} görev daha",
+  "executionId": "Yürütme kimliği",
+  "elapsed": "Geçen süre",
+  "scheduledTask": "Zamanlanmış görev",
+  "triggerKind": "Tetikleyici",
+  "triggerKinds": {
+    "scheduled": "Zamanlanmış",
+    "manual": "Elle",
+    "retry": "Yeniden deneme"
+  },
+  "trendHint": "Her nokta o aralığın en yüksek değeridir; boşluklar veri olmadığını gösterir.",
+  "searchTask": "Görev adı veya yürütme kimliği"
+}

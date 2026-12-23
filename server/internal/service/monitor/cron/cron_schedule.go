@@ -17,6 +17,7 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
+	"vogo/internal/library/servernode"
 	"vogo/utility/snowflake"
 )
 
@@ -250,9 +251,14 @@ func claimCronExecutionTx(ctx context.Context, tx gdb.TX, tenant string) (cronEx
 	}
 	run.LeaseOwner = fmt.Sprint(snowflake.GenID())
 	run.TimeoutAt = gtime.New(time.Now().Add(cronRunTimeout))
+	// 记下是哪个 Server 节点在跑，节点详情按它列运行中的任务；没领节点号的进程（测试）不记。
+	var serverNodeID any
+	if identity, ok := servernode.Current(); ok {
+		serverNodeID = identity.NodeID
+	}
 	err = cronRequireOne(tx.ExecContext(ctx, `UPDATE sys_cron_log SET status=0,started_at=NOW(),lease_owner=$3,
-		lease_until=NOW()+($4*INTERVAL '1 second'),timeout_at=$5
-		WHERE tenant_id=$1 AND id=$2 AND status=3 AND NOT cancel_requested`, tenant, run.Id, run.LeaseOwner, cronLeaseSeconds, run.TimeoutAt))
+		lease_until=NOW()+($4*INTERVAL '1 second'),timeout_at=$5,server_node_id=$6
+		WHERE tenant_id=$1 AND id=$2 AND status=3 AND NOT cancel_requested`, tenant, run.Id, run.LeaseOwner, cronLeaseSeconds, run.TimeoutAt, serverNodeID))
 	return run, err
 }
 

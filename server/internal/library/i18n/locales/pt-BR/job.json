@@ -200,6 +200,7 @@
   "job.name_required": "Informe o nome da tarefa.",
   "job.name_too_long": "O nome da tarefa não pode exceder 128 caracteres.",
   "job.no_owner_department": "O usuário atual não tem um departamento que possa ser o responsável pelas tarefas.",
+  "job.node_not_task_agent": "Este nó não é um Task Agent, portanto não executa tarefas da central de tarefas.",
   "job.not_completable": "A tarefa não está em um estado que permita concluí-la.",
   "job.not_startable": "A tarefa não está em um estado que permita iniciá-la.",
   "job.reason_agent_lease_expired": "A concessão do Agent expirou.",

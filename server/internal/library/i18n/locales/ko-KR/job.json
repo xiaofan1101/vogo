@@ -200,6 +200,7 @@
   "job.name_required": "작업 이름을 입력하세요.",
   "job.name_too_long": "작업 이름은 128자를 초과할 수 없습니다.",
   "job.no_owner_department": "현재 사용자에게 작업을 소속시킬 수 있는 부서가 없습니다.",
+  "job.node_not_task_agent": "이 노드는 Task Agent가 아니므로 작업 센터의 작업을 실행하지 않습니다.",
   "job.not_completable": "작업이 완료할 수 있는 상태가 아닙니다.",
   "job.not_startable": "작업이 시작할 수 있는 상태가 아닙니다.",
   "job.reason_agent_lease_expired": "Agent 리스가 만료되었습니다.",

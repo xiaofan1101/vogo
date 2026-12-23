@@ -3,6 +3,7 @@ package client
 
 import (
 	"context"
+	"sync/atomic"
 
 	clientconfig "vogo-agent-client/config"
 	"vogo-agent-client/gateway"
@@ -24,6 +25,8 @@ const (
 
 type Client struct {
 	*gateway.Client
+	// polling 是正在等任务的长轮询数。
+	polling atomic.Int64
 }
 
 func New(cfg clientconfig.ServerConfig, agent identity.Agent, logger logging.Logger) (*Client, error) {
@@ -47,9 +50,18 @@ func (c *Client) Heartbeat(ctx context.Context, request protocol.HeartbeatReques
 }
 
 func (c *Client) Pull(ctx context.Context, request protocol.PullRequest) (protocol.PullResponse, error) {
+	c.polling.Add(1)
+	defer c.polling.Add(-1)
 	var response protocol.PullResponse
 	err := c.Call(ctx, wsprotocol.ChannelTask, messageTaskPoll, request, &response)
 	return response, err
+}
+
+// TransportStats 的队列深度不算等任务的长轮询：没有任务时它也一直挂着，算进去空闲的 Agent 看起来总有积压。
+func (c *Client) TransportStats() wsprotocol.TransportStats {
+	stats := c.Client.TransportStats()
+	stats.QueueDepth = max(stats.QueueDepth-int(c.polling.Load()), 0)
+	return stats
 }
 
 func (c *Client) StartTask(ctx context.Context, request protocol.StartRequest) error {

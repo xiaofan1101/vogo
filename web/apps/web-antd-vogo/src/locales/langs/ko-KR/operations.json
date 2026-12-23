@@ -174,9 +174,18 @@
       "redis_available": "Redis 사용 가능(1 사용 가능 / 0 사용 불가)",
       "telemetry_dropped": "삭제된 샘플 수",
       "cron_failed_count": "시스템 작업 실패 횟수",
-      "queue_backlog_seconds": "큐 적체 시간(초)"
+      "queue_backlog_seconds": "큐 적체 시간(초)",
+      "agent_offline_seconds": "Agent 오프라인 시간(초)",
+      "job_queue_wait_seconds": "작업 대기 시간(초)"
     },
-    "receiverKeepHint": "비워 두면 현재 수신자를 그대로 씁니다. 바꾸려면 모든 수신자를 줄마다 또는 쉼표로 구분해 다시 입력하세요"
+    "receiverKeepHint": "비워 두면 현재 수신자를 그대로 씁니다. 바꾸려면 모든 수신자를 줄마다 또는 쉼표로 구분해 다시 입력하세요",
+    "deliveryKind": "알림 유형",
+    "agentOfflineHint": "임계 시간 동안 연결이 끊기면 알립니다. 다른 노드가 새로 끊기면 대기 시간을 기다리지 않습니다. 계획된 중단 전에 {menu}에서 “{drain}”을 선택하면 알리지 않습니다.",
+    "jobQueueHint": "가장 오래 기다린 작업이 임계값에 도달하면 알리며, 받을 Agent가 없는지 빈 자리를 기다리는지 알려 줍니다.",
+    "deliveryKinds": {
+      "firing": "알림",
+      "resolved": "복구"
+    }
   },
   "logForward": {
     "title": "로그 전달",
@@ -297,8 +306,8 @@
     "noticesEmpty": "아직 알림을 보낸 테넌트가 없습니다"
   },
   "profiling": {
-    "serverTitle": "성능 진단",
-    "serverDescription": "필요할 때 Server 인스턴스의 성능 프로파일링(pprof)을 수집합니다: CPU, 힙 메모리, 고루틴, 잠금 경합, 블로킹. 여러 종류를 한 번에 선택하여 하나의 zip으로 묶을 수 있습니다. 파일은 데이터베이스에 저장되어 모든 Server 노드에서 이용할 수 있으며 7일 후 자동으로 정리됩니다. 플레임 그래프와 함수 순위를 온라인으로 보거나 다운로드하여 go tool pprof로 열 수 있습니다. Agent 수집은 Agent 센터 → 성능 진단에서 합니다.",
+    "serverTitle": "Server 진단",
+    "serverDescription": "필요할 때 Server 인스턴스의 성능 프로파일링(pprof)을 수집합니다: CPU, 힙 메모리, 고루틴, 잠금 경합, 블로킹. 여러 종류를 한 번에 선택하여 하나의 zip으로 묶을 수 있습니다. 파일은 데이터베이스에 저장되어 모든 Server 노드에서 이용할 수 있으며 7일 후 자동으로 정리됩니다. 플레임 그래프와 함수 순위를 온라인으로 보거나 다운로드하여 go tool pprof로 열 수 있습니다. Agent 수집은 Agent 센터 → Agent 진단에서 합니다.",
     "collect": "수집",
     "collectTitle": {
       "server": "Server 인스턴스 성능 프로파일링 수집",
@@ -496,7 +505,7 @@
       "release": "배포 관리",
       "job": "작업 관리",
       "execution": "실행 기록",
-      "alert_event": "경보 규칙",
+      "alert_event": "작업 경보",
       "delivery": "전송 기록",
       "employee": "부서 관리"
     },

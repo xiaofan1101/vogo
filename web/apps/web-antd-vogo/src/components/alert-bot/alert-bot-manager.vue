@@ -27,7 +27,7 @@ import { LIST_WIDTH } from '#/utils/list-column-width';
 defineOptions({ name: 'AlertBotManager' });
 
 const emit = defineEmits<{ changed: [] }>();
-/** 系统监控告警和任务中心告警共用的告警机器人，从两个告警规则页面打开。 */
+/** 系统监控告警和任务中心告警共用的告警机器人，从「系统监控 → 告警规则」和「任务中心 → 任务告警」打开。 */
 const open = defineModel<boolean>('open', { required: true });
 const loading = ref(false);
 const saving = ref(false);

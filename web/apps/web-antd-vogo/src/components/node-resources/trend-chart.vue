@@ -9,8 +9,8 @@ import { EchartsUI, useEcharts } from '@vben/plugins/echarts';
 import { preferences, usePreferences } from '@vben/preferences';
 import { convertToRgb, formatDate } from '@vben/utils';
 
-/** 节点详情里一项资源的折线图；没有样本的时间段是断点，不连线。 */
-defineOptions({ name: 'ServerNodeTrendChart' });
+/** 节点详情里一项资源的折线图，Agent 节点和 Server 节点共用；没有样本的时间段是断点，不连线。 */
+defineOptions({ name: 'NodeTrendChart' });
 const props = defineProps<{
   format: (value: number) => string;
   points: { at: string; value: null | number }[];

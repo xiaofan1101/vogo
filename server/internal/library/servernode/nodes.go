@@ -11,6 +11,8 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo-agent-hostdisk"
+
 	"vogo/internal/dao"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/pgmodel"
@@ -50,6 +52,9 @@ type Node struct {
 	// 发送方用各节点配置文件里共有的密钥核对后才发主密钥。
 	SyncPublicKey string
 	SyncSignature string
+	// HostDisks 是所在机器最近一次采集的磁盘分区；HostDisksAt 为空表示还没采到过。
+	HostDisks   []hostdisk.Disk
+	HostDisksAt *time.Time
 }
 
 // Name 是页面上显示的节点名：Pod 名、主机名、实例标识中第一个不为空的。
@@ -161,6 +166,11 @@ func fromEntity(row entity.ServerNode, databaseNow, sampledAt time.Time) Node {
 	if row.MasterKeys != nil {
 		_ = row.MasterKeys.Scan(&node.MasterKeys)
 	}
+	if row.HostDisks != nil && row.HostDisksAt != nil {
+		if err := row.HostDisks.Scan(&node.HostDisks); err == nil {
+			node.HostDisksAt = &row.HostDisksAt.Time
+		}
+	}
 	return node
 }
 
@@ -193,4 +203,16 @@ func ReportMasterKeyProbe(ctx context.Context, p envelope.ProbeResult) error {
 	return pgmodel.RequireOne(pgmodel.Public(ctx, dao.ServerNode).
 		Where(do.ServerNode{NodeId: id.NodeID, InstanceId: id.InstanceID}).
 		Data(columns.MasterKeyProbe, gjson.New(p), columns.MasterKeyProbedAt, gdb.Raw("NOW()")).Update())
+}
+
+// ReportHostDisks 把所在机器的磁盘分区写进本进程那一行，只留最近一次；还没领到节点号时不写。
+func ReportHostDisks(ctx context.Context, disks []hostdisk.Disk) error {
+	identity, ok := Current()
+	if !ok {
+		return nil
+	}
+	_, err := pgmodel.Public(ctx, dao.ServerNode).
+		Where(do.ServerNode{NodeId: identity.NodeID, InstanceId: identity.InstanceID}).
+		Data(do.ServerNode{HostDisks: gjson.New(disks), HostDisksAt: gtime.Now()}).Update()
+	return err
 }

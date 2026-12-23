@@ -43,4 +43,6 @@ type AgentNode struct {
 	CreatedAt              *gtime.Time `json:"created_at"              orm:"created_at"              description:""`
 	UpdatedAt              *gtime.Time `json:"updated_at"              orm:"updated_at"              description:""`
 	DeletedAt              *gtime.Time `json:"deleted_at"              orm:"deleted_at"              description:""`
+	HostDisks              *gjson.Json `json:"host_disks"              orm:"host_disks"              description:"所在机器最近一次上报的磁盘分区：[{mountPoint, device, fsType, total, used, usedPercent, own}]，own 是程序目录所在的分区，不留历史"`
+	HostDisksAt            *gtime.Time `json:"host_disks_at"           orm:"host_disks_at"           description:"host_disks 的采集时间，从未采到时为空"`
 }

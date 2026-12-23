@@ -174,9 +174,18 @@
       "redis_available": "Redis kullanılabilir (1 evet / 0 hayır)",
       "telemetry_dropped": "Atılan örnek sayısı",
       "cron_failed_count": "Sistem görevi başarısızlık sayısı",
-      "queue_backlog_seconds": "Kuyruk birikme süresi (saniye)"
+      "queue_backlog_seconds": "Kuyruk birikme süresi (saniye)",
+      "agent_offline_seconds": "Agent çevrimdışı süresi (saniye)",
+      "job_queue_wait_seconds": "Görev kuyruk bekleme süresi (saniye)"
     },
-    "receiverKeepHint": "Mevcut alıcıları korumak için boş bırakın; değiştirmek için tüm alıcıları her satıra bir tane ya da virgülle ayırarak yeniden girin"
+    "receiverKeepHint": "Mevcut alıcıları korumak için boş bırakın; değiştirmek için tüm alıcıları her satıra bir tane ya da virgülle ayırarak yeniden girin",
+    "deliveryKind": "Bildirim türü",
+    "agentOfflineHint": "Bir düğümle eşik süresi boyunca bağlantı kurulamazsa bildirim gönderilir; başka bir düğüm de kaybolursa bekleme süresi beklenmez. Planlı kesintiden önce {menu} sayfasında “{drain}” seçin.",
+    "jobQueueHint": "En uzun bekleyen görev eşiğe ulaştığında, uygun Agent olmadığı veya boş yer beklendiği belirtilerek bildirim gönderilir.",
+    "deliveryKinds": {
+      "firing": "Uyarı",
+      "resolved": "Düzelme"
+    }
   },
   "logForward": {
     "title": "Günlük iletme",
@@ -297,8 +306,8 @@
     "noticesEmpty": "Henüz hiçbir kiracıya bildirim gönderilmedi"
   },
   "profiling": {
-    "serverTitle": "Performans tanılama",
-    "serverDescription": "Server örneklerinin performans profillerini (pprof) isteğe bağlı olarak toplayın: CPU, yığın belleği, goroutine'ler, kilit çekişmesi ve engelleme; birden fazlasını aynı anda seçip tek bir zip olarak paketleyebilirsiniz. Dosyalar veritabanında tutulur, her Server düğümünden erişilebilir ve 7 gün saklanır, ardından otomatik temizlenir; alev grafiğini ve fonksiyon sıralamasını çevrimiçi görüntüleyebilir veya indirip go tool pprof ile açabilirsiniz. Agent'lar için toplama Agent merkezi → Performans tanılama bölümündedir.",
+    "serverTitle": "Server tanılama",
+    "serverDescription": "Server örneklerinin performans profillerini (pprof) isteğe bağlı olarak toplayın: CPU, yığın belleği, goroutine'ler, kilit çekişmesi ve engelleme; birden fazlasını aynı anda seçip tek bir zip olarak paketleyebilirsiniz. Dosyalar veritabanında tutulur, her Server düğümünden erişilebilir ve 7 gün saklanır, ardından otomatik temizlenir; alev grafiğini ve fonksiyon sıralamasını çevrimiçi görüntüleyebilir veya indirip go tool pprof ile açabilirsiniz. Agent'lar için toplama Agent merkezi → Agent tanılama bölümündedir.",
     "collect": "Topla",
     "collectTitle": {
       "server": "Server örneğinin performans profilini topla",
@@ -496,7 +505,7 @@
       "release": "Yayınlar",
       "job": "Görev yönetimi",
       "execution": "Yürütme kayıtları",
-      "alert_event": "Alarm kuralları",
+      "alert_event": "Görev alarmları",
       "delivery": "Teslim kayıtları",
       "employee": "Departmanlar"
     },

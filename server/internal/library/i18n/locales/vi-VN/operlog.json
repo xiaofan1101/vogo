@@ -293,5 +293,8 @@
   "operlog.actions.doc": "Tài liệu API",
   "operlog.actions.groups": "Tải danh sách nhóm",
   "operlog.actions.reset-lookups": "Tìm lại người",
-  "operlog.actions.update-bot": "Lưu kênh bot"
+  "operlog.actions.update-bot": "Lưu kênh bot",
+  "operlog.actions.resources": "Xem mức sử dụng tài nguyên",
+  "operlog.actions.running": "Xem tác vụ đang chạy",
+  "operlog.actions.running-tasks": "Xem tác vụ đang chạy"
 }

@@ -298,12 +298,12 @@
 | 配置中心 → 发布管理 | `config_release` | 不变 | 不开放 | 默认已按发布先后排；其余是名称、状态和变更内容 |
 | 任务中心 → 任务管理 | `job_definition` | `j.created_at DESC, j.id DESC` | 任务编码 | 下次触发会变 |
 | 任务中心 → 执行记录 | `job_execution`★ | `e.created_at DESC, e.id DESC` | 不开放 | 不显示创建时间；开始时间可能为空 |
-| 任务中心 → 告警规则（告警事件） | `job_alert_event`★ | 不变 | 不开放 | 不显示创建时间 |
+| 任务中心 → 任务告警（告警事件） | `job_alert_event`★ | 不变 | 不开放 | 不显示创建时间 |
 | 任务中心 → 调度策略 | `agent_configuration` | 末尾补 `id ASC` | 不开放 | 每个环境一行，数量少 |
-| Agent中心 → 节点管理 | `agent_node` | `n.created_at DESC, n.id DESC` | Agent ID、主机名 | 版本、最后在线会变 |
+| Agent中心 → Agent节点 | `agent_node` | `n.created_at DESC, n.id DESC` | Agent ID、主机名 | 版本、最后在线会变 |
 | Agent中心 → 运行环境 | `agent_runtime_environment` | 末尾补 `id ASC` | 环境编码 | |
 | Agent中心 → 节点配置 | 配置 `agent_configuration`；证书机构 `agent_certificate_authority` | 配置末尾补 `id ASC`；证书 `a.created_at DESC, a.id DESC` | 配置：不开放；证书：到期时间 | 配置每个环境一行 |
-| Agent中心 → 性能诊断 | `agent_diagnostic_sample`★ | 不变 | 采集时间 | 走 `(tenant_id, collected_at DESC, id DESC)` |
+| Agent中心 → Agent诊断 | `agent_diagnostic_sample`★ | 不变 | 采集时间 | 走 `(tenant_id, collected_at DESC, id DESC)` |
 | 流程中心 → 流程实例 | `flow_instance`★ | 不变 | 不开放 | 不显示创建时间；大表只开放默认时间列，流程编号不开放 |
 | 流程中心 → 流程定义 | `flow_definition` | 不变 | 流程编码 | |
 | API 管理 → 接口注册 | `open_api_registration` | 不变 | 接口编码、路径 | 整表一次加载，前端排序 |
@@ -318,11 +318,11 @@
 | 页面或位置 | 读的数据 | 可排序列 | 说明 |
 | --- | --- | --- | --- |
 | 安全中心 → 在线用户 | Redis 里的在线会话 | 用户名、登录时间 | 会话数随在线人数增长 |
-| Server中心 → 节点管理 | `public.server_node` | 不开放 | 节点只有几个 |
+| Server中心 → Server节点 | `public.server_node` | 不开放 | 节点只有几个 |
 | 系统管理 → 存储配置（含迁移记录页） | `public.sys_storage_config`；迁移记录 `public.sys_storage_migration` | 不开放 | 只有几行 |
 | 系统管理 → 日志外发 | `log_forward_target` | 不开放 | 只有几个外发目标 |
 | 会员管理 → 登录配置、租户管理 → 登录应用 | `tenant_member_oauth_provider`、`public.platform_member_oauth_app` | 不开放 | 只有几种登录方式，两个菜单共用一个页面组件 |
-| 任务中心 → 告警规则 | `job_alert_rule` | 不开放 | 规则少，用筛选 |
+| 任务中心 → 任务告警（告警规则） | `job_alert_rule` | 不开放 | 规则少，用筛选 |
 | 租户管理 → 租户列表（建租户请求） | `public.tenant_provision` | 不开放 | 只显示进行中的请求 |
 | 租户管理 → 租户列表（已清除的租户） | `public.tenant` | 不开放 | 只有编号、名称、归档时间几列 |
 

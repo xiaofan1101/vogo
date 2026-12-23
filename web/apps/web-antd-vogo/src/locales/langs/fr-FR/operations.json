@@ -174,9 +174,18 @@
       "redis_available": "Redis disponible (1 disponible / 0 indisponible)",
       "telemetry_dropped": "Échantillons rejetés",
       "cron_failed_count": "Nombre d'échecs des tâches système",
-      "queue_backlog_seconds": "Durée d'accumulation de la file (secondes)"
+      "queue_backlog_seconds": "Durée d'accumulation de la file (secondes)",
+      "agent_offline_seconds": "Durée hors ligne des Agents (secondes)",
+      "job_queue_wait_seconds": "Attente des tâches (secondes)"
     },
-    "receiverKeepHint": "Laissez vide pour garder les destinataires actuels ; pour les changer, saisissez à nouveau tous les destinataires, un par ligne ou séparés par des virgules"
+    "receiverKeepHint": "Laissez vide pour garder les destinataires actuels ; pour les changer, saisissez à nouveau tous les destinataires, un par ligne ou séparés par des virgules",
+    "deliveryKind": "Type de notification",
+    "agentOfflineHint": "Vous êtes averti dès qu’un nœud est injoignable pendant la durée du seuil ; un autre nœud perdu n’attend pas le délai de répétition. Avant un arrêt planifié, choisissez « {drain} » dans {menu}.",
+    "jobQueueHint": "Vous êtes averti dès que la tâche la plus ancienne atteint le seuil, avec la raison : aucun Agent disponible ou attente d’une place.",
+    "deliveryKinds": {
+      "firing": "Alerte",
+      "resolved": "Rétablissement"
+    }
   },
   "logForward": {
     "title": "Transfert des journaux",
@@ -297,8 +306,8 @@
     "noticesEmpty": "Aucun locataire n'a encore été notifié"
   },
   "profiling": {
-    "serverTitle": "Diagnostic des performances",
-    "serverDescription": "Collectez à la demande un profilage des performances (pprof) des instances Server : CPU, mémoire du tas, goroutines, contention de verrous et blocages ; plusieurs types peuvent être sélectionnés à la fois et regroupés dans un zip. Les fichiers sont stockés dans la base de données, accessibles depuis chaque nœud Server, et nettoyés automatiquement au bout de 7 jours ; vous pouvez consulter en ligne le graphe de flammes et le classement des fonctions, ou les télécharger pour les ouvrir avec go tool pprof. La collecte pour les Agents se trouve dans Centre Agent → Diagnostic des performances.",
+    "serverTitle": "Diagnostic Server",
+    "serverDescription": "Collectez à la demande un profilage des performances (pprof) des instances Server : CPU, mémoire du tas, goroutines, contention de verrous et blocages ; plusieurs types peuvent être sélectionnés à la fois et regroupés dans un zip. Les fichiers sont stockés dans la base de données, accessibles depuis chaque nœud Server, et nettoyés automatiquement au bout de 7 jours ; vous pouvez consulter en ligne le graphe de flammes et le classement des fonctions, ou les télécharger pour les ouvrir avec go tool pprof. La collecte pour les Agents se trouve dans Centre Agent → Diagnostic Agent.",
     "collect": "Collecter",
     "collectTitle": {
       "server": "Collecter le profilage d'une instance Server",
@@ -496,7 +505,7 @@
       "release": "Publications",
       "job": "Tâches",
       "execution": "Exécutions",
-      "alert_event": "Règles d'alerte",
+      "alert_event": "Alertes de tâches",
       "delivery": "Historique des envois",
       "employee": "Départements"
     },

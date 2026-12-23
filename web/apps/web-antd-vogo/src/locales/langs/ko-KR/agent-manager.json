@@ -71,7 +71,7 @@
     "resumed": "Agent가 작업 수신을 재개했습니다",
     "runStatus": "실행 상태",
     "serverNode": "호스트 Server 노드",
-    "title": "노드 관리"
+    "title": "Agent 노드"
   },
   "configuration": {
     "activation": "최초 연결 방식",
@@ -207,7 +207,7 @@
     "comparisonLoadFailed": "노드 비교 데이터를 불러오지 못했습니다. 필터 시간을 확인한 후 다시 시도하세요",
     "comparisonPlaceholder": "비교할 노드 선택(최대 {count}개)",
     "comparisonTitle": "노드 비교",
-    "cpu": "CPU 사용률",
+    "cpu": "프로세스 CPU",
     "deadLetters": "데드 레터 항목",
     "description": "Agent가 보고한 실행 지표를 보거나 필요에 따라 pprof 성능 프로파일링을 수집합니다",
     "diskFree": "디스크 여유 공간",
@@ -247,13 +247,15 @@
       "unavailable": "샘플 없음",
       "warning": "경고"
     },
-    "title": "성능 진단",
+    "title": "Agent 진단",
     "to": "종료 시간",
     "trendMetrics": {
-      "cpuPercent": "CPU 사용률",
+      "cpuPercent": "프로세스 CPU",
       "memoryBytes": "프로세스 메모리",
       "queueDepth": "큐 깊이",
-      "websocketRttMs": "WebSocket RTT"
+      "websocketRttMs": "WebSocket RTT",
+      "hostCpuPercent": "호스트 CPU 사용률",
+      "hostMemoryPercent": "호스트 메모리 사용률"
     },
     "trendTitle": "선택한 기간의 추이",
     "unavailableMetrics": "사용할 수 없는 지표",

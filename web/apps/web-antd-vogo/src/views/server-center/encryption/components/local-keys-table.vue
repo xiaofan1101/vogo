@@ -18,7 +18,7 @@ import {
 } from '../options';
 
 /**
- * 本地主密钥列表：每把有几台在线 Server 节点持有、缺在哪几台。只展示，缺的到「Server中心 → 节点管理」同步。
+ * 本地主密钥列表：每把有几台在线 Server 节点持有、缺在哪几台。只展示，缺的到「Server中心 → Server节点」同步。
  * 当前和历史主密钥缺了标红；后台生成、还没启用的缺了只提示；没登记的不能同步。
  */
 defineOptions({ name: 'EncryptionLocalKeysTable' });

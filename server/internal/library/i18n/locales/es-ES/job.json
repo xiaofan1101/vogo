@@ -200,6 +200,7 @@
   "job.name_required": "Introduzca el nombre de la tarea.",
   "job.name_too_long": "El nombre de la tarea no puede superar los 128 caracteres.",
   "job.no_owner_department": "No tiene ningún departamento que pueda ser propietario de tareas.",
+  "job.node_not_task_agent": "Este nodo no es un Task Agent, por lo que no ejecuta tareas del centro de tareas.",
   "job.not_completable": "La tarea no está en un estado que permita completarla.",
   "job.not_startable": "La tarea no está en un estado que permita iniciarla.",
   "job.reason_agent_lease_expired": "La concesión del Agent ha caducado.",

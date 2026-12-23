@@ -4,7 +4,8 @@ import type { ComparisonRow } from './diagnostic-format';
 
 import type { AgentManagerApi } from '#/api/agent-manager';
 
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
@@ -100,7 +101,16 @@ const comparisonNodeOptions = computed(() => {
   }));
 });
 const trendMetricOptions = computed(() =>
-  (['cpuPercent', 'memoryBytes', 'queueDepth', 'websocketRttMs'] as TrendMetric[]).map((value) => ({
+  (
+    [
+      'cpuPercent',
+      'memoryBytes',
+      'hostCpuPercent',
+      'hostMemoryPercent',
+      'queueDepth',
+      'websocketRttMs',
+    ] as TrendMetric[]
+  ).map((value) => ({
     label: $t(`agent-manager.diagnostics.trendMetrics.${value}`),
     value,
   })),
@@ -126,7 +136,7 @@ const { columns, comparisonColumns } = useDiagnosticColumns();
 
 function formatTrendValue(value: number) {
   if (trendMetric.value === 'memoryBytes') return formatBytes(value);
-  if (trendMetric.value === 'cpuPercent') return `${value.toFixed(1)}%`;
+  if (trendMetric.value.endsWith('Percent')) return `${value.toFixed(1)}%`;
   if (trendMetric.value === 'websocketRttMs') return `${value.toFixed(0)} ms`;
   return value.toFixed(0);
 }
@@ -218,6 +228,27 @@ function search() {
   loadData();
 }
 
+// 从节点详情点「查看趋势」进来时带着节点编号，直接看它的分析。
+const route = useRoute();
+function applyRouteNode() {
+  if (typeof route.query.nodeId !== 'string') return false;
+  sorting.reset();
+  Object.assign(filters, {
+    collectedFrom: '',
+    collectedTo: '',
+    environmentId: undefined,
+    nodeId: route.query.nodeId,
+  });
+  search();
+  return true;
+}
+watch(
+  () => route.fullPath,
+  () => {
+    if (route.path === '/agent-manager/diagnostics' && canViewMetrics.value) applyRouteNode();
+  },
+);
+
 function reset() {
   sorting.reset();
   filters.collectedFrom = '';
@@ -251,7 +282,7 @@ onMounted(async () => {
   } finally {
     loading.value = false;
   }
-  await loadData();
+  if (!applyRouteNode()) await loadData();
 });
 </script>
 

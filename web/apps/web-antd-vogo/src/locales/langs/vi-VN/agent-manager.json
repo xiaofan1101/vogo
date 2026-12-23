@@ -71,7 +71,7 @@
     "resumed": "Agent đã tiếp tục nhận việc",
     "runStatus": "Trạng thái chạy",
     "serverNode": "Nút Server phục vụ",
-    "title": "Quản lý nút"
+    "title": "Nút Agent"
   },
   "configuration": {
     "activation": "Cách kết nối lần đầu",
@@ -207,7 +207,7 @@
     "comparisonLoadFailed": "Không tải được dữ liệu so sánh nút, hãy kiểm tra thời gian lọc rồi thử lại",
     "comparisonPlaceholder": "Chọn các nút cần so sánh, tối đa {count} nút",
     "comparisonTitle": "So sánh nút",
-    "cpu": "Mức sử dụng CPU",
+    "cpu": "CPU tiến trình",
     "deadLetters": "Mục thư chết",
     "description": "Xem chỉ số vận hành do Agent báo cáo, hoặc thu thập phân tích hiệu năng pprof khi cần",
     "diskFree": "Dung lượng đĩa còn trống",
@@ -247,13 +247,15 @@
       "unavailable": "Không có mẫu",
       "warning": "Cảnh báo"
     },
-    "title": "Chẩn đoán hiệu năng",
+    "title": "Chẩn đoán Agent",
     "to": "Thời gian kết thúc",
     "trendMetrics": {
-      "cpuPercent": "Mức sử dụng CPU",
+      "cpuPercent": "CPU tiến trình",
       "memoryBytes": "Bộ nhớ tiến trình",
       "queueDepth": "Độ sâu hàng đợi",
-      "websocketRttMs": "WebSocket RTT"
+      "websocketRttMs": "WebSocket RTT",
+      "hostCpuPercent": "CPU máy chủ",
+      "hostMemoryPercent": "Bộ nhớ máy chủ"
     },
     "trendTitle": "Xu hướng trong khoảng thời gian đã chọn",
     "unavailableMetrics": "Chỉ số không khả dụng",

@@ -81,7 +81,7 @@ func (s *MonitorService) AlertIncidentDetail(ctx context.Context, id int64) (*mo
 			return err
 		}
 		for _, delivery := range deliveries {
-			item.Deliveries = append(item.Deliveries, model.MonitorAlertDeliveryItem{Id: delivery.Id, Channel: delivery.Channel,
+			item.Deliveries = append(item.Deliveries, model.MonitorAlertDeliveryItem{Id: delivery.Id, Kind: delivery.Kind, Channel: delivery.Channel,
 				ReceiverMasked: delivery.ReceiverMasked, Status: delivery.Status, RetryCount: delivery.RetryCount,
 				ScheduledAt: viewtime.Format(delivery.ScheduledAt), SentAt: viewtime.Format(delivery.SentAt),
 				Error: i18n.Stored(ctx, delivery.Error, storedParamsJSON(delivery.TextParams))})

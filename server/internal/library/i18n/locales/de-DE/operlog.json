@@ -293,5 +293,8 @@
   "operlog.actions.doc": "API-Dokument",
   "operlog.actions.groups": "Gruppen laden",
   "operlog.actions.reset-lookups": "Personen erneut suchen",
-  "operlog.actions.update-bot": "Bot-Kanal speichern"
+  "operlog.actions.update-bot": "Bot-Kanal speichern",
+  "operlog.actions.resources": "Ressourcennutzung anzeigen",
+  "operlog.actions.running": "Laufende Aufgaben anzeigen",
+  "operlog.actions.running-tasks": "Laufende Aufgaben anzeigen"
 }

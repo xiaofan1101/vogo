@@ -35,3 +35,4 @@
 | 2026-12-20 | [antd 提示和确认框跟随主题与文字方向](2026-12-20-antd-static-feedback.md) | 已实施（2026-12-20），Claude 验收通过 |
 | 2026-12-21 | [开放 API：应用、开发者门户与调用日志（模式一）](2026-12-21-open-api-developer-apps.md) | 已实施，2026-12-22 合并到 `feat/goframe` |
 | 2026-12-22 | [机器人消息：公共发送能力，各模块自己管配置](2026-12-22-bot-messaging.md) | 已实施（2026-12-22），合并到 `feat/goframe`，未用真实平台发过消息 |
+| 2026-12-23 | [节点资源信息与告警补齐](2026-12-23-node-resources-and-alerts.md) | 已实施（2026-12-23），在分支 `feat/node-resources-alerts`，未合并 |

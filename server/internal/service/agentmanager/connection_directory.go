@@ -230,7 +230,7 @@ func clearConnectionDirectory(ctx context.Context, nodeID int64) error {
 
 // readConnectionDirectory 从几个 Server 节点的连接清单里读出一个租户的几个 Agent（agentNodeIDs 是 agent_node.id）的连接，
 // 不把整份清单读回来；读不出来的条目（格式不对）跳过。
-// Server 节点名在这里按节点表补上，与「Server中心 → 节点管理」显示的名称和节点号一致。
+// Server 节点名在这里按节点表补上，与「Server中心 → Server节点」显示的名称和节点号一致。
 func readConnectionDirectory(ctx context.Context, serverNodes []servernode.Node, tenantID string, agentNodeIDs []int64) ([]directoryEntry, error) {
 	entries := make([]directoryEntry, 0, len(agentNodeIDs)*channelsPerAgent)
 	if len(agentNodeIDs) == 0 {
@@ -264,7 +264,7 @@ func readConnectionDirectory(ctx context.Context, serverNodes []servernode.Node,
 }
 
 // gatewayReportLoop 每隔 connectionDirectoryRefreshInterval 上报本节点的网关状态，并把本节点的连接整份重写进 Redis，
-// 直到网关停止。网关没启动起来（没配证书、端口被占用）或在配置里停用时也照常上报状态，「Server中心 → 节点管理」要看得到。
+// 直到网关停止。网关没启动起来（没配证书、端口被占用）或在配置里停用时也照常上报状态，「Server中心 → Server节点」要看得到。
 // 连续失败只在第一次和恢复时记日志，Redis 故障期间不每 5 秒刷一条。
 func (s *Service) gatewayReportLoop(ctx context.Context, done <-chan struct{}) {
 	ticker := time.NewTicker(connectionDirectoryRefreshInterval)

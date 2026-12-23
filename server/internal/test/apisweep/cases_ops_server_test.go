@@ -6,7 +6,7 @@ import (
 	"vogo/internal/consts"
 )
 
-// Server中心（加密主密钥）和Server中心 → 性能诊断（Server 实例）的用例。
+// Server中心（加密主密钥）和Server中心 → Server诊断（Server 实例）的用例。
 
 const (
 	// opsHeapProfile 是采集用的剖析类型：堆内存是快照，不用等采集时长。

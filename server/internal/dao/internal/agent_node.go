@@ -53,6 +53,8 @@ type AgentNodeColumns struct {
 	CreatedAt              string //
 	UpdatedAt              string //
 	DeletedAt              string //
+	HostDisks              string // 所在机器最近一次上报的磁盘分区：[{mountPoint, device, fsType, total, used, usedPercent, own}]，own 是程序目录所在的分区，不留历史
+	HostDisksAt            string // host_disks 的采集时间，从未采到时为空
 }
 
 // agentNodeColumns holds the columns for the table agent_node.
@@ -89,6 +91,8 @@ var agentNodeColumns = AgentNodeColumns{
 	CreatedAt:              "created_at",
 	UpdatedAt:              "updated_at",
 	DeletedAt:              "deleted_at",
+	HostDisks:              "host_disks",
+	HostDisksAt:            "host_disks_at",
 }
 
 // NewAgentNodeDao creates and returns a new DAO object for table data access.

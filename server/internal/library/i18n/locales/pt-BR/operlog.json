@@ -293,5 +293,8 @@
   "operlog.actions.doc": "Documentação da API",
   "operlog.actions.groups": "Carregar grupos",
   "operlog.actions.reset-lookups": "Buscar pessoas novamente",
-  "operlog.actions.update-bot": "Salvar canal de bot"
+  "operlog.actions.update-bot": "Salvar canal de bot",
+  "operlog.actions.resources": "Ver uso de recursos",
+  "operlog.actions.running": "Ver tarefas em execução",
+  "operlog.actions.running-tasks": "Ver tarefas em execução"
 }

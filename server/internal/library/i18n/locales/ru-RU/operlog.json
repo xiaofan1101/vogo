@@ -293,5 +293,8 @@
   "operlog.actions.doc": "Документация API",
   "operlog.actions.groups": "Загрузить группы",
   "operlog.actions.reset-lookups": "Повторно найти сотрудников",
-  "operlog.actions.update-bot": "Сохранить канал бота"
+  "operlog.actions.update-bot": "Сохранить канал бота",
+  "operlog.actions.resources": "Просмотр использования ресурсов",
+  "operlog.actions.running": "Просмотр выполняемых задач",
+  "operlog.actions.running-tasks": "Просмотр выполняемых задач"
 }

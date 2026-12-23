@@ -293,5 +293,8 @@
   "operlog.actions.doc": "Dokumentasi API",
   "operlog.actions.groups": "Muat grup",
   "operlog.actions.reset-lookups": "Cari orang lagi",
-  "operlog.actions.update-bot": "Simpan saluran bot"
+  "operlog.actions.update-bot": "Simpan saluran bot",
+  "operlog.actions.resources": "Lihat penggunaan sumber daya",
+  "operlog.actions.running": "Lihat tugas berjalan",
+  "operlog.actions.running-tasks": "Lihat tugas berjalan"
 }

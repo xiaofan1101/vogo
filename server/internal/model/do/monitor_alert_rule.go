@@ -38,4 +38,5 @@ type MonitorAlertRule struct {
 	CreatedAt       *gtime.Time //
 	UpdatedAt       *gtime.Time //
 	DeletedAt       *gtime.Time //
+	ObservedSince   *gtime.Time // 观察起点：连续检查从这个时间开始，离线时长和排队时长不早于它算起，避免停机、维护结束后误报
 }

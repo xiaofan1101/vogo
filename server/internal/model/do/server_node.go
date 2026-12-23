@@ -33,4 +33,6 @@ type ServerNode struct {
 	UpdatedAt              *gtime.Time //
 	MasterKeyProbe         *gjson.Json // 本节点最近一次主密钥探测的状态、失败项、原因编码和主密钥标识，不含密钥内容
 	MasterKeyProbedAt      *gtime.Time // 本节点最近一次主密钥探测完成时间，未上报时为空
+	HostDisks              *gjson.Json // 所在机器最近一次采集的磁盘分区：[{mountPoint, device, fsType, total, used, usedPercent, own}]，own 是程序目录所在的分区，不留历史
+	HostDisksAt            *gtime.Time // host_disks 的采集时间，从未采到时为空
 }

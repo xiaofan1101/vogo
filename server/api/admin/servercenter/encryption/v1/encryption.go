@@ -31,7 +31,7 @@ type RewrapItem struct {
 }
 
 // LocalKeyHoldingItem 是一把本地主密钥在在线 Server 节点上的持有情况：role 同 ServerNodeMasterKeyItem；
-// held 是持有它的在线节点数，missingNodes 是缺它的在线节点（节点名加节点号），缺的在「Server中心 → 节点管理」同步。
+// held 是持有它的在线节点数，missingNodes 是缺它的在线节点（节点名加节点号），缺的在「Server中心 → Server节点」同步。
 type LocalKeyHoldingItem struct {
 	Fingerprint  string   `json:"fingerprint"`
 	GeneratedAt  string   `json:"generatedAt"`

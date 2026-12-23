@@ -1,0 +1,33 @@
+{
+  "detailTitle": "节点详情：{name}",
+  "host": "所在机器",
+  "hostHint": "程序在容器里运行时，这里是宿主机的数字，不是容器的限额。",
+  "process": "本进程",
+  "cpu": "CPU 使用率",
+  "memory": "内存",
+  "disks": "磁盘分区",
+  "mountPoint": "挂载点",
+  "device": "设备",
+  "fsType": "文件系统",
+  "used": "已用",
+  "total": "总量",
+  "usedPercent": "使用率",
+  "sampledAt": "采样时间",
+  "stale": "采样已过期",
+  "noReport": "这个节点还没有上报过资源数据",
+  "noDisks": "还没有采集到磁盘分区",
+  "runningTasks": "运行中任务",
+  "noRunningTasks": "现在没有运行中的任务",
+  "hiddenTasks": "另有 {count} 个无权查看",
+  "executionId": "执行 ID",
+  "elapsed": "已运行",
+  "scheduledTask": "定时任务",
+  "triggerKind": "触发方式",
+  "triggerKinds": {
+    "scheduled": "定时",
+    "manual": "手动",
+    "retry": "重试"
+  },
+  "trendHint": "图上每个点是这段时间里的最高值，断开的地方是没有采到数据。",
+  "searchTask": "任务名称或执行 ID"
+}

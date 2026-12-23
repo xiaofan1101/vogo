@@ -200,6 +200,7 @@
   "job.name_required": "Inserire il nome dell'attività.",
   "job.name_too_long": "Il nome dell'attività non può superare 128 caratteri.",
   "job.no_owner_department": "L'utente corrente non ha un reparto a cui possano appartenere le attività.",
+  "job.node_not_task_agent": "Questo nodo non è un Task Agent e non esegue le attività del centro attività.",
   "job.not_completable": "L'attività non è in uno stato che ne consenta il completamento.",
   "job.not_startable": "L'attività non è in uno stato che ne consenta l'avvio.",
   "job.reason_agent_lease_expired": "Il lease dell'Agent è scaduto.",

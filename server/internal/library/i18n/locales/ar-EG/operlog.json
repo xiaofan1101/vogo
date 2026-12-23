@@ -293,5 +293,8 @@
   "operlog.actions.doc": "مستند API",
   "operlog.actions.groups": "تحميل المجموعات",
   "operlog.actions.reset-lookups": "إعادة البحث عن الأشخاص",
-  "operlog.actions.update-bot": "حفظ قناة البوت"
+  "operlog.actions.update-bot": "حفظ قناة البوت",
+  "operlog.actions.resources": "عرض استخدام الموارد",
+  "operlog.actions.running": "عرض المهام قيد التشغيل",
+  "operlog.actions.running-tasks": "عرض المهام قيد التشغيل"
 }

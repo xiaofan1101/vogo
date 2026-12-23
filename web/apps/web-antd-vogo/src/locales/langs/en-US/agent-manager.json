@@ -71,7 +71,7 @@
     "resumed": "Agent resumed",
     "runStatus": "Run Status",
     "serverNode": "Serving Server Node",
-    "title": "Node Management"
+    "title": "Agent Nodes"
   },
   "configuration": {
     "activation": "Initial Enrollment",
@@ -207,7 +207,7 @@
     "comparisonLoadFailed": "Failed to load node comparison data. Check the time filter and try again.",
     "comparisonPlaceholder": "Select up to {count} nodes to compare",
     "comparisonTitle": "Node Comparison",
-    "cpu": "CPU Usage",
+    "cpu": "Process CPU",
     "deadLetters": "Dead-letter Items",
     "description": "Review Agent runtime metrics or collect pprof profiles on demand",
     "diskFree": "Free Disk Space",
@@ -247,13 +247,15 @@
       "unavailable": "No Samples",
       "warning": "Warning"
     },
-    "title": "Performance Diagnostics",
+    "title": "Agent Diagnostics",
     "to": "To",
     "trendMetrics": {
-      "cpuPercent": "CPU Usage",
+      "cpuPercent": "Process CPU",
       "memoryBytes": "Process Memory",
       "queueDepth": "Queue Depth",
-      "websocketRttMs": "WebSocket RTT"
+      "websocketRttMs": "WebSocket RTT",
+      "hostCpuPercent": "Host CPU usage",
+      "hostMemoryPercent": "Host memory usage"
     },
     "trendTitle": "Selected Time-range Trend",
     "unavailableMetrics": "Unavailable Metrics",

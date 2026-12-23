@@ -1,0 +1,33 @@
+{
+  "detailTitle": "Detail node: {name}",
+  "host": "Mesin host",
+  "hostHint": "Jika program berjalan di kontainer, ini adalah angka host, bukan batas kontainer.",
+  "process": "Proses ini",
+  "cpu": "Penggunaan CPU",
+  "memory": "Memori",
+  "disks": "Partisi disk",
+  "mountPoint": "Titik mount",
+  "device": "Perangkat",
+  "fsType": "Sistem berkas",
+  "used": "Terpakai",
+  "total": "Total",
+  "usedPercent": "Penggunaan",
+  "sampledAt": "Waktu sampel",
+  "stale": "Sampel kedaluwarsa",
+  "noReport": "Node ini belum melaporkan data sumber daya",
+  "noDisks": "Belum ada partisi disk yang dikumpulkan",
+  "runningTasks": "Tugas berjalan",
+  "noRunningTasks": "Tidak ada yang berjalan saat ini",
+  "hiddenTasks": "{count} lainnya tidak dapat Anda lihat",
+  "executionId": "ID eksekusi",
+  "elapsed": "Berjalan",
+  "scheduledTask": "Tugas terjadwal",
+  "triggerKind": "Pemicu",
+  "triggerKinds": {
+    "scheduled": "Terjadwal",
+    "manual": "Manual",
+    "retry": "Coba ulang"
+  },
+  "trendHint": "Setiap titik adalah nilai tertinggi pada rentang itu; celah berarti tidak ada data.",
+  "searchTask": "Nama tugas atau ID eksekusi"
+}

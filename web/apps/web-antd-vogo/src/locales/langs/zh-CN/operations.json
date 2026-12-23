@@ -174,9 +174,18 @@
       "redis_available": "Redis 可用（1 可用 / 0 不可用）",
       "telemetry_dropped": "丢弃采样数",
       "cron_failed_count": "系统任务失败次数",
-      "queue_backlog_seconds": "队列积压时长（秒）"
+      "queue_backlog_seconds": "队列积压时长（秒）",
+      "agent_offline_seconds": "Agent 离线时长（秒）",
+      "job_queue_wait_seconds": "任务排队时长（秒）"
     },
-    "receiverKeepHint": "留空沿用现有接收人；要换的话按每行或逗号分隔重新填写全部接收人"
+    "receiverKeepHint": "留空沿用现有接收人；要换的话按每行或逗号分隔重新填写全部接收人",
+    "deliveryKind": "通知类型",
+    "agentOfflineHint": "失联时间达到阈值就通知，又有节点失联时不等冷却。计划停机前先在「{menu}」点「{drain}」，就不会通知。",
+    "jobQueueHint": "等待最久的任务排队时间达到阈值就通知，并写明是没有能接的 Agent，还是在等空闲名额。",
+    "deliveryKinds": {
+      "firing": "告警",
+      "resolved": "恢复"
+    }
   },
   "logForward": {
     "title": "日志外发",
@@ -297,8 +306,8 @@
     "noticesEmpty": "还没有通知过租户"
   },
   "profiling": {
-    "serverTitle": "性能诊断",
-    "serverDescription": "按需采集 Server 实例的性能剖析（pprof）：CPU、堆内存、协程、锁竞争和阻塞，可以一次选多种，打成一个 zip。文件存在数据库里，任何一台 Server 节点都能查看和下载，保留 7 天后自动清理；可以在线查看火焰图和函数排行，也可以下载后用 go tool pprof 打开。Agent 的采集在 Agent中心 → 性能诊断。",
+    "serverTitle": "Server诊断",
+    "serverDescription": "按需采集 Server 实例的性能剖析（pprof）：CPU、堆内存、协程、锁竞争和阻塞，可以一次选多种，打成一个 zip。文件存在数据库里，任何一台 Server 节点都能查看和下载，保留 7 天后自动清理；可以在线查看火焰图和函数排行，也可以下载后用 go tool pprof 打开。Agent 的采集在 Agent中心 → Agent诊断。",
     "collect": "采集",
     "collectTitle": {
       "server": "采集 Server 实例的性能剖析",
@@ -496,7 +505,7 @@
       "release": "发布管理",
       "job": "任务管理",
       "execution": "执行记录",
-      "alert_event": "告警规则",
+      "alert_event": "任务告警",
       "delivery": "投递记录",
       "employee": "部门管理"
     },

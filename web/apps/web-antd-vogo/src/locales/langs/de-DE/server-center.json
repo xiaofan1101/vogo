@@ -1,6 +1,6 @@
 {
   "nodes": {
-    "title": "Knotenverwaltung",
+    "title": "Server-Knoten",
     "description": "Laufende Server-Prozesse. Jeder Prozess meldet sich beim Start selbst an und erneuert sich alle 15 Sekunden; ohne Erneuerung für 60 Sekunden gilt er als offline. Ein beendeter Prozess bleibt als offline sichtbar, bis ein neuer Prozess seine Knotennummer übernimmt.",
     "refresh": "Aktualisieren",
     "action": "Aktionen",
@@ -150,7 +150,7 @@
     "fingerprint": "Fingerabdruck des lokalen Hauptschlüssels",
     "fingerprintPlaceholder": "Bitte wählen Sie einen lokalen Hauptschlüssel aus",
     "fingerprintRequired": "Bitte wählen Sie einen lokalen Hauptschlüssel aus",
-    "fingerprintHint": "Zeigt die lokalen Hauptschlüssel, die der Server-Knoten dieser Anfrage in seinem Schlüsselverzeichnis {dir} besitzt, jeweils mit Rolle und Erzeugungszeit (die frühere aus Dateinamen-Zeit und Änderungszeit). Prüfen Sie vor der Auswahl unter Server-Center → Knotenverwaltung, dass jeder Online-Server-Knoten ihn besitzt.",
+    "fingerprintHint": "Zeigt die lokalen Hauptschlüssel, die der Server-Knoten dieser Anfrage in seinem Schlüsselverzeichnis {dir} besitzt, jeweils mit Rolle und Erzeugungszeit (die frühere aus Dateinamen-Zeit und Änderungszeit). Prüfen Sie vor der Auswahl unter Server-Center → Server-Knoten, dass jeder Online-Server-Knoten ihn besitzt.",
     "noLocalKeys": "Auf dem Server, der diese Anfrage bearbeitet hat, gibt es noch keinen lokalen Hauptschlüssel. Bitte erzeugen Sie zuerst einen Hauptschlüssel, legen Sie ihn im lokalen Hauptschlüsselverzeichnis jedes Servers ab, aktualisieren Sie dann diese Seite und wählen Sie ihn aus.",
     "generateKey": "Hauptschlüssel erzeugen",
     "dataKeyTitle": "Wiederverwendung von Datenschlüsseln und Entschlüsselungscache",
@@ -237,9 +237,9 @@
     "pendingFirst": "{selected} ist ausgewählt und wird nach einem Klick auf „{button}“ oben rechts wirksam.",
     "generatedAdopt": "Auf diesen Hauptschlüssel umstellen",
     "generatedLater": "Später umstellen",
-    "generatedStepSync": "Bei nur einem Server-Knoten nicht nötig. Bei mehreren synchronisieren Sie diesen Schlüssel unter Server-Center → Knotenverwaltung auf die anderen Online-Knoten.",
+    "generatedStepSync": "Bei nur einem Server-Knoten nicht nötig. Bei mehreren synchronisieren Sie diesen Schlüssel unter Server-Center → Server-Knoten auf die anderen Online-Knoten.",
     "refresh": "Aktualisieren",
-    "openServerNodes": "In Server-Center → Knotenverwaltung synchronisieren",
+    "openServerNodes": "In Server-Center → Server-Knoten synchronisieren",
     "localKeys": {
       "title": "Lokale Hauptschlüssel",
       "description": "Mit lokalen Hauptschlüsseln braucht jeder Online-Server-Knoten den aktuellen und alle früheren Hauptschlüssel. Die Schlüssel liegen nur in den Schlüsselverzeichnissen der Server-Knoten; einem Knoten ohne Schlüssel kann ein Knoten mit Schlüssel ihn übertragen, ohne dass er durch den Browser geht.",

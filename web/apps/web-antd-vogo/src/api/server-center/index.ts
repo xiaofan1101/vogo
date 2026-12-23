@@ -1,6 +1,7 @@
 import type { EncryptionApi } from './encryption';
 
 import type { MonitorOperationsApi } from '#/api/monitor/operations';
+import type { HostDisk } from '#/components/node-resources/types';
 
 import { requestClient } from '#/api/request';
 
@@ -72,6 +73,20 @@ export namespace ServerCenterApi {
     /** 还没有样本时为空 */
     latest: NodeSample | null;
     items: NodeTrendPoint[];
+    /** 节点不在线，或者最近一条样本已经过去太久 */
+    stale: boolean;
+    disks: HostDisk[];
+    /** 磁盘分区的采集时间，还没采到过时为空 */
+    disksAt: string;
+  }
+
+  /** 正在一台节点上执行的定时任务 */
+  export interface RunningTask {
+    id: string;
+    taskName: string;
+    triggerKind: 'manual' | 'retry' | 'scheduled';
+    startedAt: string;
+    durationMs: number;
   }
 
   export interface AgentGateway {
@@ -129,6 +144,14 @@ export async function getServerNodeMetricsApi(params: {
   return requestClient.get<ServerCenterApi.NodeMetrics>('/admin/server-center/nodes/metrics', {
     params,
   });
+}
+
+/** 正在一台节点上执行的定时任务；任务中心的任务由 Agent 执行，不在这里 */
+export async function getServerNodeRunningTasksApi(params: { instanceId: string; nodeId: number }) {
+  return requestClient.get<{ items: ServerCenterApi.RunningTask[] }>(
+    '/admin/server-center/nodes/running-tasks',
+    { params },
+  );
 }
 
 /** 把节点缺的当前、历史和后台生成过的本地主密钥同步过去 */

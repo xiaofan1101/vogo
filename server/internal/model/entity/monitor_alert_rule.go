@@ -36,4 +36,5 @@ type MonitorAlertRule struct {
 	CreatedAt       *gtime.Time `json:"created_at"        orm:"created_at"        description:""`
 	UpdatedAt       *gtime.Time `json:"updated_at"        orm:"updated_at"        description:""`
 	DeletedAt       *gtime.Time `json:"deleted_at"        orm:"deleted_at"        description:""`
+	ObservedSince   *gtime.Time `json:"observed_since"    orm:"observed_since"    description:"观察起点：连续检查从这个时间开始，离线时长和排队时长不早于它算起，避免停机、维护结束后误报"`
 }

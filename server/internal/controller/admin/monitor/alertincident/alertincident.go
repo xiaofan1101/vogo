@@ -8,7 +8,7 @@ import (
 func mapMonitorAlertIncident(item model.MonitorAlertIncidentItem) alertincidentv1.MonitorAlertIncidentItem {
 	deliveries := make([]alertincidentv1.MonitorAlertDeliveryItem, 0, len(item.Deliveries))
 	for _, delivery := range item.Deliveries {
-		deliveries = append(deliveries, alertincidentv1.MonitorAlertDeliveryItem{Id: delivery.Id, Channel: delivery.Channel,
+		deliveries = append(deliveries, alertincidentv1.MonitorAlertDeliveryItem{Id: delivery.Id, Kind: delivery.Kind, Channel: delivery.Channel,
 			ReceiverMasked: delivery.ReceiverMasked, Status: delivery.Status, RetryCount: delivery.RetryCount,
 			ScheduledAt: delivery.ScheduledAt, SentAt: delivery.SentAt, Error: delivery.Error})
 	}

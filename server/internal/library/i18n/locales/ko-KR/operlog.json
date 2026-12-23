@@ -293,5 +293,8 @@
   "operlog.actions.doc": "API 문서",
   "operlog.actions.groups": "그룹 목록 불러오기",
   "operlog.actions.reset-lookups": "사용자 다시 찾기",
-  "operlog.actions.update-bot": "봇 채널 저장"
+  "operlog.actions.update-bot": "봇 채널 저장",
+  "operlog.actions.resources": "리소스 현황 보기",
+  "operlog.actions.running": "실행 중인 작업 보기",
+  "operlog.actions.running-tasks": "실행 중인 작업 보기"
 }

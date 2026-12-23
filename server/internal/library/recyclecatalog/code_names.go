@@ -9,7 +9,7 @@ var (
 	dependencyConditionNames = codeNames("recycle.dependency_condition_", "success", "failure", "completed")
 	alertChannelNames        = codeNames("queue_ops.channel_", "inbox", "email", "webhook", "bot")
 	alertMetricNames         = codeNames("monitor.metric_name_", "request.error_rate", "request.p95_ms", "host.cpu_percent", "host.memory_percent", "host.disk_percent",
-		"database.available", "redis.available", "telemetry.dropped", "cron.failed_count", "queue.backlog_seconds")
+		"database.available", "redis.available", "telemetry.dropped", "cron.failed_count", "queue.backlog_seconds", "agent.offline_seconds", "job.queue_wait_seconds")
 	storageDriverNames = codeNames("export_value.storage_driver.", "local", "s3", "minio", "oss", "cos", "us3")
 )
 

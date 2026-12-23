@@ -12,8 +12,13 @@ const mocks = vi.hoisted(() => ({
   codes: [] as string[],
   metrics: vi.fn(),
   push: vi.fn(),
+  running: vi.fn(),
 }));
-vi.mock('#/api/server-center', () => ({ getServerNodeMetricsApi: mocks.metrics }));
+vi.mock('#/api/server-center', () => ({
+  getServerNodeMetricsApi: mocks.metrics,
+  getServerNodeRunningTasksApi: mocks.running,
+}));
+vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: () => ({}) }));
 vi.mock('#/api/request', () => ({ requestClient: {} }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('#/locales', () => ({
@@ -25,7 +30,7 @@ vi.mock('@vben/access', () => ({
     hasAccessByCodes: (codes: string[]) => codes.every((code) => mocks.codes.includes(code)),
   }),
 }));
-vi.mock('../components/node-trend-chart.vue', () => ({
+vi.mock('#/components/node-resources/trend-chart.vue', () => ({
   default: {
     props: ['format', 'points', 'range', 'title'],
     setup: (props: { points: { at: string; value: null | number }[]; title: string }) => () => {
@@ -102,6 +107,18 @@ function metrics(cpuPercent: number): ServerCenterApi.NodeMetrics {
       redisAvailable: false,
     },
     range: '24h',
+    disks: [
+      {
+        device: '/dev/sda1',
+        fsType: 'ext4',
+        mountPoint: '/',
+        total: 100 * 1024 ** 3,
+        used: 40 * 1024 ** 3,
+        usedPercent: 42.1,
+      },
+    ],
+    disksAt: '2026-12-12T08:00:00Z',
+    stale: false,
   };
 }
 
@@ -215,11 +232,58 @@ describe('server node detail', () => {
   });
 
   it('says so when the node has no samples yet', async () => {
-    mocks.metrics.mockResolvedValue({ items: [], latest: null, range: '24h' });
+    mocks.metrics.mockResolvedValue({
+      disks: [],
+      disksAt: '',
+      items: [],
+      latest: null,
+      range: '24h',
+      stale: false,
+    });
 
     await openDrawer(node());
 
     expect(text('-no-samples')).toContain('server-center.nodes.detail.noSamples');
+  });
+
+  it('lists the disks and marks old samples', async () => {
+    mocks.metrics.mockResolvedValue({ ...metrics(12), stale: true });
+
+    await openDrawer(node());
+
+    const disks = document.querySelector('[data-test="node-disks"]')?.textContent;
+    expect(disks).toContain('/dev/sda1');
+    expect(disks).toContain('40.00 GB');
+    expect(disks).toContain('42.1%');
+    expect(text('-stale')).toContain('node-resources.stale');
+  });
+
+  it('lists running scheduled tasks only for accounts that may see task logs', async () => {
+    mocks.running.mockResolvedValue({
+      items: [
+        {
+          durationMs: 61_000,
+          id: '1',
+          startedAt: '2026-12-12T07:59:00Z',
+          taskName: 'Clean logs',
+          triggerKind: 'manual',
+        },
+      ],
+    });
+    await openDrawer(node());
+    expect(document.querySelector('[data-test="server-node-running"]')).toBeNull();
+    expect(mocks.running).not.toHaveBeenCalled();
+    cleanup.splice(0).forEach((dispose) => dispose());
+    document.body.innerHTML = '';
+
+    mocks.codes.push('system:cron:log-list');
+    await openDrawer(node());
+
+    expect(mocks.running).toHaveBeenCalledExactlyOnceWith({ instanceId: 'process-a', nodeId: 1 });
+    const running = document.querySelector('[data-test="server-node-running"]')?.textContent;
+    expect(running).toContain('Clean logs');
+    expect(running).toContain('node-resources.triggerKinds.manual');
+    expect(running).toContain('1.0 min');
   });
 
   it('links to profiling only for accounts that may open it', async () => {

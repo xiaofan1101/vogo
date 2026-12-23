@@ -92,6 +92,7 @@ export namespace MonitorOperationsApi {
 
   export interface AlertDeliveryItem {
     id: string;
+    kind: 'firing' | 'resolved';
     channel: string;
     receiverMasked: string;
     status: string;

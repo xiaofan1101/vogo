@@ -126,8 +126,8 @@ describe('agent manager architecture contract', () => {
     expect(JSON.stringify(en)).not.toMatch(/[\u3400-\u9FFF]/);
     expect(zh.title).toBe('Agent中心');
     expect(en.title).toBe('Agent Center');
-    expect(zh.nodes.title).toBe('节点管理');
-    expect(en.nodes.title).toBe('Node Management');
+    expect(zh.nodes.title).toBe('Agent节点');
+    expect(en.nodes.title).toBe('Agent Nodes');
     for (const reason of [
       'certificate_authority_missing',
       'certificate_authority_unavailable',

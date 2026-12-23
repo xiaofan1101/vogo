@@ -1,0 +1,33 @@
+{
+  "detailTitle": "ノードの詳細：{name}",
+  "host": "ホストマシン",
+  "hostHint": "コンテナで動作している場合は、コンテナの上限ではなくホストの値です。",
+  "process": "このプロセス",
+  "cpu": "CPU 使用率",
+  "memory": "メモリ",
+  "disks": "ディスクパーティション",
+  "mountPoint": "マウントポイント",
+  "device": "デバイス",
+  "fsType": "ファイルシステム",
+  "used": "使用済み",
+  "total": "合計",
+  "usedPercent": "使用率",
+  "sampledAt": "サンプリング時刻",
+  "stale": "サンプルが古い",
+  "noReport": "このノードはまだリソースデータを報告していません",
+  "noDisks": "ディスクパーティションはまだ収集されていません",
+  "runningTasks": "実行中のタスク",
+  "noRunningTasks": "現在実行中のタスクはありません",
+  "hiddenTasks": "ほかに閲覧権限のないタスクが {count} 件",
+  "executionId": "実行 ID",
+  "elapsed": "経過時間",
+  "scheduledTask": "定期タスク",
+  "triggerKind": "トリガー",
+  "triggerKinds": {
+    "scheduled": "スケジュール",
+    "manual": "手動",
+    "retry": "再試行"
+  },
+  "trendHint": "各点はその時間帯の最大値です。途切れている部分はデータがありません。",
+  "searchTask": "タスク名または実行 ID"
+}

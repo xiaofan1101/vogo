@@ -1,6 +1,6 @@
 {
   "nodes": {
-    "title": "节点管理",
+    "title": "Server节点",
     "description": "列出在运行的 Server 进程。每个进程启动时自动登记，15 秒续约一次，60 秒没续约算离线；节点号被新进程复用前，已退出的进程显示为离线。",
     "refresh": "刷新",
     "action": "操作",
@@ -150,7 +150,7 @@
     "fingerprint": "本地主密钥指纹",
     "fingerprintPlaceholder": "请选择本地主密钥",
     "fingerprintRequired": "请选择本地主密钥",
-    "fingerprintHint": "列出的是处理本次请求的 Server 节点在主密钥目录 {dir} 里持有的本地主密钥，每把标出身份和生成时间（取文件名里的时间和文件修改时间中较早的一个）。选用前请在「Server中心 → 节点管理」确认每台在线 Server 节点都有这把主密钥。",
+    "fingerprintHint": "列出的是处理本次请求的 Server 节点在主密钥目录 {dir} 里持有的本地主密钥，每把标出身份和生成时间（取文件名里的时间和文件修改时间中较早的一个）。选用前请在「Server中心 → Server节点」确认每台在线 Server 节点都有这把主密钥。",
     "noLocalKeys": "处理本次请求的服务器上还没有本地主密钥。请先生成主密钥，放到每台服务器的本地主密钥目录后刷新本页再选择。",
     "generateKey": "生成主密钥",
     "dataKeyTitle": "数据密钥复用与解密缓存",
@@ -237,9 +237,9 @@
     "pendingFirst": "已选 {selected}，点右上角「{button}」后生效。",
     "generatedAdopt": "换成这把主密钥",
     "generatedLater": "稍后再换",
-    "generatedStepSync": "只有一台 Server 节点时可以跳过；有多台时，到「Server中心 → 节点管理」把这把主密钥同步到其他在线节点。",
+    "generatedStepSync": "只有一台 Server 节点时可以跳过；有多台时，到「Server中心 → Server节点」把这把主密钥同步到其他在线节点。",
     "refresh": "刷新",
-    "openServerNodes": "去「Server中心 → 节点管理」同步",
+    "openServerNodes": "去「Server中心 → Server节点」同步",
     "localKeys": {
       "title": "本地主密钥",
       "description": "使用本地主密钥时，每台在线 Server 节点都要持有当前主密钥和历史主密钥。主密钥只存在 Server 节点的主密钥目录里；缺的节点可以从持有它的节点同步过去，主密钥内容不经过浏览器。",

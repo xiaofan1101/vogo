@@ -174,9 +174,18 @@
       "redis_available": "Redis disponibile (1 sì / 0 no)",
       "telemetry_dropped": "Campioni scartati",
       "cron_failed_count": "Errori delle attività di sistema",
-      "queue_backlog_seconds": "Durata dell'arretrato in coda (secondi)"
+      "queue_backlog_seconds": "Durata dell'arretrato in coda (secondi)",
+      "agent_offline_seconds": "Tempo offline dell’Agent (secondi)",
+      "job_queue_wait_seconds": "Attesa delle attività in coda (secondi)"
     },
-    "receiverKeepHint": "Lascia vuoto per mantenere i destinatari attuali; per cambiarli, reinserisci tutti i destinatari, uno per riga o separati da virgole"
+    "receiverKeepHint": "Lascia vuoto per mantenere i destinatari attuali; per cambiarli, reinserisci tutti i destinatari, uno per riga o separati da virgole",
+    "deliveryKind": "Tipo di notifica",
+    "agentOfflineHint": "L’avviso parte quando un nodo non risponde per la durata della soglia; se se ne perde un altro non si attende il raffreddamento. Prima di un fermo pianificato scegli «{drain}» in {menu}.",
+    "jobQueueHint": "L’avviso parte quando l’attività in attesa da più tempo raggiunge la soglia, con il motivo: nessun Agent disponibile o attesa di un posto.",
+    "deliveryKinds": {
+      "firing": "Avviso",
+      "resolved": "Rientro"
+    }
   },
   "logForward": {
     "title": "Inoltro dei log",
@@ -297,8 +306,8 @@
     "noticesEmpty": "Nessun tenant ancora notificato"
   },
   "profiling": {
-    "serverTitle": "Diagnostica delle prestazioni",
-    "serverDescription": "Raccoglie su richiesta i profili delle prestazioni (pprof) delle istanze Server: CPU, heap, goroutine, contesa dei lock e blocchi. È possibile selezionarne più di uno, raggruppati in un unico zip. I file sono salvati nel database, disponibili da ogni nodo Server, ed eliminati automaticamente dopo 7 giorni; è possibile visualizzare online il flame graph e la classifica delle funzioni oppure scaricarli e aprirli con go tool pprof. La raccolta per gli Agent si trova in Centro Agent → Diagnostica delle prestazioni.",
+    "serverTitle": "Diagnostica Server",
+    "serverDescription": "Raccoglie su richiesta i profili delle prestazioni (pprof) delle istanze Server: CPU, heap, goroutine, contesa dei lock e blocchi. È possibile selezionarne più di uno, raggruppati in un unico zip. I file sono salvati nel database, disponibili da ogni nodo Server, ed eliminati automaticamente dopo 7 giorni; è possibile visualizzare online il flame graph e la classifica delle funzioni oppure scaricarli e aprirli con go tool pprof. La raccolta per gli Agent si trova in Centro Agent → Diagnostica Agent.",
     "collect": "Raccogli",
     "collectTitle": {
       "server": "Raccogli il profilo delle prestazioni di un'istanza Server",
@@ -496,7 +505,7 @@
       "release": "Rilasci",
       "job": "Attività",
       "execution": "Esecuzioni",
-      "alert_event": "Regole di avviso",
+      "alert_event": "Avvisi attività",
       "delivery": "Cronologia consegne",
       "employee": "Reparti"
     },

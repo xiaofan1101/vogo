@@ -71,7 +71,7 @@
     "resumed": "Agent retomado",
     "runStatus": "Estado de execução",
     "serverNode": "Nó do Server que atende",
-    "title": "Gestão de nós"
+    "title": "Nós Agent"
   },
   "configuration": {
     "activation": "Registro inicial",
@@ -207,7 +207,7 @@
     "comparisonLoadFailed": "Falha ao carregar os dados de comparação dos nós. Verifique o filtro de tempo e tente novamente.",
     "comparisonPlaceholder": "Selecione até {count} nós para comparar",
     "comparisonTitle": "Comparação de nós",
-    "cpu": "Uso de CPU",
+    "cpu": "CPU do processo",
     "deadLetters": "Itens de dead-letter",
     "description": "Revise as métricas de execução do Agent ou colete perfis pprof sob demanda",
     "diskFree": "Espaço livre em disco",
@@ -247,13 +247,15 @@
       "unavailable": "Sem amostras",
       "warning": "Aviso"
     },
-    "title": "Diagnóstico de desempenho",
+    "title": "Diagnóstico Agent",
     "to": "Até",
     "trendMetrics": {
-      "cpuPercent": "Uso de CPU",
+      "cpuPercent": "CPU do processo",
       "memoryBytes": "Memória do processo",
       "queueDepth": "Profundidade da fila",
-      "websocketRttMs": "WebSocket RTT"
+      "websocketRttMs": "WebSocket RTT",
+      "hostCpuPercent": "CPU do host",
+      "hostMemoryPercent": "Memória do host"
     },
     "trendTitle": "Tendência no período selecionado",
     "unavailableMetrics": "Métricas indisponíveis",

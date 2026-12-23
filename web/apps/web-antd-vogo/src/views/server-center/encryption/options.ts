@@ -12,7 +12,7 @@ export const ENCRYPTION_LIST_CODE = 'server-center:encryption:list';
 export const ENCRYPTION_MANAGE_CODE = 'server-center:encryption:manage';
 /** 「Server中心 → 加密主密钥」页的路径，顶栏未配置提示的「去配置」跳到这里。 */
 export const ENCRYPTION_PAGE_PATH = '/server-center/encryption';
-/** 「Server中心 → 节点管理」页：各节点持有哪些本地主密钥、把主密钥同步到缺少的节点。 */
+/** 「Server中心 → Server节点」页：各节点持有哪些本地主密钥、把主密钥同步到缺少的节点。 */
 export const SERVER_NODES_PATH = '/server-center/nodes';
 export const SERVER_NODE_LIST_CODE = 'server-center:node:list';
 

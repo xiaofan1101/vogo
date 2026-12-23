@@ -293,5 +293,8 @@
   "operlog.actions.doc": "介面文件",
   "operlog.actions.groups": "讀取群組清單",
   "operlog.actions.reset-lookups": "重新查找人員",
-  "operlog.actions.update-bot": "儲存機器人管道"
+  "operlog.actions.update-bot": "儲存機器人管道",
+  "operlog.actions.resources": "檢視資源情況",
+  "operlog.actions.running": "查看執行中任務",
+  "operlog.actions.running-tasks": "查看執行中任務"
 }

@@ -1,0 +1,33 @@
+{
+  "detailTitle": "Dettagli del nodo: {name}",
+  "host": "Macchina host",
+  "hostHint": "Se il programma gira in un container, questi sono i dati dell’host, non i limiti del container.",
+  "process": "Questo processo",
+  "cpu": "Utilizzo CPU",
+  "memory": "Memoria",
+  "disks": "Partizioni del disco",
+  "mountPoint": "Punto di mount",
+  "device": "Dispositivo",
+  "fsType": "File system",
+  "used": "Usato",
+  "total": "Totale",
+  "usedPercent": "Utilizzo",
+  "sampledAt": "Rilevato il",
+  "stale": "Campione obsoleto",
+  "noReport": "Questo nodo non ha ancora inviato dati sulle risorse",
+  "noDisks": "Nessuna partizione rilevata finora",
+  "runningTasks": "Attività in esecuzione",
+  "noRunningTasks": "Nulla in esecuzione al momento",
+  "hiddenTasks": "Altre {count} non visibili per te",
+  "executionId": "ID esecuzione",
+  "elapsed": "Trascorso",
+  "scheduledTask": "Attività pianificata",
+  "triggerKind": "Attivazione",
+  "triggerKinds": {
+    "scheduled": "Pianificata",
+    "manual": "Manuale",
+    "retry": "Nuovo tentativo"
+  },
+  "trendHint": "Ogni punto è il valore massimo del periodo; le interruzioni indicano dati mancanti.",
+  "searchTask": "Nome attività o ID esecuzione"
+}

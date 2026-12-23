@@ -60,10 +60,34 @@ func TestSendReportsProcessTransportAndAgentFigures(t *testing.T) {
 	}
 }
 
+func TestCollectReportsTheHostBesideTheProcess(t *testing.T) {
+	reporter := NewReporter(&fakeAPI{}, t.TempDir(), unchanged, logging.Default())
+
+	report, err := reporter.Collect(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if report.HostCpuPercent == nil || *report.HostCpuPercent < 0 || *report.HostCpuPercent > 100 {
+		t.Fatalf("host CPU = %v", report.HostCpuPercent)
+	}
+	if report.HostMemoryTotal == nil || report.HostMemoryUsed == nil || *report.HostMemoryTotal <= 0 || *report.HostMemoryUsed > *report.HostMemoryTotal {
+		t.Fatalf("host memory = %v / %v", report.HostMemoryUsed, report.HostMemoryTotal)
+	}
+	if len(report.HostDisks) == 0 {
+		t.Fatal("the partition holding the data directory is missing")
+	}
+	for _, name := range []string{"hostCpuPercent", "hostMemory", "hostDisks"} {
+		if slices.Contains(report.UnavailableMetrics, name) {
+			t.Fatalf("a sampled metric was listed as unavailable: %v", report.UnavailableMetrics)
+		}
+	}
+}
+
 func TestCollectNamesUnsampledMetricsInsteadOfReportingZero(t *testing.T) {
 	reporter := NewReporter(&fakeAPI{}, t.TempDir()+"/missing", unchanged, logging.Default())
 
-	report, err := reporter.Collect()
+	report, err := reporter.Collect(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

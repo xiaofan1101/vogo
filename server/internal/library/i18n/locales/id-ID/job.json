@@ -200,6 +200,7 @@
   "job.name_required": "Masukkan nama tugas.",
   "job.name_too_long": "Nama tugas tidak boleh lebih dari 128 karakter.",
   "job.no_owner_department": "Anda tidak memiliki departemen yang dapat memiliki tugas.",
+  "job.node_not_task_agent": "Node ini bukan Task Agent sehingga tidak menjalankan tugas dari pusat tugas.",
   "job.not_completable": "Tugas tidak dalam status yang dapat diselesaikan.",
   "job.not_startable": "Tugas tidak dalam status yang dapat dimulai.",
   "job.reason_agent_lease_expired": "Lease Agent telah kedaluwarsa.",

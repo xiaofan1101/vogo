@@ -200,6 +200,7 @@
   "job.name_required": "Enter a job name.",
   "job.name_too_long": "The job name cannot exceed 128 characters.",
   "job.no_owner_department": "You do not have a department that can own jobs.",
+  "job.node_not_task_agent": "This node is not a Task Agent, so it does not run Task Center jobs.",
   "job.not_completable": "The task is not in a state that can be completed.",
   "job.not_startable": "The task is not in a state that can be started.",
   "job.reason_agent_lease_expired": "The agent lease expired.",

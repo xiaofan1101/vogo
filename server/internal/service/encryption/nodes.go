@@ -131,7 +131,7 @@ const (
 	KeyRoleUnregistered = "unregistered"
 )
 
-// KnownLocalKey 是「Server中心 → 加密主密钥」和「Server中心 → 节点管理」列出的一把本地主密钥（不含密钥内容）。
+// KnownLocalKey 是「Server中心 → 加密主密钥」和「Server中心 → Server节点」列出的一把本地主密钥（不含密钥内容）。
 type KnownLocalKey struct {
 	Fingerprint string
 	GeneratedAt string

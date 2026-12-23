@@ -1464,7 +1464,7 @@ VALUES
 
 -- ----------------------------------------------------------------------------
 -- 6. Agent中心与任务中心（含性能诊断记录）
---    页面：Agent中心 / 运行环境、节点管理、Agent 配置、运行诊断；任务中心 / 概览、任务管理、执行记录、告警规则；
+--    页面：Agent中心 / 运行环境、Agent节点、节点配置、Agent诊断；任务中心 / 概览、任务管理、执行记录、任务告警；
 --          监控 / 性能剖析（Server 实例的采集记录，只在 default）；回收站里的任务、依赖、运行环境、Agent 配置、节点、告警规则。
 --
 --    场景清单
@@ -1653,7 +1653,8 @@ SELECT n.token_id, n.tenant_id, n.runtime_environment_id, n.id, n.agent_type,
 INSERT INTO shared.agent_diagnostic_sample (id, tenant_id, runtime_environment_id, node_id, agent_type, collected_at, cpu_percent,
                                             memory_bytes, heap_bytes, disk_free_bytes, goroutines, gc_pause_ns, open_fds, running_tasks,
                                             queue_depth, spool_bytes, outbox_items, dead_letter_items, reconnect_count, websocket_rtt_ms,
-                                            handler_metrics)
+                                            handler_metrics, host_cpu_percent, host_memory_total, host_memory_used,
+                                            host_disk_percent)
 SELECT 9000000000307000000 + g, 'vogo_test', 9000000000301000001, 9000000000304000001, 'task',
        now() - interval '1 hour' - g * interval '10 minutes', round((3 + (g % 7) * 4.5)::numeric, 3), 60000000 + g * 1048576,
        20000000 + g * 524288, 50000000000 - g * 1000000, 20 + g % 9, 1000000 * g, 30 + g % 5, g % 3, g % 4, g * 2048, g % 2, 0, g / 10, 15 + g % 20,
@@ -1663,12 +1664,14 @@ SELECT 9000000000307000000 + g, 'vogo_test', 9000000000301000001, 90000000003040
                                                                                       'totalDurationMs', g * 1500, 'maxDurationMs', 3200),
                                                          'http', jsonb_build_object('runs', g * 2, 'succeeded', g * 2, 'failed', 0,
                                                                                     'totalDurationMs', g * 400, 'maxDurationMs', 900)),
-                          '__vogoUnavailableMetrics', '[]'::jsonb)
+                          '__vogoUnavailableMetrics', '[]'::jsonb),
+       round((25 + (g % 9) * 6.5)::numeric, 3), 17179869184, 9663676416 + g::bigint * 104857600, 63.2
   FROM generate_series(1, 30) g;
 INSERT INTO shared.agent_diagnostic_sample (id, tenant_id, runtime_environment_id, node_id, agent_type, collected_at, cpu_percent,
                                             memory_bytes, heap_bytes, disk_free_bytes, goroutines, gc_pause_ns, open_fds, running_tasks,
                                             queue_depth, spool_bytes, outbox_items, dead_letter_items, reconnect_count, websocket_rtt_ms,
-                                            handler_metrics)
+                                            handler_metrics, host_cpu_percent, host_memory_total, host_memory_used,
+                                            host_disk_percent)
 SELECT 9000000000307000100 + g, 'vogo_test', 9000000000301000001, 9000000000304000002, 'task',
        now() - interval '30 minutes' - g * interval '15 minutes', round((1.5 + g)::numeric, 3), 45000000 + g * 1048576,
        15000000, 30000000000, 18, 500000 * g, CASE WHEN g <= 2 THEN 0 ELSE 25 END, 0, 0, 0, 0, CASE WHEN g = 1 THEN 1 ELSE 0 END, 2,
@@ -1676,8 +1679,16 @@ SELECT 9000000000307000100 + g, 'vogo_test', 9000000000301000001, 90000000003040
        jsonb_build_object('availableSlots', 0, 'draining', true, 'effectiveConcurrency', 2, 'packagedSlots', 2,
                           'spoolItems', 0, 'completionPendingBytes', CASE WHEN g = 1 THEN 4096 ELSE 0 END,
                           'handlers', '{}'::jsonb,
-                          '__vogoUnavailableMetrics', CASE WHEN g <= 2 THEN '["openFds", "websocketRttMs"]'::jsonb ELSE '[]'::jsonb END)
+                          '__vogoUnavailableMetrics', CASE WHEN g <= 2 THEN '["openFds", "websocketRttMs"]'::jsonb ELSE '[]'::jsonb END),
+       round((60 + g * 5)::numeric, 3), 8589934592, 7730941133, 63.2
   FROM generate_series(1, 6) g;
+
+-- 节点详情的磁盘分区只留最近一次，存在节点记录上
+UPDATE shared.agent_node
+   SET host_disks = '[{"mountPoint": "/", "device": "/dev/nvme0n1p2", "fsType": "ext4", "total": 107374182400, "used": 64424509440, "usedPercent": 63.2, "own": true},
+                      {"mountPoint": "/data", "device": "/dev/nvme1n1", "fsType": "xfs", "total": 536870912000, "used": 499289948160, "usedPercent": 93.0}]'::jsonb,
+       host_disks_at = now() - interval '45 minutes'
+ WHERE tenant_id = 'vogo_test' AND id IN (9000000000304000001, 9000000000304000002);
 
 -- 6.6 性能诊断记录（vogo_test，Agent 目标；target_id 是节点记录编号）。都已过期限或失败，不占「同时进行」名额。
 INSERT INTO shared.diagnostic_capture (id, tenant_id, target_type, target_id, target_name, profile_types, seconds, status, error_key,
@@ -1870,12 +1881,14 @@ VALUES
 INSERT INTO shared.agent_diagnostic_sample (id, tenant_id, runtime_environment_id, node_id, agent_type, collected_at, cpu_percent,
                                             memory_bytes, heap_bytes, disk_free_bytes, goroutines, gc_pause_ns, open_fds, running_tasks,
                                             queue_depth, spool_bytes, outbox_items, dead_letter_items, reconnect_count, websocket_rtt_ms,
-                                            handler_metrics)
+                                            handler_metrics, host_cpu_percent, host_memory_total, host_memory_used,
+                                            host_disk_percent)
 SELECT 9000000000307500000 + g, 'default', 1500001, 9000000000304500001, 'task',
        now() - interval '2 hours' - g * interval '10 minutes', round((2 + g)::numeric, 3), 50000000, 18000000, 40000000000, 16, 200000 * g,
        22, 0, 0, 0, 0, 0, 0, 12,
        jsonb_build_object('availableSlots', 2, 'draining', false, 'effectiveConcurrency', 2, 'packagedSlots', 2, 'spoolItems', 0,
-                          'completionPendingBytes', 0, 'handlers', '{}'::jsonb, '__vogoUnavailableMetrics', '[]'::jsonb)
+                          'completionPendingBytes', 0, 'handlers', '{}'::jsonb, '__vogoUnavailableMetrics', '[]'::jsonb),
+       round((30 + g)::numeric, 3), 8589934592, 3221225472, 41.5
   FROM generate_series(1, 5) g;
 
 -- 性能诊断记录：Server 目标只属于平台（target_id 是 Server 的雪花节点号，这里用一个不在运行的节点号 1023）；另有一条 Agent 目标

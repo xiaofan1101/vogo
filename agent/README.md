@@ -6,6 +6,7 @@
 agent/
 ├── bundle/     # bounded executable-footer codec shared by Server and Agents
 ├── scriptspec/ # script declaration format shared by Server and the Task Agent
+├── hostdisk/   # disk partitions of the host machine, shared by Server and Agents
 ├── client/     # everything that is the same for every Agent type (library, no binary)
 └── task/       # GoFrame Task Center executor (vogo-agent-task)
 ```
@@ -24,7 +25,7 @@ agent/
 | `gateway`                  | first enrollment, certificate renewal, the six connections and the `control`, `config` and `diagnostic` calls                  |
 | `control`                  | command loop, acknowledgements and performance profiling requests                                                              |
 | `remoteconfig`             | revisioned configuration polling and typed setting readers                                                                     |
-| `diagnostic`               | process metrics and periodic reports                                                                                           |
+| `diagnostic`               | process and host metrics (CPU, memory, disk partitions) and periodic reports                                                   |
 | `profiling`                | pprof collection and chunked upload                                                                                            |
 | `logging`, `logging/gflog` | logger contract and its GoFrame implementation                                                                                 |
 | `transport`, `protocol`    | multi-channel WebSocket transport, envelope and the messages shared by every type                                              |
@@ -79,9 +80,9 @@ The six channels of one Agent may land on different Server nodes; no stickiness 
 
 ```bash
 cd agent
-go test ./bundle/... ./client/... ./scriptspec/... ./task/...
-go test -race ./bundle/... ./client/... ./scriptspec/... ./task/...
-go vet ./bundle/... ./client/... ./scriptspec/... ./task/...
+go test ./bundle/... ./client/... ./hostdisk/... ./scriptspec/... ./task/...
+go test -race ./bundle/... ./client/... ./hostdisk/... ./scriptspec/... ./task/...
+go vet ./bundle/... ./client/... ./hostdisk/... ./scriptspec/... ./task/...
 ```
 
 Use `scripts/vogo/vogo.sh build` to create resource-packed Agent templates. The Server exposes those templates through the authenticated Agent Center download flow; a raw `go build ./task` output deliberately cannot start because it contains neither trusted resources nor a tenant footer.

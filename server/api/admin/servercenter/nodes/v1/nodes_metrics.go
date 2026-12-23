@@ -20,6 +20,22 @@ type MetricsRes struct {
 	// Latest 是最近一条样本；这台节点还没有样本时为空，items 也为空。
 	Latest *MetricsSample `json:"latest"`
 	Items  []MetricsPoint `json:"items"`
+	// Stale 为 true 表示节点不在线，或者最近一条样本已经过去太久。
+	Stale bool `json:"stale"`
+	// Disks 是所在机器的磁盘分区，按挂载点排序；DisksAt 是采集时间，还没采到过时为空。
+	Disks   []DiskItem `json:"disks"`
+	DisksAt string     `json:"disksAt"`
+}
+
+// DiskItem 是一个磁盘分区，大小是字节数。
+type DiskItem struct {
+	MountPoint  string  `json:"mountPoint"`
+	Device      string  `json:"device"`
+	FSType      string  `json:"fsType"`
+	Total       int64   `json:"total"`
+	Used        int64   `json:"used"`
+	UsedPercent float64 `json:"usedPercent"`
+	Own         bool    `json:"own" dc:"程序目录在这个分区上"`
 }
 
 // MetricsSample 是一条样本：available 为 false 表示有的项没采到，原因在 message。

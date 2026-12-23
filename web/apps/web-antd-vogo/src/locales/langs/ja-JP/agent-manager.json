@@ -71,7 +71,7 @@
     "resumed": "Agent のタスク受付を再開しました",
     "runStatus": "稼働状態",
     "serverNode": "接続先の Server ノード",
-    "title": "ノード管理"
+    "title": "Agent ノード"
   },
   "configuration": {
     "activation": "初回接続方式",
@@ -207,7 +207,7 @@
     "comparisonLoadFailed": "ノード比較データの読み込みに失敗しました。フィルターの期間を確認して再試行してください",
     "comparisonPlaceholder": "比較するノードを選択（最大 {count} 個）",
     "comparisonTitle": "ノード比較",
-    "cpu": "CPU 使用率",
+    "cpu": "プロセス CPU",
     "deadLetters": "デッドレター",
     "description": "Agent が報告した実行メトリクスを確認したり、必要に応じて pprof パフォーマンスプロファイルを収集したりします",
     "diskFree": "ディスクの空き容量",
@@ -247,13 +247,15 @@
       "unavailable": "サンプルなし",
       "warning": "警告"
     },
-    "title": "パフォーマンス診断",
+    "title": "Agent 診断",
     "to": "終了日時",
     "trendMetrics": {
-      "cpuPercent": "CPU 使用率",
+      "cpuPercent": "プロセス CPU",
       "memoryBytes": "プロセスメモリ",
       "queueDepth": "キューの深さ",
-      "websocketRttMs": "WebSocket RTT"
+      "websocketRttMs": "WebSocket RTT",
+      "hostCpuPercent": "ホスト CPU 使用率",
+      "hostMemoryPercent": "ホストメモリ使用率"
     },
     "trendTitle": "選択した期間の推移",
     "unavailableMetrics": "取得できないメトリクス",

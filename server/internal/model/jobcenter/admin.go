@@ -266,6 +266,50 @@ type ExecutionAttemptItem struct {
 	Error        string
 }
 
+// OfflineAgent 是一个心跳超时的 Agent 节点。
+type OfflineAgent struct {
+	Id              int64
+	Name            string
+	EnvironmentName string
+	LastSeenAt      *gtime.Time
+}
+
+// QueueWait 是一次在排队的执行：从什么时候起可以领取、在哪个运行环境、有没有在线的 Agent 能接。
+type QueueWait struct {
+	Since           *gtime.Time
+	EnvironmentName string
+	HasAgent        bool
+}
+
+// NodeRunningItem 是分给一个 Task Agent 节点、还没有结束的一次执行尝试。
+type NodeRunningItem struct {
+	Id          int64
+	ExecutionId int64
+	JobName     string
+	HandlerType string
+	ShardIndex  int
+	Status      string
+	// StartedAt 是开始执行的时间，还没开始时是分发时间。
+	StartedAt  *gtime.Time
+	DurationMs int64
+}
+
+// NodeRunningInput 是运行中任务的查询条件；Keyword 匹配任务名称，或等于执行 ID。
+type NodeRunningInput struct {
+	PageInput
+	NodeId  int64
+	Keyword string
+	Status  string
+}
+
+// NodeRunningOutput 是一个 Task Agent 节点的运行中任务。
+type NodeRunningOutput struct {
+	Items []NodeRunningItem
+	// Total 是有权查看、符合筛选条件的总数；Hidden 是数据范围外、只计数不列出的，不受筛选影响。
+	Total  int
+	Hidden int
+}
+
 type ExecutionDetailOutput struct {
 	ExecutionItem
 	Result   json.RawMessage

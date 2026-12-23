@@ -24,7 +24,7 @@ func monitorRoutes(group *ghttp.RouterGroup) {
 		group.Bind(monitorlogforward.NewV1())
 	})
 
-	// Server中心 → 性能诊断：按需采集 Server 实例的性能剖析，只有平台能用
+	// Server中心 → Server诊断：按需采集 Server 实例的性能剖析，只有平台能用
 	group.Group("/profiling", func(group *ghttp.RouterGroup) {
 		group.Middleware(middleware.PlatformOnly)
 		group.Bind(monitorprofiling.NewV1())

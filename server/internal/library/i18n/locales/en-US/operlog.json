@@ -293,5 +293,8 @@
   "operlog.actions.doc": "API document",
   "operlog.actions.groups": "Load groups",
   "operlog.actions.reset-lookups": "Look up people again",
-  "operlog.actions.update-bot": "Save bot channel"
+  "operlog.actions.update-bot": "Save bot channel",
+  "operlog.actions.resources": "View resource usage",
+  "operlog.actions.running": "View running tasks",
+  "operlog.actions.running-tasks": "View running tasks"
 }

@@ -228,7 +228,7 @@ useFieldAccess('job-center:alert');
 </script>
 
 <template>
-  <!-- 不再写「告警规则」小标题：所在页面和抽屉的标题已经是它。 -->
+  <!-- 「告警规则」标题由外层写：任务告警页写成小标题，任务的抽屉写成抽屉标题。 -->
   <section>
     <a-alert
       class="mb-4"

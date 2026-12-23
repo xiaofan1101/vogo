@@ -244,6 +244,7 @@ type MonitorAlertIncidentItem struct {
 
 type MonitorAlertDeliveryItem struct {
 	Id             int64
+	Kind           string
 	Channel        string
 	ReceiverMasked string
 	Status         string

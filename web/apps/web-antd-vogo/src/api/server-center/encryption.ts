@@ -41,7 +41,7 @@ export namespace EncryptionApi {
     cacheMaxEntries: number;
   }
 
-  /** 一把本地主密钥在在线 Server 节点上的持有情况；缺的在「Server中心 → 节点管理」同步 */
+  /** 一把本地主密钥在在线 Server 节点上的持有情况；缺的在「Server中心 → Server节点」同步 */
   export interface LocalKeyHolding extends ServerCenterApi.MasterKey {
     /** 持有它的在线节点数 */
     held: number;
@@ -160,7 +160,7 @@ export async function updateEncryptionApi(data: EncryptionApi.SaveParams) {
   });
 }
 
-/** 生成一把本地主密钥：写进处理本次请求的 Server 节点，别的节点在「Server中心 → 节点管理」同步 */
+/** 生成一把本地主密钥：写进处理本次请求的 Server 节点，别的节点在「Server中心 → Server节点」同步 */
 export async function generateLocalMasterKeyApi() {
   return requestClient.post<EncryptionApi.GeneratedKey>(
     '/admin/server-center/encryption/local-key',

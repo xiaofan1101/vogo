@@ -71,7 +71,7 @@
     "resumed": "Agent возобновил приём задач",
     "runStatus": "Состояние работы",
     "serverNode": "Обслуживающий узел Server",
-    "title": "Управление узлами"
+    "title": "Узлы Agent"
   },
   "configuration": {
     "activation": "Способ первого подключения",
@@ -207,7 +207,7 @@
     "comparisonLoadFailed": "Не удалось загрузить данные сравнения узлов. Проверьте период фильтра и повторите попытку",
     "comparisonPlaceholder": "Выберите узлы для сравнения (не более {count})",
     "comparisonTitle": "Сравнение узлов",
-    "cpu": "Загрузка CPU",
+    "cpu": "CPU процесса",
     "deadLetters": "Элементы недоставленных сообщений",
     "description": "Просмотр рабочих метрик, передаваемых Agent, или сбор профилей pprof по запросу",
     "diskFree": "Свободное место на диске",
@@ -247,13 +247,15 @@
       "unavailable": "Нет сэмплов",
       "warning": "Предупреждение"
     },
-    "title": "Диагностика производительности",
+    "title": "Диагностика Agent",
     "to": "Время окончания",
     "trendMetrics": {
-      "cpuPercent": "Загрузка CPU",
+      "cpuPercent": "CPU процесса",
       "memoryBytes": "Память процесса",
       "queueDepth": "Глубина очереди",
-      "websocketRttMs": "WebSocket RTT"
+      "websocketRttMs": "WebSocket RTT",
+      "hostCpuPercent": "CPU хоста",
+      "hostMemoryPercent": "Память хоста"
     },
     "trendTitle": "Динамика за выбранный период",
     "unavailableMetrics": "Недоступные метрики",

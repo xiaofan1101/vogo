@@ -200,6 +200,7 @@
   "job.name_required": "タスク名は必須です",
   "job.name_too_long": "タスク名は 128 文字以内で入力してください",
   "job.no_owner_department": "現在のユーザーには、タスクの所属先として使用できる部署がありません",
+  "job.node_not_task_agent": "このノードは Task Agent ではないため、タスクセンターのタスクは実行しません",
   "job.not_completable": "タスクは完了可能な状態ではありません",
   "job.not_startable": "タスクは開始可能な状態ではありません",
   "job.reason_agent_lease_expired": "Agent のリースの有効期限が切れました",

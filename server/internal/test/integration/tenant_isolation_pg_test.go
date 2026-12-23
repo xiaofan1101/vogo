@@ -372,7 +372,7 @@ func TestPostgresSeedsProtectedRoleIdentities(t *testing.T) {
 	}
 	// New management modules require an explicit grant for ordinary roles. The admin baseline
 	// contains only its explicitly assigned current menus. 2400（Server中心）不在这里：平台管理员原有的
-	// 「性能剖析」（310）挪进了 Server中心，跟着继承了这个目录；节点管理、加密主密钥仍只授超管。
+	// 「性能剖析」（310）挪进了 Server中心，跟着继承了这个目录；Server节点、加密主密钥仍只授超管。
 	const superOnlyMenus = "1800,1801,1803,1804,1901,1902,1903,1904,1908,2000,2001,2002,2003,2004,2005,2006,2200,2210,2300,2301,2401,2402,18010,18011,18012,18030,18031,18032,18040,19010,19011,19012,19020,19021,19040,19041,19080,19081,20010,20011,20020,20030,20031,20040,20041,20042,20050,20060,22001,22002,22003,22004,22005,22006,22101,22102,22103,22104,23010,23011,23012,23013,23014,23015,23016,23017,23018,23019,24010,24011,24020,24021"
 	var actualSuperOnlyMenus string
 	if err := db.QueryRow(`

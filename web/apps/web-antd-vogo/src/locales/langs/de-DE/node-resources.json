@@ -1,0 +1,33 @@
+{
+  "detailTitle": "Knotendetails: {name}",
+  "host": "Hostrechner",
+  "hostHint": "Läuft das Programm in einem Container, sind dies die Werte des Hosts, nicht die Containergrenzen.",
+  "process": "Dieser Prozess",
+  "cpu": "CPU-Auslastung",
+  "memory": "Arbeitsspeicher",
+  "disks": "Datenträgerpartitionen",
+  "mountPoint": "Einhängepunkt",
+  "device": "Gerät",
+  "fsType": "Dateisystem",
+  "used": "Belegt",
+  "total": "Gesamt",
+  "usedPercent": "Auslastung",
+  "sampledAt": "Erfasst am",
+  "stale": "Veralteter Messwert",
+  "noReport": "Dieser Knoten hat noch keine Ressourcendaten gemeldet",
+  "noDisks": "Noch keine Partitionen erfasst",
+  "runningTasks": "Laufende Aufgaben",
+  "noRunningTasks": "Derzeit läuft nichts",
+  "hiddenTasks": "{count} weitere ohne Leseberechtigung",
+  "executionId": "Ausführungs-ID",
+  "elapsed": "Laufzeit",
+  "scheduledTask": "Geplante Aufgabe",
+  "triggerKind": "Auslöser",
+  "triggerKinds": {
+    "scheduled": "Geplant",
+    "manual": "Manuell",
+    "retry": "Wiederholung"
+  },
+  "trendHint": "Jeder Punkt ist der Höchstwert des Abschnitts; Lücken bedeuten fehlende Daten.",
+  "searchTask": "Aufgabenname oder Ausführungs-ID"
+}

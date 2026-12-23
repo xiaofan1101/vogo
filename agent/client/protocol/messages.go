@@ -1,5 +1,7 @@
 package protocol
 
+import "vogo-agent-hostdisk"
+
 // 这里是 control、config、diagnostic 三条通道的消息，各种 Agent 都一样。report、task、log 三条通道
 // 传的是具体 Agent 的业务消息，放在各自的模块里。
 
@@ -73,6 +75,11 @@ type DiagnosticReport struct {
 	WebsocketRttMs     *int64         `json:"websocketRttMs,omitempty"`
 	UnavailableMetrics []string       `json:"unavailableMetrics,omitempty"`
 	HandlerMetrics     map[string]any `json:"handlerMetrics"`
+	// 下面是所在机器的数字，上面的 CPU、内存是 Agent 进程自己的。
+	HostCpuPercent  *float64        `json:"hostCpuPercent,omitempty"`
+	HostMemoryTotal *int64          `json:"hostMemoryTotal,omitempty"`
+	HostMemoryUsed  *int64          `json:"hostMemoryUsed,omitempty"`
+	HostDisks       []hostdisk.Disk `json:"hostDisks,omitempty"`
 }
 
 // DiagnosticProfileChunk 是回传打包的剖析文件（zip）的一片，Data 是 base64；ID 是采集命令的编号。

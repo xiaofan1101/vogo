@@ -26,4 +26,5 @@ type MonitorAlertDelivery struct {
 	TextParams         *gjson.Json `json:"text_params"         orm:"text_params"         description:"error 的参数：系统写的原因和失败原因存翻译编码，读出时按查看人的语言渲染"`
 	CreatedAt          *gtime.Time `json:"created_at"          orm:"created_at"          description:""`
 	UpdatedAt          *gtime.Time `json:"updated_at"          orm:"updated_at"          description:""`
+	Kind               string      `json:"kind"                orm:"kind"                description:"通知内容：firing 告警，resolved 恢复"`
 }

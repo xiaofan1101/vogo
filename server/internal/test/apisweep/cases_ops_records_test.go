@@ -33,6 +33,14 @@ func init() {
 			nodes := opsItems(opsTenant(c, "GET /admin/agent-manager/nodes", map[string]any{"page": 1, "pageSize": 1}, nil))
 			req.query = map[string]any{"nodeIds": []any{opsText(nodes[0]["id"])}}
 		},
+		"GET /admin/agent-manager/nodes/resources": func(c *caseCtx, req *request) {
+			samples := opsItems(opsTenant(c, "GET /admin/agent-manager/diagnostics", map[string]any{"page": 1, "pageSize": 1}, nil))
+			req.query = map[string]any{"id": opsText(samples[0]["nodeId"])}
+		},
+		"GET /admin/job-center/executions/running": func(c *caseCtx, req *request) {
+			nodes := opsItems(opsTenant(c, "GET /admin/agent-manager/nodes", map[string]any{"page": 1, "pageSize": 1}, nil))
+			req.query = map[string]any{"nodeId": opsText(nodes[0]["id"])}
+		},
 		"GET /admin/agent-manager/diagnostics/analysis": func(c *caseCtx, req *request) {
 			samples := opsItems(opsTenant(c, "GET /admin/agent-manager/diagnostics", map[string]any{"page": 1, "pageSize": 1}, nil))
 			req.query = map[string]any{"nodeId": opsText(samples[0]["nodeId"])}

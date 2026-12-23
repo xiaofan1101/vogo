@@ -200,6 +200,7 @@
   "job.name_required": "Bitte geben Sie einen Aufgabennamen ein.",
   "job.name_too_long": "Der Aufgabenname darf höchstens 128 Zeichen lang sein.",
   "job.no_owner_department": "Sie haben keine Abteilung, der Aufgaben zugeordnet werden können.",
+  "job.node_not_task_agent": "Dieser Knoten ist kein Task Agent und führt keine Aufgaben des Aufgabencenters aus.",
   "job.not_completable": "Die Aufgabe befindet sich nicht in einem Status, in dem sie abgeschlossen werden kann.",
   "job.not_startable": "Die Aufgabe befindet sich nicht in einem Status, in dem sie gestartet werden kann.",
   "job.reason_agent_lease_expired": "Die Agent-Lease ist abgelaufen.",

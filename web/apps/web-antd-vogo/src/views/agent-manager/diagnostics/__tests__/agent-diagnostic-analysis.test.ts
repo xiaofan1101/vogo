@@ -43,6 +43,8 @@ function point(
   return {
     at,
     cpuPercent: 10,
+    hostCpuPercent: 80,
+    hostMemoryPercent: 25,
     memoryBytes: '512',
     queueDepth: 0,
     websocketRttMs: '10',

@@ -92,6 +92,11 @@ func diagnosticWindow(input agentmodel.DiagnosticAnalysisInput, latest, now time
 	return from, to, nil
 }
 
+// availableDiagnostic 是聚合时排除「没采到」的样本的条件：采不到的指标在库里存 0，名字记在 handler_metrics 里。
+func availableDiagnostic(metric string) string {
+	return "FILTER (WHERE jsonb_exists(handler_metrics->'" + diagnosticUnavailableMetricsKey + "','" + metric + "') IS NOT TRUE)"
+}
+
 // loadDiagnosticTrend 把 from 到 to（两头都算）平均分段，每段按 (tenant_id, node_id, collected_at) 索引取一次范围、
 // 算出最大值，没有采样的段不返回。不对整段数据按时间分组：分组键是表达式，数据库估不出有几组，会先把整段排序。
 // 采不到的指标在库里存 0，名字记在 handler_metrics 里，算最大值时排除。
@@ -105,9 +110,8 @@ func loadDiagnosticTrend(ctx context.Context, tx gdb.TX, tenantID string, nodeID
 		MemoryBytes    *int64      `json:"memory_bytes"`
 		QueueDepth     int         `json:"queue_depth"`
 		WebsocketRttMs *int64      `json:"websocket_rtt_ms"`
-	}
-	available := func(metric string) string {
-		return "FILTER (WHERE jsonb_exists(handler_metrics->'" + diagnosticUnavailableMetricsKey + "','" + metric + "') IS NOT TRUE)"
+		HostCpu        *float64    `json:"host_cpu"`
+		HostMemory     *float64    `json:"host_memory"`
 	}
 	if err := tx.Ctx(ctx).Raw(`
 		WITH points AS (
@@ -118,10 +122,12 @@ func loadDiagnosticTrend(ctx context.Context, tx gdb.TX, tenantID string, nodeID
 		 CROSS JOIN LATERAL (
 			SELECT COUNT(*) AS samples,
 			       (ARRAY_AGG(reconnect_count ORDER BY collected_at))[1] AS first_reconnect,
-			       MAX(cpu_percent) `+available("cpuPercent")+` AS cpu_percent,
-			       MAX(memory_bytes) `+available("memoryBytes")+` AS memory_bytes,
+			       MAX(cpu_percent) `+availableDiagnostic("cpuPercent")+` AS cpu_percent,
+			       MAX(memory_bytes) `+availableDiagnostic("memoryBytes")+` AS memory_bytes,
 			       MAX(queue_depth) AS queue_depth,
-			       MAX(websocket_rtt_ms) `+available("websocketRttMs")+` AS websocket_rtt_ms
+			       MAX(websocket_rtt_ms) `+availableDiagnostic("websocketRttMs")+` AS websocket_rtt_ms,
+			       MAX(host_cpu_percent) `+availableDiagnostic("hostCpuPercent")+` AS host_cpu,
+			       MAX(host_memory_used * 100.0 / NULLIF(host_memory_total, 0)) AS host_memory
 			  FROM `+dao.AgentDiagnosticSample.Table()+`
 			 WHERE tenant_id = $1 AND node_id = $2
 			   AND collected_at >= p.at AND collected_at < p.at + make_interval(secs => $5) AND collected_at <= $4
@@ -135,6 +141,7 @@ func loadDiagnosticTrend(ctx context.Context, tx gdb.TX, tenantID string, nodeID
 		output.Points = append(output.Points, agentmodel.DiagnosticTrendPoint{
 			At: formatDBTime(row.At), CpuPercent: row.CpuPercent, MemoryBytes: row.MemoryBytes,
 			QueueDepth: row.QueueDepth, WebsocketRttMs: row.WebsocketRttMs,
+			HostCpuPercent: row.HostCpu, HostMemoryPercent: row.HostMemory,
 		})
 	}
 	if len(rows) > 0 {

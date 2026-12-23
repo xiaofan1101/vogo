@@ -1,0 +1,33 @@
+{
+  "detailTitle": "Detalles del nodo: {name}",
+  "host": "Máquina anfitriona",
+  "hostHint": "Si el programa se ejecuta en un contenedor, son los datos del anfitrión, no los límites del contenedor.",
+  "process": "Este proceso",
+  "cpu": "Uso de CPU",
+  "memory": "Memoria",
+  "disks": "Particiones de disco",
+  "mountPoint": "Punto de montaje",
+  "device": "Dispositivo",
+  "fsType": "Sistema de archivos",
+  "used": "Usado",
+  "total": "Total",
+  "usedPercent": "Uso",
+  "sampledAt": "Hora de muestreo",
+  "stale": "Muestra desactualizada",
+  "noReport": "Este nodo aún no ha informado datos de recursos",
+  "noDisks": "Aún no se han recopilado particiones",
+  "runningTasks": "Tareas en ejecución",
+  "noRunningTasks": "No hay nada en ejecución",
+  "hiddenTasks": "{count} más sin permiso para verlas",
+  "executionId": "ID de ejecución",
+  "elapsed": "Transcurrido",
+  "scheduledTask": "Tarea programada",
+  "triggerKind": "Activador",
+  "triggerKinds": {
+    "scheduled": "Programado",
+    "manual": "Manual",
+    "retry": "Reintento"
+  },
+  "trendHint": "Cada punto es el valor máximo del tramo; los huecos indican falta de datos.",
+  "searchTask": "Nombre de la tarea o ID de ejecución"
+}

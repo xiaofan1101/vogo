@@ -19,6 +19,7 @@ func (c *ControllerV1) GetAnalysis(ctx context.Context, req *v1.GetAnalysisReq) 
 		points = append(points, v1.TrendPoint{
 			At: point.At, CpuPercent: point.CpuPercent, MemoryBytes: point.MemoryBytes,
 			QueueDepth: point.QueueDepth, WebsocketRttMs: point.WebsocketRttMs,
+			HostCpuPercent: point.HostCpuPercent, HostMemoryPercent: point.HostMemoryPercent,
 		})
 	}
 	return &v1.GetAnalysisRes{

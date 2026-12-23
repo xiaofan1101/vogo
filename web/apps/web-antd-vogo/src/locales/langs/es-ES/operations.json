@@ -174,9 +174,18 @@
       "redis_available": "Redis disponible (1 sí / 0 no)",
       "telemetry_dropped": "Muestras descartadas",
       "cron_failed_count": "Fallos de tareas del sistema",
-      "queue_backlog_seconds": "Antigüedad de la acumulación en cola (segundos)"
+      "queue_backlog_seconds": "Antigüedad de la acumulación en cola (segundos)",
+      "agent_offline_seconds": "Tiempo sin conexión del Agent (segundos)",
+      "job_queue_wait_seconds": "Espera de tareas en cola (segundos)"
     },
-    "receiverKeepHint": "Déjelo vacío para mantener los destinatarios actuales; para cambiarlos, escriba de nuevo todos, uno por línea o separados por comas"
+    "receiverKeepHint": "Déjelo vacío para mantener los destinatarios actuales; para cambiarlos, escriba de nuevo todos, uno por línea o separados por comas",
+    "deliveryKind": "Tipo de notificación",
+    "agentOfflineHint": "Se avisa cuando un nodo lleva sin contacto el tiempo del umbral; si se pierde otro, no se espera el tiempo de enfriamiento. Antes de una parada planificada, elija «{drain}» en {menu}.",
+    "jobQueueHint": "Se avisa cuando la tarea que más espera alcanza el umbral, con el motivo: ningún Agent puede tomarla o espera una plaza libre.",
+    "deliveryKinds": {
+      "firing": "Alerta",
+      "resolved": "Recuperación"
+    }
   },
   "logForward": {
     "title": "Reenvío de registros",
@@ -297,8 +306,8 @@
     "noticesEmpty": "Todavía no se ha notificado a ningún inquilino"
   },
   "profiling": {
-    "serverTitle": "Diagnóstico de rendimiento",
-    "serverDescription": "Recoja bajo demanda perfiles pprof de las instancias del servidor: CPU, heap, goroutines, contención de mutex y bloqueos. Si selecciona varios a la vez, se agrupan en un único zip. Los archivos se guardan en la base de datos, están disponibles desde cualquier nodo Server y se conservan 7 días. Consulte aquí los gráficos de llama y las funciones principales, o descárguelos para usarlos con go tool pprof. Los perfiles de los Agent se recogen en Centro de Agent → Diagnóstico de rendimiento.",
+    "serverTitle": "Diagnóstico Server",
+    "serverDescription": "Recoja bajo demanda perfiles pprof de las instancias del servidor: CPU, heap, goroutines, contención de mutex y bloqueos. Si selecciona varios a la vez, se agrupan en un único zip. Los archivos se guardan en la base de datos, están disponibles desde cualquier nodo Server y se conservan 7 días. Consulte aquí los gráficos de llama y las funciones principales, o descárguelos para usarlos con go tool pprof. Los perfiles de los Agent se recogen en Centro de Agent → Diagnóstico Agent.",
     "collect": "Recoger",
     "collectTitle": {
       "server": "Perfilar una instancia del servidor",
@@ -496,7 +505,7 @@
       "release": "Publicaciones",
       "job": "Tareas",
       "execution": "Ejecuciones",
-      "alert_event": "Reglas de alerta",
+      "alert_event": "Alertas de tareas",
       "delivery": "Historial de entregas",
       "employee": "Departamentos"
     },

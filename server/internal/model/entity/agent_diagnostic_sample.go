@@ -33,4 +33,8 @@ type AgentDiagnosticSample struct {
 	WebsocketRttMs       int64       `json:"websocket_rtt_ms"       orm:"websocket_rtt_ms"       description:""`
 	HandlerMetrics       *gjson.Json `json:"handler_metrics"        orm:"handler_metrics"        description:""`
 	CreatedAt            *gtime.Time `json:"created_at"             orm:"created_at"             description:""`
+	HostCpuPercent       float64     `json:"host_cpu_percent"       orm:"host_cpu_percent"       description:"所在机器的 CPU 使用率；cpu_percent 是 Agent 进程自己的"`
+	HostMemoryTotal      int64       `json:"host_memory_total"      orm:"host_memory_total"      description:"所在机器的内存总量（字节）"`
+	HostMemoryUsed       int64       `json:"host_memory_used"       orm:"host_memory_used"       description:"所在机器的已用内存（字节）"`
+	HostDiskPercent      float64     `json:"host_disk_percent"      orm:"host_disk_percent"      description:"程序目录所在磁盘分区的使用率"`
 }

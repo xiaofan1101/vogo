@@ -27,6 +27,7 @@ type MonitorAlertIncidentItem struct {
 
 type MonitorAlertDeliveryItem struct {
 	Id             int64  `json:"id,string"`
+	Kind           string `json:"kind" dc:"firing 告警，resolved 恢复"`
 	Channel        string `json:"channel"`
 	ReceiverMasked string `json:"receiverMasked"`
 	Status         string `json:"status"`

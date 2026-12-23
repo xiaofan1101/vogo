@@ -1,0 +1,33 @@
+{
+  "detailTitle": "Chi tiết nút: {name}",
+  "host": "Máy chủ vật lý",
+  "hostHint": "Nếu chương trình chạy trong container, đây là số liệu của máy chủ, không phải giới hạn của container.",
+  "process": "Tiến trình này",
+  "cpu": "Mức dùng CPU",
+  "memory": "Bộ nhớ",
+  "disks": "Phân vùng đĩa",
+  "mountPoint": "Điểm gắn kết",
+  "device": "Thiết bị",
+  "fsType": "Hệ thống tệp",
+  "used": "Đã dùng",
+  "total": "Tổng",
+  "usedPercent": "Mức sử dụng",
+  "sampledAt": "Thời điểm lấy mẫu",
+  "stale": "Mẫu đã cũ",
+  "noReport": "Nút này chưa báo cáo dữ liệu tài nguyên",
+  "noDisks": "Chưa thu thập được phân vùng đĩa",
+  "runningTasks": "Tác vụ đang chạy",
+  "noRunningTasks": "Hiện không có tác vụ nào đang chạy",
+  "hiddenTasks": "Còn {count} tác vụ bạn không có quyền xem",
+  "executionId": "ID lần chạy",
+  "elapsed": "Đã chạy",
+  "scheduledTask": "Tác vụ định kỳ",
+  "triggerKind": "Kích hoạt",
+  "triggerKinds": {
+    "scheduled": "Theo lịch",
+    "manual": "Thủ công",
+    "retry": "Thử lại"
+  },
+  "trendHint": "Mỗi điểm là giá trị cao nhất trong khoảng; chỗ đứt là không có dữ liệu.",
+  "searchTask": "Tên tác vụ hoặc ID lần chạy"
+}

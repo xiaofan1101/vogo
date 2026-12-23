@@ -33,12 +33,13 @@ useFieldAccess('job-center:alert');
 
 <template>
   <BusinessDataView
-    :title="$t('task-center.alertRules.title')"
+    :title="$t('navigation.JobCenterAlerts')"
     resource="job-center:alert"
     :resources="['job-center:alert', 'job-center:alert-event']"
     @restored="loadJobs"
   >
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
+    <h2 class="mb-3 text-base font-semibold">{{ $t('task-center.alertRules.title') }}</h2>
     <AlertRulesPanel :jobs="jobs" />
     <AlertEventsPanel class="mt-6" :jobs="jobs" />
   </BusinessDataView>

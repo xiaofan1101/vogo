@@ -200,6 +200,7 @@
   "job.name_required": "任务名称不能为空",
   "job.name_too_long": "任务名称不能超过 128 个字符",
   "job.no_owner_department": "当前用户没有可用于任务归属的部门",
+  "job.node_not_task_agent": "这个节点不是 Task Agent，不执行任务中心的任务",
   "job.not_completable": "任务不处于可完成状态",
   "job.not_startable": "任务不处于可启动状态",
   "job.reason_agent_lease_expired": "Agent 租约已过期",

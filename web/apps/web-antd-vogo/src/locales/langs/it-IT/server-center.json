@@ -1,6 +1,6 @@
 {
   "nodes": {
-    "title": "Gestione nodi",
+    "title": "Nodi Server",
     "description": "Processi Server in esecuzione. Ogni processo si registra all'avvio e rinnova ogni 15 secondi; senza rinnovo per 60 secondi risulta offline. Un processo terminato resta elencato come offline finché un nuovo processo non riusa il suo numero di nodo.",
     "refresh": "Aggiorna",
     "action": "Azioni",
@@ -150,7 +150,7 @@
     "fingerprint": "Impronta della chiave master locale",
     "fingerprintPlaceholder": "Selezionare una chiave master locale",
     "fingerprintRequired": "Selezionare una chiave master locale",
-    "fingerprintHint": "Elenca le chiavi master locali che il nodo Server che gestisce questa richiesta ha nella directory {dir}, con ruolo e data di generazione (la più vecchia tra l'ora nel nome file e quella di modifica). Prima di sceglierne una, verifica in Centro Server → Gestione nodi che ogni nodo Server online la abbia.",
+    "fingerprintHint": "Elenca le chiavi master locali che il nodo Server che gestisce questa richiesta ha nella directory {dir}, con ruolo e data di generazione (la più vecchia tra l'ora nel nome file e quella di modifica). Prima di sceglierne una, verifica in Centro Server → Nodi Server che ogni nodo Server online la abbia.",
     "noLocalKeys": "Il server che ha gestito questa richiesta non ha ancora chiavi master locali. Generare una chiave master, collocarla nella directory delle chiavi master locali di ogni server, quindi aggiornare questa pagina e selezionarla.",
     "generateKey": "Genera chiave master",
     "dataKeyTitle": "Riutilizzo delle chiavi dati e cache di decifratura",
@@ -237,9 +237,9 @@
     "pendingFirst": "È selezionata {selected}: ha effetto dopo aver fatto clic su \"{button}\" in alto a destra.",
     "generatedAdopt": "Passa a questa chiave master",
     "generatedLater": "Cambia più tardi",
-    "generatedStepSync": "Non serve con un solo nodo Server. Con più nodi, sincronizza questa chiave sugli altri nodi online in Centro Server → Gestione nodi.",
+    "generatedStepSync": "Non serve con un solo nodo Server. Con più nodi, sincronizza questa chiave sugli altri nodi online in Centro Server → Nodi Server.",
     "refresh": "Aggiorna",
-    "openServerNodes": "Sincronizza in Centro Server → Gestione nodi",
+    "openServerNodes": "Sincronizza in Centro Server → Nodi Server",
     "localKeys": {
       "title": "Chiavi master locali",
       "description": "Con le chiavi master locali, ogni nodo Server online deve avere la chiave attuale e le precedenti. Le chiavi stanno solo nelle directory delle chiavi dei nodi Server; un nodo che ne è privo può riceverla da un nodo che la possiede, senza passare dal browser.",

@@ -35,4 +35,8 @@ type AgentDiagnosticSample struct {
 	WebsocketRttMs       any         //
 	HandlerMetrics       *gjson.Json //
 	CreatedAt            *gtime.Time //
+	HostCpuPercent       any         // 所在机器的 CPU 使用率；cpu_percent 是 Agent 进程自己的
+	HostMemoryTotal      any         // 所在机器的内存总量（字节）
+	HostMemoryUsed       any         // 所在机器的已用内存（字节）
+	HostDiskPercent      any         // 程序目录所在磁盘分区的使用率
 }

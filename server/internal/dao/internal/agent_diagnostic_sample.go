@@ -43,6 +43,10 @@ type AgentDiagnosticSampleColumns struct {
 	WebsocketRttMs       string //
 	HandlerMetrics       string //
 	CreatedAt            string //
+	HostCpuPercent       string // 所在机器的 CPU 使用率；cpu_percent 是 Agent 进程自己的
+	HostMemoryTotal      string // 所在机器的内存总量（字节）
+	HostMemoryUsed       string // 所在机器的已用内存（字节）
+	HostDiskPercent      string // 程序目录所在磁盘分区的使用率
 }
 
 // agentDiagnosticSampleColumns holds the columns for the table agent_diagnostic_sample.
@@ -69,6 +73,10 @@ var agentDiagnosticSampleColumns = AgentDiagnosticSampleColumns{
 	WebsocketRttMs:       "websocket_rtt_ms",
 	HandlerMetrics:       "handler_metrics",
 	CreatedAt:            "created_at",
+	HostCpuPercent:       "host_cpu_percent",
+	HostMemoryTotal:      "host_memory_total",
+	HostMemoryUsed:       "host_memory_used",
+	HostDiskPercent:      "host_disk_percent",
 }
 
 // NewAgentDiagnosticSampleDao creates and returns a new DAO object for table data access.

@@ -1,6 +1,6 @@
 {
   "nodes": {
-    "title": "Node Management",
+    "title": "Server Nodes",
     "description": "Running Server processes. Each process registers itself at startup and renews every 15 seconds; one that has not renewed for 60 seconds is offline. An exited process stays listed as offline until a new process reuses its node number.",
     "refresh": "Refresh",
     "action": "Actions",
@@ -150,7 +150,7 @@
     "fingerprint": "Local master key fingerprint",
     "fingerprintPlaceholder": "Select a local master key",
     "fingerprintRequired": "Select a local master key",
-    "fingerprintHint": "Lists the local master keys that the Server node handling this request holds in its key directory {dir}, each with its role and generation time (the earlier of the time in the file name and the file's modification time). Before choosing one, check in Server Center → Node Management that every online Server node holds it.",
+    "fingerprintHint": "Lists the local master keys that the Server node handling this request holds in its key directory {dir}, each with its role and generation time (the earlier of the time in the file name and the file's modification time). Before choosing one, check in Server Center → Server Nodes that every online Server node holds it.",
     "noLocalKeys": "The server that handled this request has no local master key yet. Generate a master key, put it in the local master key directory on every server, then refresh this page and select it.",
     "generateKey": "Generate master key",
     "dataKeyTitle": "Data key reuse and decryption cache",
@@ -237,9 +237,9 @@
     "pendingFirst": "{selected} is selected. It takes effect after you click \"{button}\" at the top right.",
     "generatedAdopt": "Switch to this key",
     "generatedLater": "Switch later",
-    "generatedStepSync": "Skip this with a single Server node. With several, sync this key to the other online nodes in Server Center → Node Management.",
+    "generatedStepSync": "Skip this with a single Server node. With several, sync this key to the other online nodes in Server Center → Server Nodes.",
     "refresh": "Refresh",
-    "openServerNodes": "Sync in Server Center → Node Management",
+    "openServerNodes": "Sync in Server Center → Server Nodes",
     "localKeys": {
       "title": "Local master keys",
       "description": "With local master keys, every online Server node needs the current and all previous master keys. Keys live only in the Server nodes' key directories; a node that lacks one can receive it from a node that holds it, and the key never passes through the browser.",

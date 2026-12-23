@@ -996,6 +996,18 @@
             "nullable": true,
             "type": "number"
           },
+          "hostCpuPercent": {
+            "description": "所在机器的 CPU 使用率，这一段里的最大值，采不到时为空",
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "hostMemoryPercent": {
+            "description": "所在机器的内存使用率，这一段里的最大值，采不到时为空",
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
           "memoryBytes": {
             "description": "这一段里的最大值，采不到时为空",
             "nullable": true,
@@ -1251,6 +1263,34 @@
         "properties": {},
         "type": "object"
       },
+      "vogo.api.admin.agentmanager.node.v1.DiskItem": {
+        "properties": {
+          "device": {
+            "type": "string"
+          },
+          "fsType": {
+            "type": "string"
+          },
+          "mountPoint": {
+            "type": "string"
+          },
+          "own": {
+            "description": "程序目录在这个分区上",
+            "type": "boolean"
+          },
+          "total": {
+            "type": "string"
+          },
+          "used": {
+            "type": "string"
+          },
+          "usedPercent": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "vogo.api.admin.agentmanager.node.v1.DrainReq": {
         "properties": {
           "draining": {
@@ -1438,6 +1478,130 @@
           },
           "version": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.agentmanager.node.v1.ResourcesPoint": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "goroutines": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "hostCpuPercent": {
+            "description": "所在机器的 CPU 使用率",
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "hostDiskPercent": {
+            "description": "程序目录所在磁盘分区的使用率",
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "hostMemoryPercent": {
+            "description": "所在机器的内存使用率",
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "processCpuPercent": {
+            "description": "Agent 进程的 CPU 使用率",
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "processMemory": {
+            "description": "Agent 进程的内存（字节）",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.agentmanager.node.v1.ResourcesReq": {
+        "properties": {
+          "id": {
+            "minimum": 1,
+            "type": "string"
+          },
+          "range": {
+            "default": "24h",
+            "enum": [
+              "1h",
+              "24h",
+              "7d",
+              "30d"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.agentmanager.node.v1.ResourcesRes": {
+        "properties": {
+          "collectedAt": {
+            "type": "string"
+          },
+          "disks": {
+            "description": "所在机器的磁盘分区，按挂载点排序",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.agentmanager.node.v1.DiskItem"
+            },
+            "type": "array"
+          },
+          "disksAt": {
+            "description": "磁盘分区的采集时间，还没采到过时为空",
+            "type": "string"
+          },
+          "hostCpuPercent": {
+            "description": "所在机器的 CPU 使用率",
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "hostMemoryTotal": {
+            "description": "所在机器的内存总量（字节）",
+            "nullable": true,
+            "type": "string"
+          },
+          "hostMemoryUsed": {
+            "description": "所在机器的已用内存（字节）",
+            "nullable": true,
+            "type": "string"
+          },
+          "points": {
+            "description": "趋势，每个时间段一个点",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.agentmanager.node.v1.ResourcesPoint"
+            },
+            "type": "array"
+          },
+          "processCpuPercent": {
+            "description": "Agent 进程的 CPU 使用率",
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "processMemory": {
+            "description": "Agent 进程的内存（字节）",
+            "nullable": true,
+            "type": "string"
+          },
+          "range": {
+            "type": "string"
+          },
+          "stale": {
+            "description": "节点不在线，或者最近一次上报已经过去太久",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -9240,6 +9404,98 @@
         },
         "type": "object"
       },
+      "vogo.api.admin.jobcenter.execution.v1.RunningItem": {
+        "properties": {
+          "durationMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "executionId": {
+            "type": "string"
+          },
+          "handlerType": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "shardIndex": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "startedAt": {
+            "description": "开始执行的时间，还没开始时是分发时间",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.jobcenter.execution.v1.RunningReq": {
+        "properties": {
+          "keyword": {
+            "description": "任务名称或执行 ID",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "nodeId": {
+            "minimum": 1,
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "dispatching",
+              "running",
+              "cancelling"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "nodeId"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.jobcenter.execution.v1.RunningRes": {
+        "properties": {
+          "hidden": {
+            "description": "数据范围外的数量，不受筛选影响",
+            "format": "int32",
+            "type": "integer"
+          },
+          "items": {
+            "description": "先开始的在前",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.jobcenter.execution.v1.RunningItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "有权查看、符合筛选条件的总数",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "vogo.api.admin.jobcenter.execution.v1.ShardAttemptsReq": {
         "properties": {
           "executionId": {
@@ -13841,6 +14097,10 @@
           "id": {
             "type": "string"
           },
+          "kind": {
+            "description": "firing 告警，resolved 恢复",
+            "type": "string"
+          },
           "receiverMasked": {
             "type": "string"
           },
@@ -17079,6 +17339,36 @@
         "properties": {},
         "type": "object"
       },
+      "vogo.api.admin.servercenter.nodes.v1.DiskItem": {
+        "properties": {
+          "device": {
+            "type": "string"
+          },
+          "fsType": {
+            "type": "string"
+          },
+          "mountPoint": {
+            "type": "string"
+          },
+          "own": {
+            "description": "程序目录在这个分区上",
+            "type": "boolean"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "used": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "usedPercent": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "vogo.api.admin.servercenter.nodes.v1.GatewayItem": {
         "properties": {
           "address": {
@@ -17271,6 +17561,15 @@
       },
       "vogo.api.admin.servercenter.nodes.v1.MetricsRes": {
         "properties": {
+          "disks": {
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.servercenter.nodes.v1.DiskItem"
+            },
+            "type": "array"
+          },
+          "disksAt": {
+            "type": "string"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/vogo.api.admin.servercenter.nodes.v1.MetricsPoint"
@@ -17287,6 +17586,9 @@
           },
           "range": {
             "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -17364,6 +17666,55 @@
           },
           "probedAt": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.servercenter.nodes.v1.RunningTask": {
+        "properties": {
+          "durationMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "taskName": {
+            "type": "string"
+          },
+          "triggerKind": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "vogo.api.admin.servercenter.nodes.v1.RunningTasksReq": {
+        "properties": {
+          "instanceId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "nodeId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "instanceId"
+        ],
+        "type": "object"
+      },
+      "vogo.api.admin.servercenter.nodes.v1.RunningTasksRes": {
+        "properties": {
+          "items": {
+            "description": "先开始的在前，最多 100 条",
+            "items": {
+              "$ref": "#/components/schemas/vogo.api.admin.servercenter.nodes.v1.RunningTask"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -36179,6 +36530,113 @@
         "x-permission": "agent-manager:node:drain",
         "x-request-type": "DrainReq",
         "x-response-type": "DrainRes"
+      }
+    },
+    "/api/v1/admin/agent-manager/nodes/resources": {
+      "get": {
+        "operationId": "agentmanager.node.Resources",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "default": "24h",
+              "enum": [
+                "1h",
+                "24h",
+                "7d",
+                "30d"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.agentmanager.node.v1.ResourcesRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "Agent 节点的资源情况",
+        "tags": [
+          "Agent 管理"
+        ],
+        "x-permission": "agent-manager:node:list",
+        "x-request-type": "ResourcesReq",
+        "x-response-type": "ResourcesRes"
       }
     },
     "/api/v1/admin/agent-manager/nodes/status": {
@@ -55702,6 +56160,144 @@
         "x-permission": "job-center:execution:retry",
         "x-request-type": "RetryReq",
         "x-response-type": "RetryRes"
+      }
+    },
+    "/api/v1/admin/job-center/executions/running": {
+      "get": {
+        "operationId": "jobcenter.execution.Running",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "nodeId",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "description": "任务名称或执行 ID",
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "dispatching",
+                "running",
+                "cancelling"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.jobcenter.execution.v1.RunningRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "Task Agent 节点的运行中任务",
+        "tags": [
+          "任务中心"
+        ],
+        "x-permission": "job-center:execution:list",
+        "x-request-type": "RunningReq",
+        "x-response-type": "RunningRes"
       }
     },
     "/api/v1/admin/job-center/executions/shard-attempts": {
@@ -84720,6 +85316,107 @@
         "x-permission": "server-center:node:list",
         "x-request-type": "MetricsReq",
         "x-response-type": "MetricsRes"
+      }
+    },
+    "/api/v1/admin/server-center/nodes/running-tasks": {
+      "get": {
+        "operationId": "servercenter.nodes.RunningTasks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "nodeId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instanceId",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/vogo.api.admin.servercenter.nodes.v1.RunningTasksRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "summary": "Server 节点的运行中任务",
+        "tags": [
+          "Server中心"
+        ],
+        "x-permission": "system:cron:log-list",
+        "x-request-type": "RunningTasksReq",
+        "x-response-type": "RunningTasksRes"
       }
     },
     "/api/v1/admin/server-center/nodes/sync-master-keys": {

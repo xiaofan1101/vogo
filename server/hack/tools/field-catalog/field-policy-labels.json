@@ -583,5 +583,18 @@
   "max_length": "最大长度",
   "min": "最小值",
   "pattern": "格式规则",
-  "required": "是否必填"
+  "required": "是否必填",
+  "trigger_kind": "触发方式",
+  "fs_type": "文件系统",
+  "mount_point": "挂载点",
+  "used_percent": "使用率",
+  "disks_at": "磁盘分区采集时间",
+  "host_cpu_percent": "机器 CPU 使用率",
+  "host_memory_total": "机器内存总量",
+  "host_memory_used": "机器已用内存",
+  "host_memory_percent": "机器内存使用率",
+  "stale": "采样是否过期",
+  "hidden": "无权查看的数量",
+  "host_disk_percent": "机器磁盘使用率",
+  "own": "程序所在分区"
 }

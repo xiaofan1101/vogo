@@ -172,7 +172,7 @@ func TestConnectionDirectoryRoundTripOnRedis(t *testing.T) {
 	}
 }
 
-// 网关没启动起来时也要上报：「Server中心 → 节点管理」按节点号读到没在运行和原因；没上报的节点不在结果里，停止后清掉。
+// 网关没启动起来时也要上报：「Server中心 → Server节点」按节点号读到没在运行和原因；没上报的节点不在结果里，停止后清掉。
 func TestGatewayReportShowsWhyAGatewayIsNotRunningOnRedis(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires the Redis integration service")

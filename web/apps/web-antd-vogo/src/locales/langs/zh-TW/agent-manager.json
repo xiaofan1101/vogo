@@ -71,7 +71,7 @@
     "resumed": "Agent 已恢復接單",
     "runStatus": "執行狀態",
     "serverNode": "承載的 Server 節點",
-    "title": "節點管理"
+    "title": "Agent節點"
   },
   "configuration": {
     "activation": "首次接入方式",
@@ -207,7 +207,7 @@
     "comparisonLoadFailed": "節點比較資料載入失敗，請檢查篩選時間後重試",
     "comparisonPlaceholder": "選擇要比較的節點，最多 {count} 個",
     "comparisonTitle": "節點比較",
-    "cpu": "CPU 使用率",
+    "cpu": "行程 CPU",
     "deadLetters": "死信項目",
     "description": "檢視 Agent 回報的執行指標，或視需要採集 pprof 效能剖析",
     "diskFree": "磁碟可用空間",
@@ -247,13 +247,15 @@
       "unavailable": "無樣本",
       "warning": "警告"
     },
-    "title": "效能診斷",
+    "title": "Agent診斷",
     "to": "結束時間",
     "trendMetrics": {
-      "cpuPercent": "CPU 使用率",
+      "cpuPercent": "行程 CPU",
       "memoryBytes": "行程記憶體",
       "queueDepth": "佇列深度",
-      "websocketRttMs": "WebSocket RTT"
+      "websocketRttMs": "WebSocket RTT",
+      "hostCpuPercent": "機器 CPU 使用率",
+      "hostMemoryPercent": "機器記憶體使用率"
     },
     "trendTitle": "所選時間範圍的趨勢",
     "unavailableMetrics": "無法取得的指標",

@@ -32,9 +32,10 @@ import { createActionColumn } from '#/utils/action-column';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { agentTypeLabel } from '#/utils/code-labels';
 import { LIST_WIDTH } from '#/utils/list-column-width';
-import { joinList } from '#/utils/list-text';
 
+import NodeDetailDrawer from './components/node-detail-drawer.vue';
 import { summarizeConnections } from './connections';
+import { NODE_STATUS_COLORS } from './status';
 
 defineOptions({ name: 'AgentNodes' });
 
@@ -61,6 +62,12 @@ const environmentOptions = computed(() =>
     label: `${item.name} (${item.code})`,
     value: item.id,
   })),
+);
+const detailOpen = ref(false);
+const openedNode = ref<AgentManagerApi.AgentNode>();
+// 抽屉开着时刷新列表，状态和连接跟着更新；刷新后不在这一页了就留着打开时的。
+const detailNode = computed(
+  () => items.value.find((item) => item.id === openedNode.value?.id) ?? openedNode.value,
 );
 const connectionMap = computed(() => summarizeConnections(connections.value));
 const columns = computed(() => [
@@ -116,22 +123,6 @@ const columns = computed(() => [
   ...createAuditColumns(),
   createActionColumn(3),
 ]);
-const channelColumns = computed(() => [
-  { dataIndex: 'channel', title: $t('agent-manager.nodes.channel'), width: 130 },
-  { dataIndex: 'connected', title: $t('agent-manager.nodes.channelStatus'), width: 150 },
-  { dataIndex: 'serverNode', title: $t('agent-manager.nodes.serverNode'), width: 220 },
-  {
-    dataIndex: 'connectedAt',
-    title: $t('agent-manager.nodes.connectedAt'),
-    width: LIST_WIDTH.dateTime,
-  },
-  {
-    dataIndex: 'lastSeenAt',
-    title: $t('agent-manager.nodes.channelLastSeen'),
-    width: LIST_WIDTH.dateTime,
-  },
-  { dataIndex: 'remoteAddress', title: $t('agent-manager.nodes.remoteAddress'), width: 220 },
-]);
 const {
   clearSelection: clearBatchSelection,
   handleBatchDelete,
@@ -154,17 +145,6 @@ function connectionColor(node: AgentManagerApi.AgentNode) {
   const connection = connectionFor(node);
   if (!connection) return 'default';
   return connection.connected === connection.total ? 'green' : 'orange';
-}
-
-function statusColor(status: AgentManagerApi.NodeStatus) {
-  return {
-    disabled: 'default',
-    draining: 'orange',
-    offline: 'default',
-    online: 'green',
-    pending: 'blue',
-    revoked: 'red',
-  }[status];
 }
 
 /** 连着的 Agent 还没用上所属环境最新的配置。离线的重新连上时会拿到最新配置，不标。 */
@@ -244,6 +224,11 @@ function tableChange(page: { current: number; pageSize: number }) {
   pagination.current = page.current;
   pagination.pageSize = page.pageSize;
   loadData();
+}
+
+function openDetail(node: AgentManagerApi.AgentNode) {
+  openedNode.value = node;
+  detailOpen.value = true;
 }
 
 async function changeStatus(node: AgentManagerApi.AgentNode, enabled: boolean) {
@@ -443,7 +428,7 @@ useFieldAccess('agent-manager:node');
             <span v-else>-</span>
           </template>
           <template v-else-if="column.dataIndex === 'runStatus'">
-            <a-tag :color="statusColor(record.status)">
+            <a-tag :color="NODE_STATUS_COLORS[record.status as AgentManagerApi.NodeStatus]">
               {{ $t(`agent-manager.status.${record.status}`) }}
             </a-tag>
           </template>
@@ -471,6 +456,12 @@ useFieldAccess('agent-manager:node');
             v-else-if="column.key === 'action'"
             :items="[
               {
+                key: 'detail',
+                label: $t('operations.common.detail'),
+                access: 'agent-manager:node:list',
+                run: () => openDetail(record),
+              },
+              {
                 key: 'approve',
                 label: $t('agent-manager.nodes.approve'),
                 access: 'agent-manager:node:approve',
@@ -496,83 +487,14 @@ useFieldAccess('agent-manager:node');
             ]"
           />
         </template>
-        <template #expandedRowRender="{ record }">
-          <div class="space-y-4 py-2">
-            <a-descriptions bordered size="small" :column="3">
-              <a-descriptions-item :label="$t('agent-manager.nodes.certificateFingerprint')">
-                <span class="break-all font-mono text-xs">
-                  {{ record.certificateFingerprint || '-' }}
-                </span>
-              </a-descriptions-item>
-              <a-descriptions-item :label="$t('agent-manager.nodes.credentialExpiresAt')">
-                {{ formatDateTime(record.credentialExpiresAt) || '-' }}
-              </a-descriptions-item>
-              <a-descriptions-item :label="$t('agent-manager.nodes.registeredAt')">
-                {{ formatDateTime(record.registeredAt) || '-' }}
-              </a-descriptions-item>
-              <a-descriptions-item :label="$t('agent-manager.nodes.capabilities')" :span="3">
-                <a-space :size="[4, 4]" wrap>
-                  <a-tag v-for="capability in record.capabilities || []" :key="capability">
-                    {{ capability }}
-                  </a-tag>
-                  <span v-if="!record.capabilities?.length">-</span>
-                </a-space>
-              </a-descriptions-item>
-              <template v-if="canViewConnections && connectionFor(record)">
-                <a-descriptions-item :label="$t('agent-manager.nodes.protocolVersion')">
-                  {{ connectionFor(record)?.protocolVersion || '-' }}
-                </a-descriptions-item>
-                <a-descriptions-item :label="$t('agent-manager.nodes.serverNode')">
-                  {{ joinList(connectionFor(record)?.serverNodes ?? []) || '-' }}
-                </a-descriptions-item>
-                <a-descriptions-item :label="$t('agent-manager.nodes.connectionFingerprint')">
-                  <span class="break-all font-mono text-xs">
-                    {{ connectionFor(record)?.certificateFingerprint || '-' }}
-                  </span>
-                </a-descriptions-item>
-              </template>
-            </a-descriptions>
-
-            <template v-if="canViewConnections">
-              <h3 class="font-medium">{{ $t('agent-manager.nodes.channelDetails') }}</h3>
-              <a-table
-                :scroll="{ x: 'max-content' }"
-                :columns="channelColumns"
-                :data-source="connectionFor(record)?.channels ?? []"
-                :pagination="false"
-                row-key="key"
-                size="small"
-              >
-                <template #bodyCell="{ column: channelColumn, record: channel }">
-                  <template v-if="channelColumn.dataIndex === 'channel'">
-                    <span class="font-mono">{{ channel.channel }}</span>
-                  </template>
-                  <template v-else-if="channelColumn.dataIndex === 'connected'">
-                    <a-tag :color="channel.connected ? 'green' : 'default'">
-                      {{
-                        channel.connected
-                          ? $t('agent-manager.nodes.connected')
-                          : $t('agent-manager.nodes.disconnected')
-                      }}
-                    </a-tag>
-                  </template>
-                  <template
-                    v-else-if="['connectedAt', 'lastSeenAt'].includes(channelColumn.dataIndex)"
-                  >
-                    {{ formatDateTime(channel[channelColumn.dataIndex]) || '-' }}
-                  </template>
-                  <template v-else>
-                    {{ channel[channelColumn.dataIndex] || '-' }}
-                  </template>
-                </template>
-                <template #emptyText>
-                  <a-empty :description="$t('agent-manager.nodes.noChannelData')" />
-                </template>
-              </a-table>
-            </template>
-          </div>
-        </template>
       </a-table>
+      <NodeDetailDrawer
+        v-model:open="detailOpen"
+        :can-view-connections="canViewConnections"
+        :connection="detailNode && connectionFor(detailNode)"
+        :node="detailNode"
+        @refresh="loadData"
+      />
     </div>
   </BusinessDataView>
 </template>

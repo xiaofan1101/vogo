@@ -87,6 +87,7 @@ const columns = computed(() => [
   createActionColumn(3, 210),
 ]);
 const deliveryColumns = computed(() => [
+  { dataIndex: 'kind', title: $t('operations.alert.deliveryKind'), width: 110 },
   { dataIndex: 'channel', title: $t('operations.alert.channel'), width: 100 },
   { dataIndex: 'receiverMasked', title: $t('operations.alert.receiver'), width: 220 },
   {
@@ -332,7 +333,10 @@ useFieldAccess('monitor:alert-incident');
             size="small"
           >
             <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'channel'">
+              <template v-if="column.dataIndex === 'kind'">
+                {{ $t(`operations.alert.deliveryKinds.${record.kind}`) }}
+              </template>
+              <template v-else-if="column.dataIndex === 'channel'">
                 {{ alertChannelLabel(record.channel) }}
               </template>
               <a-tag v-else-if="column.dataIndex === 'status'" :color="statusColor(record.status)">

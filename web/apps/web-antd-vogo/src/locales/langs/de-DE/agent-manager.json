@@ -71,7 +71,7 @@
     "resumed": "Agent nimmt wieder Aufgaben an",
     "runStatus": "Laufstatus",
     "serverNode": "Zuständiger Server-Knoten",
-    "title": "Knotenverwaltung"
+    "title": "Agent-Knoten"
   },
   "configuration": {
     "activation": "Art der Erstanbindung",
@@ -207,7 +207,7 @@
     "comparisonLoadFailed": "Vergleichsdaten der Knoten konnten nicht geladen werden. Bitte prüfen Sie den Zeitfilter und versuchen Sie es erneut",
     "comparisonPlaceholder": "Zu vergleichende Knoten auswählen, höchstens {count}",
     "comparisonTitle": "Knotenvergleich",
-    "cpu": "CPU-Auslastung",
+    "cpu": "Prozess-CPU",
     "deadLetters": "Dead-Letter-Einträge",
     "description": "Vom Agent gemeldete Laufzeitmetriken anzeigen oder bei Bedarf pprof-Profile erfassen",
     "diskFree": "Freier Festplattenspeicher",
@@ -247,13 +247,15 @@
       "unavailable": "Keine Stichproben",
       "warning": "Warnung"
     },
-    "title": "Leistungsdiagnose",
+    "title": "Agent-Diagnose",
     "to": "Endzeit",
     "trendMetrics": {
-      "cpuPercent": "CPU-Auslastung",
+      "cpuPercent": "Prozess-CPU",
       "memoryBytes": "Prozessspeicher",
       "queueDepth": "Warteschlangentiefe",
-      "websocketRttMs": "WebSocket-RTT"
+      "websocketRttMs": "WebSocket-RTT",
+      "hostCpuPercent": "CPU-Auslastung des Hosts",
+      "hostMemoryPercent": "Speicherauslastung des Hosts"
     },
     "trendTitle": "Trend im gewählten Zeitraum",
     "unavailableMetrics": "Nicht verfügbare Metriken",

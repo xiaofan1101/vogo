@@ -21,7 +21,7 @@ const routes: RouteRecordRaw[] = [
         name: 'AgentNodes',
         path: '/agent-manager/nodes',
         component: () => import('#/views/agent-manager/nodes/index.vue'),
-        meta: { icon: 'lucide:server-cog', title: 'navigation.AgentNodes' },
+        meta: { icon: 'lucide:monitor-dot', title: 'navigation.AgentNodes' },
       },
       {
         name: 'AgentConfiguration',

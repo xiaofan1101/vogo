@@ -378,6 +378,34 @@ export namespace JobCenterApi {
     status: AlertDeliveryStatus;
   }
 
+  /** 分给一个 Task Agent 节点、还没有结束的一次执行尝试。 */
+  export interface NodeRunningItem {
+    durationMs: number;
+    executionId: string;
+    handlerType: string;
+    id: string;
+    jobName: string;
+    shardIndex: number;
+    /** 开始执行的时间，还没开始时是分发时间。 */
+    startedAt: string;
+    status: ExecutionStatus;
+  }
+
+  export interface NodeRunningParams extends PageParams {
+    /** 任务名称或执行 ID。 */
+    keyword?: string;
+    nodeId: string;
+    status?: 'cancelling' | 'dispatching' | 'running';
+  }
+
+  export interface NodeRunning {
+    /** 数据范围外的数量，不受筛选影响。 */
+    hidden: number;
+    /** 先开始的在前。 */
+    items: NodeRunningItem[];
+    total: number;
+  }
+
   export interface AlertEventListParams extends LargeListQuery, PageParams {
     channel?: AlertChannel;
     executionId?: string;
@@ -400,6 +428,7 @@ const endpoints = {
   alertEventsCancel: '/admin/job-center/alert-events/cancel',
   executionCancel: '/admin/job-center/executions/cancel',
   executionDetail: '/admin/job-center/executions/detail',
+  executionRunning: '/admin/job-center/executions/running',
   executionLogs: '/admin/job-center/executions/logs',
   executionLogStream: '/admin/job-center/executions/logs/stream',
   executionRetry: '/admin/job-center/executions/retry',
@@ -536,6 +565,11 @@ export async function getExecutionShardAttemptsApi(
 }
 
 /** 执行汇总只保留各分片的截断摘要，完整输出按分片读取。 */
+/** 分给一个 Task Agent 节点、还没有结束的任务。 */
+export async function getNodeRunningExecutionsApi(params: JobCenterApi.NodeRunningParams) {
+  return requestClient.get<JobCenterApi.NodeRunning>(endpoints.executionRunning, { params });
+}
+
 export async function getExecutionShardResultApi(executionId: string, shardId: string) {
   return requestClient.get<JobCenterApi.ExecutionShardResult>(endpoints.executionShardResult, {
     params: { executionId, shardId },

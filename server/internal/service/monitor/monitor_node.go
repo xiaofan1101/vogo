@@ -11,6 +11,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/trendrange"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -30,7 +31,7 @@ type monitorNodeTrendRow struct {
 // NodeMetrics 返回一台 Server 节点最近一条样本和一段时间的趋势（时间段同主机趋势，各项取峰值）。
 // 进程重启后多半领回原来的节点号，所以重启之前的样本也在里面，能看到退出前的情况。
 func (s *MonitorService) NodeMetrics(ctx context.Context, input *model.MonitorNodeMetricsInput) (*model.MonitorNodeMetricsOutput, error) {
-	spec := resolveMonitorRange(input.Range, time.Now())
+	spec := trendrange.Resolve(input.Range, time.Now())
 	instanceId := monitorInstanceIdOf(input.Hostname)
 	output := &model.MonitorNodeMetricsOutput{Range: spec.Name, Items: []model.MonitorNodeTrendPoint{}}
 
@@ -56,7 +57,7 @@ func (s *MonitorService) NodeMetrics(ctx context.Context, input *model.MonitorNo
 			  FROM public.monitor_host_sample
 			 WHERE instance_id = $3 AND node_id = $4 AND available AND sampled_at >= p.lo AND sampled_at < p.hi
 		 ) s
-		 ORDER BY p.at`, monitorPointsSQL(spec.Interval, 1, 2))
+		 ORDER BY p.at`, trendrange.PointsSQL(spec.Interval, 1, 2))
 	if err := g.DB().Ctx(ctx).Raw(query, spec.Since, spec.Until, instanceId, input.NodeId).Scan(&rows); err != nil {
 		return nil, err
 	}

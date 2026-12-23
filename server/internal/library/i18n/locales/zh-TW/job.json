@@ -200,6 +200,7 @@
   "job.name_required": "任務名稱不能為空",
   "job.name_too_long": "任務名稱不能超過 128 個字元",
   "job.no_owner_department": "目前使用者沒有可用於任務歸屬的部門",
+  "job.node_not_task_agent": "這個節點不是 Task Agent，不執行任務中心的任務",
   "job.not_completable": "任務不處於可完成狀態",
   "job.not_startable": "任務不處於可啟動狀態",
   "job.reason_agent_lease_expired": "Agent 租約已過期",

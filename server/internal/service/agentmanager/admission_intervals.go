@@ -21,13 +21,18 @@ const (
 	diagnosticIntervalToleranceDivisor = 2
 )
 
-// diagnosticMinimumGap 按配置的上报间隔算出两次受理之间的最短间隔；没有配置或超出范围时按默认间隔。
+// diagnosticMinimumGap 按配置的上报间隔算出两次受理之间的最短间隔。
 func diagnosticMinimumGap(settings *gjson.Json) time.Duration {
+	return diagnosticInterval(settings) / diagnosticIntervalToleranceDivisor
+}
+
+// diagnosticInterval 是配置的上报间隔；没有配置或超出范围时按默认间隔。
+func diagnosticInterval(settings *gjson.Json) time.Duration {
 	seconds := defaultDiagnosticIntervalSeconds
 	if settings != nil {
 		if value := settings.Get("diagnosticIntervalSeconds").Int(); value >= minDiagnosticIntervalSeconds && value <= maxDiagnosticIntervalSeconds {
 			seconds = value
 		}
 	}
-	return time.Duration(seconds) * time.Second / diagnosticIntervalToleranceDivisor
+	return time.Duration(seconds) * time.Second
 }

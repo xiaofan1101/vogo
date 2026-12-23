@@ -174,9 +174,18 @@
       "redis_available": "Redis available (1 yes / 0 no)",
       "telemetry_dropped": "Dropped samples",
       "cron_failed_count": "System task failures",
-      "queue_backlog_seconds": "Queue backlog age (seconds)"
+      "queue_backlog_seconds": "Queue backlog age (seconds)",
+      "agent_offline_seconds": "Agent offline time (seconds)",
+      "job_queue_wait_seconds": "Job queue wait (seconds)"
     },
-    "receiverKeepHint": "Leave empty to keep the current receivers; to change them, enter all receivers again, one per line or separated by commas"
+    "receiverKeepHint": "Leave empty to keep the current receivers; to change them, enter all receivers again, one per line or separated by commas",
+    "deliveryKind": "Notification type",
+    "agentOfflineHint": "You are notified once a node has been out of contact for the threshold; another lost node does not wait for the cooldown. Before planned downtime, choose “{drain}” in {menu} to avoid alerts.",
+    "jobQueueHint": "You are notified once the longest-waiting job reaches the threshold, with the reason: no Agent can take it, or it is waiting for a free slot.",
+    "deliveryKinds": {
+      "firing": "Alert",
+      "resolved": "Recovery"
+    }
   },
   "logForward": {
     "title": "Log Forwarding",
@@ -297,8 +306,8 @@
     "noticesEmpty": "No tenants have been notified yet"
   },
   "profiling": {
-    "serverTitle": "Performance Diagnostics",
-    "serverDescription": "Collect pprof profiles of Server instances on demand: CPU, heap, goroutines, mutex contention and blocking. Select several at once and they are bundled into one zip. Files are stored in the database, available from every Server node, and kept for 7 days. View flame graphs and top functions here, or download them for go tool pprof. Agents are profiled under Agent Center → Performance Diagnostics.",
+    "serverTitle": "Server Diagnostics",
+    "serverDescription": "Collect pprof profiles of Server instances on demand: CPU, heap, goroutines, mutex contention and blocking. Select several at once and they are bundled into one zip. Files are stored in the database, available from every Server node, and kept for 7 days. View flame graphs and top functions here, or download them for go tool pprof. Agents are profiled under Agent Center → Agent Diagnostics.",
     "collect": "Collect",
     "collectTitle": {
       "server": "Profile a Server instance",
@@ -496,7 +505,7 @@
       "release": "Releases",
       "job": "Tasks",
       "execution": "Executions",
-      "alert_event": "Alert Rules",
+      "alert_event": "Task Alerts",
       "delivery": "Delivery history",
       "employee": "Departments"
     },

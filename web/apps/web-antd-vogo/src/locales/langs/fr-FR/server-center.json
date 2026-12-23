@@ -1,6 +1,6 @@
 {
   "nodes": {
-    "title": "Gestion des nœuds",
+    "title": "Nœuds Server",
     "description": "Processus Server en cours d'exécution. Chaque processus s'enregistre au démarrage et se renouvelle toutes les 15 secondes ; sans renouvellement pendant 60 secondes, il est hors ligne. Un processus arrêté reste affiché hors ligne jusqu'à ce qu'un nouveau processus réutilise son numéro de nœud.",
     "refresh": "Actualiser",
     "action": "Actions",
@@ -150,7 +150,7 @@
     "fingerprint": "Empreinte de la clé principale locale",
     "fingerprintPlaceholder": "Veuillez sélectionner une clé principale locale",
     "fingerprintRequired": "Veuillez sélectionner une clé principale locale",
-    "fingerprintHint": "Liste les clés maîtresses locales que le nœud Server traitant cette requête détient dans son répertoire de clés {dir}, avec leur rôle et leur date de génération (la plus ancienne entre l'heure du nom de fichier et la date de modification). Avant d'en choisir une, vérifiez dans Centre Server → Gestion des nœuds que chaque nœud Server en ligne la détient.",
+    "fingerprintHint": "Liste les clés maîtresses locales que le nœud Server traitant cette requête détient dans son répertoire de clés {dir}, avec leur rôle et leur date de génération (la plus ancienne entre l'heure du nom de fichier et la date de modification). Avant d'en choisir une, vérifiez dans Centre Server → Nœuds Server que chaque nœud Server en ligne la détient.",
     "noLocalKeys": "Le serveur qui a traité cette requête ne possède encore aucune clé principale locale. Générez d'abord une clé principale, placez-la dans le répertoire des clés principales locales de chaque serveur, puis actualisez cette page pour la sélectionner.",
     "generateKey": "Générer une clé principale",
     "dataKeyTitle": "Réutilisation des clés de données et cache de déchiffrement",
@@ -237,9 +237,9 @@
     "pendingFirst": "{selected} est sélectionnée ; elle prendra effet après un clic sur « {button} » en haut à droite.",
     "generatedAdopt": "Passer à cette clé principale",
     "generatedLater": "Changer plus tard",
-    "generatedStepSync": "Inutile avec un seul nœud Server. Avec plusieurs, synchronisez cette clé vers les autres nœuds en ligne dans Centre Server → Gestion des nœuds.",
+    "generatedStepSync": "Inutile avec un seul nœud Server. Avec plusieurs, synchronisez cette clé vers les autres nœuds en ligne dans Centre Server → Nœuds Server.",
     "refresh": "Actualiser",
-    "openServerNodes": "Synchroniser dans Centre Server → Gestion des nœuds",
+    "openServerNodes": "Synchroniser dans Centre Server → Nœuds Server",
     "localKeys": {
       "title": "Clés maîtresses locales",
       "description": "Avec des clés maîtresses locales, chaque nœud Server en ligne doit détenir la clé actuelle et les anciennes. Les clés ne se trouvent que dans les répertoires de clés des nœuds Server ; un nœud qui en manque peut la recevoir d'un nœud qui la détient, sans qu'elle passe par le navigateur.",

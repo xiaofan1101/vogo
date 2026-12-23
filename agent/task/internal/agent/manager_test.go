@@ -80,7 +80,7 @@ func TestManagerAppliesRemoteConfigurationAndBuildsDiagnosticReport(t *testing.T
 	if _, err = manager.spool.Enqueue(protocol.LogChunk{AttemptID: "attempt-a", Seq: 1, Content: "queued"}); err != nil {
 		t.Fatal(err)
 	}
-	report, err := manager.diagnostics.Collect()
+	report, err := manager.diagnostics.Collect(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestManagerCapsRemoteConcurrencyAtPackagedSlotsWithoutRejectingRevision(t *
 	if manager.currentSlotLimit() != 4 || manager.availableSlots() != 4 {
 		t.Fatalf("effective concurrency limit=%d available=%d want packaged slots=4", manager.currentSlotLimit(), manager.availableSlots())
 	}
-	report, err := manager.diagnostics.Collect()
+	report, err := manager.diagnostics.Collect(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func TestDiagnosticUsesRealQueueDepthOptionalMetricsAndHandlerOutcome(t *testing
 	for manager.control.PendingAcks() != 1 && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
-	report, err := manager.diagnostics.Collect()
+	report, err := manager.diagnostics.Collect(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

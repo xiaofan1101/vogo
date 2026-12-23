@@ -12,6 +12,7 @@ import (
 
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/servernode"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	systemmaintenance "vogo/internal/service/system/maintenance"
@@ -417,4 +418,28 @@ func TestCronConcurrentRequestIDReuseAcrossTasksIsRejectedPostgres(t *testing.T)
 		}
 		return err
 	})
+}
+
+// 领取执行时记下是哪个 Server 节点在跑，节点详情靠它列出运行中的任务。
+func TestCronClaimRecordsTheServerNodePostgres(t *testing.T) {
+	ctx, tenant, id, _ := newCronQueueFixture(t)
+	servernode.Set(servernode.Identity{NodeID: 0, InstanceID: "cron-claimer"})
+	if err := NewCronService().RunNow(ctx, id, "cron-node-request-0001"); err != nil {
+		t.Fatal(err)
+	}
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		run, err := claimCronExecutionTx(ctx, tx, tenant)
+		if err != nil || run.Id == 0 {
+			return fmt.Errorf("claim = %+v, %v", run, err)
+		}
+		return nil
+	})
+
+	items, err := RunningOnNode(ctx, tenant, 0, time.Now().Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].TaskName != "调度回归" {
+		t.Fatalf("running on node 0 = %+v", items)
+	}
 }

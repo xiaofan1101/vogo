@@ -204,7 +204,7 @@ func TestTelemetryRetryKeepsABoundedNumberOfBuckets(t *testing.T) {
 
 // 任一节点满足条件就算命中，报离阈值最远（最严重）的那个节点；都不满足时不命中。
 func TestPickMonitorAlertObservationMatchesAnyNode(t *testing.T) {
-	observations := []monitorAlertObservation{{"node-a", 40}, {"node-b", 95}, {"node-c", 97}}
+	observations := []monitorAlertObservation{{InstanceId: "node-a", Value: 40}, {InstanceId: "node-b", Value: 95}, {InstanceId: "node-c", Value: 97}}
 	if picked, matched := pickMonitorAlertObservation(observations, 90, ">"); !matched || picked.InstanceId != "node-c" || picked.Value != 97 {
 		t.Fatalf("pick = %+v matched=%v, want node-c at 97", picked, matched)
 	}

@@ -293,5 +293,8 @@
   "operlog.actions.doc": "接口文档",
   "operlog.actions.groups": "读取群列表",
   "operlog.actions.reset-lookups": "重新查找人员",
-  "operlog.actions.update-bot": "保存机器人渠道"
+  "operlog.actions.update-bot": "保存机器人渠道",
+  "operlog.actions.resources": "查看资源情况",
+  "operlog.actions.running": "查看运行中任务",
+  "operlog.actions.running-tasks": "查看运行中任务"
 }

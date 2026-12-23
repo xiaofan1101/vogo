@@ -68,7 +68,8 @@ const (
 	monitorTestContentKey  = "monitor.inbox_test_content"
 )
 
-func createMonitorAlertDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule, incident entity.MonitorAlertIncident) error {
+// createMonitorAlertDeliveriesTx 给规则当前的每个接收人各排一条投递；kind 是告警（monitorDeliveryFiring）或恢复（monitorDeliveryResolved）。
+func createMonitorAlertDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule, incidentID int64, kind string) error {
 	receivers, err := decryptMonitorRuleReceivers(ctx, rule)
 	if err != nil {
 		return err
@@ -76,7 +77,7 @@ func createMonitorAlertDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.
 	channels := jsonStrings(rule.Channels)
 	for _, channel := range channels {
 		if channel == alertbot.Channel {
-			if err := createMonitorBotDeliveriesTx(ctx, tx, rule, incident); err != nil {
+			if err := createMonitorBotDeliveriesTx(ctx, tx, rule, incidentID, kind); err != nil {
 				return err
 			}
 			continue
@@ -91,7 +92,7 @@ func createMonitorAlertDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.
 				return err
 			}
 			if _, err = dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Data(do.MonitorAlertDelivery{Id: deliveryId, TenantId: rule.TenantId,
-				IncidentId: incident.Id, Channel: channel, ReceiverCiphertext: ciphertext, ReceiverMasked: notificationreceiver.MaskMonitorReceiver(receiver),
+				IncidentId: incidentID, Kind: kind, Channel: channel, ReceiverCiphertext: ciphertext, ReceiverMasked: notificationreceiver.MaskMonitorReceiver(receiver),
 				Status: "queued", ScheduledAt: gtime.Now()}).Insert(); err != nil {
 				return err
 			}
@@ -101,7 +102,7 @@ func createMonitorAlertDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.
 }
 
 // createMonitorBotDeliveriesTx 给规则选的告警机器人要发到的每一处各写一条投递。
-func createMonitorBotDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule, incident entity.MonitorAlertIncident) error {
+func createMonitorBotDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.MonitorAlertRule, incidentID int64, kind string) error {
 	planned, err := alertbot.PlanTx(ctx, tx, rule.TenantId, alertbot.Selection{BotIDs: alertbot.ParseIDs(rule.BotIds), UserIDs: alertbot.ParseIDs(rule.BotUserIds)})
 	if err != nil {
 		return err
@@ -112,7 +113,7 @@ func createMonitorBotDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.Mo
 		if err != nil {
 			return err
 		}
-		if _, err = dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Data(do.MonitorAlertDelivery{Id: id, TenantId: rule.TenantId, IncidentId: incident.Id,
+		if _, err = dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Data(do.MonitorAlertDelivery{Id: id, TenantId: rule.TenantId, IncidentId: incidentID, Kind: kind,
 			Channel: alertbot.Channel, ReceiverCiphertext: ciphertext, ReceiverMasked: target.Name, Status: "queued", ScheduledAt: gtime.Now()}).Insert(); err != nil {
 			return err
 		}
@@ -299,6 +300,9 @@ func deliverMonitorAlert(ctx context.Context, delivery entity.MonitorAlertDelive
 		return inputerror.Internal("monitor.incident_not_found")
 	}
 	text := monitorAlertText(incident)
+	if delivery.Kind == monitorDeliveryResolved {
+		text = monitorResolvedText(incident)
+	}
 	switch delivery.Channel {
 	case "inbox":
 		userId, err := strconv.ParseInt(receiver, 10, 64)
@@ -328,6 +332,16 @@ func deliverMonitorAlert(ctx context.Context, delivery entity.MonitorAlertDelive
 func monitorAlertText(incident entity.MonitorAlertIncident) inbox.SystemText {
 	summary := i18n.M(incident.Summary, storedParams(incident.TextParams))
 	return inbox.SystemText{TitleKey: monitorAlertTitleKey, ContentKey: monitorAlertContentKey, Params: i18n.Params{"summary": summary}}
+}
+
+// monitorResolvedText 是恢复通知的标题和正文：持续了多久、恢复前最后一次的告警摘要。
+func monitorResolvedText(incident entity.MonitorAlertIncident) inbox.SystemText {
+	var lasted time.Duration
+	if incident.StartedAt != nil && incident.ResolvedAt != nil {
+		lasted = incident.ResolvedAt.Time.Sub(incident.StartedAt.Time)
+	}
+	return inbox.SystemText{TitleKey: monitorAlertResolvedTitleKey, ContentKey: monitorAlertResolvedContentKey, Params: i18n.Params{
+		"minutes": wholeMinutes(lasted), "summary": i18n.M(incident.Summary, storedParams(incident.TextParams))}}
 }
 
 // monitorTestText 是告警规则页「测试」发出的通知。

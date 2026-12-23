@@ -1,0 +1,33 @@
+{
+  "detailTitle": "Detalhes do nó: {name}",
+  "host": "Máquina host",
+  "hostHint": "Se o programa roda em um contêiner, estes são os números do host, não os limites do contêiner.",
+  "process": "Este processo",
+  "cpu": "Uso de CPU",
+  "memory": "Memória",
+  "disks": "Partições de disco",
+  "mountPoint": "Ponto de montagem",
+  "device": "Dispositivo",
+  "fsType": "Sistema de arquivos",
+  "used": "Usado",
+  "total": "Total",
+  "usedPercent": "Uso",
+  "sampledAt": "Coletado em",
+  "stale": "Amostra desatualizada",
+  "noReport": "Este nó ainda não reportou dados de recursos",
+  "noDisks": "Nenhuma partição coletada ainda",
+  "runningTasks": "Tarefas em execução",
+  "noRunningTasks": "Nada em execução no momento",
+  "hiddenTasks": "Mais {count} sem permissão de visualização",
+  "executionId": "ID da execução",
+  "elapsed": "Decorrido",
+  "scheduledTask": "Tarefa agendada",
+  "triggerKind": "Gatilho",
+  "triggerKinds": {
+    "scheduled": "Agendado",
+    "manual": "Manual",
+    "retry": "Nova tentativa"
+  },
+  "trendHint": "Cada ponto é o valor máximo do trecho; as falhas indicam ausência de dados.",
+  "searchTask": "Nome da tarefa ou ID da execução"
+}

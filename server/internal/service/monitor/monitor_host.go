@@ -17,6 +17,8 @@ import (
 	gnet "github.com/shirou/gopsutil/v4/net"
 	"github.com/shirou/gopsutil/v4/process"
 
+	"vogo-agent-hostdisk"
+
 	"vogo/internal/dao"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/safelog"
@@ -36,6 +38,9 @@ const (
 	// monitorInstanceIdMaxLength 是样本表 instance_id 列的长度上限。
 	monitorInstanceIdMaxLength = 128
 )
+
+// monitorHostDisks 采集本机的磁盘分区；工作目录所在的分区一定会列出来。
+var monitorHostDisks = hostdisk.NewCollector(".")
 
 type monitorHostSnapshot struct {
 	SampledAt time.Time
@@ -189,6 +194,18 @@ func (s *MonitorService) collectHostSampleOnce(ctx context.Context, instanceId s
 	if err := s.collectHostSample(sampleCtx, instanceId); err != nil && ctx.Err() == nil {
 		g.Log().Errorf(sampleCtx, "采集主机监控样本失败 instance=%s error=%s", instanceId, safelog.DiagnosticError(err))
 	}
+	if err := reportHostDisks(sampleCtx); err != nil && ctx.Err() == nil {
+		g.Log().Warningf(sampleCtx, "采集本机磁盘分区失败 instance=%s error=%s", instanceId, safelog.DiagnosticError(err))
+	}
+}
+
+// reportHostDisks 采集本机的磁盘分区，写进本进程的 Server 节点记录。放在样本之后：磁盘读不动时要等几秒，不能耽误样本。
+func reportHostDisks(ctx context.Context) error {
+	disks, err := monitorHostDisks.Collect(ctx)
+	if err != nil {
+		return err
+	}
+	return servernode.ReportHostDisks(ctx, disks)
 }
 
 // collectHostSample 采集本机的一条样本，记在节点 instanceId 名下，写进全局表 public.monitor_host_sample。

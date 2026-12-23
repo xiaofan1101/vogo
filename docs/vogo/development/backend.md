@@ -450,6 +450,7 @@ Input、Output 放 `internal/model`，按指针传入。
 | `library/safelog` | 日志和落库报错脱敏 |
 | `library/fieldpolicy` | 字段权限目录、`KeywordSQL`、响应裁剪 |
 | `library/listfilter` | 列表「更多筛选」白名单、创建时间范围 |
+| `library/trendrange` | 资源趋势图的时间范围和分段，Server 节点和 Agent 节点共用 |
 | `library/relations` | 关系元数据、删除前引用检查、孤儿巡检 |
 | `library/recyclecatalog` | 回收站资源白名单 |
 | `library/cleanupcatalog` | 按保留期或定时删除数据的清理目录（孤儿检查测试逐项运行） |

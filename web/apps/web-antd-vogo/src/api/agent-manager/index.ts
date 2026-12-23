@@ -1,7 +1,9 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { LargeListQuery, ListOrder } from '#/api/core/list';
 import type { CreatePayload, UpdatePayload } from '#/api/core/write';
+import type { MonitorOperationsApi } from '#/api/monitor/operations';
 import type { ListRequestOptions } from '#/api/request';
+import type { HostDisk } from '#/components/node-resources/types';
 
 import { requestClient } from '#/api/request';
 
@@ -286,9 +288,40 @@ export namespace AgentManagerApi {
   export interface DiagnosticTrendPoint {
     at: string;
     cpuPercent: null | number;
+    /** 所在机器的 CPU、内存使用率；cpuPercent、memoryBytes 是 Agent 进程自己的。 */
+    hostCpuPercent: null | number;
+    hostMemoryPercent: null | number;
     memoryBytes: null | string;
     queueDepth: number;
     websocketRttMs: null | string;
+  }
+
+  /** 一个时间段的峰值，没采到的项为空；host 开头的是所在机器的。 */
+  export interface NodeTrendPoint {
+    at: string;
+    goroutines: null | number;
+    hostCpuPercent: null | number;
+    hostDiskPercent: null | number;
+    hostMemoryPercent: null | number;
+    processCpuPercent: null | number;
+    processMemory: null | string;
+  }
+
+  /** 节点最近一次上报的资源情况和趋势，取不到的项为空；从来没有上报过时 collectedAt 为空。 */
+  export interface NodeResources {
+    collectedAt: string;
+    points: NodeTrendPoint[];
+    range: MonitorOperationsApi.TimeRange;
+    disks: HostDisk[];
+    /** 磁盘分区的采集时间，还没采到过时为空。 */
+    disksAt: string;
+    hostCpuPercent: null | number;
+    hostMemoryTotal: null | string;
+    hostMemoryUsed: null | string;
+    processCpuPercent: null | number;
+    processMemory: null | string;
+    /** 节点不在线，或者最近一次上报已经过去太久。 */
+    stale: boolean;
   }
 
   /** 一个节点的诊断汇总，由后端在库里算好；范围内没有样本时 recent 和 points 都为空。 */
@@ -489,6 +522,13 @@ export async function getAllAgentNodesApi(
     items.push(...result.items);
     if (result.items.length === 0 || items.length >= result.total) return items;
   }
+}
+
+/** 一个 Agent 节点所在机器、进程和磁盘分区的最近数字，以及一段时间的趋势，不分 Agent 类型。 */
+export function getAgentNodeResourcesApi(id: string, range: MonitorOperationsApi.TimeRange) {
+  return requestClient.get<AgentManagerApi.NodeResources>(`${prefix}/nodes/resources`, {
+    params: { id, range },
+  });
 }
 
 export function setAgentNodeStatusApi(ids: string[], enabled: boolean) {

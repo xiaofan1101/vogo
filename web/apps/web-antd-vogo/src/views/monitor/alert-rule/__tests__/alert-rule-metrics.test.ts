@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { ALERT_METRICS } from '../metrics';
+import { ALERT_METRICS, comparatorsOf, DURATION_METRICS, usesWindow } from '../metrics';
 
 const root = process.cwd();
 
@@ -22,6 +22,18 @@ describe('alert rule metrics', () => {
     expect([...ALERT_METRICS].toSorted()).toEqual(backendMetrics().toSorted());
     expect(ALERT_METRICS).toContain('cron.failed_count');
     expect(ALERT_METRICS).toContain('queue.backlog_seconds');
+  });
+
+  // 没有离线、没有排队时值是 0：用「小于」会一直命中，后端也会拒绝。
+  it('only offers greater-than for metrics that measure how long something has lasted', () => {
+    for (const metric of Object.keys(DURATION_METRICS)) {
+      expect(ALERT_METRICS).toContain(metric);
+      expect(comparatorsOf(metric)).toEqual(['>=', '>']);
+      expect(usesWindow(metric)).toBe(false);
+    }
+    expect(comparatorsOf('host.cpu_percent')).toContain('<');
+    expect(usesWindow('host.cpu_percent')).toBe(true);
+    expect(usesWindow('queue.backlog_seconds')).toBe(false);
   });
 
   // 告警摘要和导出文件里的指标名、状态名由后端翻译，要和页面上的一字不差。

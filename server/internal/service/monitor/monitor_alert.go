@@ -41,16 +41,18 @@ import (
 
 // monitorAlertMetrics 是支持的告警指标和指标名称的编码；名称与前端 operations.alert.metrics 一致。
 var monitorAlertMetrics = map[string]string{
-	"request.error_rate":    "monitor.metric_name_request_error_rate",
-	"request.p95_ms":        "monitor.metric_name_request_p95_ms",
-	"host.cpu_percent":      "monitor.metric_name_host_cpu_percent",
-	"host.memory_percent":   "monitor.metric_name_host_memory_percent",
-	"host.disk_percent":     "monitor.metric_name_host_disk_percent",
-	"database.available":    "monitor.metric_name_database_available",
-	"redis.available":       "monitor.metric_name_redis_available",
-	"telemetry.dropped":     "monitor.metric_name_telemetry_dropped",
-	"cron.failed_count":     "monitor.metric_name_cron_failed_count",
-	"queue.backlog_seconds": "monitor.metric_name_queue_backlog_seconds",
+	"request.error_rate":     "monitor.metric_name_request_error_rate",
+	"request.p95_ms":         "monitor.metric_name_request_p95_ms",
+	"host.cpu_percent":       "monitor.metric_name_host_cpu_percent",
+	"host.memory_percent":    "monitor.metric_name_host_memory_percent",
+	"host.disk_percent":      "monitor.metric_name_host_disk_percent",
+	"database.available":     "monitor.metric_name_database_available",
+	"redis.available":        "monitor.metric_name_redis_available",
+	"telemetry.dropped":      "monitor.metric_name_telemetry_dropped",
+	"cron.failed_count":      "monitor.metric_name_cron_failed_count",
+	"queue.backlog_seconds":  "monitor.metric_name_queue_backlog_seconds",
+	"agent.offline_seconds":  "monitor.metric_name_agent_offline_seconds",
+	"job.queue_wait_seconds": "monitor.metric_name_job_queue_wait_seconds",
 }
 
 const (
@@ -225,6 +227,10 @@ func prepareMonitorAlertRule(ctx context.Context, tenantId string, ruleId int64,
 	}
 	if _, ok := monitorAlertComparators[input.Comparator]; !ok {
 		return do.MonitorAlertRule{}, nil, monitorAlertInputError("monitor.comparator_unsupported")
+	}
+	// 没有离线、没有排队时值是 0，其他比较方式或阈值 0 会一直命中。
+	if isMonitorDurationMetric(input.Metric) && (input.Threshold <= 0 || (input.Comparator != ">" && input.Comparator != ">=")) {
+		return do.MonitorAlertRule{}, nil, monitorAlertInputError("monitor.duration_rule_invalid")
 	}
 	if input.WindowMinutes < 1 || input.WindowMinutes > 1440 || input.ConsecutiveHits < 1 || input.ConsecutiveHits > 60 ||
 		input.CooldownSeconds < minMonitorAlertCooldownSeconds || input.CooldownSeconds > 604800 {

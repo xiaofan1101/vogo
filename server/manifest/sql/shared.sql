@@ -593,6 +593,7 @@ CREATE TABLE shared.sys_cron_log (
     confirmed_by bigint DEFAULT 0 NOT NULL,
     confirmed_at timestamp with time zone,
     confirm_remark character varying(255) DEFAULT ''::character varying NOT NULL,
+    server_node_id smallint,
     CONSTRAINT sys_cron_log_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT uk_sys_cron_log_request UNIQUE (tenant_id, request_id),
     CONSTRAINT chk_sys_cron_log_version CHECK (definition_version > 0),
@@ -819,8 +820,9 @@ CREATE TABLE shared.monitor_alert_rule (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
+    observed_since timestamp with time zone,
     CONSTRAINT monitor_alert_rule_pkey PRIMARY KEY (tenant_id, id),
-    CONSTRAINT chk_monitor_alert_rule_metric CHECK (metric IN ('request.error_rate', 'request.p95_ms', 'host.cpu_percent', 'host.memory_percent', 'host.disk_percent', 'database.available', 'redis.available', 'telemetry.dropped', 'cron.failed_count', 'queue.backlog_seconds')),
+    CONSTRAINT chk_monitor_alert_rule_metric CHECK (metric IN ('request.error_rate', 'request.p95_ms', 'host.cpu_percent', 'host.memory_percent', 'host.disk_percent', 'database.available', 'redis.available', 'telemetry.dropped', 'cron.failed_count', 'queue.backlog_seconds', 'agent.offline_seconds', 'job.queue_wait_seconds')),
     CONSTRAINT chk_monitor_alert_rule_comparator CHECK (comparator IN ('>', '>=', '<', '<=', '=', '!=')),
     CONSTRAINT chk_monitor_alert_rule_limits CHECK (window_minutes > 0 AND consecutive_hits > 0 AND cooldown_seconds >= 60 AND current_hits >= 0),
     CONSTRAINT chk_monitor_alert_rule_status CHECK (status IN (1, 2)),
@@ -871,9 +873,11 @@ CREATE TABLE shared.monitor_alert_delivery (
     text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    kind character varying(16) DEFAULT 'firing'::character varying NOT NULL,
     CONSTRAINT monitor_alert_delivery_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_monitor_alert_delivery_channel CHECK (channel IN ('inbox', 'email', 'webhook', 'bot')),
     CONSTRAINT chk_monitor_alert_delivery_status CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'cancelled')),
+    CONSTRAINT chk_monitor_alert_delivery_kind CHECK (kind IN ('firing', 'resolved')),
     CONSTRAINT chk_monitor_alert_delivery_retry CHECK (retry_count >= 0)
 ) PARTITION BY LIST (tenant_id);
 -- shared.tenant_member
@@ -1272,6 +1276,8 @@ CREATE TABLE shared.agent_node (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
+    host_disks jsonb DEFAULT '[]'::jsonb NOT NULL,
+    host_disks_at timestamp with time zone,
     CONSTRAINT agent_node_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_agent_node_machine_id CHECK (machine_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'),
     CONSTRAINT chk_agent_node_type CHECK (agent_type ~ '^[a-z][a-z0-9_-]{0,31}$'),
@@ -1280,6 +1286,7 @@ CREATE TABLE shared.agent_node (
     CONSTRAINT chk_agent_node_labels CHECK (jsonb_typeof(labels) = 'object'),
     CONSTRAINT chk_agent_node_capabilities CHECK (jsonb_typeof(capabilities) = 'array'),
     CONSTRAINT chk_agent_node_scripts CHECK (jsonb_typeof(scripts) = 'array'),
+    CONSTRAINT chk_agent_node_host_disks CHECK (jsonb_typeof(host_disks) = 'array'),
     CONSTRAINT chk_agent_node_status CHECK (status IN ('pending', 'online', 'offline', 'draining', 'disabled', 'revoked'))
 ) PARTITION BY LIST (tenant_id);
 -- shared.agent_certificate_authority
@@ -1354,6 +1361,10 @@ CREATE TABLE shared.agent_diagnostic_sample (
     websocket_rtt_ms bigint DEFAULT 0 NOT NULL,
     handler_metrics jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    host_cpu_percent numeric(7,3) DEFAULT 0 NOT NULL,
+    host_memory_total bigint DEFAULT 0 NOT NULL,
+    host_memory_used bigint DEFAULT 0 NOT NULL,
+    host_disk_percent numeric(7,3) DEFAULT 0 NOT NULL,
     CONSTRAINT agent_diagnostic_sample_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_agent_diagnostic_sample_values CHECK (cpu_percent >= 0 AND memory_bytes >= 0 AND heap_bytes >= 0 AND disk_free_bytes >= 0 AND goroutines >= 0 AND gc_pause_ns >= 0 AND open_fds >= 0 AND running_tasks >= 0 AND queue_depth >= 0 AND spool_bytes >= 0 AND outbox_items >= 0 AND dead_letter_items >= 0 AND reconnect_count >= 0 AND websocket_rtt_ms >= 0),
     CONSTRAINT chk_agent_diagnostic_sample_json CHECK (jsonb_typeof(handler_metrics) = 'object')
@@ -2161,6 +2172,12 @@ COMMENT ON COLUMN shared.agent_node.agent_id IS '具体 Agent 实例标识，同
 COMMENT ON COLUMN shared.agent_node.secret_hash IS '完整 Bearer token 的 SHA-256 哈希，不保存明文凭证';
 COMMENT ON COLUMN shared.agent_node.scripts IS 'Agent 注册时报的内置脚本说明（类型、名称、参数清单、内容摘要），只能按名称启动这些脚本';
 COMMENT ON COLUMN shared.agent_node.drain_requested IS '管理员要求排空；Agent 停机时自己报的排空只记在 status，重启后不保留';
+COMMENT ON COLUMN shared.agent_node.host_disks IS '所在机器最近一次上报的磁盘分区：[{mountPoint, device, fsType, total, used, usedPercent, own}]，own 是程序目录所在的分区，不留历史';
+COMMENT ON COLUMN shared.agent_node.host_disks_at IS 'host_disks 的采集时间，从未采到时为空';
+COMMENT ON COLUMN shared.agent_diagnostic_sample.host_cpu_percent IS '所在机器的 CPU 使用率；cpu_percent 是 Agent 进程自己的';
+COMMENT ON COLUMN shared.agent_diagnostic_sample.host_memory_total IS '所在机器的内存总量（字节）';
+COMMENT ON COLUMN shared.agent_diagnostic_sample.host_memory_used IS '所在机器的已用内存（字节）';
+COMMENT ON COLUMN shared.agent_diagnostic_sample.host_disk_percent IS '程序目录所在磁盘分区的使用率';
 COMMENT ON TABLE shared.agent_certificate_authority IS '运行环境 mTLS CA；私钥只保存用平台加密主密钥信封加密的密文';
 COMMENT ON TABLE shared.agent_node_certificate IS '由环境 CA 签发的 Agent 节点证书';
 COMMENT ON TABLE shared.agent_diagnostic_sample IS 'Agent 性能与运行诊断时序样本';
@@ -2341,6 +2358,7 @@ COMMENT ON COLUMN shared.sys_cron_log.status IS '执行状态: 0运行中/1成�
 COMMENT ON COLUMN shared.sys_cron_log.retry_of IS '重试来源日志的历史引用，允许来源按保留期清理';
 COMMENT ON COLUMN shared.sys_cron_log.lease_owner IS '当前执行租约标识';
 COMMENT ON COLUMN shared.sys_cron_log.lease_until IS '当前执行租约到期时间';
+COMMENT ON COLUMN shared.sys_cron_log.server_node_id IS '领取本次执行的 Server 节点号（server_node.node_id），节点号会被后来的进程复用，不作强关系';
 COMMENT ON COLUMN shared.sys_cron_log.timeout_at IS '本次执行截止时间';
 COMMENT ON COLUMN shared.sys_cron_log.cancel_requested IS '等待执行者观察的取消请求';
 COMMENT ON COLUMN shared.sys_cron_log.text_params IS 'error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染';
@@ -2381,7 +2399,9 @@ COMMENT ON COLUMN shared.monitor_alert_incident.text_params IS 'summary 的参�
 COMMENT ON TABLE shared.monitor_alert_delivery IS '系统监控告警投递记录';
 COMMENT ON COLUMN shared.monitor_alert_rule.bot_ids IS '选了机器人渠道时的告警机器人（alert_bot）编号，都发';
 COMMENT ON COLUMN shared.monitor_alert_rule.bot_user_ids IS '选了机器人渠道时另外私信的后台账号编号，发送时账号已停用的不发';
+COMMENT ON COLUMN shared.monitor_alert_rule.observed_since IS '观察起点：连续检查从这个时间开始，离线时长和排队时长不早于它算起，避免停机、维护结束后误报';
 COMMENT ON COLUMN shared.monitor_alert_delivery.retryable IS '失败后还会不会自动重试：再发也一样会失败的（如接收方要求跳转）为 false，人工重试时恢复为 true';
+COMMENT ON COLUMN shared.monitor_alert_delivery.kind IS '通知内容：firing 告警，resolved 恢复';
 COMMENT ON COLUMN shared.monitor_alert_delivery.text_params IS 'error 的参数：系统写的原因和失败原因存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON TABLE shared.sys_export_task IS '租户异步导出任务及受保护附件引用';
 COMMENT ON COLUMN shared.sys_export_task.queued_at IS '开始排队的时间；人工重试时更新，用于计算积压时长';
@@ -2497,7 +2517,7 @@ VALUES
   (1405, 'default', 1400, 2, '0/1400/', 'JobCenterAlerts', 'menu.seed.JobCenterAlerts', '/task-center/alerts', '#/views/task-center/alerts/index.vue', 'lucide:bell-ring', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1500, 'default', 0, 1, '0/', 'AgentManager', 'menu.seed.AgentManager', '/agent-manager', '', 'lucide:network', 1, '', '/agent-manager/environments', FALSE, FALSE, 1, 12, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1501, 'default', 1500, 2, '0/1500/', 'AgentRuntimeEnvironments', 'menu.seed.AgentRuntimeEnvironments', '/agent-manager/environments', '#/views/agent-manager/environments/index.vue', 'lucide:boxes', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1502, 'default', 1500, 2, '0/1500/', 'AgentNodes', 'menu.seed.AgentNodes', '/agent-manager/nodes', '#/views/agent-manager/nodes/index.vue', 'lucide:server-cog', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1502, 'default', 1500, 2, '0/1500/', 'AgentNodes', 'menu.seed.AgentNodes', '/agent-manager/nodes', '#/views/agent-manager/nodes/index.vue', 'lucide:monitor-dot', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1503, 'default', 1500, 2, '0/1500/', 'AgentConfiguration', 'menu.seed.AgentConfiguration', '/agent-manager/configuration', '#/views/agent-manager/configuration/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1504, 'default', 1500, 2, '0/1500/', 'AgentDiagnostics', 'menu.seed.AgentDiagnostics', '/agent-manager/diagnostics', '#/views/agent-manager/diagnostics/index.vue', 'lucide:activity', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1601, 'default', 1906, 3, '0/1900/1906/', 'SmsTemplate', 'menu.seed.SmsTemplate', '/notification-center/templates/sms', '#/views/notification-center/sms-template.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -4205,7 +4225,7 @@ INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,a
 INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22006,'default',2200,3,'0/150/2200/','IdentitySourceBind','menu.seed.IdentitySourceBind',3,'system:identity-source:bind',1,6 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:bind' AND deleted_at IS NULL);
 INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at) SELECT 22000000+m.id,'default',r.id,m.id,NOW() FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND (m.id=2200 OR m.auth_code LIKE 'system:identity-source:%') AND NOT EXISTS(SELECT 1 FROM shared.admin_role_menu rm WHERE rm.tenant_id='default' AND rm.role_id=r.id AND rm.menu_id=m.id AND rm.deleted_at IS NULL);
 
--- Server中心的目录和性能诊断已在上面预授平台管理员。以下为节点管理（在运行的 Server 进程 public.server_node 和本地主密钥同步）、加密主密钥。
+-- Server中心的目录和 Server诊断已在上面预授平台管理员。以下为 Server节点（在运行的 Server 进程 public.server_node 和本地主密钥同步）、加密主密钥。
 -- 加密主密钥能决定全部密文由谁解开，和同步主密钥一样只预授超管。
 INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort) VALUES
 (2401,'default',2400,2,'0/2400/','ServerNodes','menu.seed.ServerNodes','/server-center/nodes','#/views/server-center/nodes/index.vue','lucide:server-cog',2,'server-center:node:list',1,1),

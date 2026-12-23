@@ -174,9 +174,18 @@
       "redis_available": "Redis tersedia (1 tersedia / 0 tidak tersedia)",
       "telemetry_dropped": "Jumlah sampel dibuang",
       "cron_failed_count": "Jumlah kegagalan tugas sistem",
-      "queue_backlog_seconds": "Durasi tumpukan antrean (detik)"
+      "queue_backlog_seconds": "Durasi tumpukan antrean (detik)",
+      "agent_offline_seconds": "Lama Agent luring (detik)",
+      "job_queue_wait_seconds": "Waktu tunggu tugas (detik)"
     },
-    "receiverKeepHint": "Kosongkan untuk mempertahankan penerima saat ini; untuk mengganti, isi ulang semua penerima, satu per baris atau dipisahkan koma"
+    "receiverKeepHint": "Kosongkan untuk mempertahankan penerima saat ini; untuk mengganti, isi ulang semua penerima, satu per baris atau dipisahkan koma",
+    "deliveryKind": "Jenis notifikasi",
+    "agentOfflineHint": "Pemberitahuan dikirim saat node tidak terhubung selama ambang; jika ada node lain yang hilang, masa jeda tidak ditunggu. Sebelum penghentian terencana, pilih “{drain}” di {menu}.",
+    "jobQueueHint": "Pemberitahuan dikirim saat tugas yang paling lama menunggu mencapai ambang, dengan alasan: tidak ada Agent yang dapat mengambil atau menunggu slot.",
+    "deliveryKinds": {
+      "firing": "Peringatan",
+      "resolved": "Pemulihan"
+    }
   },
   "logForward": {
     "title": "Penerusan log",
@@ -297,8 +306,8 @@
     "noticesEmpty": "Belum ada tenant yang diberi tahu"
   },
   "profiling": {
-    "serverTitle": "Diagnostik performa",
-    "serverDescription": "Kumpulkan profil performa (pprof) instans Server sesuai kebutuhan: CPU, memori heap, goroutine, persaingan lock, dan pemblokiran. Beberapa jenis dapat dipilih sekaligus dan dikemas dalam satu zip. File disimpan di basis data, dapat diakses dari setiap node Server, dan dibersihkan otomatis setelah 7 hari; flame graph dan peringkat fungsi dapat dilihat secara online, atau diunduh lalu dibuka dengan go tool pprof. Pengumpulan untuk Agent ada di Pusat Agent → Diagnostik performa.",
+    "serverTitle": "Diagnostik Server",
+    "serverDescription": "Kumpulkan profil performa (pprof) instans Server sesuai kebutuhan: CPU, memori heap, goroutine, persaingan lock, dan pemblokiran. Beberapa jenis dapat dipilih sekaligus dan dikemas dalam satu zip. File disimpan di basis data, dapat diakses dari setiap node Server, dan dibersihkan otomatis setelah 7 hari; flame graph dan peringkat fungsi dapat dilihat secara online, atau diunduh lalu dibuka dengan go tool pprof. Pengumpulan untuk Agent ada di Pusat Agent → Diagnostik Agent.",
     "collect": "Kumpulkan",
     "collectTitle": {
       "server": "Kumpulkan profil performa instans Server",
@@ -496,7 +505,7 @@
       "release": "Manajemen rilis",
       "job": "Manajemen tugas",
       "execution": "Riwayat eksekusi",
-      "alert_event": "Aturan peringatan",
+      "alert_event": "Peringatan tugas",
       "delivery": "Riwayat pengiriman",
       "employee": "Manajemen departemen"
     },

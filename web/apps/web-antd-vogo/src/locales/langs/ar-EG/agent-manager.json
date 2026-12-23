@@ -71,7 +71,7 @@
     "resumed": "استأنف Agent استلام المهام",
     "runStatus": "حالة التشغيل",
     "serverNode": "عقدة Server المستضيفة",
-    "title": "إدارة العقد"
+    "title": "عقد Agent"
   },
   "configuration": {
     "activation": "طريقة الانضمام الأول",
@@ -207,7 +207,7 @@
     "comparisonLoadFailed": "فشل تحميل بيانات مقارنة العقد، يرجى التحقق من وقت التصفية وإعادة المحاولة",
     "comparisonPlaceholder": "اختر العقد المراد مقارنتها، بحد أقصى {count}",
     "comparisonTitle": "مقارنة العقد",
-    "cpu": "استخدام CPU",
+    "cpu": "CPU العملية",
     "deadLetters": "عناصر الرسائل الميتة",
     "description": "عرض مؤشرات التشغيل التي يرسلها Agent، أو جمع ملفات تحليل أداء pprof عند الحاجة",
     "diskFree": "المساحة المتاحة على القرص",
@@ -247,13 +247,15 @@
       "unavailable": "لا توجد عينات",
       "warning": "تحذير"
     },
-    "title": "تشخيص الأداء",
+    "title": "تشخيص Agent",
     "to": "وقت النهاية",
     "trendMetrics": {
-      "cpuPercent": "استخدام CPU",
+      "cpuPercent": "CPU العملية",
       "memoryBytes": "ذاكرة العملية",
       "queueDepth": "عمق قائمة الانتظار",
-      "websocketRttMs": "WebSocket RTT"
+      "websocketRttMs": "WebSocket RTT",
+      "hostCpuPercent": "استخدام معالج المضيف",
+      "hostMemoryPercent": "استخدام ذاكرة المضيف"
     },
     "trendTitle": "الاتجاه في النطاق الزمني المحدد",
     "unavailableMetrics": "المؤشرات غير المتاحة",

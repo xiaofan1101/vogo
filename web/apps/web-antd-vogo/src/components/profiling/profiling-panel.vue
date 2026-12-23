@@ -37,7 +37,7 @@ const props = defineProps<{ scope: ProfilingApi.Scope }>();
 /** 有等待或采集中的记录时每 3 秒刷新一次列表。 */
 const POLL_INTERVAL_MS = 3000;
 
-/** 两个性能诊断页的权限码：Server中心（Server）和 Agent中心（Agent）。 */
+/** Server诊断、Agent诊断两个页面的权限码。 */
 const PERMISSION_PREFIXES: Record<ProfilingApi.Scope, string> = {
   agent: 'agent-manager:profiling',
   server: 'server-center:profiling',

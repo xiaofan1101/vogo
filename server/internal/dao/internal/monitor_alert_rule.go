@@ -46,6 +46,7 @@ type MonitorAlertRuleColumns struct {
 	CreatedAt       string //
 	UpdatedAt       string //
 	DeletedAt       string //
+	ObservedSince   string // 观察起点：连续检查从这个时间开始，离线时长和排队时长不早于它算起，避免停机、维护结束后误报
 }
 
 // monitorAlertRuleColumns holds the columns for the table monitor_alert_rule.
@@ -75,6 +76,7 @@ var monitorAlertRuleColumns = MonitorAlertRuleColumns{
 	CreatedAt:       "created_at",
 	UpdatedAt:       "updated_at",
 	DeletedAt:       "deleted_at",
+	ObservedSince:   "observed_since",
 }
 
 // NewMonitorAlertRuleDao creates and returns a new DAO object for table data access.

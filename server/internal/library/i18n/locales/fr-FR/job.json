@@ -200,6 +200,7 @@
   "job.name_required": "Saisissez un nom de tâche.",
   "job.name_too_long": "Le nom de la tâche ne peut pas dépasser 128 caractères.",
   "job.no_owner_department": "Vous n'avez aucun département pouvant être propriétaire de tâches.",
+  "job.node_not_task_agent": "Ce nœud n’est pas un Task Agent : il n’exécute pas les tâches du centre de tâches.",
   "job.not_completable": "La tâche n'est pas dans un état permettant de la terminer.",
   "job.not_startable": "La tâche n'est pas dans un état permettant de la démarrer.",
   "job.reason_agent_lease_expired": "Le bail de l'Agent a expiré.",

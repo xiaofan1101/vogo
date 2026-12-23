@@ -1,0 +1,33 @@
+{
+  "detailTitle": "노드 상세: {name}",
+  "host": "호스트 머신",
+  "hostHint": "컨테이너에서 실행 중이면 컨테이너 한도가 아닌 호스트의 수치입니다.",
+  "process": "이 프로세스",
+  "cpu": "CPU 사용률",
+  "memory": "메모리",
+  "disks": "디스크 파티션",
+  "mountPoint": "마운트 지점",
+  "device": "장치",
+  "fsType": "파일 시스템",
+  "used": "사용됨",
+  "total": "전체",
+  "usedPercent": "사용률",
+  "sampledAt": "샘플링 시간",
+  "stale": "오래된 샘플",
+  "noReport": "이 노드는 아직 리소스 데이터를 보고하지 않았습니다",
+  "noDisks": "아직 수집된 디스크 파티션이 없습니다",
+  "runningTasks": "실행 중인 작업",
+  "noRunningTasks": "현재 실행 중인 작업이 없습니다",
+  "hiddenTasks": "볼 권한이 없는 작업 {count}개 더 있음",
+  "executionId": "실행 ID",
+  "elapsed": "경과 시간",
+  "scheduledTask": "예약 작업",
+  "triggerKind": "트리거",
+  "triggerKinds": {
+    "scheduled": "예약",
+    "manual": "수동",
+    "retry": "재시도"
+  },
+  "trendHint": "각 점은 해당 구간의 최댓값이며, 끊긴 부분은 수집된 데이터가 없는 구간입니다.",
+  "searchTask": "작업 이름 또는 실행 ID"
+}

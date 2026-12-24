@@ -23,6 +23,7 @@ import { useLoginCaptcha } from '../member/use-login-captcha';
 import { useMember } from '../member/use-member';
 import MemberAuthPanel from '../MemberAuthPanel.vue';
 import { usePageMeta } from '../site/page-meta';
+import { useSite } from '../site/use-site';
 import { formatLocalDateTime } from '../time-text';
 
 defineOptions({ name: 'PortalMemberPage' });
@@ -91,6 +92,13 @@ function pageName() {
   return authMode.value === 'register' ? copy.register : copy.login;
 }
 usePageMeta(() => ({ name: pageName() }));
+
+const site = useSite();
+const heading = computed(() => {
+  if (profile.value) return copy.member;
+  const title = authMode.value === 'register' ? copy.registerTitle : copy.loginTitle;
+  return interpolate(title, { name: site.siteName() });
+});
 
 watch(
   profile,
@@ -256,8 +264,8 @@ onMounted(member.load);
       {{ feedback }}
     </div>
     <div class="page-heading">
-      <h1>{{ copy.member }}</h1>
-      <p>{{ copy.authHint }}</p>
+      <h1>{{ heading }}</h1>
+      <p v-if="profile">{{ copy.authHint }}</p>
     </div>
     <section v-if="profile?.mustChangePassword || profile?.mfaSetupRequired" class="auth-box">
       <form v-if="profile.mustChangePassword" class="form-grid" @submit.prevent="changePassword">
@@ -434,7 +442,7 @@ onMounted(member.load);
       @expired="mfaExpired"
       @verified="mfaVerified"
     />
-    <div v-else class="auth-box">
+    <form v-else class="auth-box" @submit.prevent="handleAuth">
       <div class="auth-tabs">
         <button :class="{ active: authMode === 'login' }" type="button" @click="authMode = 'login'">
           {{ copy.login }}
@@ -447,8 +455,17 @@ onMounted(member.load);
           {{ copy.register }}
         </button>
       </div>
-      <input v-model="authForm.username" :placeholder="copy.username" />
-      <input v-model="authForm.password" :placeholder="copy.password" type="password" />
+      <label>
+        {{ copy.username }}<input v-model="authForm.username" autocomplete="username" />
+      </label>
+      <label>
+        {{ copy.password
+        }}<input
+          v-model="authForm.password"
+          :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'"
+          type="password"
+        />
+      </label>
       <ImageCaptchaField
         v-if="authMode === 'login' && captchaRequired"
         v-model="captcha.answer"
@@ -457,15 +474,17 @@ onMounted(member.load);
         @refresh="refreshCaptcha"
       />
       <template v-if="authMode === 'register'">
-        <input v-model="authForm.nickname" :placeholder="copy.nickname" />
-        <input v-model="authForm.realName" :placeholder="copy.realName" />
-        <input v-model="authForm.birthday" type="date" />
+        <label
+          >{{ copy.nickname }}<input v-model="authForm.nickname" autocomplete="nickname"
+        /></label>
+        <label>{{ copy.realName }}<input v-model="authForm.realName" autocomplete="name" /></label>
+        <label>{{ copy.birthday }}<input v-model="authForm.birthday" type="date" /></label>
         <LegalConsent v-model:agreed="legalAgreed" v-model:versions="legalVersions" />
       </template>
-      <button class="primary-btn full" :disabled="authLoading" type="button" @click="handleAuth">
+      <button class="primary-btn full" :disabled="authLoading" type="submit">
         {{ authLoading ? copy.process : authMode === 'login' ? copy.login : copy.register }}
       </button>
-    </div>
+    </form>
     <MemberAuthPanel
       v-if="
         !mfaTicket &&

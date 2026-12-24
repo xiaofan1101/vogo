@@ -42236,7 +42236,7 @@
         ],
         "summary": "新增文档分类",
         "tags": [
-          "文档中心"
+          "文档管理"
         ],
         "x-permission": "cms:doc:add",
         "x-request-type": "CreateReq",
@@ -42338,7 +42338,7 @@
         ],
         "summary": "删除文档分类",
         "tags": [
-          "文档中心"
+          "文档管理"
         ],
         "x-permission": "cms:doc:delete",
         "x-request-type": "DeleteReq",
@@ -42486,7 +42486,7 @@
         ],
         "summary": "获取文档分类列表",
         "tags": [
-          "文档中心"
+          "文档管理"
         ],
         "x-permission": "cms:doc:list",
         "x-request-type": "GetListReq",
@@ -42588,7 +42588,7 @@
         ],
         "summary": "修改文档分类状态",
         "tags": [
-          "文档中心"
+          "文档管理"
         ],
         "x-permission": "cms:doc:edit",
         "x-request-type": "StatusReq",
@@ -42690,7 +42690,7 @@
         ],
         "summary": "修改文档分类",
         "tags": [
-          "文档中心"
+          "文档管理"
         ],
         "x-permission": "cms:doc:edit",
         "x-request-type": "UpdateReq",
@@ -42792,7 +42792,7 @@
         ],
         "summary": "新增 Markdown 文档",
         "tags": [
-          "文档中心"
+          "文档管理"
         ],
         "x-permission": "cms:doc:add",
         "x-request-type": "CreateReq",
@@ -42894,7 +42894,7 @@
         ],
         "summary": "删除文档",
         "tags": [
-          "文档中心"
+          "文档管理"
         ],
         "x-permission": "cms:doc:delete",
         "x-request-type": "DeleteReq",
@@ -43075,7 +43075,7 @@
         ],
         "summary": "获取文档列表",
         "tags": [
-          "文档中心"
+          "文档管理"
         ],
         "x-permission": "cms:doc:list",
         "x-request-type": "GetListReq",
@@ -43177,7 +43177,7 @@
         ],
         "summary": "修改文档状态",
         "tags": [
-          "文档中心"
+          "文档管理"
         ],
         "x-permission": "cms:doc:publish",
         "x-request-type": "StatusReq",
@@ -43279,7 +43279,7 @@
         ],
         "summary": "修改 Markdown 文档",
         "tags": [
-          "文档中心"
+          "文档管理"
         ],
         "x-permission": "cms:doc:edit",
         "x-request-type": "UpdateReq",
@@ -93138,7 +93138,7 @@
         },
         "summary": "获取公开文档详情",
         "tags": [
-          "文档中心"
+          "文档"
         ],
         "x-permission": "public",
         "x-request-type": "GetOneReq",
@@ -93238,7 +93238,7 @@
         },
         "summary": "按分类分页获取公开文档",
         "tags": [
-          "文档中心"
+          "文档"
         ],
         "x-permission": "public",
         "x-request-type": "DocumentsReq",
@@ -93337,7 +93337,7 @@
         },
         "summary": "搜索公开文档",
         "tags": [
-          "文档中心"
+          "文档"
         ],
         "x-permission": "public",
         "x-request-type": "SearchReq",
@@ -93437,7 +93437,7 @@
         },
         "summary": "按层获取公开文档目录",
         "tags": [
-          "文档中心"
+          "文档"
         ],
         "x-permission": "public",
         "x-request-type": "TreeReq",

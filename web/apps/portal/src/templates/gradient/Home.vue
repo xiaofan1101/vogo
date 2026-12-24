@@ -9,6 +9,7 @@ import { copy } from '../../copy';
 import { useHomeView } from '../../site/use-home';
 import { formatLocalDate } from '../../time-text';
 import { splitEmphasis } from '../emphasis';
+import { matrixColumns } from '../matrix';
 
 defineOptions({ name: 'GradientHome' });
 
@@ -50,7 +51,7 @@ const floats = computed(() => view.value.hero.highlights.slice(0, 2));
           >
             <span class="tg-float-icon"><SiteIcon name="check" /></span>{{ item }}
           </div>
-          <ProductShot v-if="view.hero.image" :alt="view.hero.title" :src="view.hero.image" />
+          <ProductShot v-if="view.hero.image" eager :alt="view.hero.title" :src="view.hero.image" />
           <div v-else class="tg-stage-art"><BrandArt /></div>
         </div>
       </div>
@@ -62,7 +63,7 @@ const floats = computed(() => view.value.hero.highlights.slice(0, 2));
           <h2>{{ view.features.title }}</h2>
           <p v-if="view.features.subtitle">{{ view.features.subtitle }}</p>
         </div>
-        <div class="tg-dark-grid">
+        <div class="tg-dark-grid" :data-columns="matrixColumns(view.features.items.length)">
           <article v-for="item in view.features.items" :key="item.title">
             <SiteIcon :name="item.icon" />
             <h3>{{ item.title }}</h3>
@@ -88,7 +89,7 @@ const floats = computed(() => view.value.hero.highlights.slice(0, 2));
         >
           <div class="tg-split-visual">
             <ProductShot v-if="item.image" :alt="item.title" :src="item.image" />
-            <BrandArt v-else />
+            <BrandArt v-else :variant="index" />
           </div>
           <div>
             <span v-if="item.kicker" class="tg-kicker">{{ item.kicker }}</span>

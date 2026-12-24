@@ -1,5 +1,5 @@
 import type { DocumentCategoryItem, DocumentSummaryItem } from '../api';
-import type { CategoryLevel } from './catalog';
+import type { CategoryLevel, DocumentList } from './catalog';
 
 import { describe, expect, it } from 'vitest';
 
@@ -10,6 +10,7 @@ import {
   DOCUMENT_PAGE_SIZE,
   emptyList,
   hasMorePages,
+  neighborDocuments,
   withItem,
 } from './catalog';
 
@@ -25,25 +26,50 @@ function level(items: DocumentCategoryItem[], total = items.length): CategoryLev
   return { items, page: 1, total };
 }
 
+function documents(ids: string[], total = ids.length): DocumentList {
+  return { items: ids.map((id) => doc(id)), page: 1, total };
+}
+
 function rowKeys(rows: ReturnType<typeof catalogRows>) {
-  return rows.map((row) =>
-    row.kind === 'category' ? `${row.category.id}@${row.depth}` : `more:${row.pid}@${row.depth}`,
-  );
+  return rows.map((row) => {
+    if (row.kind === 'category') return `${row.category.id}@${row.depth}`;
+    if (row.kind === 'document') return `doc:${row.document.id}@${row.depth}`;
+    return row.kind === 'more-documents'
+      ? `more-docs:${row.categoryId}@${row.depth}`
+      : `more:${row.pid}@${row.depth}`;
+  });
 }
 
 describe('document catalog rows', () => {
-  it('shows the children of expanded categories right after them and a load more row per unfinished level', () => {
+  it('lists the documents and then the children of expanded categories, with a load more row per unfinished list', () => {
     const levels = {
       '0': level([category('1', '0', true), category('2', '0', true)], CATEGORY_PAGE_SIZE + 1),
       '1': level([category('11', '1', true), category('12', '1')]),
       '11': level([category('111', '11')], CATEGORY_PAGE_SIZE + 5),
       '2': level([category('21', '2')]),
     };
+    const lists = {
+      '1': documents(['a', 'b'], DOCUMENT_PAGE_SIZE + 1),
+      '11': documents(['c']),
+      '2': documents(['z']),
+    };
 
-    const rows = catalogRows(levels, new Set(['1', '11']));
+    const rows = catalogRows(levels, lists, new Set(['1', '11']));
 
-    // 分类 2 的下一层取过但收起了，不显示。
-    expect(rowKeys(rows)).toEqual(['1@0', '11@1', '111@2', 'more:11@2', '12@1', '2@0', 'more:0@0']);
+    // 分类 2 的文档和下一层取过但收起了，不显示。
+    expect(rowKeys(rows)).toEqual([
+      '1@0',
+      'doc:a@1',
+      'doc:b@1',
+      'more-docs:1@1',
+      '11@1',
+      'doc:c@2',
+      '111@2',
+      'more:11@2',
+      '12@1',
+      '2@0',
+      'more:0@0',
+    ]);
     expect(rows[0]).toMatchObject({ expanded: true, kind: 'category' });
   });
 
@@ -54,7 +80,18 @@ describe('document catalog rows', () => {
       '2': level([category('1', '2', true)]),
     };
 
-    expect(rowKeys(catalogRows(levels, new Set(['1', '2'])))).toEqual(['1@0', '2@1']);
+    expect(rowKeys(catalogRows(levels, {}, new Set(['1', '2'])))).toEqual(['1@0', '2@1']);
+  });
+
+  it('finds the previous and next documents across categories', () => {
+    const levels = { '0': level([category('1'), category('2')]) };
+    const lists = { '1': documents(['a', 'b']), '2': documents(['c']) };
+    const rows = catalogRows(levels, lists, new Set(['1', '2']));
+
+    expect(neighborDocuments(rows, 'b')).toEqual({ next: doc('c'), previous: doc('a') });
+    expect(neighborDocuments(rows, 'a').previous).toBeUndefined();
+    expect(neighborDocuments(rows, 'c').next).toBeUndefined();
+    expect(neighborDocuments(rows, 'missing')).toEqual({});
   });
 });
 

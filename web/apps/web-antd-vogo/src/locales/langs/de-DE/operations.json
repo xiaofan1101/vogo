@@ -499,7 +499,7 @@
       "dict_type": "Wörterbuchtyp",
       "dict_data": "Wörterbücher",
       "article": "Artikel",
-      "document": "Dokumentationscenter",
+      "document": "Dokumente",
       "notice": "Benachrichtigungen veröffentlichen",
       "attachment": "Dateien",
       "release": "Veröffentlichungen",
@@ -639,6 +639,6 @@
     "seoTitle": "SEO-Titel",
     "slug": "URL-Kennung",
     "summary": "Zusammenfassung",
-    "title": "Dokumentationscenter"
+    "title": "Dokumente"
   }
 }

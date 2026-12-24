@@ -44,9 +44,21 @@ describe('safe Markdown rendering', () => {
       `\`\`\`${' '.repeat(limit - 4)}!`,
       `[a](${'('.repeat(limit - 4)}`,
       '[a]('.repeat(limit / 4),
+      '!['.repeat(limit / 2),
+      `${'|'.repeat(limit / 2)}\n${'|-'.repeat(limit / 4)}`,
+      `${'|a'.repeat(30)}\n${'|-'.repeat(30)}\n${'|\n'.repeat(limit / 3)}`,
+      '> '.repeat(limit / 2),
+      '>\n'.repeat(limit / 2),
+      ...['"', "'", '`', '/*', '<!--', '--', '#', 'a', ' -', '"\\'].flatMap(
+        (piece) =>
+          ['js', 'sql', 'html', 'bash'].map(
+            (language) =>
+              `\`\`\`${language}\n${piece.repeat(Math.floor(limit / piece.length))}\n\`\`\``,
+          ),
+      ),
     ]) {
       const started = performance.now();
-      renderSafeMarkdown(input);
+      renderSafeMarkdown(input, { document: true });
       expect(performance.now() - started).toBeLessThan(1000);
     }
   });
@@ -83,5 +95,94 @@ describe('safe Markdown rendering', () => {
     );
     expect(html).toContain('<pre data-source-line="9"><code>code</code></pre>');
     expect(renderSafeMarkdown(source)).not.toContain('data-source-line');
+  });
+
+  it('renders tables with alignment and keeps cell content escaped', () => {
+    const html = renderSafeMarkdown(
+      '| 名称 | 数量 |\n| :--- | ---: |\n| `a\\|b` | 1 |\n| <b> |\n\n正文 | 不是表格',
+    );
+    expect(html).toContain('<th>名称</th><th style="text-align:end">数量</th>');
+    expect(html).toContain('<td><code>a|b</code></td>');
+    // 缺的格子补空，内容照样转义。
+    expect(html).toContain('<tr><td>&lt;b&gt;</td><td colspan="1"></td></tr>');
+    expect(html).toContain('<p>正文 | 不是表格</p>');
+  });
+
+  it('loads images only from https and site paths', () => {
+    expect(renderSafeMarkdown('![图](/site/a.webp)')).toContain(
+      '<img alt="图" loading="lazy" src="/site/a.webp">',
+    );
+    for (const src of [
+      'javascript:alert(1)',
+      'data:text/html,x',
+      '//evil.example/a.png',
+      'http://a.example/a.png',
+    ]) {
+      expect(renderSafeMarkdown(`![x](${src})`)).not.toContain('<img');
+    }
+    expect(
+      renderSafeMarkdown('![" onerror="x](https://a.example/a.png)'),
+    ).not.toContain('" onerror="');
+  });
+
+  it('keeps code and images inside link text', () => {
+    expect(renderSafeMarkdown('[`config`](/docs/a)')).toBe(
+      '<p><a href="/docs/a"><code>config</code></a></p>',
+    );
+    expect(renderSafeMarkdown('[![图](/site/a.webp)](/docs/a)')).toBe(
+      '<p><a href="/docs/a"><img alt="图" loading="lazy" src="/site/a.webp"></a></p>',
+    );
+  });
+
+  it('never lets nested syntax or placeholder characters reach an attribute', () => {
+    for (const source of [
+      '[x](https://a/![ onmouseover=alert(1) y](https://b))',
+      '[x](https://a/`" onclick=alert(1) `)',
+      '![`" onerror=alert(1) x`](https://a/a.png)',
+      '![\uE0000\uE000](https://a/\uE0000\uE000) `" onerror=alert(1) `',
+      '[`" onclick=alert(1) `](https://a/`" onclick=alert(1) `)',
+    ]) {
+      const html = renderSafeMarkdown(source, { document: true });
+      expect(html).not.toContain('\uE000');
+      const host = document.createElement('div');
+      host.innerHTML = html;
+      const attributes = [...host.querySelectorAll('*')].flatMap((element) =>
+        element.getAttributeNames(),
+      );
+      expect(attributes.filter((name) => name.startsWith('on'))).toEqual([]);
+    }
+  });
+
+  it('joins quote lines and turns marked quotes into alerts', () => {
+    expect(renderSafeMarkdown('> 一\n> 二')).toBe(
+      '<blockquote>一<br>二</blockquote>',
+    );
+    expect(renderSafeMarkdown('> [!TIP] 小贴士\n> 正文')).toBe(
+      '<blockquote class="markdown-alert" data-alert="tip"><strong>小贴士</strong><p>正文</p></blockquote>',
+    );
+    expect(renderSafeMarkdown('---')).toBe('<hr>');
+  });
+
+  it('adds anchors and code colors only for documents', () => {
+    const source =
+      '## 快速 开始\n## 快速 开始\n```bash\nnode -v # 版本\n```\n```unknown\n<b>\n```';
+    const html = renderSafeMarkdown(source, { document: true });
+    expect(html).toContain('<h2 id="h-快速-开始">');
+    expect(html).toContain('<h2 id="h-快速-开始-1">');
+    expect(html).toContain('<pre data-language="bash">');
+    expect(html).toContain(
+      '<span class="tok-function">node</span> <span class="tok-property">-v</span> <span class="tok-comment"># 版本</span>',
+    );
+    expect(html).toContain('<code class="language-unknown">&lt;b&gt;</code>');
+    expect(renderSafeMarkdown(source)).not.toMatch(/id=|tok-/);
+    // 路径里的词不是关键字；配置项的名称即使是关键字也按名称着色。
+    expect(
+      renderSafeMarkdown('```bash\npsql -f sql/public.sql\n```', {
+        document: true,
+      }),
+    ).toContain('</span> sql/public.sql</code>');
+    expect(
+      renderSafeMarkdown('```yaml\ndefault: 1\n```', { document: true }),
+    ).toContain('<span class="tok-property">default</span>');
   });
 });

@@ -123,15 +123,22 @@ defineProps<{ color: string; template: CmsSiteApi.SiteTemplate }>();
   border-radius: 6px;
 }
 
+/* 深色首屏带品牌色光晕，产品图在一侧 */
 .thumb-clean {
-  color: #0f172a;
-  background: #fff;
-  border: 1px solid #e2e8f0;
+  color: #fff;
+  background:
+    radial-gradient(
+      circle at 82% 45%,
+      color-mix(in srgb, var(--brand) 85%, transparent),
+      transparent 58%
+    ),
+    #0a0d15;
 }
 
 .thumb-clean .thumb-visual {
-  background: linear-gradient(180deg, #f8fafc, #e2e8f0);
-  border: 1px solid #e2e8f0;
+  background: rgb(18 21 28 / 90%);
+  border: 1px solid rgb(255 255 255 / 22%);
+  transform: perspective(400px) rotateY(-14deg);
 }
 
 .thumb-clean .thumb-visual i,

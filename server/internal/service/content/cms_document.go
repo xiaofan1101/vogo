@@ -73,7 +73,7 @@ func (s *Service) DocumentCategoryCreate(ctx context.Context, input *model.CmsCa
 	if slug == "" {
 		return cmsDocumentParamError("content.category_slug_required")
 	}
-	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return writePortalContent(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := lockDocumentCategoryTreeTx(ctx, tx, tenantID); err != nil {
 			return err
 		}
@@ -112,7 +112,7 @@ func (s *Service) DocumentCategoryUpdate(ctx context.Context, input *model.CmsCa
 	if slug == "" {
 		return cmsDocumentParamError("content.category_slug_required")
 	}
-	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return writePortalContent(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := lockDocumentCategoryTreeTx(ctx, tx, tenantID); err != nil {
 			return err
 		}
@@ -189,7 +189,7 @@ func (s *Service) DocumentCategoryDelete(ctx context.Context, ids []int64) error
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
-	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return writePortalContent(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
 			exists, err := lockDocumentCategoryTx(ctx, tx, tenantID, id, true)
 			if err != nil {
@@ -241,7 +241,7 @@ func (s *Service) DocumentCategoryStatus(ctx context.Context, ids []int64, statu
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
-	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return writePortalContent(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := lockDocumentCategoryTreeTx(ctx, tx, tenantID); err != nil {
 			return err
 		}
@@ -307,7 +307,7 @@ func (s *Service) DocumentCreate(ctx context.Context, input *model.CmsArticleCre
 	if slug == "" {
 		return cmsDocumentParamError("content.document_slug_required")
 	}
-	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return writePortalContent(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, input.CategoryId, true); err != nil {
 			return err
 		}
@@ -349,7 +349,7 @@ func (s *Service) DocumentUpdate(ctx context.Context, input *model.CmsArticleUpd
 	if slug == "" {
 		return cmsDocumentParamError("content.document_slug_required")
 	}
-	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return writePortalContent(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, input.CategoryId, true); err != nil {
 			return err
 		}
@@ -403,7 +403,7 @@ func (s *Service) DocumentDelete(ctx context.Context, ids []int64) error {
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
-	return tenancy.WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	return writePortalContent(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
 			if err := validateDocumentArticleTx(ctx, tx, tenantID, id); err != nil {
 				return err
@@ -430,10 +430,6 @@ func (s *Service) DocumentStatus(ctx context.Context, ids []int64, status int) e
 }
 
 func (s *Service) PublicDocumentSearch(ctx context.Context, input *model.CmsDocumentSearchInput) (*model.CmsArticleListOutput, error) {
-	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
-	if err != nil {
-		return nil, err
-	}
 	page, pageSize := publicDocumentPage(input.Page, input.PageSize)
 	keyword := strings.TrimSpace(input.Keyword)
 	if len([]rune(keyword)) > 100 {
@@ -444,72 +440,73 @@ func (s *Service) PublicDocumentSearch(ctx context.Context, input *model.CmsDocu
 	if err := pgmodel.CheckPortalListPage(page, pageSize); err != nil {
 		return nil, err
 	}
-	var output model.CmsArticleListOutput
-	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		buildModel := func() *gdb.Model {
-			query := publicDocumentModel(ctx, tx, site.TenantId)
-			if keyword != "" {
-				like := pgmodel.LikeContains(keyword)
-				query = query.Where(fieldpolicy.KeywordSQL(ctx, "(a.title ILIKE ? OR a.summary ILIKE ? OR a.content ILIKE ?)"), like, like, like)
+	// 搜索词千变万化，缓存留不住，只限制同时查库的数量。
+	return readPortal(ctx, s, input.TenantId, input.Host, "", nil, func(ctx context.Context, site *model.TenantPublicConfigOutput) (*model.CmsArticleListOutput, error) {
+		var output model.CmsArticleListOutput
+		err := tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+			buildModel := func() *gdb.Model {
+				query := publicDocumentModel(ctx, tx, site.TenantId)
+				if keyword != "" {
+					like := pgmodel.LikeContains(keyword)
+					query = query.Where(fieldpolicy.KeywordSQL(ctx, "(a.title ILIKE ? OR a.summary ILIKE ? OR a.content ILIKE ?)"), like, like, like)
+				}
+				return query
 			}
-			return query
-		}
-		total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
+			total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
+			if err != nil {
+				return err
+			}
+			pageModel, err := pgmodel.LargePage(buildModel(), "a.id", publishedOrder, pgmodel.ListPage{Page: page, Size: pageSize, Total: total, TotalCapped: totalCapped})
+			if err != nil {
+				return err
+			}
+			items := []model.CmsArticleItem{}
+			if err := pageModel.Fields(cmsDocumentFields(false)).Scan(&items); err != nil {
+				return err
+			}
+			output.Items = items
+			output.Total = total
+			return nil
+		})
 		if err != nil {
-			return err
+			return nil, err
 		}
-		pageModel, err := pgmodel.LargePage(buildModel(), "a.id", publishedOrder, pgmodel.ListPage{Page: page, Size: pageSize, Total: total, TotalCapped: totalCapped})
-		if err != nil {
-			return err
-		}
-		items := []model.CmsArticleItem{}
-		if err := pageModel.Fields(cmsDocumentFields(false)).Scan(&items); err != nil {
-			return err
-		}
-		output.Items = items
-		output.Total = total
-		return nil
+		return &output, nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	return &output, nil
 }
 
 // PublicDocumentDetail 返回门户能看到的一篇文档和它所在分类的分类链（门户按分类链逐层展开目录）。草稿、已下线的文档和
 // 所在分类自己或上级停用的文档都按文档不存在返回。
 func (s *Service) PublicDocumentDetail(ctx context.Context, input *model.CmsDocumentDetailInput) (*model.CmsDocumentDetailOutput, error) {
-	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
-	if err != nil {
-		return nil, err
-	}
 	slug := normalizeCmsSlug(input.Slug)
 	if slug == "" {
 		return nil, cmsDocumentParamError("content.document_not_found")
 	}
-	output := model.CmsDocumentDetailOutput{CategoryPath: []model.CmsDocumentCategoryItem{}}
-	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := publicDocumentModel(ctx, tx, site.TenantId).Where("a.slug", slug).
-			Fields(cmsDocumentFields(true)).Scan(&output.Item); err != nil && !pgmodel.IsNoRows(err) {
-			return err
+	return readPortal(ctx, s, input.TenantId, input.Host, "document", []string{slug}, func(ctx context.Context, site *model.TenantPublicConfigOutput) (*model.CmsDocumentDetailOutput, error) {
+		output := model.CmsDocumentDetailOutput{CategoryPath: []model.CmsDocumentCategoryItem{}}
+		err := tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+			if err := publicDocumentModel(ctx, tx, site.TenantId).Where("a.slug", slug).
+				Fields(cmsDocumentFields(true)).Scan(&output.Item); err != nil && !pgmodel.IsNoRows(err) {
+				return err
+			}
+			if output.Item.Id == 0 {
+				return nil
+			}
+			path, err := publicCategoryPathTx(ctx, tx, site.TenantId, output.Item.CategoryId)
+			if err != nil {
+				return err
+			}
+			output.CategoryPath = path
+			return nil
+		})
+		if err != nil {
+			return nil, err
 		}
 		if output.Item.Id == 0 {
-			return nil
+			return nil, cmsDocumentParamError("content.document_not_found")
 		}
-		path, err := publicCategoryPathTx(ctx, tx, site.TenantId, output.Item.CategoryId)
-		if err != nil {
-			return err
-		}
-		output.CategoryPath = path
-		return nil
+		return &output, nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	if output.Item.Id == 0 {
-		return nil, cmsDocumentParamError("content.document_not_found")
-	}
-	return &output, nil
 }
 
 func (s *Service) documentCategoryModel(ctx context.Context, tx gdb.TX, tenantID, keyword string, status int, dataScope systemaccess.DataScopeContext, publicOnly bool) *gdb.Model {

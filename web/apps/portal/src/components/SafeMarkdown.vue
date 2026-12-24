@@ -9,6 +9,6 @@ defineProps<{ content: string }>();
 <template>
   <article class="markdown-body">
     <slot></slot>
-    <SafeMarkdownBody :content="content" />
+    <SafeMarkdownBody :content="content" document />
   </article>
 </template>

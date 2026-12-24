@@ -499,7 +499,7 @@
       "dict_type": "辞書タイプ",
       "dict_data": "辞書管理",
       "article": "記事管理",
-      "document": "ドキュメントセンター",
+      "document": "ドキュメント管理",
       "notice": "通知の発行",
       "attachment": "ファイル管理",
       "release": "リリース管理",
@@ -639,6 +639,6 @@
     "seoTitle": "SEO タイトル",
     "slug": "アクセス識別子",
     "summary": "概要",
-    "title": "ドキュメントセンター"
+    "title": "ドキュメント管理"
   }
 }

@@ -16,6 +16,7 @@ import (
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/portalread"
 	"vogo/internal/library/safelog"
 )
 
@@ -60,6 +61,10 @@ func ResponseHandler(r *ghttp.Request) {
 			Timestamp: time.Now().UnixMilli(),
 			TraceId:   responseTraceId(r),
 		})
+		if isFloodRejection(err, status) {
+			// 响应已经写好。不清掉的话，框架会为每个被拒绝的请求再打一条带堆栈的错误日志，被刷时几秒就是几百 MB。
+			r.SetError(nil)
+		}
 		return
 	}
 
@@ -152,9 +157,14 @@ func internalErrorLogDetail(err error) string {
 	return safelog.DiagnosticError(err)
 }
 
+// isFloodRejection 判断请求是不是因为访问太多被拒绝：限流，或者官网查库名额用完（portalread 自己合并记录）。
+func isFloodRejection(err error, status int) bool {
+	return status == http.StatusTooManyRequests || portalread.IsBusy(err)
+}
+
 func logRequestError(r *ghttp.Request, err error, status int) {
-	if status == http.StatusTooManyRequests {
-		// 限流拒绝在被刷接口时数量巨大且可预期，逐条带堆栈记录会让日志本身成为被放大的资源；请求监控仍按状态码统计。
+	if isFloodRejection(err, status) {
+		// 在被刷接口时数量巨大且可预期，逐条带堆栈记录会让日志本身成为被放大的资源；请求监控仍按状态码统计。
 		return
 	}
 	format := "HTTP 请求失败 path=%s traceId=%s errorCode=%d error=%s"

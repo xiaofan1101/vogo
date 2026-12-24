@@ -34,6 +34,7 @@
   "content.legal_kind_invalid": "ประเภทข้อตกลงไม่ถูกต้อง",
   "content.legal_kind_required": "กรุณาเลือกประเภทข้อตกลง",
   "content.legal_kind_terms_or_privacy": "ประเภทข้อตกลงต้องเป็น terms, privacy หรือ developer",
+  "content.portal_busy": "ขณะนี้มีผู้เข้าชมมากเกินไป โปรดลองอีกครั้งในภายหลัง",
   "content.portal_site_not_found": "ไม่พบเว็บไซต์",
   "content.section_content_too_long": "เนื้อหาต้องไม่เกิน 1000 อักขระ",
   "content.section_extra_too_many": "การตั้งค่าเพิ่มเติมของส่วนต้องไม่เกิน 20 รายการ",

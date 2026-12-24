@@ -16,6 +16,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/portalread"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -40,6 +41,7 @@ func insertPublicCategory(t *testing.T, tenantID string, pid int64, status, sort
 	if err != nil {
 		t.Fatal(err)
 	}
+	portalread.Invalidate(context.Background(), tenantID) // 直接写库不经过后台保存，要自己让官网缓存失效。
 	return id
 }
 
@@ -138,6 +140,7 @@ func TestPublicDocumentTreePagesAndCapsALevelPostgres(t *testing.T) {
 		snowflake.GenID(), tenantID, second, consts.CmsDocumentType, pgmodel.ListTotalCap+1); err != nil {
 		t.Fatal(err)
 	}
+	portalread.Invalidate(context.Background(), tenantID)
 	capped := publicTreeLevel(t, tenantID, second, 1, 50)
 	if capped.Total != pgmodel.ListTotalCap || !capped.TotalCapped || len(capped.Items) != 50 {
 		t.Fatalf("a crowded level total=%d capped=%v items=%d, want the capped total and a full page", capped.Total, capped.TotalCapped, len(capped.Items))
@@ -182,7 +185,7 @@ func TestPublicDocumentDetailReturnsTheCategoryPathPostgres(t *testing.T) {
 	}
 }
 
-// 官网首页告诉门户有没有公开的文档（启用的文档分类下有已发布的文档），门户据此显示「文档中心」入口，不再为此取目录。
+// 官网首页告诉门户有没有公开的文档（启用的文档分类下有已发布的文档），门户据此显示「文档」入口，不再为此取目录。
 func TestPortalHomeTellsWhetherPublicDocumentsExistPostgres(t *testing.T) {
 	tenantID, _ := newSitemapTenant(t)
 	home := func() bool {
@@ -220,6 +223,7 @@ func insertPublicDocument(t *testing.T, tenantID string, categoryID int64, slug 
 	if err != nil {
 		t.Fatal(err)
 	}
+	portalread.Invalidate(context.Background(), tenantID)
 	return id
 }
 
@@ -315,6 +319,10 @@ func TestPublicDocumentListCapsTheTotalPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, type, status, published_at)
 		SELECT $1::bigint + n, $2, $3, 'bulk-' || n, 'bulk-' || n, $4, 1, now() FROM generate_series(1, $5::int) AS n`,
 		snowflake.GenID(), tenantID, categoryID, consts.CmsDocumentType, pgmodel.ListTotalCap+1); err != nil {
+		t.Fatal(err)
+	}
+	// 一次写入一万条后统计信息还是空的，不更新时翻到最后一页会选错执行计划，超过官网查库的时限。
+	if _, err := g.DB().Exec(context.Background(), "ANALYZE shared.cms_article, shared.cms_category"); err != nil {
 		t.Fatal(err)
 	}
 	list := func(page int) (*model.CmsArticleListOutput, error) {

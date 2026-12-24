@@ -153,7 +153,7 @@ func TestSiteSeoSaveUpdatesHomePagePostgres(t *testing.T) {
 	}
 }
 
-// 文章和文档同表：官网文章列表、首页文章和文章详情只读文章，文档由文档中心接口单独提供。
+// 文章和文档同表：官网文章列表、首页文章和文章详情只读文章，文档由文档接口单独提供。
 func TestPortalArticlesExcludeDocumentsPostgres(t *testing.T) {
 	tenantID, ctx := newSiteTestTenant(t)
 	t.Cleanup(func() {

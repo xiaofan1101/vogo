@@ -3,6 +3,7 @@ package content
 import (
 	"context"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -11,6 +12,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/portalread"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
@@ -38,18 +40,23 @@ type portalSitemapRow struct {
 // PortalSiteForHost 按请求域名解析门户租户，规则与官网公开接口相同（PublicConfig：域名匹配不到时回退平台租户）。
 // 解析不到租户或租户已停用时返回 gcode.CodeNotFound，robots.txt 和 sitemap.xml 据此返回 404；数据库等内部错误原样返回。
 func (s *Service) PortalSiteForHost(ctx context.Context, host string) (*model.TenantPublicConfigOutput, error) {
-	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{Host: host})
+	site, err := s.PortalSiteConfig(ctx, &model.TenantPublicConfigInput{Host: host})
 	if err == nil {
 		return site, nil
 	}
-	if inputerror.IsClientError(err) {
-		return nil, inputerror.New(gcode.CodeNotFound.Code(), "content.portal_site_not_found")
-	}
-	return nil, err
+	return nil, portalSiteError(err)
 }
 
-// PortalSitemap 返回请求域名对应租户的门户应收录的页面：首页、有内容时的文章列表和文档中心、两份协议，
-// 然后是已发布的文章和公开文档（文档所在分类和它的全部上级都须启用，与文档中心接口一致）。内容在租户事务里查询，RLS 和显式的
+// portalSiteError 把解析不到租户、租户已停用换成站点文件用的「不存在」，其他错误（含官网繁忙）原样返回。
+func portalSiteError(err error) error {
+	if inputerror.IsClientError(err) && !portalread.IsBusy(err) {
+		return inputerror.New(gcode.CodeNotFound.Code(), "content.portal_site_not_found")
+	}
+	return err
+}
+
+// PortalSitemap 返回请求域名对应租户的门户应收录的页面：首页、有内容时的文章列表和文档页、两份协议，
+// 然后是已发布的文章和公开文档（文档所在分类和它的全部上级都须启用，与文档接口一致）。内容在租户事务里查询，RLS 和显式的
 // tenant_id 条件都只放行当前租户；总数超过 PortalSitemapMaxEntries 时只保留更新时间最新的内容。
 func (s *Service) PortalSitemap(ctx context.Context, host string) (*model.PortalSitemapOutput, error) {
 	return s.portalSitemap(ctx, host, PortalSitemapMaxEntries)
@@ -57,12 +64,18 @@ func (s *Service) PortalSitemap(ctx context.Context, host string) (*model.Portal
 
 // portalSitemap 按 maxEntries 截断，测试用较小的上限验证截断规则。
 func (s *Service) portalSitemap(ctx context.Context, host string, maxEntries int) (*model.PortalSitemapOutput, error) {
-	site, err := s.PortalSiteForHost(ctx, host)
+	output, err := readPortal(ctx, s, "", host, "sitemap", []string{strconv.Itoa(maxEntries)}, func(ctx context.Context, site *model.TenantPublicConfigOutput) (*model.PortalSitemapOutput, error) {
+		return s.loadPortalSitemap(ctx, site, maxEntries)
+	})
 	if err != nil {
-		return nil, err
+		return nil, portalSiteError(err)
 	}
+	return output, nil
+}
+
+func (s *Service) loadPortalSitemap(ctx context.Context, site *model.TenantPublicConfigOutput, maxEntries int) (*model.PortalSitemapOutput, error) {
 	var entries []model.PortalSitemapEntry
-	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		legal, err := s.configSvc.LegalDocumentsForTenantTx(ctx, tx, site.TenantId)
 		if err != nil {
 			return err
@@ -87,7 +100,7 @@ func (s *Service) portalSitemap(ctx context.Context, host string, maxEntries int
 	return &model.PortalSitemapOutput{Entries: entries}, nil
 }
 
-// portalFixedSitemapEntries 是固定收录的页面：文章列表和文档中心只在有公开内容时收录（门户导航同样只在有内容时显示），
+// portalFixedSitemapEntries 是固定收录的页面：文章列表和文档页只在有公开内容时收录（门户导航同样只在有内容时显示），
 // lastmod 取该类内容最近的更新时间；协议的 lastmod 取协议版本（正文的最后修改时间）。
 func portalFixedSitemapEntries(latest map[string]time.Time, legal systemconfig.LegalDocuments) []model.PortalSitemapEntry {
 	entries := []model.PortalSitemapEntry{{Path: portalHomePath}}

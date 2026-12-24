@@ -499,7 +499,7 @@
       "dict_type": "字典類型",
       "dict_data": "字典管理",
       "article": "文章管理",
-      "document": "文件中心",
+      "document": "文件管理",
       "notice": "發布通知",
       "attachment": "檔案管理",
       "release": "發布管理",
@@ -639,6 +639,6 @@
     "seoTitle": "SEO 標題",
     "slug": "存取識別碼",
     "summary": "摘要",
-    "title": "文件中心"
+    "title": "文件管理"
   }
 }

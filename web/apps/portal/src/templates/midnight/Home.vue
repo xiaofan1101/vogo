@@ -15,7 +15,18 @@ defineOptions({ name: 'MidnightHome' });
 /** bento 拼贴中跨两列的功能卡序号（从 0 开始）。 */
 const WIDE_FEATURES = new Set([0, 3]);
 
+const BENTO_COLUMNS = 3;
+
 const view = useHomeView();
+/** 最后一张卡在三列布局里占的列数：补满最后一行，不留空格。 */
+const lastFeatureSpan = computed(() => {
+  const spans = (view.value.features?.items ?? []).map((_, index) =>
+    WIDE_FEATURES.has(index) ? 2 : 1,
+  );
+  const total = spans.reduce((sum, span) => sum + span, 0);
+  const missing = (BENTO_COLUMNS - (total % BENTO_COLUMNS)) % BENTO_COLUMNS;
+  return (spans.at(-1) ?? 1) + missing;
+});
 const title = computed(() => splitEmphasis(view.value.hero.title));
 </script>
 
@@ -49,7 +60,7 @@ const title = computed(() => splitEmphasis(view.value.hero.title));
           </li>
         </ul>
         <div class="tm-stage" :class="[{ 'has-shot': view.hero.image }]">
-          <ProductShot v-if="view.hero.image" :alt="view.hero.title" :src="view.hero.image" />
+          <ProductShot v-if="view.hero.image" eager :alt="view.hero.title" :src="view.hero.image" />
           <div v-else class="tm-stage-art"><BrandArt /></div>
         </div>
       </div>
@@ -61,7 +72,7 @@ const title = computed(() => splitEmphasis(view.value.hero.title));
           <h2>{{ view.features.title }}</h2>
           <p v-if="view.features.subtitle">{{ view.features.subtitle }}</p>
         </div>
-        <div class="tm-bento">
+        <div class="tm-bento" :style="{ '--last-span': lastFeatureSpan }">
           <article
             v-for="(item, index) in view.features.items"
             :key="item.title"
@@ -90,7 +101,7 @@ const title = computed(() => splitEmphasis(view.value.hero.title));
         >
           <div class="tm-split-visual">
             <ProductShot v-if="item.image" :alt="item.title" :src="item.image" />
-            <BrandArt v-else />
+            <BrandArt v-else :variant="index" />
           </div>
           <div>
             <span v-if="item.kicker" class="tm-kicker">{{ item.kicker }}</span>

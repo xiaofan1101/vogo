@@ -1,13 +1,12 @@
 <script lang="ts" setup>
 defineOptions({ name: 'ProductShot' });
 
-defineProps<{ alt: string; src: string }>();
+withDefaults(defineProps<{ alt: string; eager?: boolean; src: string }>(), { eager: false });
 </script>
 
 <template>
   <figure class="product-shot">
-    <div aria-hidden="true" class="product-shot-bar"><i></i><i></i><i></i></div>
-    <img :alt="alt" loading="lazy" :src="src" />
+    <img :alt="alt" :loading="eager ? 'eager' : 'lazy'" :src="src" />
   </figure>
 </template>
 
@@ -16,30 +15,18 @@ defineProps<{ alt: string; src: string }>();
   margin: 0;
   overflow: hidden;
   background: var(--surface);
-  border: 1px solid var(--border);
   border-radius: 12px;
-  box-shadow: 0 30px 60px -24px rgb(15 23 42 / 35%);
+  box-shadow:
+    0 0 0 1px rgb(15 23 42 / 10%),
+    0 2px 6px rgb(15 23 42 / 8%),
+    0 32px 64px -28px rgb(15 23 42 / 45%);
 }
 
-.product-shot-bar {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  height: 30px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--border);
-}
-
-.product-shot-bar i {
-  width: 9px;
-  height: 9px;
-  background: var(--border);
-  border-radius: 50%;
-}
-
+/* 图片加载前按 16:10 预留高度，加载后用图片自己的比例；不预留的话，跳到页内锚点后会被晚到的图片顶走。 */
 .product-shot img {
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: auto 16 / 10;
 }
 </style>

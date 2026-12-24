@@ -8,7 +8,7 @@ import (
 // 为空），按排序号、编号排列。
 // 每页最多 50 个，总数只数到 pgmodel.ListTotalCap 个、只能翻到前这些（与门户其他匿名列表相同）；分类下的文档用 DocumentsReq 按页取。
 type TreeReq struct {
-	g.Meta   `path:"/docs/tree" method:"get" tags:"文档中心" summary:"按层获取公开文档目录"`
+	g.Meta   `path:"/docs/tree" method:"get" tags:"文档" summary:"按层获取公开文档目录"`
 	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
 	Pid      int64  `json:"pid" v:"min:0#docs.parent_invalid"`
 	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`

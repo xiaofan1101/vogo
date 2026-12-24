@@ -5,7 +5,7 @@ import (
 )
 
 type GetListReq struct {
-	g.Meta        `path:"/doc/category/list" method:"get" tags:"文档中心" summary:"获取文档分类列表"`
+	g.Meta        `path:"/doc/category/list" method:"get" tags:"文档管理" summary:"获取文档分类列表"`
 	SortBy        string `json:"sortBy" v:"max-length:64#list_filter.order_invalid"`
 	SortDirection string `json:"sortDirection" v:"max-length:4#list_filter.order_invalid"`
 	Page          int    `json:"page" d:"1" v:"min:1#common.page_invalid"`

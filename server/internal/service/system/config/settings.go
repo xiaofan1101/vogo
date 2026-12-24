@@ -13,6 +13,7 @@ import (
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/portalread"
 	"vogo/internal/library/safelog"
 	"vogo/internal/library/servernode"
 	"vogo/internal/library/tenancy"
@@ -247,6 +248,8 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.ConfigUpdateInput
 			g.Log().Warningf(ctx, "应用指标与链路追踪配置失败 error=%s", safelog.DiagnosticError(err))
 		}
 	}
+	// 协议、官网开关等参数也显示在官网上。
+	portalread.Invalidate(ctx, tenant)
 	for _, key := range changed {
 		if def, _ := DefinitionFor(key); def.Group == BrandGroup || def.Group == FooterGroup {
 			s.InvalidatePublicProfile(ctx, tenant)

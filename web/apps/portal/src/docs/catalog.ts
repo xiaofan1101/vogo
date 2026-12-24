@@ -19,10 +19,12 @@ export interface PagedList<T> {
 export type DocumentList = PagedList<DocumentSummaryItem>;
 export type CategoryLevel = PagedList<DocumentCategoryItem>;
 
-/** 目录左栏的一行：一个分类，或者某一层的「加载更多」。 */
+/** 目录的一行：一个分类、展开的分类下的一篇文档，或者「加载更多」（分类的下一页、文档的下一页）。 */
 export type CatalogRow =
   | { category: DocumentCategoryItem; depth: number; expanded: boolean; kind: 'category' }
-  | { depth: number; kind: 'more'; pid: string };
+  | { categoryId: string; depth: number; kind: 'more-documents' }
+  | { depth: number; document: DocumentSummaryItem; kind: 'document' }
+  | { depth: number; kind: 'more-categories'; pid: string };
 
 export function emptyList<T>(): PagedList<T> {
   return { items: [], page: 0, total: 0 };
@@ -55,15 +57,24 @@ export function withItem<T extends { id: string }>(list: PagedList<T>, item: T):
 }
 
 /**
- * 按已取到的各层和展开状态排出左栏：父分类后面紧跟它展开的子分类，每层没取完时在末尾放一行「加载更多」。
+ * 按已取到的内容和展开状态排出目录：分类后面依次是它的文档、它的子分类；没取完的在末尾放一行「加载更多」。
  * 数据里万一有环，同一个分类只出现一次。
  */
 export function catalogRows(
   levels: Readonly<Record<string, CategoryLevel>>,
+  documents: Readonly<Record<string, DocumentList>>,
   expanded: ReadonlySet<string>,
 ): CatalogRow[] {
   const rows: CatalogRow[] = [];
   const visited = new Set<string>();
+  const addDocuments = (categoryId: string, depth: number) => {
+    const list = documents[categoryId];
+    if (!list) return;
+    for (const document of list.items) rows.push({ depth, document, kind: 'document' });
+    if (hasMorePages(list, DOCUMENT_PAGE_SIZE)) {
+      rows.push({ categoryId, depth, kind: 'more-documents' });
+    }
+  };
   const walk = (pid: string, depth: number) => {
     const level = levels[pid];
     if (!level) return;
@@ -72,10 +83,23 @@ export function catalogRows(
       visited.add(category.id);
       const isExpanded = expanded.has(category.id);
       rows.push({ category, depth, expanded: isExpanded, kind: 'category' });
-      if (isExpanded) walk(category.id, depth + 1);
+      if (!isExpanded) continue;
+      addDocuments(category.id, depth + 1);
+      walk(category.id, depth + 1);
     }
-    if (hasMorePages(level, CATEGORY_PAGE_SIZE)) rows.push({ depth, kind: 'more', pid });
+    if (hasMorePages(level, CATEGORY_PAGE_SIZE)) rows.push({ depth, kind: 'more-categories', pid });
   };
   walk(ROOT_CATEGORY, 0);
   return rows;
+}
+
+/** 当前文档在目录里的前一篇和后一篇（只看目录上已经列出来的）。 */
+export function neighborDocuments(
+  rows: readonly CatalogRow[],
+  documentId: string | undefined,
+): { next?: DocumentSummaryItem; previous?: DocumentSummaryItem } {
+  const documents = rows.flatMap((row) => (row.kind === 'document' ? [row.document] : []));
+  const index = documents.findIndex((document) => document.id === documentId);
+  if (index === -1) return {};
+  return { next: documents[index + 1], previous: documents[index - 1] };
 }

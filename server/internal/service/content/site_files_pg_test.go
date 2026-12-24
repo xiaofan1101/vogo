@@ -15,6 +15,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/portalread"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -91,6 +92,7 @@ func insertSitemapContents(t *testing.T, tenantID string, items ...sitemapConten
 	if err != nil {
 		t.Fatal(err)
 	}
+	portalread.Invalidate(context.Background(), tenantID)
 }
 
 func sitemapPaths(output *model.PortalSitemapOutput) []string {

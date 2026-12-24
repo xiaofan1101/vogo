@@ -63,7 +63,7 @@ onMounted(async () => {
 }
 
 .legal-consent a {
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
 }
 
 .legal-consent-error {

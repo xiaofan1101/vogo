@@ -34,6 +34,7 @@
   "content.legal_kind_invalid": "Недопустимый тип соглашения.",
   "content.legal_kind_required": "Выберите тип соглашения.",
   "content.legal_kind_terms_or_privacy": "Тип соглашения: terms, privacy или developer.",
+  "content.portal_busy": "Сейчас слишком много посетителей. Повторите попытку чуть позже.",
   "content.portal_site_not_found": "Веб-сайт не существует.",
   "content.section_content_too_long": "Основной текст не может быть длиннее 1000 символов.",
   "content.section_extra_too_many": "Дополнительных настроек раздела может быть не более 20.",

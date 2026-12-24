@@ -34,6 +34,7 @@
   "content.legal_kind_invalid": "Sözleşme türü geçersiz.",
   "content.legal_kind_required": "Bir sözleşme türü seçin.",
   "content.legal_kind_terms_or_privacy": "Sözleşme türü terms, privacy veya developer olmalıdır.",
+  "content.portal_busy": "Şu anda çok fazla ziyaretçi var. Lütfen kısa süre sonra tekrar deneyin.",
   "content.portal_site_not_found": "Web sitesi mevcut değil.",
   "content.section_content_too_long": "Metin en fazla 1000 karakter olabilir.",
   "content.section_extra_too_many": "Bölümün ek ayarları en fazla 20 öğe olabilir.",

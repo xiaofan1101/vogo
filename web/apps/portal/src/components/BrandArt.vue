@@ -1,73 +1,91 @@
 <script lang="ts" setup>
+import { computed } from 'vue';
+
 defineOptions({ name: 'BrandArt' });
+
+const props = withDefaults(defineProps<{ variant?: number }>(), { variant: 0 });
+
+const CELL = 100;
+const COLUMNS = 8;
+
+/**
+ * 没有配图时的兜底图形：同一套方格里放不同形状的色块，颜色都由品牌色调出。
+ * 每格两个字符：形状（`#` 方块、`o` 圆、`a`–`d` 圆角朝四个方向的四分之一圆、`.` 留空）和深浅（1–4）。
+ */
+const ROWS = [
+  '.. a1 #2 b3 .. o2 #1 b1',
+  'a2 #3 c1 #4 b2 #1 d3 ..',
+  '#1 d2 o4 a1 #3 c2 a4 #2',
+  'c3 .. #2 b1 d4 #2 .. a1',
+  '.. a4 d1 #3 .. b2 #3 c2',
+];
+
+const PATHS: Record<string, string> = {
+  '#': 'M0 0h100v100H0z',
+  a: 'M100 0v100H0A100 100 0 0 1 100 0z',
+  b: 'M0 0a100 100 0 0 1 100 100H0z',
+  c: 'M0 0h100v100A100 100 0 0 1 0 0z',
+  d: 'M0 0h100A100 100 0 0 1 0 100z',
+  o: 'M50 0a50 50 0 0 1 0 100a50 50 0 0 1 0-100z',
+};
+
+/** variant 不同时整体错开几列、几行，并排出现的图形不会一模一样。 */
+const cells = computed(() =>
+  ROWS.flatMap((_, y) => {
+    const row = (ROWS[(y + props.variant) % ROWS.length] ?? '').split(' ');
+    return row.flatMap((_token, x) => {
+      const [shape, tone] = row[(x + props.variant * 3) % COLUMNS] ?? '';
+      if (!shape || shape === '.') return [];
+      return [
+        {
+          key: `${x}-${y}`,
+          path: PATHS[shape],
+          tone: `is-tone-${tone}`,
+          transform: `translate(${x * CELL} ${y * CELL})`,
+        },
+      ];
+    });
+  }),
+);
 </script>
 
 <template>
-  <div aria-hidden="true" class="brand-art">
-    <div class="brand-art-card"><span></span><span></span><span></span></div>
-    <div class="brand-art-accent"></div>
-    <div class="brand-art-chip"></div>
-  </div>
+  <svg
+    aria-hidden="true"
+    class="brand-art"
+    preserveAspectRatio="xMidYMid slice"
+    :viewBox="`0 0 ${COLUMNS * CELL} ${ROWS.length * CELL}`"
+  >
+    <path
+      v-for="cell in cells"
+      :key="cell.key"
+      :class="cell.tone"
+      :d="cell.path"
+      :transform="cell.transform"
+    />
+  </svg>
 </template>
 
 <style scoped>
 .brand-art {
-  position: relative;
+  display: block;
   width: 100%;
-  aspect-ratio: 16 / 11;
+  aspect-ratio: 8 / 5;
 }
 
-.brand-art > div {
-  position: absolute;
-  border-radius: 18px;
+.is-tone-1 {
+  fill: color-mix(in srgb, var(--brand) 14%, var(--art-base, var(--surface)));
 }
 
-.brand-art-card {
-  inset-block: 4% 22%;
-  inset-inline: 0 22%;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 9%;
-  background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--brand) 10%, var(--surface)),
-    var(--surface)
-  );
-  border: 1px solid var(--border);
-  box-shadow: 0 30px 60px -30px color-mix(in srgb, var(--brand) 60%, transparent);
+.is-tone-2 {
+  fill: color-mix(in srgb, var(--brand) 32%, var(--art-base, var(--surface)));
 }
 
-.brand-art-card span {
-  height: 12px;
-  background: color-mix(in srgb, var(--brand) 18%, var(--surface));
-  border-radius: 6px;
+.is-tone-3 {
+  fill: color-mix(in srgb, var(--brand) 60%, var(--art-base, var(--surface)));
 }
 
-.brand-art-card span:first-child {
-  width: 55%;
-  background: color-mix(in srgb, var(--brand) 35%, var(--surface));
-}
-
-.brand-art-card span:last-child {
-  width: 75%;
-}
-
-.brand-art-accent {
-  inset-inline-end: 0;
-  bottom: 0;
-  width: 46%;
-  height: 48%;
-  background: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 55%, #fff));
-  box-shadow: 0 24px 48px -20px color-mix(in srgb, var(--brand) 80%, transparent);
-}
-
-.brand-art-chip {
-  inset-inline-start: 6%;
-  bottom: 8%;
-  width: 30%;
-  height: 22%;
-  background: var(--surface);
-  border: 1px solid var(--border);
+.is-tone-4 {
+  fill: var(--brand);
 }
 </style>

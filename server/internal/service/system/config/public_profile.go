@@ -10,6 +10,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/portalread"
 	"vogo/internal/library/safelog"
 )
 
@@ -94,6 +95,7 @@ func (s *Service) PublicProfileForTenant(ctx context.Context, tenantId string) (
 // 平台的版本号在所有租户的缓存键里，平台的变化影响所有租户。
 func (s *Service) InvalidatePublicProfile(ctx context.Context, tenantId string) {
 	tenantId = bizctx.NormalizeTenantID(tenantId)
+	portalread.Invalidate(ctx, tenantId)
 	if _, err := g.Redis().Incr(ctx, publicProfileVersionPrefix+tenantId); err != nil {
 		g.Log().Warningf(ctx, "清除品牌与页脚缓存失败 tenant=%s error=%s", tenantId, safelog.DiagnosticError(err))
 	}

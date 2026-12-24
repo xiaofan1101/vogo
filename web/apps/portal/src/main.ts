@@ -6,6 +6,7 @@ import { portalDirection, portalLanguage } from './locales/language';
 import { createPortalRouter } from './router';
 
 import './styles.css';
+import './markdown.css';
 
 // 页面语言跟随文案语言，读屏软件和浏览器翻译按它识别。
 document.documentElement.lang = portalLanguage;

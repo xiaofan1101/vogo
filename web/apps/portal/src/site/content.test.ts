@@ -84,7 +84,8 @@ describe('site content fallbacks', () => {
       memberMenus: [],
       sections: {},
     });
-    expect(empty.map((item) => item.to)).toEqual(['/', '/member']);
+    // 会员中心从页头的登录入口进，不出现在导航里。
+    expect(empty.map((item) => item.to)).toEqual(['/']);
 
     const full = navItems({
       adminEntry: true,
@@ -102,7 +103,6 @@ describe('site content fallbacks', () => {
       '/news',
       '/docs',
       '/developers',
-      '/member',
       '/admin/',
     ]);
   });

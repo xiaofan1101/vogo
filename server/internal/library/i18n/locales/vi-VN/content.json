@@ -34,6 +34,7 @@
   "content.legal_kind_invalid": "Loại thỏa thuận không hợp lệ.",
   "content.legal_kind_required": "Vui lòng chọn loại thỏa thuận.",
   "content.legal_kind_terms_or_privacy": "Loại thỏa thuận phải là terms, privacy hoặc developer.",
+  "content.portal_busy": "Hiện có quá nhiều lượt truy cập. Vui lòng thử lại sau ít phút.",
   "content.portal_site_not_found": "Trang cổng thông tin không tồn tại.",
   "content.section_content_too_long": "Nội dung không được vượt quá 1000 ký tự.",
   "content.section_extra_too_many": "Cấu hình mở rộng của khối nội dung không được vượt quá 20 mục.",

@@ -34,6 +34,7 @@
   "content.legal_kind_invalid": "El tipo de condiciones legales no es válido.",
   "content.legal_kind_required": "Seleccione un tipo de condiciones legales.",
   "content.legal_kind_terms_or_privacy": "El tipo de acuerdo debe ser terms, privacy o developer.",
+  "content.portal_busy": "Hay demasiadas visitas en este momento. Vuelve a intentarlo en breve.",
   "content.portal_site_not_found": "El sitio web no existe.",
   "content.section_content_too_long": "El cuerpo no puede superar los 1000 caracteres.",
   "content.section_extra_too_many": "La configuración adicional de la sección no puede superar los 20 elementos.",

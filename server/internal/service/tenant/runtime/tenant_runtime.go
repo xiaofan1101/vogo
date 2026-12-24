@@ -195,6 +195,14 @@ func QuotaColumn(key string) (string, error) {
 	}
 }
 
+// PublicHost 返回识别官网租户用的域名：没有传入时取请求的域名，忽略大小写和端口。
+func PublicHost(ctx context.Context, host string) string {
+	if normalized := normalizeTenantHost(host); normalized != "" {
+		return normalized
+	}
+	return normalizeTenantHost(bizctx.Host(ctx))
+}
+
 func normalizeTenantHost(host string) string {
 	host = strings.ToLower(strings.TrimSpace(host))
 	if idx := strings.Index(host, ":"); idx >= 0 {
@@ -302,10 +310,7 @@ func (s *Service) EnsureQuotaAvailable(ctx context.Context, tenantId, key string
 
 // PublicConfig 获取登录页可公开读取的租户品牌配置。
 func (s *Service) PublicConfig(ctx context.Context, req *model.TenantPublicConfigInput) (*model.TenantPublicConfigOutput, error) {
-	host := normalizeTenantHost(req.Host)
-	if host == "" {
-		host = normalizeTenantHost(bizctx.Host(ctx))
-	}
+	host := PublicHost(ctx, req.Host)
 
 	where := "deleted_at IS NULL"
 	args := []interface{}{}
@@ -342,6 +347,7 @@ func (s *Service) PublicConfig(ctx context.Context, req *model.TenantPublicConfi
 	}
 	if err := s.applyPublicSystemConfig(ctx, &result); err != nil {
 		g.Log().Warningf(ctx, "加载租户公开系统配置失败 error=%s", safelog.DiagnosticError(err))
+		result.Partial = true
 	}
 	applyPublicProfile(ctx, &result)
 	return &result, nil
@@ -366,6 +372,7 @@ func applyPublicProfile(ctx context.Context, result *model.TenantPublicConfigOut
 	profile, err := configSvc.PublicProfileForTenant(ctx, result.TenantId)
 	if err != nil {
 		g.Log().Warningf(ctx, "加载租户品牌与页脚失败 error=%s", safelog.DiagnosticError(err))
+		result.Partial = true
 		systemName, _ := systemconfig.DefinitionFor(systemconfig.BrandSystemNameKey)
 		profile.Brand.SystemName = systemName.Default
 	}

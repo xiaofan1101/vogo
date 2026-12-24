@@ -104,6 +104,8 @@ type TenantPublicConfigOutput struct {
 	ICP               string
 	ServicePhone      string
 	ServiceEmail      string
+	// Partial 表示部分设置没读到、用了默认值，这样的结果不能缓存。
+	Partial bool `json:"-"`
 }
 
 type TenantCreateInput struct {

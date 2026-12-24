@@ -2,6 +2,7 @@ package content
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -14,7 +15,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 )
 
-// 门户文档中心（匿名接口）：目录按层取分类，分类下的文档按页取，都不一次返回整个租户的内容。
+// 门户文档（匿名接口）：目录按层取分类，分类下的文档按页取，都不一次返回整个租户的内容。
 // 门户只认分类的有效状态（自己和全部上级分类都启用，见 cms_document_category_tree.go）：停用一个分类，它下面整枝的分类
 // 不在目录里出现，其中的文档按分类取不到、搜不到、按别名打不开，首页的 hasDocs 和站点地图也不算它们。
 
@@ -51,40 +52,39 @@ func (s *Service) PublicDocumentTree(ctx context.Context, input *model.CmsDocume
 	if input.Pid < 0 {
 		return nil, cmsDocumentParamError("docs.parent_invalid")
 	}
-	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
-	if err != nil {
-		return nil, err
-	}
 	page, pageSize := clampPublicPage(input.Page, input.PageSize, publicCategoryPageSize, publicCategoryPageSize)
 	ctx = pgmodel.WithCappedListTotal(ctx)
 	if err := pgmodel.CheckPortalListPage(page, pageSize); err != nil {
 		return nil, err
 	}
-	output := model.CmsDocumentTreeOutput{Items: []model.CmsDocumentCategoryItem{}}
-	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		buildModel := func() *gdb.Model {
-			return s.documentCategoryModel(ctx, tx, site.TenantId, "", consts.StatusEnabled, systemaccess.DataScopeContext{}, true).
-				Where("cat.pid", input.Pid)
-		}
-		total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
+	params := append(pageParams(page, pageSize), strconv.FormatInt(input.Pid, 10))
+	return readPortal(ctx, s, input.TenantId, input.Host, "document-tree", params, func(ctx context.Context, site *model.TenantPublicConfigOutput) (*model.CmsDocumentTreeOutput, error) {
+		output := model.CmsDocumentTreeOutput{Items: []model.CmsDocumentCategoryItem{}}
+		err := tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+			buildModel := func() *gdb.Model {
+				return s.documentCategoryModel(ctx, tx, site.TenantId, "", consts.StatusEnabled, systemaccess.DataScopeContext{}, true).
+					Where("cat.pid", input.Pid)
+			}
+			total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
+			if err != nil {
+				return err
+			}
+			items := []model.CmsDocumentCategoryItem{}
+			if err := buildModel().Fields("cat.id, cat.pid, cat.name, cat.slug, cat.sort").
+				Order("cat.sort ASC, cat.id ASC").Limit((page-1)*pageSize, pageSize).Scan(&items); err != nil {
+				return err
+			}
+			if output.Items, err = withCategoryCountsTx(ctx, tx, site.TenantId, items); err != nil {
+				return err
+			}
+			output.Total, output.TotalCapped = total, totalCapped
+			return nil
+		})
 		if err != nil {
-			return err
+			return nil, err
 		}
-		items := []model.CmsDocumentCategoryItem{}
-		if err := buildModel().Fields("cat.id, cat.pid, cat.name, cat.slug, cat.sort").
-			Order("cat.sort ASC, cat.id ASC").Limit((page-1)*pageSize, pageSize).Scan(&items); err != nil {
-			return err
-		}
-		if output.Items, err = withCategoryCountsTx(ctx, tx, site.TenantId, items); err != nil {
-			return err
-		}
-		output.Total, output.TotalCapped = total, totalCapped
-		return nil
+		return &output, nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	return &output, nil
 }
 
 // PublicDocumentList 按页取门户文档目录里一个分类下已发布的文档，顺序是排序号、发布时间倒序、编号倒序；分类不是本租户公开的
@@ -93,38 +93,37 @@ func (s *Service) PublicDocumentList(ctx context.Context, input *model.CmsDocume
 	if input.CategoryId <= 0 {
 		return nil, cmsDocumentParamError("content.category_required")
 	}
-	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
-	if err != nil {
-		return nil, err
-	}
 	page, pageSize := publicDocumentPage(input.Page, input.PageSize)
 	ctx = pgmodel.WithCappedListTotal(ctx)
 	if err := pgmodel.CheckPortalListPage(page, pageSize); err != nil {
 		return nil, err
 	}
-	output := model.CmsArticleListOutput{Items: []model.CmsArticleItem{}}
-	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		buildModel := func() *gdb.Model {
-			return publicDocumentModel(ctx, tx, site.TenantId).Where("a.category_id", input.CategoryId)
-		}
-		total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
+	params := append(pageParams(page, pageSize), strconv.FormatInt(input.CategoryId, 10))
+	return readPortal(ctx, s, input.TenantId, input.Host, "document-list", params, func(ctx context.Context, site *model.TenantPublicConfigOutput) (*model.CmsArticleListOutput, error) {
+		output := model.CmsArticleListOutput{Items: []model.CmsArticleItem{}}
+		err := tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+			buildModel := func() *gdb.Model {
+				return publicDocumentModel(ctx, tx, site.TenantId).Where("a.category_id", input.CategoryId)
+			}
+			total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
+			if err != nil {
+				return err
+			}
+			pageModel, err := pgmodel.LargePage(buildModel(), "a.id", publishedOrder, pgmodel.ListPage{Page: page, Size: pageSize, Total: total, TotalCapped: totalCapped})
+			if err != nil {
+				return err
+			}
+			if err := pageModel.Fields("a.id, a.category_id, a.title, a.slug, a.summary").Scan(&output.Items); err != nil {
+				return err
+			}
+			output.Total, output.TotalCapped = total, totalCapped
+			return nil
+		})
 		if err != nil {
-			return err
+			return nil, err
 		}
-		pageModel, err := pgmodel.LargePage(buildModel(), "a.id", publishedOrder, pgmodel.ListPage{Page: page, Size: pageSize, Total: total, TotalCapped: totalCapped})
-		if err != nil {
-			return err
-		}
-		if err := pageModel.Fields("a.id, a.category_id, a.title, a.slug, a.summary").Scan(&output.Items); err != nil {
-			return err
-		}
-		output.Total, output.TotalCapped = total, totalCapped
-		return nil
+		return &output, nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	return &output, nil
 }
 
 // withCategoryCountsTx 给一组分类（目录的一页或一条分类链，最多几十个）填上直接挂着的已发布文档数和有没有公开的子分类，
@@ -238,7 +237,7 @@ func reachableCategoryPath(rows []publicCategoryPathRow, categoryID int64) []mod
 }
 
 // publicDocumentModel 是门户能看到的文档：已发布，所在分类是本租户的文档分类且有效状态为启用（自己和全部上级分类都启用）。
-// 门户文档中心的按分类取文档、搜索、详情和首页的 hasDocs 都从这里查。
+// 门户文档的按分类取文档、搜索、详情和首页的 hasDocs 都从这里查。
 func publicDocumentModel(ctx context.Context, tx gdb.TX, tenantID string) *gdb.Model {
 	return buildCmsArticleModel(ctx, tx, tenantID, false).
 		Where("a.type", consts.CmsDocumentType).
@@ -247,7 +246,7 @@ func publicDocumentModel(ctx context.Context, tx gdb.TX, tenantID string) *gdb.M
 		Where("c.path_status", consts.StatusEnabled)
 }
 
-// publicDocumentsExistTx 判断租户有没有门户能看到的文档：一条找到一行就停的查询，门户据此显示「文档中心」入口，
+// publicDocumentsExistTx 判断租户有没有门户能看到的文档：一条找到一行就停的查询，门户据此显示「文档」入口，
 // 不用为此取目录。
 func publicDocumentsExistTx(ctx context.Context, tx gdb.TX, tenantID string) (bool, error) {
 	return publicDocumentModel(ctx, tx, tenantID).Exist()

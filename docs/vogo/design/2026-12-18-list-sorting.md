@@ -282,7 +282,7 @@
 | 会员管理 → 资金流水 | `tenant_member_balance_log`★ | 不变 | 时间 | 金额没有索引 |
 | 会员管理 → 签到记录 | `tenant_member_checkin`★ | 不变 | 签到日期 | 走 `(tenant_id, checkin_date DESC, id DESC)` |
 | 内容管理 → 文章管理 | `cms_article`★ | 不变 | 不开放 | 人工顺序；发布时间没有单独的索引 |
-| 内容管理 → 文档中心 | 分类 `cms_category`；文档 `cms_article`★ | 不变 | 分类：别名；文档：不开放 | |
+| 内容管理 → 文档管理 | 分类 `cms_category`；文档 `cms_article`★ | 不变 | 分类：别名；文档：不开放 | |
 | 通知中心 → 我的通知 | `admin_notice_recipient`★ | 不变 | 不开放 | 默认按「发布或创建时间」排，表头没有对应的单列 |
 | 通知中心 → 发布通知 | `admin_notice` | `id DESC` | 不开放 | 只显示标题、类型、状态 |
 | 通知中心 → 消息模板 → 通用模板 | `notification_message_template` | 不变 | 模板编码 | |

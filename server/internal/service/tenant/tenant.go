@@ -24,6 +24,7 @@ import (
 	"vogo/internal/library/listfilter"
 	"vogo/internal/library/operlog"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/portalread"
 	recyclecatalog "vogo/internal/library/recyclecatalog"
 	"vogo/internal/library/tenancy"
 	tenantvalidation "vogo/internal/library/tenancy/validation"
@@ -516,6 +517,7 @@ func (s *TenantService) SetStatus(ctx context.Context, id string, status int) er
 		return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: id}).Data(do.Tenant{Status: status, UpdatedBy: userId}).Update())
 	})
 	if err == nil && before.Status != status {
+		tenancy.AfterCommit(ctx, func(ctx context.Context) { portalread.Invalidate(ctx, id) })
 		operlog.Record(ctx, "tenant", "status", id, map[string]any{"status": before.Status}, map[string]any{"status": status})
 	}
 	return err
@@ -558,6 +560,7 @@ func (s *TenantService) BatchStatus(ctx context.Context, ids []string, status in
 	})
 	if err == nil {
 		for _, id := range ids {
+			tenancy.AfterCommit(ctx, func(ctx context.Context) { portalread.Invalidate(ctx, id) })
 			operlog.Record(ctx, "tenant", "status", id, map[string]any{"status": 3 - status}, map[string]any{"status": status})
 		}
 	}

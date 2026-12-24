@@ -34,6 +34,7 @@
   "content.legal_kind_invalid": "Le type de document légal est invalide.",
   "content.legal_kind_required": "Sélectionnez un type de document légal.",
   "content.legal_kind_terms_or_privacy": "Le type d'accord doit être terms, privacy ou developer.",
+  "content.portal_busy": "Trop de visiteurs en ce moment. Veuillez réessayer dans un instant.",
   "content.portal_site_not_found": "Le site web n'existe pas.",
   "content.section_content_too_long": "Le corps ne peut pas dépasser 1000 caractères.",
   "content.section_extra_too_many": "Les paramètres supplémentaires de la section ne peuvent pas dépasser 20 éléments.",

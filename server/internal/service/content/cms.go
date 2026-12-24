@@ -3,6 +3,7 @@ package content
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -78,7 +79,7 @@ func (s *Service) ArticleCreate(ctx context.Context, req *model.CmsArticleCreate
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
 	slug := cmsSlugOrTitle(req.Slug, req.Title)
-	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return writePortalContent(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		position, orderErr := pgmodel.ManualOrder(dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{TenantId: tenantId, Type: consts.CmsArticleType}), req.Sort, true, 0)
 		if orderErr != nil {
 			return orderErr
@@ -117,7 +118,7 @@ func (s *Service) ArticleUpdate(ctx context.Context, req *model.CmsArticleUpdate
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
 	slug := cmsSlugOrTitle(req.Slug, req.Title)
-	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return writePortalContent(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		position, orderErr := pgmodel.ManualOrder(dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{TenantId: tenantId, Type: consts.CmsArticleType}), req.Sort, false, 0)
 		if orderErr != nil {
 			return orderErr
@@ -180,7 +181,7 @@ func (s *Service) ArticleDelete(ctx context.Context, ids []int64) error {
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
-	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return writePortalContent(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
 			if err := validateArticleRecordTx(ctx, tx, tenantId, id); err != nil {
 				return err
@@ -210,7 +211,7 @@ func setPublicationStatus(ctx context.Context, ids []int64, status int, kind str
 		return inputerror.Invalid("common.status_invalid")
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+	return writePortalContent(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var records []struct {
 			Id          int64       `json:"id"`
 			Status      int         `json:"status"`
@@ -263,19 +264,21 @@ func setPublicationStatus(ctx context.Context, ids []int64, status int, kind str
 }
 
 func (s *Service) PortalSiteConfig(ctx context.Context, input *model.TenantPublicConfigInput) (*model.TenantPublicConfigOutput, error) {
-	return s.tenantRuntimeSvc.PublicConfig(ctx, input)
+	return readPortal(ctx, s, input.TenantId, input.Host, "site", nil, func(_ context.Context, site *model.TenantPublicConfigOutput) (*model.TenantPublicConfigOutput, error) {
+		return site, nil
+	})
 }
 
 func (s *Service) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) (*model.CmsPortalHomeOutput, error) {
-	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
-	if err != nil {
-		return nil, err
-	}
+	return readPortal(ctx, s, input.TenantId, input.Host, "home", nil, s.loadPortalHome)
+}
+
+func (s *Service) loadPortalHome(ctx context.Context, site *model.TenantPublicConfigOutput) (*model.CmsPortalHomeOutput, error) {
 	var seo model.CmsSiteSeoInput
 	var blocks map[string]model.CmsBlockItem
 	var articles []model.CmsArticleItem
 	var hasDocs bool
-	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		if seo, err = loadSiteSeoTx(ctx, tx, site.TenantId); err != nil {
 			return err
@@ -298,52 +301,50 @@ func (s *Service) PortalHome(ctx context.Context, input *model.CmsPortalHomeInpu
 }
 
 func (s *Service) PortalArticleList(ctx context.Context, input *model.CmsPortalArticleListInput) (*model.CmsArticleListOutput, error) {
-	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
-	if err != nil {
-		return nil, err
+	kind := "articles"
+	if strings.TrimSpace(input.Keyword) != "" {
+		kind = "" // 搜索词千变万化，缓存留不住，只限制同时查库的数量。
 	}
-	var output *model.CmsArticleListOutput
-	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		var err error
-		output, err = s.articleListForTenant(ctx, tx, site.TenantId, input.Page, input.PageSize, input.Keyword, consts.CmsArticleType, 0, 1, true, listfilter.ListCreatedRange{})
-		return err
+	return readPortal(ctx, s, input.TenantId, input.Host, kind, pageParams(input.Page, input.PageSize), func(ctx context.Context, site *model.TenantPublicConfigOutput) (*model.CmsArticleListOutput, error) {
+		var output *model.CmsArticleListOutput
+		err := tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+			var err error
+			output, err = s.articleListForTenant(ctx, tx, site.TenantId, input.Page, input.PageSize, input.Keyword, consts.CmsArticleType, 0, 1, true, listfilter.ListCreatedRange{})
+			return err
+		})
+		return output, err
 	})
-	if err != nil {
-		return nil, err
-	}
-	return output, nil
 }
 
 func (s *Service) PortalArticleDetail(ctx context.Context, input *model.CmsPortalArticleDetailInput) (*model.CmsArticleItem, error) {
-	site, err := s.tenantRuntimeSvc.PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
-	if err != nil {
-		return nil, err
-	}
-	var item model.CmsArticleItem
-	err = tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		model := buildCmsArticleModel(ctx, tx, site.TenantId, true).
-			Where("a.type", consts.CmsArticleType).Where("a.status", 1)
-		if input.Id > 0 {
-			model = model.Where("a.id", input.Id)
-		} else if input.Slug != "" {
-			model = model.Where("a.slug", normalizeCmsSlug(input.Slug))
-		} else {
-			return inputerror.New(consts.CodeParamInvalid, "content.article_not_found")
-		}
-		if err := model.
-			Fields(cmsArticleListFields(true)).
-			Scan(&item); err != nil && !pgmodel.IsNoRows(err) {
-			return err
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	if item.Id == 0 {
+	slug := normalizeCmsSlug(input.Slug)
+	if input.Id <= 0 && slug == "" {
 		return nil, inputerror.New(consts.CodeParamInvalid, "content.article_not_found")
 	}
-	return &item, nil
+	params := []string{strconv.FormatInt(input.Id, 10), slug}
+	return readPortal(ctx, s, input.TenantId, input.Host, "article", params, func(ctx context.Context, site *model.TenantPublicConfigOutput) (*model.CmsArticleItem, error) {
+		var item model.CmsArticleItem
+		err := tenancy.WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+			query := buildCmsArticleModel(ctx, tx, site.TenantId, true).
+				Where("a.type", consts.CmsArticleType).Where("a.status", 1)
+			if input.Id > 0 {
+				query = query.Where("a.id", input.Id)
+			} else {
+				query = query.Where("a.slug", slug)
+			}
+			if err := query.Fields(cmsArticleListFields(true)).Scan(&item); err != nil && !pgmodel.IsNoRows(err) {
+				return err
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		if item.Id == 0 {
+			return nil, inputerror.New(consts.CodeParamInvalid, "content.article_not_found")
+		}
+		return &item, nil
+	})
 }
 
 // publishedOrder 是文章、文档列表的顺序（别名 a），走 idx_cms_article_list。

@@ -34,6 +34,7 @@
   "content.legal_kind_invalid": "Der Vereinbarungstyp ist ungültig.",
   "content.legal_kind_required": "Bitte wählen Sie einen Vereinbarungstyp aus.",
   "content.legal_kind_terms_or_privacy": "Der Vereinbarungstyp muss terms, privacy oder developer sein.",
+  "content.portal_busy": "Derzeit gibt es zu viele Zugriffe. Bitte versuchen Sie es gleich noch einmal.",
   "content.portal_site_not_found": "Die Portal-Website existiert nicht.",
   "content.section_content_too_long": "Der Text darf höchstens 1000 Zeichen lang sein.",
   "content.section_extra_too_many": "Die erweiterten Einstellungen des Abschnitts dürfen höchstens 20 Einträge umfassen.",

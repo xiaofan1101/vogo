@@ -34,6 +34,7 @@
   "content.legal_kind_invalid": "Tipe perjanjian tidak valid.",
   "content.legal_kind_required": "Pilih tipe perjanjian.",
   "content.legal_kind_terms_or_privacy": "Jenis perjanjian harus terms, privacy, atau developer.",
+  "content.portal_busy": "Pengunjung sedang terlalu banyak. Silakan coba lagi sebentar lagi.",
   "content.portal_site_not_found": "Situs web tidak ada.",
   "content.section_content_too_long": "Isi tidak boleh lebih dari 1000 karakter.",
   "content.section_extra_too_many": "Pengaturan tambahan bagian tidak boleh lebih dari 20 item.",

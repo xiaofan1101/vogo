@@ -22,6 +22,7 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/portalread"
 	recyclecatalog "vogo/internal/library/recyclecatalog"
 	"vogo/internal/library/relations"
 	"vogo/internal/library/tenancy"
@@ -293,6 +294,10 @@ func (s *Service) Restore(ctx context.Context, input *model.DeletedDataMutationI
 	// 恢复的字典重新生效，清除字典选项缓存。
 	if err == nil && (input.Resource == "system:dict-type" || input.Resource == "system:dict-data") {
 		systemdict.InvalidateDictOptions(ctx, bizctx.TenantID(ctx))
+	}
+	// 恢复的文章、文档和文档分类会重新出现在官网上。
+	if err == nil && strings.HasPrefix(input.Resource, "cms:") {
+		portalread.Invalidate(ctx, bizctx.TenantID(ctx))
 	}
 	return err
 }

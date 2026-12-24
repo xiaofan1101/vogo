@@ -34,6 +34,7 @@
   "content.legal_kind_invalid": "條款類型無效",
   "content.legal_kind_required": "條款類型不能為空",
   "content.legal_kind_terms_or_privacy": "協議類型只能是 terms、privacy 或 developer",
+  "content.portal_busy": "造訪人數過多，請稍後再試",
   "content.portal_site_not_found": "入口網站不存在",
   "content.section_content_too_long": "正文不能超過1000個字元",
   "content.section_extra_too_many": "區塊擴充設定不能超過20項",

@@ -112,7 +112,7 @@ func (s *Service) SiteGet(ctx context.Context) (*model.CmsSiteOutput, error) {
 // SiteAppearanceSave 保存官网模板；品牌主色在系统参数的品牌设置中维护。
 func (s *Service) SiteAppearanceSave(ctx context.Context, in *model.CmsSiteAppearanceInput) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return writePortalContent(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		config := systemconfig.SiteTemplateConfig
 		config.TenantId, config.Value, config.UserId = tenantId, strings.TrimSpace(in.Template), bizctx.UserID(ctx)
 		return s.configSvc.UpsertForTenantTx(ctx, tx, config)
@@ -130,7 +130,7 @@ func (s *Service) SiteSeoSave(ctx context.Context, in *model.CmsSiteSeoInput) er
 		return inputerror.Invalid("content.seo_too_long")
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return writePortalContent(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		return saveSiteConfigTx(ctx, tx, tenantId, siteSeoKey, "官网首页 SEO", seo)
 	})
 }
@@ -142,7 +142,7 @@ func (s *Service) SiteSectionSave(ctx context.Context, in *model.CmsSiteSectionI
 		return err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return tenancy.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	return writePortalContent(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		return saveSiteConfigTx(ctx, tx, tenantId, siteSectionKey(section.Code), "官网首页板块 "+section.Code, siteSectionValue{
 			Title: section.Title, Subtitle: section.Subtitle, Content: section.Content, Image: section.Image,
 			LinkUrl: section.LinkUrl, Extra: section.Extra, Status: section.Status,

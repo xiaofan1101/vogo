@@ -34,6 +34,7 @@
   "content.legal_kind_invalid": "規約の種類が無効です",
   "content.legal_kind_required": "規約の種類は必須です",
   "content.legal_kind_terms_or_privacy": "規約の種類は terms、privacy、developer のいずれかです",
+  "content.portal_busy": "アクセスが集中しています。しばらくしてからもう一度お試しください。",
   "content.portal_site_not_found": "ポータルサイトが存在しません",
   "content.section_content_too_long": "本文は1000文字以内で入力してください",
   "content.section_extra_too_many": "セクションの拡張設定は20項目以内にしてください",

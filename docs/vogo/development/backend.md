@@ -388,7 +388,7 @@ Input、Output 放 `internal/model`，按指针传入。
 
 ## 9. 缓存与 Redis
 
-- 直接用 `g.Redis()`，不另建封装，不用 `gcache` 存跨进程共享的数据。
+- 直接用 `g.Redis()`，不另建封装，不用 `gcache` 存跨进程共享的数据。官网的匿名公开内容例外，放在进程内存里、按 Redis 里的版本号失效，用 `readPortal`、`writePortalContent`，见[访问量大时怎么保护数据库](../features/member/public-portal.md#访问量大时怎么保护数据库)。
 - 键格式 `vogo:<模块>:<用途>:<标识>`，小写，段内多词用连字符；键前缀定义为所属包的私有常量，不散落在代码里拼字符串。
 - 敏感标识（手机号、邮箱、令牌）先做哈希再拼进键。
 - 每个键都设过期时间。

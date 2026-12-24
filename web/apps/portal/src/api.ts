@@ -82,7 +82,7 @@ export interface HomeData {
   seo: HomeSeo;
   blocks: BlockItem[];
   articles: ArticleItem[];
-  /** 有公开的文档（启用的文档分类下有已发布的文档）：导航据此显示「文档中心」。 */
+  /** 有公开的文档（启用的文档分类下有已发布的文档）：导航据此显示「文档」。 */
   hasDocs: boolean;
 }
 

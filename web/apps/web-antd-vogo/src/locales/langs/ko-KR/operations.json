@@ -499,7 +499,7 @@
       "dict_type": "사전 유형",
       "dict_data": "사전 관리",
       "article": "게시글 관리",
-      "document": "문서 센터",
+      "document": "문서 관리",
       "notice": "알림 게시",
       "attachment": "파일 관리",
       "release": "배포 관리",
@@ -639,6 +639,6 @@
     "seoTitle": "SEO 제목",
     "slug": "접근 식별자",
     "summary": "요약",
-    "title": "문서 센터"
+    "title": "문서 관리"
   }
 }

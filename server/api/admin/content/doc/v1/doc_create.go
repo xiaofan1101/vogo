@@ -5,7 +5,7 @@ import (
 )
 
 type CreateReq struct {
-	g.Meta `rejectId:"true" path:"/doc/create" method:"post" tags:"文档中心" summary:"新增 Markdown 文档"`
+	g.Meta `rejectId:"true" path:"/doc/create" method:"post" tags:"文档管理" summary:"新增 Markdown 文档"`
 	Fields
 }
 

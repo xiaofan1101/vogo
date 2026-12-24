@@ -7,7 +7,7 @@ import (
 )
 
 type GetListReq struct {
-	g.Meta `path:"/doc/list" method:"get" tags:"文档中心" summary:"获取文档列表"`
+	g.Meta `path:"/doc/list" method:"get" tags:"文档管理" summary:"获取文档列表"`
 	common.LargeListQuery
 	Page       int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
 	PageSize   int    `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`

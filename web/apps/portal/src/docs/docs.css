@@ -1,0 +1,453 @@
+/* 文档页：左边目录、中间正文、右边本页目录。只用主题变量，三套模板各自套用配色。 */
+.docs {
+  --docs-header: var(--header-height, 64px);
+  --docs-frame: 1440px;
+  --docs-side: 272px;
+
+  display: grid;
+  grid-template-columns: calc(max(0px, (100% - var(--docs-frame)) / 2) + var(--docs-side)) minmax(
+      0,
+      1fr
+    );
+}
+
+.docs-bar {
+  display: none;
+}
+
+.docs-sidebar {
+  position: sticky;
+  top: var(--docs-header);
+  height: calc(100vh - var(--docs-header));
+  padding-block: 24px 40px;
+  padding-inline: max(32px, calc((100vw - var(--docs-frame)) / 2 + 32px)) 24px;
+  overflow-y: auto;
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+  background: var(--surface-muted);
+  border-inline-end: 1px solid var(--border);
+}
+
+.docs-search-button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  height: 40px;
+  padding: 0 8px 0 12px;
+  margin-bottom: 20px;
+  font-size: 14px;
+  color: var(--text-muted);
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  transition: border-color 0.15s;
+}
+
+.docs-search-button:hover {
+  border-color: var(--brand-text, var(--brand));
+}
+
+.docs-search-button .site-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.docs-search-button kbd {
+  padding: 2px 7px;
+  margin-inline-start: auto;
+  font-family: inherit;
+  font-size: 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  direction: ltr;
+}
+
+.docs-group,
+.docs-link,
+.docs-more {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 6px 10px;
+  padding-inline-start: calc(10px + max(var(--depth, 0) - 1, 0) * 14px);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+}
+
+.docs-group {
+  gap: 8px;
+  justify-content: space-between;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.docs-group.is-root {
+  padding-block: 8px;
+  font-weight: 600;
+}
+
+.docs-group.is-root:not(:first-child) {
+  margin-top: 18px;
+}
+
+.docs-group .site-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+  transition: transform 0.15s;
+}
+
+.docs-group[aria-expanded='true'] .site-icon {
+  transform: rotate(90deg);
+}
+
+[dir='rtl'] .docs-group[aria-expanded='false'] .site-icon {
+  transform: scaleX(-1);
+}
+
+.docs-link:hover,
+.docs-more:hover {
+  color: var(--text);
+}
+
+.docs-link[aria-current] {
+  font-weight: 500;
+  color: var(--brand-text, var(--brand));
+  background: var(--brand-soft);
+}
+
+.docs-more {
+  color: var(--brand-text, var(--brand));
+  cursor: pointer;
+}
+
+.docs-more:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.docs-main {
+  display: grid;
+  grid-template-columns: minmax(0, 752px) 224px;
+  gap: 64px;
+  justify-content: center;
+  max-width: calc(var(--docs-frame) - var(--docs-side));
+  padding: 48px 32px 96px;
+}
+
+.docs-article {
+  min-width: 0;
+  min-height: 60vh;
+}
+
+.docs-article .markdown-body {
+  padding: 0;
+}
+
+.docs-article .markdown-body h1 {
+  margin-bottom: 12px;
+}
+
+.docs-crumb {
+  margin: 0 0 8px !important;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--brand-text, var(--brand));
+}
+
+.docs-summary {
+  margin: 0 0 32px !important;
+  font-size: 17px;
+  color: var(--text-muted);
+}
+
+.docs-pager {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding-top: 28px;
+  margin-top: 64px;
+  border-top: 1px solid var(--border);
+}
+
+.docs-pager a {
+  display: grid;
+  gap: 4px;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  transition: border-color 0.15s;
+}
+
+.docs-pager a:hover {
+  border-color: var(--brand-text, var(--brand));
+}
+
+.docs-pager .is-next {
+  grid-column: 2;
+  text-align: end;
+}
+
+.docs-pager small {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.docs-pager span {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--brand-text, var(--brand));
+}
+
+.docs-outline {
+  position: sticky;
+  top: calc(var(--docs-header) + 48px);
+  max-height: calc(100vh - var(--docs-header) - 80px);
+  padding-inline-start: 18px;
+  overflow-y: auto;
+  font-size: 13.5px;
+  scrollbar-width: none;
+  border-inline-start: 1px solid var(--border);
+}
+
+.docs-outline p {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.docs-outline a {
+  position: relative;
+  display: block;
+  padding: 4px 0;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.docs-outline a.is-sub {
+  padding-inline-start: 14px;
+}
+
+.docs-outline a:hover {
+  color: var(--text);
+}
+
+.docs-outline a[aria-current] {
+  color: var(--brand-text, var(--brand));
+}
+
+/* 搜索弹窗 */
+.docs-search {
+  width: min(640px, 100vw - 32px);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 12vh auto auto;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+}
+
+.docs-search::backdrop {
+  background: rgb(8 10 16 / 55%);
+  backdrop-filter: blur(3px);
+}
+
+.docs-search-panel {
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 32px 80px -20px rgb(0 0 0 / 50%);
+}
+
+.docs-search-field {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 0 10px 0 18px;
+  color: var(--text-muted);
+}
+
+.docs-search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 58px;
+  font-size: 17px;
+  color: var(--text);
+  outline: none;
+  background: none;
+  border: 0;
+}
+
+/* 整个弹窗就是输入状态，不再单独画焦点框 */
+.docs-search-field input:focus-visible {
+  outline: none;
+}
+
+.docs-search-field button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+}
+
+.docs-search-field button:hover {
+  background: var(--surface-muted);
+}
+
+.docs-search-body {
+  max-height: min(56vh, 480px);
+  overflow-y: auto;
+}
+
+.docs-search-body:not(:empty) {
+  border-top: 1px solid var(--border);
+}
+
+.docs-search ul {
+  padding: 8px;
+  margin: 0;
+  list-style: none;
+}
+
+.docs-search li {
+  display: flex;
+  gap: 12px;
+  padding: 11px 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 9px;
+}
+
+.docs-search li .site-icon {
+  margin-top: 3px;
+}
+
+.docs-search li[aria-selected='true'] {
+  color: var(--brand-text, var(--brand));
+  background: var(--brand-soft);
+}
+
+.docs-search li div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.docs-search li strong {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.docs-search li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.docs-search-note {
+  padding: 40px 24px;
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+@media (max-width: 1240px) {
+  .docs-main {
+    grid-template-columns: minmax(0, 752px);
+  }
+
+  .docs-aside {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .docs {
+    display: block;
+  }
+
+  .docs-bar {
+    position: sticky;
+    top: var(--docs-header);
+    z-index: 10;
+    display: block;
+    padding: 0 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .docs-bar button {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    height: 48px;
+    padding: 0;
+    font-size: 14px;
+    color: var(--text-muted);
+    cursor: pointer;
+    background: none;
+    border: 0;
+  }
+
+  .docs-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgb(8 10 16 / 55%);
+  }
+
+  .docs-sidebar {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 50;
+    visibility: hidden;
+    width: min(320px, 86vw);
+    height: auto;
+    padding-inline: 20px;
+    transform: translateX(-100%);
+    transition:
+      transform 0.25s,
+      visibility 0.25s;
+  }
+
+  [dir='rtl'] .docs-sidebar {
+    transform: translateX(100%);
+  }
+
+  .docs-sidebar.is-open,
+  [dir='rtl'] .docs-sidebar.is-open {
+    visibility: visible;
+    transform: none;
+  }
+
+  .docs-main {
+    padding: 28px 20px 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .docs-sidebar,
+  .docs-group .site-icon {
+    transition: none;
+  }
+}

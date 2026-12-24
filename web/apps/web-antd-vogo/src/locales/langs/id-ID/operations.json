@@ -499,7 +499,7 @@
       "dict_type": "Jenis kamus",
       "dict_data": "Manajemen kamus",
       "article": "Manajemen artikel",
-      "document": "Pusat dokumentasi",
+      "document": "Manajemen dokumen",
       "notice": "Terbitkan notifikasi",
       "attachment": "Manajemen file",
       "release": "Manajemen rilis",
@@ -639,6 +639,6 @@
     "seoTitle": "Judul SEO",
     "slug": "Pengenal akses",
     "summary": "Ringkasan",
-    "title": "Pusat dokumentasi"
+    "title": "Manajemen dokumen"
   }
 }

@@ -5,6 +5,7 @@ import type { SiteTemplate } from './templates';
 import { reactive, readonly } from 'vue';
 
 import { getHomeDataApi } from '../api';
+import { siteFavicon } from './brand';
 import { toSectionMap } from './content';
 import { resolveBrandColor, resolveTemplate } from './templates';
 
@@ -38,7 +39,7 @@ function siteName(site?: SiteConfig): string {
   return site?.systemName || site?.name || '';
 }
 
-function applyFavicon(favicon: string | undefined): void {
+function applyFavicon(favicon: string): void {
   if (!favicon) return;
   let link = document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
   if (!link) {
@@ -70,7 +71,7 @@ async function fetchSite(): Promise<void> {
       template,
     });
     // 页面标题和描述由各页面按 site/page-meta 设置，这里只设置标签图标。
-    applyFavicon(home.site.favicon);
+    applyFavicon(siteFavicon(home.site));
   } catch (error: unknown) {
     state.error = error instanceof Error ? error.message : String(error);
   } finally {

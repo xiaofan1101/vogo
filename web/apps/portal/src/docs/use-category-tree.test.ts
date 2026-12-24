@@ -2,7 +2,7 @@ import type { DocumentCategoryItem } from '../api';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CATEGORY_PAGE_SIZE } from './catalog';
+import { catalogRows, CATEGORY_PAGE_SIZE } from './catalog';
 import { useCategoryTree } from './use-category-tree';
 
 const api = vi.hoisted(() => ({ getDocumentTreeApi: vi.fn() }));
@@ -38,9 +38,10 @@ function serveLevels() {
 }
 
 function shownCategories(tree: ReturnType<typeof useCategoryTree>) {
-  return tree.rows.value.map((row) =>
-    row.kind === 'category' ? `${row.category.id}@${row.depth}` : `more:${row.pid}`,
-  );
+  return catalogRows(tree.levels.value, {}, tree.expanded.value).flatMap((row) => {
+    if (row.kind === 'category') return [`${row.category.id}@${row.depth}`];
+    return row.kind === 'more-categories' ? [`more:${row.pid}`] : [];
+  });
 }
 
 afterEach(() => api.getDocumentTreeApi.mockReset());
@@ -55,14 +56,19 @@ describe('category tree', () => {
     expect(shownCategories(tree).slice(0, 2)).toEqual(['r0@0', 'r1@0']);
     expect(shownCategories(tree).at(-1)).toBe('more:0');
 
-    await tree.expand('r0');
+    const first = category('r0', '0', 0, true);
+    await tree.expand(first);
     expect(api.getDocumentTreeApi).toHaveBeenLastCalledWith('r0', 1, CATEGORY_PAGE_SIZE);
     expect(shownCategories(tree).slice(0, 3)).toEqual(['r0@0', 'a@1', 'b@1']);
 
     // 收起再展开不重新取。
-    await tree.toggle('r0');
+    tree.collapse('r0');
     expect(shownCategories(tree)[1]).toBe('r1@0');
-    await tree.toggle('r0');
+    await tree.expand(first);
+    expect(api.getDocumentTreeApi).toHaveBeenCalledTimes(2);
+
+    // 没有子分类的不为它发请求。
+    await tree.expand(category('r1', '0', 3));
     expect(api.getDocumentTreeApi).toHaveBeenCalledTimes(2);
 
     await tree.loadLevel('0');
@@ -91,7 +97,8 @@ describe('category tree', () => {
   it('picks the first category with documents, going down through the first parent when the top has none', async () => {
     serveLevels();
     const top = useCategoryTree();
-    expect(await top.defaultCategory()).toBe('r3');
+    const first = await top.defaultCategory();
+    expect(first?.id).toBe('r3');
 
     api.getDocumentTreeApi.mockReset();
     api.getDocumentTreeApi.mockImplementation(async (pid: string) => {
@@ -104,7 +111,8 @@ describe('category tree', () => {
       return { items, total: items.length };
     });
     const nested = useCategoryTree();
-    expect(await nested.defaultCategory()).toBe('leaf');
+    const deepest = await nested.defaultCategory();
+    expect(deepest?.id).toBe('leaf');
     expect(shownCategories(nested)).toEqual(['empty@0', 'p@0', 'q@1', 'leaf@2']);
   });
 });

@@ -510,6 +510,7 @@ onUnmounted(() => {
   <section
     v-if="authenticated || options.sms || options.providers.length || canForgot || message"
     class="member-auth-panel"
+    :class="{ 'is-guest': !authenticated }"
     :aria-busy="busy"
   >
     <h3>{{ authenticated ? t.security : t.title }}</h3>
@@ -792,13 +793,19 @@ onUnmounted(() => {
   max-width: 740px;
   padding: 24px;
   margin: 24px auto;
-  background: #f8faff;
-  border: 1px solid #e2e9f5;
-  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+/* 登录页上与账号密码表单同宽，读起来是同一列。 */
+.member-auth-panel.is-guest {
+  max-width: 440px;
 }
 
 .member-auth-panel h3 {
   margin: 0 0 18px;
+  font-size: 16px;
 }
 
 .provider-list {
@@ -818,9 +825,10 @@ onUnmounted(() => {
   margin-block: 6px;
   margin-inline: 0 6px;
   font: inherit;
+  color: var(--text);
   cursor: pointer;
-  background: white;
-  border: 1px solid #c8d5eb;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 9px;
 }
 
@@ -840,8 +848,9 @@ select {
   max-width: 100%;
   padding: 11px;
   font: inherit;
-  background: white;
-  border: 1px solid #c8d5eb;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 8px;
 }
 
@@ -850,18 +859,18 @@ select {
 .auth-proof {
   padding-top: 12px;
   margin-top: 20px;
-  border-top: 1px solid #dce3ef;
+  border-top: 1px solid var(--border);
 }
 
 .auth-muted,
 small {
-  color: #617087;
+  color: var(--text-muted);
 }
 
 .account-section {
   padding-top: 12px;
   margin-top: 16px;
-  border-top: 1px solid #dce3ef;
+  border-top: 1px solid var(--border);
 }
 
 .account-section h4 {
@@ -913,7 +922,7 @@ small {
 }
 
 .member-auth-panel [role='status'] {
-  color: #24417a;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 </style>

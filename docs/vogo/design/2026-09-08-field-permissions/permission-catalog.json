@@ -2742,7 +2742,7 @@
     },
     {
       "id": "704",
-      "name": "文档中心",
+      "name": "文档管理",
       "module": "内容管理",
       "path": "/cms/docs",
       "actions": [

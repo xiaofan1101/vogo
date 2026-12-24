@@ -499,7 +499,7 @@
       "dict_type": "字典类型",
       "dict_data": "字典管理",
       "article": "文章管理",
-      "document": "文档中心",
+      "document": "文档管理",
       "notice": "发布通知",
       "attachment": "文件管理",
       "release": "发布管理",
@@ -639,6 +639,6 @@
     "seoTitle": "SEO 标题",
     "slug": "访问标识",
     "summary": "摘要",
-    "title": "文档中心"
+    "title": "文档管理"
   }
 }

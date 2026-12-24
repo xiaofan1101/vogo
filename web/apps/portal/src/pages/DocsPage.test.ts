@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   getCategoryDocumentsApi: vi.fn(),
   getDocumentDetailApi: vi.fn(),
   getDocumentTreeApi: vi.fn(),
+  searchDocumentsApi: vi.fn(),
 }));
 
 vi.mock('../api', async (importOriginal) => ({
@@ -125,12 +126,18 @@ function serveCatalog() {
   });
 }
 
-function sidebarTexts(host: HTMLElement) {
-  return [...host.querySelectorAll('.docs-sidebar button')].map((node) => node.textContent?.trim());
+function catalogTexts(host: HTMLElement) {
+  return [...host.querySelectorAll('.docs-tree > *')].map((node) => node.textContent.trim());
 }
 
-function listedTitles(host: HTMLElement) {
-  return [...host.querySelectorAll('.docs-list strong')].map((node) => node.textContent);
+function currentDocument(host: HTMLElement) {
+  return host.querySelector('.docs-tree [aria-current="page"]')?.textContent.trim();
+}
+
+function group(host: HTMLElement, name: string) {
+  return [...host.querySelectorAll<HTMLButtonElement>('.docs-group')].find(
+    (node) => node.textContent.trim() === name,
+  )!;
 }
 
 const cleanup: (() => void)[] = [];
@@ -160,6 +167,7 @@ afterEach(() => {
   api.getCategoryDocumentsApi.mockReset();
   api.getDocumentDetailApi.mockReset();
   api.getDocumentTreeApi.mockReset();
+  api.searchDocumentsApi.mockReset();
 });
 
 describe('docs page', () => {
@@ -168,7 +176,7 @@ describe('docs page', () => {
     const { host } = await openDocs('/docs/guide');
 
     await vi.waitFor(() => {
-      const headings = [...host.querySelectorAll('article h2')].map(
+      const headings = [...host.querySelectorAll('article h1, article h2')].map(
         (heading) => heading.textContent,
       );
       expect(headings).toEqual(['快速开始', '安装']);
@@ -189,7 +197,7 @@ describe('docs page', () => {
     // 换到存在的文档后恢复文档页。
     api.getDocumentDetailApi.mockResolvedValue({ categoryPath: [START], item: GUIDE });
     await router.push('/docs/guide');
-    await vi.waitFor(() => expect(host.querySelector('article h2')?.textContent).toBe('快速开始'));
+    await vi.waitFor(() => expect(host.querySelector('article h1')?.textContent).toBe('快速开始'));
     expect(robots()).toBeUndefined();
   });
 
@@ -203,11 +211,11 @@ describe('docs page', () => {
     );
     const { host, router } = await openDocs('/docs/guide');
     await router.push('/docs/auth-login');
-    await vi.waitFor(() => expect(host.querySelector('article h2')?.textContent).toBe('登录认证'));
+    await vi.waitFor(() => expect(host.querySelector('article h1')?.textContent).toBe('登录认证'));
 
     answerGuide({ categoryPath: [START], item: GUIDE });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(host.querySelector('article h2')?.textContent).toBe('登录认证');
+    expect(host.querySelector('article h1')?.textContent).toBe('登录认证');
   });
 
   it('says the request failed instead of leaving the document blank', async () => {
@@ -221,52 +229,92 @@ describe('docs page', () => {
     expect(host.querySelector('[data-not-found]')).toBeNull();
   });
 
-  it('lists the top level first and opens the first document of the first category', async () => {
+  it('expands a small catalog and opens the first document of the first category', async () => {
     serveCatalog();
     const { host } = await openDocs('/docs');
 
-    await vi.waitFor(() => expect(host.querySelector('article h2')?.textContent).toBe('快速开始'));
-    expect(sidebarTexts(host)).toEqual(['入门1', '接口21']);
-    // 只取了顶层和默认分类的第一页；别的分类、下一层点开时才取。
-    expect(api.getDocumentTreeApi).toHaveBeenCalledExactlyOnceWith('0', 1, 50);
-    expect(api.getCategoryDocumentsApi).toHaveBeenCalledExactlyOnceWith(START.id, 1, 20);
-    expect(api.getDocumentDetailApi).toHaveBeenCalledWith(GUIDE.slug);
-    expect(host.querySelector('.docs-list button.active strong')?.textContent).toBe('快速开始');
+    await vi.waitFor(() => expect(host.querySelector('article h1')?.textContent).toBe('快速开始'));
+    await vi.waitFor(() => expect(catalogTexts(host)).toHaveLength(25));
+    // 「入门」和它的一篇；「接口」、第一页 20 篇、「加载更多」和收起的「认证」。
+    expect(catalogTexts(host).slice(0, 4)).toEqual(['入门', '快速开始', '接口', '接口 0']);
+    expect(catalogTexts(host).slice(-2)).toEqual([copy.loadMore, '认证']);
+    expect(currentDocument(host)).toBe('快速开始');
   });
 
-  it('opens a category with its next level and loads more documents on demand', async () => {
+  it('expands only the opened category when there are many', async () => {
+    serveCatalog();
+    const roots = Array.from({ length: 9 }, (_, index) => ({
+      ...START,
+      id: `${index + 100}`,
+      name: `分类 ${index}`,
+    }));
+    api.getDocumentTreeApi.mockResolvedValue({ items: [START, ...roots], total: 10 });
+    const { host } = await openDocs('/docs/guide');
+
+    await vi.waitFor(() => expect(currentDocument(host)).toBe('快速开始'));
+    expect(api.getCategoryDocumentsApi).toHaveBeenCalledExactlyOnceWith(START.id, 1, 20);
+  });
+
+  it('collapses and expands a category without loading it again', async () => {
     serveCatalog();
     const { host } = await openDocs('/docs/guide');
-    await vi.waitFor(() => expect(listedTitles(host)).toEqual(['快速开始']));
+    await vi.waitFor(() => expect(catalogTexts(host)).toHaveLength(25));
+    const calls = api.getCategoryDocumentsApi.mock.calls.length;
 
-    host.querySelectorAll<HTMLButtonElement>('.docs-sidebar button')[1]?.click();
-    await vi.waitFor(() => expect(listedTitles(host)).toHaveLength(20));
-    expect(api.getCategoryDocumentsApi).toHaveBeenLastCalledWith(API_CATEGORY.id, 1, 20);
-    expect(api.getDocumentTreeApi).toHaveBeenLastCalledWith(API_CATEGORY.id, 1, 50);
-    await vi.waitFor(() => expect(sidebarTexts(host)).toEqual(['入门1', '接口21', '认证1']));
-    expect(host.querySelectorAll('.docs-sidebar button')[1]?.getAttribute('aria-expanded')).toBe(
-      'true',
-    );
+    group(host, '入门').click();
+    await vi.waitFor(() => expect(catalogTexts(host).slice(0, 2)).toEqual(['入门', '接口']));
+    expect(group(host, '入门').getAttribute('aria-expanded')).toBe('false');
+    group(host, '入门').click();
+    await vi.waitFor(() => expect(catalogTexts(host)[1]).toBe('快速开始'));
+    expect(api.getCategoryDocumentsApi).toHaveBeenCalledTimes(calls);
 
-    host.querySelector<HTMLButtonElement>('.docs-list .docs-more')?.click();
-    await vi.waitFor(() => expect(listedTitles(host)).toHaveLength(21));
-    expect(api.getCategoryDocumentsApi).toHaveBeenLastCalledWith(API_CATEGORY.id, 2, 20);
-    expect(host.querySelector('.docs-list .docs-more')).toBeNull();
-
-    // 再点已选中、已展开的分类收起它，不重新取。
-    host.querySelectorAll<HTMLButtonElement>('.docs-sidebar button')[1]?.click();
-    await vi.waitFor(() => expect(sidebarTexts(host)).toEqual(['入门1', '接口21']));
-    expect(api.getDocumentTreeApi).toHaveBeenCalledTimes(2);
+    host.querySelector<HTMLButtonElement>('.docs-tree .docs-more')!.click();
+    await vi.waitFor(() => expect(catalogTexts(host)).toContain('接口 20'));
+    expect(host.querySelector('.docs-tree .docs-more')).toBeNull();
   });
 
-  it('opens the levels down to the category of a linked document and highlights it', async () => {
+  it('opens the levels down to a linked document and links its neighbors', async () => {
     serveCatalog();
     const { host } = await openDocs('/docs/auth-login');
 
-    await vi.waitFor(() => expect(listedTitles(host)).toEqual(['登录认证']));
-    expect(sidebarTexts(host)).toEqual(['入门1', '接口21', '认证1']);
-    expect(host.querySelector('.docs-sidebar button.active')?.textContent?.trim()).toBe('认证1');
-    expect(host.querySelector('.docs-list button.active strong')?.textContent).toBe('登录认证');
+    await vi.waitFor(() => expect(currentDocument(host)).toBe('登录认证'));
+    await vi.waitFor(() =>
+      expect(host.querySelector('.docs-pager a')?.getAttribute('href')).toBe('/docs/api-19'),
+    );
     expect(document.title).toBe('登录认证 - Nova 教育');
+  });
+
+  it('lists the headings of the document and adds a copy button to each code block', async () => {
+    serveCatalog();
+    api.getDocumentDetailApi.mockResolvedValue({
+      categoryPath: [START],
+      item: { ...GUIDE, content: '## 安装\n### 依赖\n```bash\nnode -v\n```' },
+    });
+    const { host } = await openDocs('/docs/guide');
+
+    await vi.waitFor(() => {
+      const links = [...host.querySelectorAll('.docs-outline a')];
+      expect(links.map((link) => link.getAttribute('href'))).toEqual(['#h-安装', '#h-依赖']);
+    });
+    expect(host.querySelectorAll('pre .code-copy')).toHaveLength(1);
+  });
+
+  it('opens the search with the shortcut and goes to the chosen result', async () => {
+    serveCatalog();
+    api.searchDocumentsApi.mockResolvedValue({ items: [summary(AUTH_DOC)], total: 1 });
+    const { host, router } = await openDocs('/docs/guide');
+    await vi.waitFor(() => expect(currentDocument(host)).toBe('快速开始'));
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { ctrlKey: true, key: 'k' }));
+    const dialog = host.querySelector('dialog')!;
+    expect(dialog.open).toBe(true);
+    const input = dialog.querySelector('input')!;
+    input.value = '登录';
+    input.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(dialog.querySelector('[role="option"]')).not.toBeNull());
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/docs/auth-login'));
+    expect(dialog.open).toBe(false);
   });
 });

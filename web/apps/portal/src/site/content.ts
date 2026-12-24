@@ -98,7 +98,7 @@ export function footerView(
   };
 }
 
-/** 导航只指向有内容的板块与页面。 */
+/** 导航只指向有内容的板块与页面；会员中心从页头的登录入口进，不占导航。 */
 export function navItems(input: NavInput): NavItem[] {
   const anchors: [SiteSectionCode, string][] = [
     ['features', copy.navFeatures],
@@ -122,7 +122,6 @@ export function navItems(input: NavInput): NavItem[] {
       to: menu.path,
     });
   }
-  items.push({ key: 'member', label: copy.navMember, to: '/member' });
   if (input.adminEntry) items.push({ key: 'admin', label: copy.admin, to: '/admin/' });
   return items;
 }

@@ -5,7 +5,7 @@ import (
 )
 
 type SearchReq struct {
-	g.Meta   `path:"/docs/search" method:"get" tags:"文档中心" summary:"搜索公开文档"`
+	g.Meta   `path:"/docs/search" method:"get" tags:"文档" summary:"搜索公开文档"`
 	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
 	Keyword  string `json:"q" v:"max-length:100#common.keyword_too_long"`
 	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`

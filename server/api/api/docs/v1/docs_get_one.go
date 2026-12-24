@@ -5,7 +5,7 @@ import (
 )
 
 type GetOneReq struct {
-	g.Meta   `path:"/docs/detail" method:"get" tags:"文档中心" summary:"获取公开文档详情"`
+	g.Meta   `path:"/docs/detail" method:"get" tags:"文档" summary:"获取公开文档详情"`
 	TenantId string `json:"tenantId" v:"max-length:32#common.tenant_id_too_long"`
 	Slug     string `json:"slug" v:"required|max-length:200#docs.slug_required|docs.slug_too_long"`
 }

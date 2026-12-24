@@ -1796,7 +1796,7 @@ CREATE INDEX idx_admin_user_data_scope_user_id ON shared.admin_user_data_scope U
 CREATE UNIQUE INDEX uk_admin_user_data_scope ON shared.admin_user_data_scope USING btree (tenant_id, user_id, dept_id) WHERE (deleted_at IS NULL);
 -- shared.cms_article indexes
 CREATE INDEX idx_cms_article_category ON shared.cms_article USING btree (tenant_id, category_id, created_at DESC) WHERE (deleted_at IS NULL);
--- 门户文档中心：目录按分类数已发布文档（GROUP BY category_id），点开分类按排序号、发布时间取一页并数封顶总数，三条共用。
+-- 门户文档：目录按分类数已发布文档（GROUP BY category_id），点开分类按排序号、发布时间取一页并数封顶总数，三条共用。
 CREATE INDEX idx_cms_article_public_doc ON shared.cms_article USING btree (tenant_id, category_id, sort, published_at DESC NULLS LAST, id DESC) WHERE ((deleted_at IS NULL) AND (status = 1) AND ((type)::text = 'doc'::text));
 CREATE UNIQUE INDEX uk_cms_article_slug ON shared.cms_article USING btree (tenant_id, type, slug) WHERE (deleted_at IS NULL);
 -- 回收站列已删除的文章、文档；type 放最后，数总数只读索引。
@@ -2474,11 +2474,11 @@ INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type
 VALUES
   (120078, 'default', 'basic', '官网模板', 'site.template', 'clean', 'string', 1, 2, '官网使用的模板：clean / gradient / midnight', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120079, 'default', 'site', '官网首页 SEO', 'site.seo', '{"seoTitle":"Vogo SaaS 平台","seoKeywords":"","seoDescription":"Vogo 是面向多租户业务的 SaaS 运营底座，提供租户、会员、官网内容、任务与监控能力。"}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120080, 'default', 'site', '官网首页板块 hero', 'site.section.hero', '{"title":"一套系统，交付每一个租户","subtitle":"租户隔离、会员、内容与运维一体化的 SaaS 底座。开箱即用，按套餐授权给每个租户。","content":"","image":"","linkUrl":"","extra":{"primaryAction":{"text":"免费试用","url":"/member"},"secondaryAction":{"text":"查看文档","url":"/docs"},"highlights":["数据库行级隔离","LDAP / SAML 企业登录","支持私有化部署"]},"status":1}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120081, 'default', 'site', '官网首页板块 features', 'site.section.features', '{"title":"平台核心能力","subtitle":"从租户开通到日常运营，一个后台全部完成","content":"","image":"","linkUrl":"","extra":{"items":[{"icon":"layers","title":"多租户与套餐","description":"每个租户独立的数据边界，套餐决定可用功能。","points":["租户开通与到期提醒","套餐授权与订阅订单","租户备份与恢复"]},{"icon":"users","title":"统一会员体系","description":"前台会员按租户隔离，与后台账号相互独立。","points":["密码、短信、扫码与第三方登录","等级、分组、积分与签到","资金流水与会员通知"]},{"icon":"file-text","title":"官网与内容","description":"平台与每个租户都能维护自己的官网和文档。","points":["文章发布与官网模板","Markdown 文档中心","每个租户独立官网"]},{"icon":"bell","title":"审批与通知","description":"流程审批与通知集中处理，消息按渠道送达。","points":["审批流程定义与办理","站内通知与公告","邮件、短信等外发渠道"]},{"icon":"cpu","title":"任务与 Agent","description":"独立部署的 Agent 主动连接平台领取任务。","points":["远程 Agent 安全接入","定时调度与失败重试","执行日志与告警"]},{"icon":"activity","title":"监控与告警","description":"请求、主机与告警集中查看，异常及时通知。","points":["服务监控与请求分析","告警规则与事件处理","操作审计与登录日志"]}]},"status":1}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120082, 'default', 'site', '官网首页板块 showcase', 'site.section.showcase', '{"title":"核心场景","subtitle":"","content":"","image":"","linkUrl":"","extra":{"items":[{"kicker":"任务中心","title":"任务交给 Agent，结果尽在掌握","description":"独立部署的 Agent 主动连接平台领取任务，失败自动重试并触发告警。","points":[{"title":"证书双向认证","text":"每个 Agent 独立身份，按运行环境隔离"},{"title":"失败即告警","text":"邮件、飞书、钉钉、企业微信等多渠道通知"}],"link":{"text":"了解任务中心","url":"/docs"}}]},"status":1}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120080, 'default', 'site', '官网首页板块 hero', 'site.section.hero', '{"title":"一套系统，交付每一个租户","subtitle":"租户隔离、会员、内容与运维一体化的 SaaS 底座。开箱即用，按套餐授权给每个租户。","content":"","image":"/site/console.webp","linkUrl":"","extra":{"primaryAction":{"text":"免费试用","url":"/member"},"secondaryAction":{"text":"查看文档","url":"/docs"},"highlights":["数据库行级隔离","LDAP / SAML 企业登录","支持私有化部署"]},"status":1}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120081, 'default', 'site', '官网首页板块 features', 'site.section.features', '{"title":"平台核心能力","subtitle":"从租户开通到日常运营，一个后台全部完成","content":"","image":"","linkUrl":"","extra":{"items":[{"icon":"layers","title":"多租户与套餐","description":"每个租户独立的数据边界，套餐决定可用功能。","points":["租户开通与到期提醒","套餐授权与订阅订单","租户备份与恢复"]},{"icon":"users","title":"统一会员体系","description":"前台会员按租户隔离，与后台账号相互独立。","points":["密码、短信、扫码与第三方登录","等级、分组、积分与签到","资金流水与会员通知"]},{"icon":"shield","title":"企业身份与安全","description":"接入企业已有的账号体系，访问全程可控、可查。","points":["LDAP、SAML 与飞书、钉钉、企业微信登录","登录策略、二次验证与 IP 名单","操作审计与登录日志"]},{"icon":"file-text","title":"官网与内容","description":"平台与每个租户都能维护自己的官网和文档。","points":["文章发布与官网模板","Markdown 文档","每个租户独立官网"]},{"icon":"bell","title":"审批与通知","description":"流程审批与通知集中处理，消息按渠道送达。","points":["审批流程定义与办理","站内通知与公告","邮件、短信等外发渠道"]},{"icon":"cpu","title":"任务与 Agent","description":"独立部署的 Agent 主动连接平台领取任务。","points":["远程 Agent 安全接入","定时调度与失败重试","执行日志与告警"]},{"icon":"activity","title":"监控与告警","description":"请求、主机与告警集中查看，异常及时通知。","points":["服务监控与请求分析","慢接口与错误率排行","告警规则与事件处理"]},{"icon":"globe","title":"开放 API","description":"把接口开放给自有应用和外部开发者。","points":["应用授权与访问令牌","在线接口文档","调用日志与用量"]}]},"status":1}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120082, 'default', 'site', '官网首页板块 showcase', 'site.section.showcase', '{"title":"核心场景","subtitle":"","content":"","image":"","linkUrl":"","extra":{"items":[{"kicker":"租户与套餐","title":"所有租户，一张表管到底","description":"域名、套餐、到期时间和联系人集中管理，开通、续费和停用都在同一处完成。","image":"/site/tenants.webp","points":[{"title":"套餐决定可用功能","text":"菜单和接口按套餐授权，用户数与存储可设上限"},{"title":"数据库行级隔离","text":"由数据库按租户过滤数据，不只靠业务代码"}]},{"kicker":"任务中心","title":"任务交给 Agent，结果尽在掌握","description":"独立部署的 Agent 主动连接平台领取任务，失败自动重试并触发告警。","image":"/site/tasks.webp","points":[{"title":"证书双向认证","text":"每个 Agent 独立身份，按运行环境隔离"},{"title":"失败即告警","text":"邮件、飞书、钉钉、企业微信等多渠道通知"}],"link":{"text":"了解任务中心","url":"/docs"}},{"kicker":"会员运营","title":"会员从注册到留存，都在一处","description":"每个租户管理自己的会员，登录方式、等级分组和积分余额都可以单独设置。","image":"/site/members.webp","points":[{"title":"多种登录方式","text":"密码、短信、扫码与第三方账号"},{"title":"积分与资金有据可查","text":"每一次变动都留下流水记录"}]},{"kicker":"租户官网","title":"每个租户，都有自己的官网","description":"平台与租户共用同一套内容后台，各自选择模板、品牌色和域名。","image":"/site/websites.webp","points":[{"title":"三套模板随时切换","text":"切换模板不影响已填写的内容"},{"title":"内容自己维护","text":"首页板块、文章和文档都在后台编辑"}]}]},"status":1}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120083, 'default', 'site', '官网首页板块 cta', 'site.section.cta', '{"title":"准备好交付你的第一个租户了吗？","subtitle":"后台、官网与 API 由同一个服务提供，部署简单。","content":"","image":"","linkUrl":"","extra":{"primaryAction":{"text":"开始使用","url":"/member"},"secondaryAction":{"text":"阅读文档","url":"/docs"}},"status":1}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120084, 'default', 'site', '官网首页板块 footer', 'site.section.footer', '{"title":"","subtitle":"","content":"面向多租户业务的 SaaS 运营底座。","image":"","linkUrl":"","extra":{"columns":[{"title":"产品","links":[{"text":"首页","url":"/"},{"text":"会员中心","url":"/member"},{"text":"后台登录","url":"/admin/"}]},{"title":"资源","links":[{"text":"文档中心","url":"/docs"},{"text":"最新动态","url":"/news"}]}]},"status":1}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (120084, 'default', 'site', '官网首页板块 footer', 'site.section.footer', '{"title":"","subtitle":"","content":"面向多租户业务的 SaaS 运营底座。","image":"","linkUrl":"","extra":{"columns":[{"title":"产品","links":[{"text":"首页","url":"/"},{"text":"后台登录","url":"/admin/"}]},{"title":"资源","links":[{"text":"文档","url":"/docs"},{"text":"最新动态","url":"/news"}]}]},"status":1}', 'json', 1, 0, '官网设置保存，系统配置页不显示', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.agent_runtime_environment
 INSERT INTO shared.agent_runtime_environment (id, tenant_id, code, name, description, is_default, status, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -4504,5 +4504,492 @@ VALUES (1, 'default', 'tenant_expiry_reminder', '租户到期提醒', '您的租
 -- 详细内容在站内信和邮件里。服务商模板编号和签名由平台填写后启用，未启用或平台没有启用短信渠道时只发站内信和邮件。
 INSERT INTO shared.sms_template (id, tenant_id, code, name, content, provider_template_id, signature, status, remark)
 VALUES (2, 'default', 'log_forward_notice', '日志外发变更通知', '平台对您的租户「{{tenant_name}}」的日志外发有变更：{{event}}。详情请登录后台查看站内信。', '', '', 2, '平台外发租户日志（开始外发、停止外发、删除外发目标）时通知租户管理员，保持编码不变；填写服务商模板编号和签名后启用');
+
+-- 平台官网的使用文档：只属于平台租户，新建租户不带任何文档。正文是 Markdown，在后台「内容管理 → 文档管理」修改。
+INSERT INTO shared.cms_category (id, tenant_id, pid, name, slug, type, status, sort, created_by, path_status)
+VALUES
+  (130001, 'default', 0, '开始使用', 'getting-started', 'doc', 1, 10, NULL, 1),
+  (130002, 'default', 0, '租户与会员', 'tenants-and-members', 'doc', 1, 20, NULL, 1),
+  (130003, 'default', 0, '自动化与监控', 'automation', 'doc', 1, 30, NULL, 1),
+  (130004, 'default', 0, '开放与安全', 'security-and-api', 'doc', 1, 40, NULL, 1);
+INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, type, status, sort, published_at)
+VALUES (130101, 'default', 130001, '产品介绍', 'introduction', '了解 Vogo 由哪些部分组成，平台和租户各自负责什么。', $doc$
+Vogo 是一套多租户业务系统的底座。一次部署同时服务很多家客户，每家客户是一个**租户**：有自己的管理员、会员、官网和数据，彼此看不到对方。
+
+## 它由哪几部分组成
+
+| 部分 | 给谁用 | 入口 |
+| --- | --- | --- |
+| 管理后台 | 平台运营人员、各租户的管理员 | `/admin/` |
+| 官网 | 访客和会员 | `/` |
+| 开放 API | 自有应用和外部开发者 | `/api/v1` |
+| Agent | 在你指定的机器上执行任务 | 独立程序，主动连接平台 |
+
+管理后台、官网和 API 由同一个 Server 提供，依赖 PostgreSQL 和 Redis。只有需要执行任务时才部署 Agent。
+
+## 平台与租户
+
+- **平台**负责开通租户、制定套餐、查看全局运行情况。
+- **租户**在套餐范围内管理自己的员工、会员、内容和任务。
+
+> [!NOTE] 后台账号和会员是两套账号
+> 员工用后台账号登录管理后台，访客用会员账号登录官网。两者互不相通，会员不会因为登录获得后台权限。
+
+## 数据怎么隔离
+
+租户业务表都带租户编号，并由 PostgreSQL 的行级安全策略按租户过滤。即使某处查询漏写了条件，也读不到其他租户的数据。
+
+## 接下来
+
+- 第一次使用，从[安装与部署](/docs/installation)开始。
+- 已经装好，直接看[第一次登录](/docs/first-login)。
+$doc$, 'doc', 1, 10, NOW());
+INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, type, status, sort, published_at)
+VALUES (130102, 'default', 130001, '安装与部署', 'installation', '准备数据库、修改配置，把 Server 跑起来。', $doc$
+## 准备环境
+
+| 依赖 | 说明 |
+| --- | --- |
+| PostgreSQL | 保存全部业务数据 |
+| Redis | 会话、限流和节点间通知 |
+| Go 1.26、Node 24.16、pnpm 11.16 | 只在从源码构建时需要 |
+
+## 初始化数据库
+
+准备一个空的数据库，用建表账号依次执行前三个文件，再由运维执行一次授权：
+
+```bash
+psql -d vogo -f server/manifest/sql/public.sql
+psql -d vogo -f server/manifest/sql/tenant_partitions.sql
+psql -d vogo -f server/manifest/sql/shared.sql
+psql -d vogo -f server/manifest/sql/roles.sql
+```
+
+> [!WARNING] 只在空库上执行一次
+> 这些文件是初始化快照，不是升级脚本，不能在已经初始化过的库上重复执行。
+
+Server 使用 `roles.sql` 创建的受限账号连接数据库，不要让它使用建表账号。
+
+## 修改启动配置
+
+启动必需的项写在 `server/manifest/config/config.yaml`，其余参数都在后台设置：
+
+```yaml
+system:
+  mode: product # 线上环境，会打开全部生产检查
+
+server:
+  address: ':8888'
+
+database:
+  default:
+    host: 127.0.0.1
+    port: '5432'
+    user: 运行账号 # 由 roles.sql 创建
+    name: vogo
+```
+
+数据库密码、Redis 密码和 JWT 密钥也在这个文件里，请换成自己的值，并限制文件的读取权限。
+
+## 构建与启动
+
+```bash
+# 构建两套前端并打包进 Server，产物在 dist/vogo
+cd web && pnpm install --frozen-lockfile
+pnpm build:vogo
+```
+
+启动后访问 `http://你的地址:8888/admin/` 进入管理后台。
+
+> [!TIP] 本地开发
+> 可以分别启动 Server、后台和官网，改动会立即生效：在 `server` 运行 `gf run main.go`，在 `web` 运行 `pnpm dev:antd-vogo` 和 `pnpm dev:portal`。
+$doc$, 'doc', 1, 20, NOW());
+INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, type, status, sort, published_at)
+VALUES (130103, 'default', 130001, '第一次登录', 'first-login', '修改初始密码，完成上线前的基础设置。', $doc$
+## 登录并修改密码
+
+打开 `/admin/`，用内置管理员账号登录。第一次登录必须先修改初始密码，改完才能使用其他功能。
+
+登录页按访问的域名识别租户：平台地址登录的是平台，租户绑定的域名登录的是该租户。
+
+## 建议先完成的设置
+
+1. 在「系统管理 → 系统配置」填写系统名称、Logo 和页脚信息，后台和官网共用。
+2. 在「Server中心 → 加密主密钥」配置主密钥。身份源、通知渠道、任务的加密参数都依赖它。
+3. 在「安全中心 → 安全策略」收紧登录规则。新装系统的默认值偏宽松，方便部署和测试。
+4. 在「通知中心 → 渠道配置」配置邮件或短信，否则告警和到期提醒只有站内信。
+5. 在「内容管理 → 官网设置」选择官网模板并填写首页内容。
+
+> [!IMPORTANT] 主密钥要单独备份
+> 主密钥丢失后，用它加密的配置无法恢复。备份请和数据库备份分开存放。
+
+## 邀请同事
+
+在「组织架构 → 用户管理」新增账号，分配部门和角色。角色决定三件事：能用哪些功能、能看哪些部门的数据、能看到哪些字段。
+
+企业已有账号体系时，可以改用[企业身份源](/docs/identity-sources)登录，不用逐个建号。
+$doc$, 'doc', 1, 30, NOW());
+INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, type, status, sort, published_at)
+VALUES (130104, 'default', 130002, '开通租户', 'create-tenant', '新增租户、绑定域名，以及到期后会发生什么。', $doc$
+## 新增租户
+
+在「租户管理 → 租户列表」点「新增租户」，填写名称、联系人和套餐，可以同时绑定域名。
+
+租户编号由系统生成，不能修改。提交后系统在后台依次完成：
+
+1. 建立该租户的数据分区。
+2. 创建租户管理员账号和员工档案。
+3. 按套餐初始化菜单和角色。
+4. 创建默认的任务运行环境。
+
+全部完成后租户才会出现在列表里。管理员的初始密码只在开通时显示一次，请及时交给对方。
+
+## 绑定域名
+
+租户绑定自己的域名后，用该域名可以打开它的官网和后台。没有绑定时，在平台域名下访问。
+
+## 续费与到期
+
+| 状态 | 后台 | 会员登录 |
+| --- | --- | --- |
+| 启用 | 可用 | 可用 |
+| 已过期，在宽限期内 | 只能查看，不能修改 | 不可用 |
+| 已停用 | 不可用 | 不可用 |
+
+宽限期的天数在编辑租户时设置，结束后自动停用。
+
+到期前系统会给租户管理员发提醒。平台可以在列表里直接续费，租户也可以在「系统管理 → 我的套餐」查看用量和到期时间。
+$doc$, 'doc', 1, 40, NOW());
+INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, type, status, sort, published_at)
+VALUES (130105, 'default', 130002, '套餐与用量', 'packages', '用套餐控制每个租户能用的功能和用量上限。', $doc$
+套餐决定一个租户**能用什么**和**能用多少**。在「租户管理 → 套餐管理」维护。
+
+## 功能范围
+
+勾选套餐包含的菜单和按钮。租户内的角色只能在这个范围里授权，接口同样按套餐校验，不是只在页面上隐藏。
+
+只属于平台的功能，例如租户管理和代码生成，不能放进套餐。
+
+## 用量上限
+
+| 项目 | 说明 |
+| --- | --- |
+| 用户数 | 后台账号的数量上限 |
+| 存储空间 | 附件占用的总量上限 |
+| 自定义品牌 | 是否允许租户使用自己的 Logo 和品牌色 |
+
+某个租户需要特殊额度时，在租户编辑里单独设置，优先于套餐的值。填 0 表示不限。
+
+## 更换与删除
+
+- 新建租户和更换套餐时，只能选已启用的套餐。
+- 还有租户在用，或有待支付的订单指向它时，套餐不能删除。
+
+> [!TIP]
+> 想停止售卖某个套餐，停用即可。已经在用的租户不受影响。
+$doc$, 'doc', 1, 50, NOW());
+INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, type, status, sort, published_at)
+VALUES (130106, 'default', 130002, '会员登录', 'member-login', '开放哪些登录方式，会员怎么管理自己的账号。', $doc$
+会员是租户官网的用户。同一个人在两个租户注册，是两个互不相干的会员。
+
+## 支持的登录方式
+
+- 账号密码
+- 手机号验证码
+- 微信、QQ、抖音、支付宝
+- GitHub、Google、Apple
+
+在「会员管理 → 登录配置」选择开放哪些方式。第三方登录可以使用平台授权的共用应用，也可以填写租户自己的应用。
+
+## 首次登录
+
+用第三方账号或手机号首次登录时，需要确认后才创建会员。系统不会因为邮箱、昵称或手机号相同就自动合并两个会员。
+
+所有注册方式都要勾选同意《用户协议》和《隐私政策》，系统会记下同意的是哪个版本。
+
+## 账号安全
+
+会员可以在官网自行绑定或解绑登录方式、修改密码、开启二次验证。最后一种可用的登录方式不能移除。
+
+> [!NOTE] 注销有 30 天冷静期
+> 冷静期内用原来的方式重新登录即可恢复账号，账号名和手机号也会一直保留。
+
+## 积分与资金
+
+积分和余额的每次变动都会留下流水，记录变动前后的数值和原因，可以在「积分流水」和「资金流水」里查询。
+$doc$, 'doc', 1, 60, NOW());
+INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, type, status, sort, published_at)
+VALUES (130107, 'default', 130002, '备份与删除', 'tenant-backup', '备份、恢复单个租户，以及安全地删除租户。', $doc$
+## 手动备份
+
+先在「租户管理 → 租户列表」把租户设为维护，再到「租户管理 → 备份恢复」开始备份。维护期间租户只能查看，不能修改，这样备份出来的数据前后一致。
+
+备份在后台执行，完成后记得解除维护。
+
+失败会自动重试，最多 3 次。只有完整写完的备份才能下载和恢复。
+
+## 恢复
+
+恢复同样要求租户在维护中。它会用备份里的数据替换该租户现在的业务数据，其他租户不受影响。会员的登录凭据和第三方绑定不会回滚，恢复后会员需要重新登录。
+
+## 删除租户
+
+删除分三步，缺一步都不能继续：
+
+1. 把租户设为维护。
+2. 点「归档」，等待归档完成。
+3. 点「删除」。
+
+> [!CAUTION] 归档后不要解除维护
+> 解除维护后数据可能又有改动，之前的归档不再可用，需要重新归档。
+
+删除后备份记录仍然保留，可以用来追溯和恢复。
+$doc$, 'doc', 1, 70, NOW());
+INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, type, status, sort, published_at)
+VALUES (130108, 'default', 130003, '创建任务', 'jobs', '按计划触发任务，设置重试和告警。', $doc$
+任务中心负责按计划触发任务，真正执行的是部署在你机器上的 [Agent](/docs/agents)。
+
+## 三种任务
+
+| 类型 | 做什么 |
+| --- | --- |
+| HTTP | 请求一个地址，可以设置方法、请求头和内容 |
+| Python | 运行 Agent 内置的 Python 脚本 |
+| Go | 运行 Agent 内置的 Go 处理程序 |
+
+Python 和 Go 任务只能选择 Agent 已经上报的脚本，后台不能上传或编写脚本。
+
+## 触发方式
+
+- **Cron**：按表达式触发，保存前可以预览之后五次的时间。
+- **固定间隔**：每隔一段时间触发一次，不管上一次是否结束。
+- **固定延时**：上一次结束后，等待指定时间再触发。
+- **手动或接口**：在后台点击，或者由[开放 API](/docs/open-api) 触发。
+
+自动触发的相邻两次至少间隔 10 秒。
+
+## 选择由谁执行
+
+任务绑定的是运行环境，不是某台机器。还可以用标签缩小范围，例如只让带有 `region: hangzhou` 的节点执行。节点增减后不用修改任务。
+
+## 失败处理
+
+可以设置超时时间、重试次数和重试间隔。上一次还没结束又到了触发时间，可以选择排队、丢弃这一次，或者中止上一次。
+
+任务失败或超时后，按「任务中心 → 任务告警」的规则发送通知。
+
+> [!TIP] 密码类参数请勾选「加密」
+> 加密后的参数在页面上只显示「已设置」，执行记录里也不会保存它的内容。
+$doc$, 'doc', 1, 80, NOW());
+INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, type, status, sort, published_at)
+VALUES (130109, 'default', 130003, '接入 Agent', 'agents', '在自己的机器上部署执行程序，并接入平台。', $doc$
+Agent 是独立运行的程序，由它主动连接平台领取任务，所以执行任务的机器不需要开放入站端口。
+
+## 接入步骤
+
+1. 在 Server 配置里开启 Agent 网关，并配置好加密主密钥。
+2. 在「Agent中心 → 运行环境」新建环境，例如生产和预发。
+3. 在「Agent中心 → 节点配置」设置证书，按系统和架构下载 Agent。
+4. 在目标机器上检查并启动：
+
+```bash
+# 检查能否连上平台
+./vogo-agent-task -health-check
+
+# 启动
+./vogo-agent-task
+```
+
+下载的程序已经带有平台地址和环境信息，不需要另写配置文件。
+
+## 审核节点
+
+下载时可以选择是否附带一次性票据：
+
+| 方式 | 适合 |
+| --- | --- |
+| 带票据 | 自动化部署，首次连接直接可用 |
+| 不带票据 | 人工审核，在「Agent节点」里批准后可用 |
+
+## 安全
+
+Agent 和平台之间使用双向证书认证。每个节点有自己的证书和身份，停用或删除后连接会立即断开。
+
+## 升级与下线
+
+先在「Agent节点」把节点设为排空，它不再领取新任务。等正在运行的任务结束后，再停止进程。
+$doc$, 'doc', 1, 90, NOW());
+INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, type, status, sort, published_at)
+VALUES (130110, 'default', 130003, '监控与告警', 'monitoring', '查看运行状态，在出问题时收到通知。', $doc$
+## 监控大盘
+
+「系统监控 → 监控大盘」汇总请求量、错误率、响应耗时、主机资源和依赖状态。点模块可以继续查看具体接口。
+
+「请求分析」按接口列出慢请求数、平均耗时和 P95 耗时，适合定位变慢的功能。
+
+## 告警规则
+
+在「系统监控 → 告警规则」新增规则，每分钟评估一次。常用的指标：
+
+| 指标 | 什么时候告警 |
+| --- | --- |
+| 主机 CPU、内存、磁盘使用率 | 任一节点超过阈值 |
+| PostgreSQL、Redis 可用性 | 任一节点连接失败 |
+| Agent 离线时长 | 有节点离线超过设定时间 |
+| 任务排队时长 | 排队最久的任务超过设定时间 |
+
+可以要求连续命中几次才告警，避免偶发波动造成打扰。
+
+## 通知与恢复
+
+告警可以发到站内信、邮件、Webhook，以及飞书、Lark、企业微信、钉钉等机器人。指标恢复正常后会再发一条恢复通知，写明持续了多久。
+
+> [!TIP] 计划内的维护
+> 给规则设置静默期，期间不会发送通知。
+$doc$, 'doc', 1, 100, NOW());
+INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, type, status, sort, published_at)
+VALUES (130111, 'default', 130003, '审批流程', 'flows', '设计表单和审批节点，处理待办。', $doc$
+## 定义流程
+
+在「流程中心 → 流程定义」依次完成：
+
+1. 填写名称和分类。
+2. 设计申请表单。
+3. 编排审批和抄送节点。
+4. 选择哪些角色可以发起。
+5. 检查并发布。
+
+修改草稿不影响已发布的版本，进行中的流程始终按发起时的版本走完。
+
+## 审批节点
+
+| 设置 | 说明 |
+| --- | --- |
+| 处理人 | 指定用户、角色成员，或发起人的部门负责人 |
+| 会签 | 所有处理人都同意才通过 |
+| 或签 | 任意一人同意就通过 |
+| 条件 | 按表单内容决定是否经过这个节点 |
+
+抄送只是告知，不影响流程继续。
+
+## 办理
+
+审批人在「流程中心 → 我的待办」处理，可以同意、拒绝、退回或转交。待办按紧急程度和截止时间排列。
+
+休假时可以设置委托，生效期内新产生的审批会交给受托人。
+
+> [!NOTE] 审批人离职或停用怎么办
+> 流程会停在该节点并通知管理员。管理员在流程详情里改派给其他人，流程继续往下走。
+$doc$, 'doc', 1, 110, NOW());
+INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, type, status, sort, published_at)
+VALUES (130112, 'default', 130004, '企业身份源', 'identity-sources', '用企业已有的账号登录后台，并同步组织架构。', $doc$
+让员工用企业已有的账号登录后台，并把部门和人员同步过来。只用于后台账号，与会员登录无关。
+
+## 支持的来源
+
+| 来源 | 登录 | 同步组织 |
+| --- | --- | --- |
+| LDAP、Active Directory | 支持 | 支持 |
+| 企业微信、飞书、Lark、钉钉 | 支持 | 支持 |
+| Okta、Authing、Entra ID、Google Workspace、Keycloak | 支持 | 支持 |
+| Moka People、北森 | 不支持 | 支持 |
+| 通用 OAuth 2.0、OIDC、SAML 2.0 | 支持 | 不支持 |
+
+## 配置步骤
+
+1. 在「组织架构 → 身份源管理」新建身份源，新建后默认停用。
+2. 填写连接信息，测试连接和登录。
+3. 设置哪些部门或用户组可以登录。
+4. 设置部门或用户组对应的角色。
+5. 生成同步预览，核对新增、变更和冲突后启用。
+
+> [!WARNING] 同名账号不会自动合并
+> 已有的本地账号需要在「账号绑定」里手动绑定。绑定后本地密码不再可用，改由企业账号验证。
+
+## 自动创建账号
+
+默认关闭。开启时必须同时设置准入范围和角色映射，并且不能映射到内置的管理员角色。
+$doc$, 'doc', 1, 120, NOW());
+INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, type, status, sort, published_at)
+VALUES (130113, 'default', 130004, '登录安全', 'login-security', '锁定、验证码、二次验证和管理员保护。', $doc$
+登录相关的规则集中在「安全中心」。新装系统的默认值偏宽松，上线前请按需要收紧。
+
+## 默认规则
+
+| 规则 | 默认值 |
+| --- | --- |
+| 登录失败锁定 | 失败 5 次，锁定 30 分钟 |
+| 图形验证码 | 失败 3 次后要求输入 |
+| 密码长度 | 至少 8 位 |
+| 密码有效期 | 不过期 |
+| 二次验证 | 不强制 |
+
+锁定只针对出错的那个 IP 和账号，其他地方登录同一个账号不受影响。
+
+## 上线前检查
+
+- 要求后台账号开启二次验证。
+- 设置密码复杂度，并禁止重复使用最近的密码。
+- 给后台设置登录 IP 白名单。
+- 开启异常登录提醒。
+
+## 管理员的额外保护
+
+重置管理员密码、修改管理员的邮箱或手机号、移除管理权限时，操作人要再输入一次自己的动态码。相关的人会收到通知。
+
+> [!IMPORTANT] 先绑定验证器
+> 操作人没有绑定验证器时，即使有权限也不能执行这些操作。请管理员先在「个人中心 → 账号安全」绑定。
+
+## 日志
+
+后台登录和操作都有记录，可以在「安全中心」查询和导出。也可以通过「系统管理 → 日志外发」推送到 Kafka、Elasticsearch、Splunk 或自己的 HTTP 接口。
+$doc$, 'doc', 1, 130, NOW());
+INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, type, status, sort, published_at)
+VALUES (130114, 'default', 130004, '开放 API', 'open-api', '创建应用、签发 Token，从外部系统触发任务。', $doc$
+外部系统通过应用和 Token 调用开放接口。目前开放的是**触发任务**。
+
+## 创建应用
+
+1. 在「API 管理 → 应用」新建应用。
+2. 选择允许调用的接口，并指定可以触发的任务。
+3. 按需要设置来源 IP 白名单、每分钟额度和每日配额。
+4. 签发 Token。
+
+> [!WARNING] Token 只显示一次
+> 系统只保存摘要，关闭窗口后无法再次查看。请立即保存到安全的地方。
+
+## 发起调用
+
+```bash
+curl -X POST https://你的域名/api/v1/job/trigger \
+  -H "Authorization: Bearer $VOGO_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"requestId": "order-sync-20260101", "params": {"date": "2026-01-01"}}'
+```
+
+`requestId` 用来防止重复触发：同一个值重复提交，任务只执行一次。最长 64 个字符。
+
+`params` 是传给任务的参数，可以不传。接口受理后立即返回执行编号，不等任务运行结束：
+
+```json
+{
+  "executionId": "1893021745523",
+  "accepted": true
+}
+```
+
+## 轮换 Token
+
+每个应用最多同时有 2 个有效的 Token。轮换时可以选择旧 Token 立即失效，或者保留 1 小时到 30 天的过渡期。
+
+## 调用被拒绝
+
+| 返回 | 常见原因 |
+| --- | --- |
+| 没有权限 | Token 错误或过期、应用未启用、IP 不在白名单、没有授权这个任务 |
+| HTTP 429 | 超过每分钟额度或每日配额 |
+
+具体原因在「API 管理 → 调用日志」里查看，不会返回给调用方。
+$doc$, 'doc', 1, 140, NOW());
 
 COMMIT;

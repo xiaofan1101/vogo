@@ -21,6 +21,7 @@
     "../../packages/effects/common-ui/src/components/safe-markdown-body/safe-markdown-body.vue",
     "../../packages/utils/src/browser-session.ts",
     "../../packages/utils/src/safe-markdown.ts",
+    "../../packages/utils/src/safe-markdown-highlight.ts",
     "../../packages/utils/src/selectable-labels.ts"
   ]
 }

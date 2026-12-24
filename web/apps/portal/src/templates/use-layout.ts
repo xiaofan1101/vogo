@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 
 import { copy } from '../copy';
 import { useMember } from '../member/use-member';
+import { siteLogo } from '../site/brand';
 import { footerView, navItems } from '../site/content';
 import { useSite } from '../site/use-site';
 
@@ -29,7 +30,8 @@ export function useLayout() {
       ),
     ),
     initial: computed(() => siteName.value.slice(0, 1)),
-    logo: computed(() => site.state.site?.logo ?? ''),
+    logo: computed(() => siteLogo(site.state.site)),
+    memberAvatar: computed(() => member.state.profile?.avatarUrl ?? ''),
     memberLabel: computed(
       () => member.state.profile?.nickname || member.state.profile?.username || copy.login,
     ),

@@ -22,7 +22,7 @@ func TestPortalContentPathMatchesPortalRoutes(t *testing.T) {
 	}
 }
 
-// 固定页面：首页总在；文章列表和文档中心只在有公开内容时收录；两份协议的 lastmod 取协议版本，版本无法解析时不输出。
+// 固定页面：首页总在；文章列表和文档页只在有公开内容时收录；两份协议的 lastmod 取协议版本，版本无法解析时不输出。
 func TestPortalFixedSitemapEntries(t *testing.T) {
 	updated := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	legal := systemconfig.LegalDocuments{

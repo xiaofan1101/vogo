@@ -5,7 +5,7 @@ import (
 )
 
 type DeleteReq struct {
-	g.Meta `path:"/doc/delete" method:"post" tags:"文档中心" summary:"删除文档"`
+	g.Meta `path:"/doc/delete" method:"post" tags:"文档管理" summary:"删除文档"`
 	Ids    []int64 `json:"ids" v:"required|max-length:100#content.delete_documents_required|common.batch_limit"`
 }
 

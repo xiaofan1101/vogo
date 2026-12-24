@@ -246,12 +246,11 @@
 
 .tg-stage {
   position: relative;
-  max-width: 920px;
+  max-width: 1080px;
   margin: 56px auto 0;
 }
 
 .tg-stage > .product-shot {
-  border-bottom: 0;
   border-radius: 14px 14px 0 0;
 }
 
@@ -437,6 +436,12 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+}
+
+@media (min-width: 901px) {
+  .tg-dark-grid[data-columns='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .tg-dark-grid article {
@@ -627,7 +632,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px 24px;
-  justify-content: space-between;
+}
+
+/* 最后两个是用户协议和隐私政策，靠行尾放在一起。 */
+.tg-footer-bottom > :nth-last-child(2) {
+  margin-inline-start: auto;
 }
 
 .tg-footer-bottom a {

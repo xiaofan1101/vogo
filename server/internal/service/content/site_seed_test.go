@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -65,6 +66,18 @@ func platformSiteSeedRows(t *testing.T) map[string]string {
 	return values
 }
 
+// siteSeedImages 返回一个板块引用的站内图片：板块自己的配图和各列表项的配图。
+func siteSeedImages(section *model.CmsSiteSectionInput) []string {
+	images := []string{section.Image}
+	items, _ := section.Extra["items"].([]interface{})
+	for _, item := range items {
+		fields, _ := item.(map[string]interface{})
+		image, _ := fields["image"].(string)
+		images = append(images, image)
+	}
+	return slices.DeleteFunc(images, func(image string) bool { return !strings.HasPrefix(image, "/") })
+}
+
 func TestPlatformSiteSeedSectionsAreValid(t *testing.T) {
 	seeds := platformSiteSeedRows(t)
 	var seo model.CmsSiteSeoInput
@@ -92,9 +105,48 @@ func TestPlatformSiteSeedSectionsAreValid(t *testing.T) {
 		if !SiteSectionVisible(out.Code, out.Status, out.Title, out.Extra) {
 			t.Fatalf("%s seed would be hidden", code)
 		}
+		for _, image := range siteSeedImages(out) {
+			// 站内图片随门户一起发布，文件不在就会在官网上显示成裂图。
+			if _, err := os.Stat("../../../../web/apps/portal/public" + image); err != nil {
+				t.Errorf("%s seed image %q is not shipped with the portal: %v", code, image, err)
+			}
+		}
 		codes = append(codes, code)
 	}
 	if want := []string{"hero", "features", "showcase", "cta", "footer"}; !reflect.DeepEqual(codes, want) {
 		t.Fatalf("platform seed codes = %v, want %v", codes, want)
+	}
+}
+
+// TestPlatformDocumentSeedLinksResolve 平台官网的文档互相引用，页脚和首页按钮也指向文档页：别名重复或链接写错时访客会看到 404。
+func TestPlatformDocumentSeedLinksResolve(t *testing.T) {
+	source, err := os.ReadFile("../../../manifest/sql/shared.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	categories := map[string]bool{}
+	for _, match := range regexp.MustCompile(`(?m)^  \((\d+), 'default', 0, '[^']+', '[^']+', 'doc', 1, `).FindAllStringSubmatch(string(source), -1) {
+		categories[match[1]] = true
+	}
+	documents := regexp.MustCompile(`(?s)VALUES \(\d+, 'default', (\d+), '([^']+)', '([a-z0-9-]+)', '[^']+', \$doc\$\n(.*?)\n\$doc\$, 'doc', 1, `).FindAllStringSubmatch(string(source), -1)
+	if len(categories) == 0 || len(documents) == 0 {
+		t.Fatalf("platform document seed missing: %d categories, %d documents", len(categories), len(documents))
+	}
+	slugs := map[string]bool{}
+	for _, document := range documents {
+		if !categories[document[1]] {
+			t.Errorf("document %q belongs to unknown category %s", document[2], document[1])
+		}
+		if slugs[document[3]] {
+			t.Errorf("document slug %q is used twice", document[3])
+		}
+		slugs[document[3]] = true
+	}
+	for _, document := range documents {
+		for _, link := range regexp.MustCompile(`\]\(/docs/([^)#]+)`).FindAllStringSubmatch(document[4], -1) {
+			if !slugs[link[1]] {
+				t.Errorf("document %q links to missing document %q", document[2], link[1])
+			}
+		}
 	}
 }

@@ -499,7 +499,7 @@
       "dict_type": "Type de dictionnaire",
       "dict_data": "Dictionnaires",
       "article": "Articles",
-      "document": "Centre de documentation",
+      "document": "Documents",
       "notice": "Publier des notifications",
       "attachment": "Fichiers",
       "release": "Publications",
@@ -639,6 +639,6 @@
     "seoTitle": "Titre SEO",
     "slug": "Identifiant d'accès",
     "summary": "Résumé",
-    "title": "Centre de documentation"
+    "title": "Documents"
   }
 }
